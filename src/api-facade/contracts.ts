@@ -570,6 +570,19 @@ export type EffectEndChange = {
 	changes?: string[]
 }
 
+/**
+ * Ends a copy of the effect once it has counted `eventCount` changes of the
+ * points of one point type. Every change counts once, up or down, whatever its
+ * amount. An effect with a duration also ends when the duration runs out,
+ * whichever comes first.
+ */
+export type EffectEndCondition = {
+	pointTypeId: number
+	/** read only: the name of `pointTypeId`, null for a removed point type */
+	pointTypeName?: string | null
+	eventCount: number
+}
+
 export type CatalogEntry = {
 	id: number
 	name: string
@@ -592,6 +605,8 @@ export type CatalogEntry = {
 	changes?: string[]
 	/** effects, null = no expiry */
 	duration?: Seconds | null
+	/** effects, null = the effect does not end by a counter of point changes */
+	endCondition?: EffectEndCondition | null
 	endChange?: EffectEndChange
 	/** items: more than zero; perks: the most uses of the ability */
 	usesMax?: number | null

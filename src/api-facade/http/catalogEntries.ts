@@ -33,6 +33,13 @@ export type EffectDto = {
 	description: string
 	/** ISO 8601 duration, left out for an effect that does not run out */
 	duration?: string
+	/** left out for an effect that does not end by a counter of point changes */
+	endCondition?: {
+		pointTypeId: number
+		/** null for a removed point type */
+		pointTypeName?: string | null
+		eventCount: number
+	}
 	endChange?: {
 		applyMode: ApplyMode
 		isManualChange: boolean
@@ -143,6 +150,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 				changes: effect.modifiers.map((m) => toModifierText(m, pointTypes)),
 				modifiers: effect.modifiers.map(toModifierRow),
 				duration: effect.duration ? toSeconds(effect.duration) : null,
+				endCondition: effect.endCondition ?? null,
 				...(endChange && { endChange }),
 			}
 		}

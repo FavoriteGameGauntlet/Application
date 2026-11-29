@@ -4,6 +4,7 @@ import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
 import { applyModeLines, picksEntries } from '../utils/applyMode'
 import { formatSpan } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
+import { plural } from '../utils/plural'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
 import { type CatalogView, changeTone, itemEntryTone } from './catalogTable'
 import UiBadge from './ui/UiBadge.vue'
@@ -273,6 +274,12 @@ const units = computed(() => {
 				<span class="stat__label">Сколько действует</span>
 				<span class="stat__text">{{
 					entry.duration ? formatSpan(entry.duration) : 'Пока не снимут'
+				}}</span>
+			</div>
+			<div v-if="entry.endCondition" class="stat">
+				<span class="stat__label">Завершается по счётчику</span>
+				<span class="stat__text">{{
+					`${entry.endCondition.eventCount} ${plural(entry.endCondition.eventCount, ['изменение', 'изменения', 'изменений'])} «${entry.endCondition.pointTypeName ?? 'Удалённый тип очков'}»`
 				}}</span>
 			</div>
 		</div>

@@ -113,6 +113,12 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 			return {
 				name,
 				description,
+				...(input.endCondition && {
+					endCondition: {
+						pointTypeId: input.endCondition.pointTypeId,
+						eventCount: input.endCondition.eventCount,
+					},
+				}),
 				...(input.endChange && {
 					endChange: {
 						applyMode: input.endChange.applyMode,
@@ -222,6 +228,12 @@ export const adminCatalog: Pick<
 			body.modifiers = body.modifiers ?? []
 		if (kind === 'effects') {
 			body.durationInSeconds = input.duration ?? null
+			body.endCondition = input.endCondition
+				? {
+						pointTypeId: input.endCondition.pointTypeId,
+						eventCount: input.endCondition.eventCount,
+					}
+				: null
 			body.endChange = body.endChange ?? null
 		}
 		if (kind === 'perks' && input.ability === null) body.ability = null

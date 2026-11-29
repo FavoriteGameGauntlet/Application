@@ -526,6 +526,13 @@
 			"evidence": "eslint and vue-tsc pass. The contract is checked against the API documentation (effects.yaml 0.14.0): GET/POST {party}/effects/{login}/end-changes. Not checked: the running app against the backend (pending the user)."
 		},
 		{
+			"id": "effect-end-condition",
+			"title": "End condition of an effect by a counter of point changes: field in the effect form (end changes on the second tab), fact on the catalogue card",
+			"priority": 67,
+			"status": "in_progress",
+			"evidence": "eslint and vue-tsc pass. The contract is checked against the API documentation (effects.yaml 0.14.0): endCondition on the catalogue effect (pointTypeId, eventCount), NullableEffectEndCondition on the change. The end changes moved to the second tab «Завершение» of the effect form, the condition fields sit after the duration choice, the point type is picked with the same select as the perk trigger filter. Not checked: the running app against the backend (pending the user)."
+		},
+		{
 			"id": "manual-special-actions",
 			"title": "Testers: «Реализовать специальные действия во всех местах», part 2. The manual change moves to the common RowsEditor (its part of ux-one-rows-editor) and gets the same actions over a copy the admin picks. Needs fgg-database and fgg-server first.",
 			"priority": 60,

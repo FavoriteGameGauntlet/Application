@@ -269,6 +269,7 @@ const sections = computed<FormSection[]>(() => {
 		case 'effects':
 			return [
 				{
+					tab: 'effect',
 					fields: [
 						...common,
 						{
@@ -301,9 +302,37 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
+						{
+							key: 'endCountOn',
+							type: 'check',
+							label: 'Завершается по счётчику изменений',
+						},
+						{
+							key: 'endPointType',
+							label: 'Тип очков счётчика',
+							type: 'select',
+							options: store.targets.points.map(({ id, name }) => ({
+								value: String(id),
+								label: name,
+							})),
+							required: 'тип очков счётчика',
+							when: { key: 'endCountOn', is: true },
+						},
+						wholeField(
+							{
+								key: 'endEventCount',
+								label: 'Изменений до завершения',
+								width: 120,
+								required: 'число изменений до завершения',
+								when: { key: 'endCountOn', is: true },
+							},
+							'Число изменений до завершения должно быть целым и больше нуля',
+							1,
+						),
 					],
 				},
 				{
+					tab: 'end',
 					title: 'При завершении',
 					fields: [
 						{
@@ -459,6 +488,12 @@ const sections = computed<FormSection[]>(() => {
 })
 
 const tabs = computed<FormTab[] | undefined>(() => {
+	if (kind === 'effects')
+		return [
+			{ key: 'effect', label: 'Эффект' },
+			{ key: 'end', label: 'Завершение' },
+		]
+
 	if (kind !== 'perks') return undefined
 
 	const perk = { key: 'perk', label: 'Перк' }
@@ -512,6 +547,13 @@ const initial = computed<FormValues>(() => ({
 	abilityLimit: entry?.ability?.uses ? 'limited' : 'unlimited',
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
+	endCountOn: entry?.endCondition != null,
+	endPointType: entry?.endCondition
+		? String(entry.endCondition.pointTypeId)
+		: '',
+	endEventCount: entry?.endCondition
+		? String(entry.endCondition.eventCount)
+		: '',
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -679,6 +721,14 @@ const onSave = async (values: FormValues) => {
 				: preset === 'custom'
 					? (parseSpan(textOf(values, 'duration')) ?? null)
 					: Number(preset)
+
+		input.endCondition =
+			values.endCountOn === true
+				? {
+						pointTypeId: Number(textOf(values, 'endPointType')),
+						eventCount: Number(textOf(values, 'endEventCount')),
+					}
+				: null
 	}
 
 	if (kind === 'perks') {
