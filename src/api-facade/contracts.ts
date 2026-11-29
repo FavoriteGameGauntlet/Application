@@ -258,6 +258,25 @@ export type UserResources = {
 	effects: Effect[]
 }
 
+/**
+ * The end change of a completed copy of an effect that waits for a member to
+ * apply it: it is manual, needs targets, picked copies or an entry choice, or
+ * the holder could not pay its costs at completion. The apply works as the use
+ * of an item with the holder of the copy as the holder.
+ */
+export type PendingEffectEndChange = {
+	/** the id the apply addresses it by */
+	id: number
+	completedDate: ISODate
+	/** id of the effect in the catalogue */
+	effectId: number
+	effectName: string
+	applyMode: ApplyMode
+	/** the manual change form has to be opened after the change is applied */
+	isManualChange: boolean
+	entries: ItemEntryRow[]
+}
+
 export type ResourceKind = 'items' | 'perks' | 'effects'
 
 export type ResourceSummary = { login: Login; count: number }
@@ -543,8 +562,11 @@ export type PerkTrigger = {
 }
 
 export type EffectEndChange = {
+	applyMode: ApplyMode
+	/** the manual change form has to be opened after the change is applied */
 	isManualChange: boolean
-	entries: ChangeRow[]
+	entries: ItemEntryRow[]
+	/** read only: the text of `entries`, built by the facade from the resource names in the response */
 	changes?: string[]
 }
 
@@ -967,6 +989,24 @@ export type Api = {
 		) => Promise<{ journalEntry: JournalEntry }>
 		/** Backend: DELETE {party}/effects/{login}/{userEffectId}, 204 */
 		endEffect: (login: Login, userEffectId: number) => Promise<void>
+		/**
+		 * The end changes of the completed copies of the user that wait to be
+		 * applied, oldest first.
+		 *
+		 * Backend: GET {party}/effects/{login}/end-changes
+		 */
+		effectEndChanges: (login: Login) => Promise<PendingEffectEndChange[]>
+		/**
+		 * `use` is what an item use takes: the picked entries, the targets and the
+		 * picked copies. A refused apply grants nothing and stays pending.
+		 *
+		 * Backend: POST {party}/effects/{login}/end-changes/{id}/apply, 204
+		 */
+		applyEffectEndChange: (
+			login: Login,
+			id: number,
+			use?: ItemUse,
+		) => Promise<void>
 		/**
 		 * Backend: GET {party}/history of the user filtered by `resource[kind]`
 		 * and `resource[id]`, the same endpoint as `journal.list`

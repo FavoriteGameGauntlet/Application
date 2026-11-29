@@ -36,11 +36,11 @@ type WheelDraft = {
 	description: string
 }
 
-/** the holder used an item or the ability of a perk that is followed by a manual change */
+/** the holder used an item or the ability of a perk, or the end change of an effect was applied; a manual change follows */
 type UseDraft = {
 	kind: 'use'
 	/** the tab of the resources the form goes back to */
-	source: 'items' | 'perks'
+	source: 'items' | 'perks' | 'effects'
 	name: string
 	description: string
 }

@@ -6,6 +6,7 @@ import type {
 	ItemCondition,
 	JournalSource,
 	Login,
+	PendingEffectEndChange,
 	Perk,
 	PointType,
 	ResourceKind,
@@ -69,6 +70,16 @@ type UserEffectDto = {
 	duration?: string
 	startedDate: string
 	source: JournalSource
+}
+
+type PendingEffectEndChangeDto = {
+	id: number
+	completedDate: string
+	effectId: number
+	effectName: string
+	applyMode: ApplyMode
+	isManualChange: boolean
+	entries: NamedItemEntryDto[]
 }
 
 const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => ({
@@ -234,6 +245,36 @@ export const resources: Api['resources'] = {
 
 	endEffect: async (login, userEffectId) => {
 		await http.delete(`${await partyPath()}/effects/${login}/${userEffectId}`)
+	},
+
+	effectEndChanges: async (login) => {
+		const [{ body }, pointTypes] = await Promise.all([
+			partyPath().then((path) =>
+				http.get<{ response: PendingEffectEndChangeDto[] }>(
+					`${path}/effects/${login}/end-changes`,
+				),
+			),
+			getPointTypes(),
+		])
+
+		return body.map(
+			(dto): PendingEffectEndChange => ({
+				id: dto.id,
+				completedDate: dto.completedDate as ISODate,
+				effectId: dto.effectId,
+				effectName: dto.effectName,
+				applyMode: dto.applyMode,
+				isManualChange: dto.isManualChange,
+				entries: toUseEntries(dto.entries, pointTypes),
+			}),
+		)
+	},
+
+	applyEffectEndChange: async (login, id, use) => {
+		await http.post(
+			`${await partyPath()}/effects/${login}/end-changes/${id}/apply`,
+			{ body: use ?? {} },
+		)
 	},
 
 	history: async (login, kind, id, limit = 4) => {

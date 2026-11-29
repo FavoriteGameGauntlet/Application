@@ -519,6 +519,13 @@
 			"evidence": "Done 2026-11-28. Full record: harness/archive/features-done.json Checked by the user 2026-11-28: reported that everything works."
 		},
 		{
+			"id": "effect-pending-end-changes",
+			"title": "Apply the end changes of completed effects later from the pending list on the effects tab; full end change entries and apply mode in the effect form",
+			"priority": 66,
+			"status": "in_progress",
+			"evidence": "eslint and vue-tsc pass. The contract is checked against the API documentation (effects.yaml 0.14.0): GET/POST {party}/effects/{login}/end-changes. Not checked: the running app against the backend (pending the user)."
+		},
+		{
 			"id": "manual-special-actions",
 			"title": "Testers: «Реализовать специальные действия во всех местах», part 2. The manual change moves to the common RowsEditor (its part of ux-one-rows-editor) and gets the same actions over a copy the admin picks. Needs fgg-database and fgg-server first.",
 			"priority": 60,

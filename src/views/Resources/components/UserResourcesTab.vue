@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type {
 	Effect,
 	ItemUse,
+	PendingEffectEndChange,
 	Perk,
 	ResourceKind,
 	UserItem,
@@ -19,7 +20,7 @@ import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
-import { formatRemaining } from '../../../utils/format'
+import { formatMoment, formatRemaining } from '../../../utils/format'
 import { needsUseForm } from '../../../utils/itemUse'
 import UseDialog, { type UseSubject } from '../../../components/UseDialog.vue'
 
@@ -104,6 +105,36 @@ const onConfirmUse = async (use: ItemUse) => {
 	await current?.run(use)
 }
 
+/** the end changes of the completed copies of the selected player that wait to be applied */
+const pending = computed(() =>
+	kind === 'effects'
+		? (resourcesStore.pendingEndChanges[selected.value] ?? [])
+		: [],
+)
+
+const entryTexts = (change: PendingEffectEndChange) =>
+	change.entries.map((e) => e.text ?? '').filter(Boolean)
+
+/** a change that asks nothing is applied at once, any other opens the use form */
+const openApply = (change: PendingEffectEndChange) => {
+	if (!needsUseForm(change.entries, selected.value, change.applyMode)) {
+		return resourcesStore.applyEndChange(selected.value, change)
+	}
+
+	using.value = {
+		subject: {
+			title: `Применить «${change.effectName}»`,
+			action: 'Применить',
+			text: `Эффект завершён ${formatMoment(change.completedDate)}`,
+			entries: change.entries,
+			applyMode: change.applyMode,
+			conditions: [],
+			holder: selected.value,
+		},
+		run: (use) => resourcesStore.applyEndChange(selected.value, change, use),
+	}
+}
+
 watch(
 	() => user,
 	() => {
@@ -143,7 +174,10 @@ watch(
 
 watch(
 	[selected, () => journalStore.revision],
-	() => resourcesStore.loadUser(selected.value),
+	() => {
+		resourcesStore.loadUser(selected.value)
+		if (kind === 'effects') resourcesStore.loadPendingEndChanges(selected.value)
+	},
 	{ immediate: true },
 )
 
@@ -263,43 +297,89 @@ const emptyText = computed(
 				</div>
 			</div>
 
-			<div v-else class="cards">
-				<div v-for="effect in resources?.effects" :key="effect.id" class="card">
-					<div class="card__head">
-						<span class="card__title" :title="effect.name">{{
-							effect.name
-						}}</span>
-						<UiIconButton
-							v-if="resourcesStore.canEndEffect(selected)"
-							class="card__end"
-							icon="x"
-							size="sm"
-							label="Завершить эффект"
-							:disabled="resourcesStore.endingEffect"
-							@click="
-								ending = {
-									login: selected,
-									name: membersStore.nameOf(selected),
-									effect,
-								}
-							"
-						/>
-					</div>
-					<span class="card__desc">{{ effect.description }}</span>
-					<JournalSourceLabel class="card__source" :source="effect.source" />
+			<template v-else>
+				<div v-if="pending.length" class="pending">
+					<span class="label">Ожидают применения</span>
+					<div class="cards">
+						<div v-for="change in pending" :key="change.id" class="card">
+							<div class="card__head">
+								<span class="card__title" :title="change.effectName">{{
+									change.effectName
+								}}</span>
+								<UiBadge v-if="change.isManualChange" tone="neutral">
+									ручное изменение
+								</UiBadge>
+							</div>
+							<span
+								v-for="(text, i) in entryTexts(change)"
+								:key="i"
+								class="card__desc"
+							>
+								{{ text }}
+							</span>
 
-					<div class="card__footer">
-						<span v-if="effect.expiresAt" class="term">
-							<UiIcon name="clock" :size="14" />
-							осталось {{ formatRemaining(effect.expiresAt) }}
-						</span>
-						<span v-else class="term">
-							<UiIcon name="infinity" :size="14" />
-							без срока
-						</span>
+							<div class="card__footer">
+								<span class="term">
+									<UiIcon name="clock" :size="14" />
+									завершён {{ formatMoment(change.completedDate) }}
+								</span>
+							</div>
+							<UiButton
+								v-if="resourcesStore.canApplyEndChange(selected)"
+								class="card__use"
+								variant="outline"
+								size="sm"
+								:disabled="resourcesStore.applyingEndChange"
+								@click="openApply(change)"
+							>
+								Применить
+							</UiButton>
+						</div>
 					</div>
 				</div>
-			</div>
+
+				<div class="cards">
+					<div
+						v-for="effect in resources?.effects"
+						:key="effect.id"
+						class="card"
+					>
+						<div class="card__head">
+							<span class="card__title" :title="effect.name">{{
+								effect.name
+							}}</span>
+							<UiIconButton
+								v-if="resourcesStore.canEndEffect(selected)"
+								class="card__end"
+								icon="x"
+								size="sm"
+								label="Завершить эффект"
+								:disabled="resourcesStore.endingEffect"
+								@click="
+									ending = {
+										login: selected,
+										name: membersStore.nameOf(selected),
+										effect,
+									}
+								"
+							/>
+						</div>
+						<span class="card__desc">{{ effect.description }}</span>
+						<JournalSourceLabel class="card__source" :source="effect.source" />
+
+						<div class="card__footer">
+							<span v-if="effect.expiresAt" class="term">
+								<UiIcon name="clock" :size="14" />
+								осталось {{ formatRemaining(effect.expiresAt) }}
+							</span>
+							<span v-else class="term">
+								<UiIcon name="infinity" :size="14" />
+								без срока
+							</span>
+						</div>
+					</div>
+				</div>
+			</template>
 
 			<div v-if="isEmpty" class="empty">{{ emptyText }}</div>
 		</div>
@@ -391,6 +471,12 @@ const emptyText = computed(
 	flex-direction: column;
 	gap: 16px;
 	min-width: 0;
+}
+
+.pending {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
 }
 
 .who {

@@ -74,6 +74,10 @@ const abilityLines = computed(() =>
 		: [],
 )
 
+const endLines = computed(() =>
+	toLines(entry.endChange?.entries ?? [], entry.endChange?.changes ?? []),
+)
+
 const formatValue = (value: number | null | undefined) =>
 	value === null || value === undefined
 		? 'Без лимита'
@@ -183,13 +187,22 @@ const units = computed(() => {
 			class="block block--boxed"
 		>
 			<span class="label">При завершении</span>
-			<div v-for="(row, i) in entry.endChange.entries" :key="i" class="line">
-				<span class="label">Владелец</span>
-				<span class="line__text" :class="`tone--${changeTone(row.amount)}`">{{
-					entry.endChange.changes?.[i]
+			<div v-for="(line, i) in endLines" :key="i" class="line">
+				<span class="label">{{ line.who }}</span>
+				<span class="line__text" :class="`tone--${line.tone}`">{{
+					line.text
 				}}</span>
 			</div>
-			<span v-if="entry.endChange.isManualChange" class="rule rule--icon">
+			<span class="hint">
+				<UiIcon
+					:name="
+						picksEntries(entry.endChange.applyMode) ? 'check-circle-2' : 'check'
+					"
+					:size="18"
+				/>
+				{{ applyModeLines[entry.endChange.applyMode] }}
+			</span>
+			<span v-if="entry.endChange.isManualChange" class="hint">
 				<UiIcon name="pencil" :size="18" />
 				Потом ручное изменение
 			</span>

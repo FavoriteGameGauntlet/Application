@@ -138,8 +138,15 @@ export const parseChangeRows = (rows: FormRow[]): Parsed<ChangeRow> =>
 		amount,
 	}))
 
-export const parseEffectEndRows = (rows: FormRow[]): Parsed<ChangeRow> => {
-	const parsed = parseChangeRows(rows)
+/**
+ * The entries of an effect end change: full item entries, but taking a
+ * catalogue item away is not supported (422 ITEM_REMOVAL_NOT_SUPPORTED) —
+ * only the copies picked at the apply can be taken.
+ */
+export const parseEffectEndEntries = (
+	rows: FormRow[],
+): Parsed<ItemEntryRow> => {
+	const parsed = parseItemEntries(rows)
 	if ('problem' in parsed) return parsed
 
 	for (const [i, row] of parsed.value.entries()) {
