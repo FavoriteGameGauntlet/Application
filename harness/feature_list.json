@@ -523,7 +523,7 @@
 			"title": "Apply the end changes of completed effects later from the pending list on the effects tab; full end change entries and apply mode in the effect form",
 			"priority": 66,
 			"status": "in_progress",
-			"evidence": ""
+			"evidence": "eslint and vue-tsc pass. The contract is checked against the API documentation (effects.yaml 0.14.0): GET/POST {party}/effects/{login}/end-changes. Not checked: the running app against the backend (pending the user)."
 		},
 		{
 			"id": "manual-special-actions",
