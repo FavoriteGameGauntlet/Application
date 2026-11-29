@@ -23,7 +23,7 @@ import {
 	useSlots,
 } from '../utils/itemUse'
 
-/** what is being used: an item copy, the ability of a perk or the item that fell on the wheel */
+/** what is being used: an item copy, the ability of a perk, the item that fell on the wheel or the end change of an effect */
 export type UseSubject = {
 	title: string
 	/** the text of the main button, «Использовать» by default */
@@ -32,6 +32,8 @@ export type UseSubject = {
 	entries: ItemEntryRow[]
 	applyMode: ApplyMode
 	conditions: ItemCondition[]
+	/** whom `self` entries act on; the current user by default */
+	holder?: Login
 	/** the copy that is being used can be neither taken away nor copied by its own use */
 	excludeCopyId?: number
 }
@@ -47,6 +49,9 @@ const emit = defineEmits<{ close: []; confirm: [use: ItemUse] }>()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
 const sessionStore = useSessionStore()
+
+/** whom `self` entries act on: the one whose copy completed, not always the current user */
+const holder = computed(() => subject?.holder ?? sessionStore.login)
 
 /** what the form holds so far: the sections below are built from it */
 const current = ref<FormValues>({})
@@ -75,7 +80,7 @@ const withTargets = computed(() => needsTargets(entries.value))
 const candidates = computed(() =>
 	allowedTargets(
 		membersStore.list,
-		sessionStore.login,
+		holder.value,
 		subject?.conditions,
 		entries.value.some(isTransfer),
 	),
@@ -89,7 +94,7 @@ const onlyReceive = computed(() =>
 )
 
 const slots = computed(() =>
-	useSlots(entries.value, sessionStore.login, targets.value),
+	useSlots(entries.value, holder.value, targets.value),
 )
 
 /** the copies of `login` an entry can take or copy; the copy that is being used is never one of them */
@@ -206,7 +211,7 @@ const rows = computed(() => {
 const heading = (owner: Login, isParty: boolean, receiver?: Login) =>
 	isParty
 		? `Какой предмет скопировать у ${membersStore.nameOf(owner)}`
-		: receiver && owner === sessionStore.login
+		: receiver && owner === holder.value
 			? `Что передать: ${membersStore.nameOf(receiver)}`
 			: `Что забрать у ${membersStore.nameOf(owner)}`
 

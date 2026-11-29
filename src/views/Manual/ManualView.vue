@@ -36,7 +36,9 @@ const parentLabel = computed(() => {
 		case 'free':
 			return 'Главная'
 		case 'use':
-			return draft.value.source === 'items' ? 'Предметы' : 'Перки'
+			return { items: 'Предметы', perks: 'Перки', effects: 'Эффекты' }[
+				draft.value.source
+			]
 		default:
 			return 'Колесо'
 	}

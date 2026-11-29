@@ -22,11 +22,10 @@ import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
 	itemEntriesToForm,
-	changeRowsToForm,
 	modifiersToForm,
 	parsedRows,
 	parseItemEntries,
-	parseEffectEndRows,
+	parseEffectEndEntries,
 	parseModifiers,
 	parseTriggers,
 	problemOf,
@@ -114,6 +113,7 @@ const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`
 
 /** without rows there is nothing to pick from, so the change applies in full: a pick mode would refuse every use */
 const hasEntries = ref(false)
+const hasEndEntries = ref(false)
 const hasAbilityEntries = ref(false)
 
 const applies = (key: string, hasRows: boolean): FormField => ({
@@ -308,12 +308,13 @@ const sections = computed<FormSection[]>(() => {
 					fields: [
 						{
 							key: 'endEntries',
-							label: 'Изменения владельца',
+							label: 'Изменения',
 							type: 'rows',
-							variant: 'effect-end',
+							variant: 'item-entry',
 							addLabel: 'Изменение',
+							aside: applies('endApplies', hasEndEntries.value),
 							check: (values) =>
-								problemOf(parseEffectEndRows(rowsOf(values, 'endEntries'))),
+								problemOf(parseEffectEndEntries(rowsOf(values, 'endEntries'))),
 						},
 						{
 							key: 'endIsManualChange',
@@ -492,7 +493,8 @@ const initial = computed<FormValues>(() => ({
 	isManualChange: entry?.isManualChange ?? false,
 	conditions: [...(entry?.conditions ?? [])],
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
-	endEntries: changeRowsToForm(entry?.endChange?.entries ?? []),
+	endEntries: itemEntriesToForm(entry?.endChange?.entries ?? []),
+	endApplies: entry?.endChange?.applyMode ?? 'all',
 	endIsManualChange: entry?.endChange?.isManualChange ?? false,
 	abilityEntries: itemEntriesToForm(entry?.ability?.entries ?? []),
 	abilityApplies: entry?.ability?.applyMode ?? 'all',
@@ -622,6 +624,7 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 
 const onChange = (values: FormValues) => {
 	hasEntries.value = rowsOf(values, 'entries').length > 0
+	hasEndEntries.value = rowsOf(values, 'endEntries').length > 0
 	hasAbilityEntries.value = rowsOf(values, 'abilityEntries').length > 0
 }
 
@@ -659,10 +662,16 @@ const onSave = async (values: FormValues) => {
 
 	if (kind === 'effects') {
 		const preset = textOf(values, 'durationPreset')
-		const entries = parsedRows(parseEffectEndRows(rowsOf(values, 'endEntries')))
+		const entries = parsedRows(
+			parseEffectEndEntries(rowsOf(values, 'endEntries')),
+		)
 		const isManualChange = values.endIsManualChange === true
 		if (entries.length || isManualChange)
-			input.endChange = { entries, isManualChange }
+			input.endChange = {
+				applyMode: textOf(values, 'endApplies') as ApplyMode,
+				entries,
+				isManualChange,
+			}
 
 		input.duration =
 			preset === 'none'

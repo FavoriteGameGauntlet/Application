@@ -7,6 +7,7 @@ import type {
 	Effect,
 	ItemUse,
 	Login,
+	PendingEffectEndChange,
 	Perk,
 	UserItem,
 	UserResources,
@@ -37,20 +38,27 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	const catalogs = ref<Partial<Record<ResourceKind, CatalogOption[]>>>({})
 	const catalogEntries = ref<Partial<Record<ResourceKind, CatalogEntry[]>>>({})
 	const endingEffect = ref(false)
+	const pendingEndChanges = ref<Record<Login, PendingEffectEndChange[]>>({})
+	const applyingEndChange = ref(false)
 
-	const canEndEffect = (login: Login) => {
+	/** acting on the resources of another member, own ones are always allowed */
+	const canActFor = (login: Login) => {
 		const parameters = useParametersStore()
 		const session = useSessionStore()
 
 		return (
-			parameters.isOn('EffectEndByHandEnabled') &&
-			(login === session.login ||
-				session.isAdmin ||
-				parameters.parameters.some(
-					(p) => p.code === 'ActingForOthersAdminOnly' && p.value === 'false',
-				))
+			login === session.login ||
+			session.isAdmin ||
+			parameters.parameters.some(
+				(p) => p.code === 'ActingForOthersAdminOnly' && p.value === 'false',
+			)
 		)
 	}
+
+	const canEndEffect = (login: Login) =>
+		useParametersStore().isOn('EffectEndByHandEnabled') && canActFor(login)
+
+	const canApplyEndChange = (login: Login) => canActFor(login)
 
 	const loadPointTypes = async () => {
 		pointTypes.value = await api.resources.pointTypes()
@@ -80,6 +88,10 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 	const loadCatalogEntries = async (kind: ResourceKind) => {
 		catalogEntries.value[kind] = await api.resources.catalogEntries(kind)
+	}
+
+	const loadPendingEndChanges = async (login: Login) => {
+		pendingEndChanges.value[login] = await api.resources.effectEndChanges(login)
 	}
 
 	/** the kinds asked for by `catalogEntryOf`, so a kind is read once */
@@ -194,6 +206,53 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		}
 	}
 
+	const applyEndChange = async (
+		login: Login,
+		change: PendingEffectEndChange,
+		use?: ItemUse,
+	) => {
+		if (applyingEndChange.value || !canApplyEndChange(login)) return
+
+		const manual = useManualStore()
+		const toast = useToastStore()
+
+		applyingEndChange.value = true
+
+		try {
+			if (
+				change.isManualChange &&
+				manual.canAccess &&
+				!(await manual.confirmReplacement())
+			)
+				return
+
+			await api.resources.applyEffectEndChange(login, change.id, use)
+			await Promise.all([
+				loadPendingEndChanges(login),
+				loadUser(login),
+				loadSharedPoints(),
+			])
+			useJournalStore().bump()
+
+			if (change.isManualChange && manual.canAccess) {
+				await manual.startUse({
+					source: 'effects',
+					name: change.effectName,
+					description: change.entries
+						.map((e) => e.text ?? '')
+						.filter(Boolean)
+						.join(', '),
+				})
+			} else {
+				toast.show('Изменение применено', change.effectName)
+			}
+		} catch (e) {
+			toast.error(e)
+		} finally {
+			applyingEndChange.value = false
+		}
+	}
+
 	return {
 		pointTypes,
 		personalTypes,
@@ -219,5 +278,10 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		canEndEffect,
 		endingEffect,
 		endEffect,
+		pendingEndChanges,
+		loadPendingEndChanges,
+		canApplyEndChange,
+		applyingEndChange,
+		applyEndChange,
 	}
 })

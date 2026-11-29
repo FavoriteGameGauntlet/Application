@@ -9,14 +9,12 @@ import type {
 import { http } from '../http'
 import {
 	type NamedItemEntryDto,
-	type NamedChangeEntryDto,
 	type NamedPointModifierDto,
 	toItemEntryText,
-	toChangeText,
 	toModifierText,
 } from './changeEntry'
 import { getMembers, partyPath, toSeconds } from './context'
-import { toChangeRow, toItemEntryRow, toModifierRow } from './rows'
+import { toItemEntryRow, toModifierRow } from './rows'
 
 export type ItemDto = {
 	id: number
@@ -36,8 +34,9 @@ export type EffectDto = {
 	/** ISO 8601 duration, left out for an effect that does not run out */
 	duration?: string
 	endChange?: {
+		applyMode: ApplyMode
 		isManualChange: boolean
-		entries: NamedChangeEntryDto[]
+		entries: NamedItemEntryDto[]
 	}
 	modifiers: NamedPointModifierDto[]
 }
@@ -131,10 +130,11 @@ export const toCatalogEntry = <K extends ResourceKind>(
 		case 'effects': {
 			const effect = dto as EffectDto
 			const endChange: EffectEndChange | undefined = effect.endChange && {
+				applyMode: effect.endChange.applyMode,
 				isManualChange: effect.endChange.isManualChange,
-				entries: effect.endChange.entries.map(toChangeRow),
+				entries: effect.endChange.entries.map(toItemEntryRow),
 				changes: effect.endChange.entries.map((e) =>
-					toChangeText(e, pointTypes),
+					toItemEntryText(e, pointTypes),
 				),
 			}
 

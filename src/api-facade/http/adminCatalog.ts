@@ -15,7 +15,7 @@ import {
 	toPointTypeEntry,
 } from './catalogEntries'
 import { getPointTypes, partyPath } from './context'
-import { fromChangeRow, fromItemEntryRow } from './rows'
+import { fromItemEntryRow } from './rows'
 
 const catalogPath = {
 	'point-types': '/points/types',
@@ -115,8 +115,9 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 				description,
 				...(input.endChange && {
 					endChange: {
+						applyMode: input.endChange.applyMode,
 						isManualChange: input.endChange.isManualChange,
-						entries: input.endChange.entries.map(fromChangeRow),
+						entries: input.endChange.entries.map(fromItemEntryRow),
 					},
 				}),
 				...(input.duration != null && { durationInSeconds: input.duration }),
