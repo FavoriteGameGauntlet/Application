@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import UiButton from './UiButton.vue'
 
 const { disabled, label } = defineProps<{
@@ -10,7 +10,6 @@ const { disabled, label } = defineProps<{
 const emit = defineEmits<{ confirm: [] }>()
 const elapsed = ref(0)
 const holding = ref<'pointer' | 'keyboard'>()
-const seconds = computed(() => Math.ceil((3000 - elapsed.value) / 1000))
 let interval: ReturnType<typeof setInterval> | undefined
 
 function cancel() {
@@ -69,63 +68,56 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<UiButton
-		type="button"
-		variant="danger"
-		class="hold"
-		:disabled
-		:aria-label="`${label}. Удерживайте 3 секунды`"
-		@pointerdown="
-			(event: PointerEvent) => event.button === 0 && start('pointer')
-		"
-		@pointerleave="onPointerup"
-		@pointercancel="cancel"
-		@keydown="onKeydown"
-		@keyup="onKeyup"
-		@blur="cancel"
-		@click.prevent
-		@contextmenu.prevent
-	>
+	<span class="hold">
 		<span
 			class="hold__progress"
-			:style="{ width: `${elapsed / 30}%` }"
+			:style="{ '--hold-progress': `${elapsed / 30}%` }"
 			aria-hidden="true"
 		></span>
-		<span class="hold__label">{{ disabled ? 'Выполняется…' : label }}</span>
-		<span class="hold__time" aria-hidden="true">{{
-			holding ? `${seconds} с` : 'Удерживайте 3 с'
-		}}</span>
-	</UiButton>
+		<UiButton
+			type="button"
+			variant="danger"
+			class="hold__button"
+			:disabled
+			:aria-label="`${label}. Удерживайте 3 секунды`"
+			@pointerdown="
+				(event: PointerEvent) => event.button === 0 && start('pointer')
+			"
+			@pointerleave="onPointerup"
+			@pointercancel="cancel"
+			@keydown="onKeydown"
+			@keyup="onKeyup"
+			@blur="cancel"
+			@click.prevent
+			@contextmenu.prevent
+		>
+			{{ disabled ? 'Выполняется…' : label }}
+		</UiButton>
+	</span>
 </template>
 
 <style scoped>
 .hold {
-	position: relative;
-	flex-direction: column;
-	gap: var(--space-1);
-	height: auto;
-	min-height: var(--ui-button-h);
-	padding-block: var(--space-2);
-	overflow: hidden;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.hold__button {
 	touch-action: none;
 	user-select: none;
 }
 
 .hold__progress {
-	position: absolute;
-	inset: 0 auto 0 0;
-	background: var(--red-700);
-	pointer-events: none;
-}
-
-.hold__label,
-.hold__time {
-	position: relative;
-}
-
-.hold__time {
-	font: var(--type-caption);
-	letter-spacing: var(--tracking-normal);
-	text-transform: none;
+	flex: none;
+	box-sizing: border-box;
+	width: var(--space-5);
+	height: var(--space-5);
+	background: conic-gradient(
+		var(--danger) var(--hold-progress),
+		var(--surface-sunken) 0
+	);
+	border: var(--border-width-strong) solid var(--danger);
+	border-radius: 50%;
 }
 </style>
