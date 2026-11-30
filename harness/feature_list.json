@@ -551,7 +551,7 @@
 			"title": "Show parties in a table with context actions and hold-to-confirm clearing or deletion",
 			"priority": 69,
 			"status": "done",
-			"evidence": "Done 2026-11-30. Hold progress is a filling circle beside the button, without a visible instruction or countdown. Full record: harness/archive/features-done.json"
+			"evidence": "Done 2026-11-30. Hold progress is a filling circle inside the button to the right of its label, without a visible instruction or countdown. Full record: harness/archive/features-done.json"
 		}
 	]
 }

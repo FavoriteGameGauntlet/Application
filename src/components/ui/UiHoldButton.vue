@@ -68,42 +68,35 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<span class="hold">
+	<UiButton
+		type="button"
+		variant="danger"
+		class="hold"
+		:disabled
+		:aria-label="`${label}. Удерживайте 3 секунды`"
+		@pointerdown="
+			(event: PointerEvent) => event.button === 0 && start('pointer')
+		"
+		@pointerleave="onPointerup"
+		@pointercancel="cancel"
+		@keydown="onKeydown"
+		@keyup="onKeyup"
+		@blur="cancel"
+		@click.prevent
+		@contextmenu.prevent
+	>
+		{{ disabled ? 'Выполняется…' : label }}
 		<span
 			class="hold__progress"
 			:style="{ '--hold-progress': `${elapsed / 30}%` }"
 			aria-hidden="true"
 		></span>
-		<UiButton
-			type="button"
-			variant="danger"
-			class="hold__button"
-			:disabled
-			:aria-label="`${label}. Удерживайте 3 секунды`"
-			@pointerdown="
-				(event: PointerEvent) => event.button === 0 && start('pointer')
-			"
-			@pointerleave="onPointerup"
-			@pointercancel="cancel"
-			@keydown="onKeydown"
-			@keyup="onKeyup"
-			@blur="cancel"
-			@click.prevent
-			@contextmenu.prevent
-		>
-			{{ disabled ? 'Выполняется…' : label }}
-		</UiButton>
-	</span>
+	</UiButton>
 </template>
 
 <style scoped>
 .hold {
-	display: inline-flex;
-	align-items: center;
 	gap: var(--space-2);
-}
-
-.hold__button {
 	touch-action: none;
 	user-select: none;
 }
@@ -113,11 +106,8 @@ onBeforeUnmount(() => {
 	box-sizing: border-box;
 	width: var(--space-5);
 	height: var(--space-5);
-	background: conic-gradient(
-		var(--danger) var(--hold-progress),
-		var(--surface-sunken) 0
-	);
-	border: var(--border-width-strong) solid var(--danger);
+	background: conic-gradient(currentColor var(--hold-progress), transparent 0);
+	border: var(--border-width-strong) solid currentColor;
 	border-radius: 50%;
 }
 </style>
