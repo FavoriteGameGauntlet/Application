@@ -115,8 +115,15 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 				description,
 				...(input.endCondition && {
 					endCondition: {
-						pointTypeId: input.endCondition.pointTypeId,
 						eventCount: input.endCondition.eventCount,
+						triggers: input.endCondition.triggers.map(
+							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
+								eventKind,
+								...(pointTypeId !== undefined && { pointTypeId }),
+								...(gameEndState !== undefined && { gameEndState }),
+								...(exchangeId !== undefined && { exchangeId }),
+							}),
+						),
 					},
 				}),
 				...(input.endChange && {
@@ -230,8 +237,15 @@ export const adminCatalog: Pick<
 			body.durationInSeconds = input.duration ?? null
 			body.endCondition = input.endCondition
 				? {
-						pointTypeId: input.endCondition.pointTypeId,
 						eventCount: input.endCondition.eventCount,
+						triggers: input.endCondition.triggers.map(
+							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
+								eventKind,
+								...(pointTypeId !== undefined && { pointTypeId }),
+								...(gameEndState !== undefined && { gameEndState }),
+								...(exchangeId !== undefined && { exchangeId }),
+							}),
+						),
 					}
 				: null
 			body.endChange = body.endChange ?? null

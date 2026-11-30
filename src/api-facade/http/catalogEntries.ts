@@ -2,6 +2,7 @@ import type {
 	ApplyMode,
 	CatalogEntry,
 	EffectEndChange,
+	EffectTrigger,
 	PerkTrigger,
 	PointType,
 	ResourceKind,
@@ -33,12 +34,10 @@ export type EffectDto = {
 	description: string
 	/** ISO 8601 duration, left out for an effect that does not run out */
 	duration?: string
-	/** left out for an effect that does not end by a counter of point changes */
+	/** left out for an effect that does not end by a counter of events */
 	endCondition?: {
-		pointTypeId: number
-		/** null for a removed point type */
-		pointTypeName?: string | null
 		eventCount: number
+		triggers: EffectTrigger[]
 	}
 	endChange?: {
 		applyMode: ApplyMode

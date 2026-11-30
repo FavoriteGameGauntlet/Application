@@ -70,6 +70,8 @@ export type FormField = {
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
 	addLabel?: string
+	/** for `triggers`: the action column is hidden, the trigger only counts an event */
+	hideTriggerActions?: boolean
 	/** for `rows`: a `segment` at the end of the title line of the rows, as `FormSection.aside` is for a section */
 	aside?: FormField
 	/** the field stays folded behind a "+ label" link until it has a value or is asked for */

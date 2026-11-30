@@ -530,7 +530,7 @@
 			"title": "End condition of an effect by a counter of point changes: field in the effect form (end changes on the second tab), fact on the catalogue card",
 			"priority": 67,
 			"status": "in_progress",
-			"evidence": "eslint and vue-tsc pass. The contract is checked against the API documentation (effects.yaml 0.14.0): endCondition on the catalogue effect (pointTypeId, eventCount), NullableEffectEndCondition on the change. The end changes moved to the second tab «Завершение» of the effect form, the condition fields sit after the duration choice, the point type is picked with the same select as the perk trigger filter. Not checked: the running app against the backend (pending the user)."
+			"evidence": "eslint and vue-tsc pass. The contract follows the backend specification in fgg-server (api/specification/effects.yaml): endCondition is eventCount plus triggers (eventKind narrowed by a point type, a game end state or an exchange), like the perk triggers without an action. The end changes moved to the second tab «Завершение» of the effect form; the counter (number of events plus the triggers list without the action column) sits after the duration choice; the card shows the counter and its events. Not checked: the running app against the backend (pending the user)."
 		},
 		{
 			"id": "manual-special-actions",

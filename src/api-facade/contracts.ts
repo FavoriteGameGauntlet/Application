@@ -571,16 +571,33 @@ export type EffectEndChange = {
 }
 
 /**
- * Ends a copy of the effect once it has counted `eventCount` changes of the
- * points of one point type. Every change counts once, up or down, whatever its
- * amount. An effect with a duration also ends when the duration runs out,
+ * An event that counts toward the end of every copy of the effect held by the
+ * user the event is about. The narrowing fields belong to their event kind and
+ * are left out to match any.
+ */
+export type EffectTrigger = {
+	eventKind: HistoryEventKind
+	/** `point_changed` only: just this point type; not set = any */
+	pointTypeId?: number
+	/** read only: the name of `pointTypeId`, null for a removed point type */
+	pointTypeName?: string | null
+	/** `game_ended` only: just a game that ended this way; not set = any */
+	gameEndState?: GameEndState
+	/** `exchange_used` only: just this exchange; not set = any */
+	exchangeId?: number
+	/** read only: the name of `exchangeId`, null for a removed exchange */
+	exchangeName?: string | null
+}
+
+/**
+ * Ends a copy of the effect once it has counted `eventCount` events that match
+ * its triggers. An event counts once for a copy, however many of the triggers
+ * it matches. An effect with a duration also ends when the duration runs out,
  * whichever comes first.
  */
 export type EffectEndCondition = {
-	pointTypeId: number
-	/** read only: the name of `pointTypeId`, null for a removed point type */
-	pointTypeName?: string | null
 	eventCount: number
+	triggers: EffectTrigger[]
 }
 
 export type CatalogEntry = {

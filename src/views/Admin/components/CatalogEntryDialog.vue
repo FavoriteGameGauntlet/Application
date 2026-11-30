@@ -21,9 +21,11 @@ import { formatSpanExact, parseSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
+	effectTriggersToForm,
 	itemEntriesToForm,
 	modifiersToForm,
 	parsedRows,
+	parseEffectTriggers,
 	parseItemEntries,
 	parseEffectEndEntries,
 	parseModifiers,
@@ -305,30 +307,27 @@ const sections = computed<FormSection[]>(() => {
 						{
 							key: 'endCountOn',
 							type: 'check',
-							label: 'Завершается по счётчику изменений',
-						},
-						{
-							key: 'endPointType',
-							label: 'Тип очков счётчика',
-							type: 'select',
-							options: store.targets.points.map(({ id, name }) => ({
-								value: String(id),
-								label: name,
-							})),
-							required: 'тип очков счётчика',
-							when: { key: 'endCountOn', is: true },
+							label: 'Завершается по счётчику событий',
 						},
 						wholeField(
 							{
 								key: 'endEventCount',
-								label: 'Изменений до завершения',
+								label: 'Событий до завершения',
 								width: 120,
-								required: 'число изменений до завершения',
+								required: 'число событий до завершения',
 								when: { key: 'endCountOn', is: true },
 							},
-							'Число изменений до завершения должно быть целым и больше нуля',
+							'Число событий до завершения должно быть целым и больше нуля',
 							1,
 						),
+						{
+							key: 'endTriggers',
+							label: 'Триггеры счётчика',
+							type: 'triggers',
+							addLabel: 'Триггер',
+							hideTriggerActions: true,
+							when: { key: 'endCountOn', is: true },
+						},
 					],
 				},
 				{
@@ -548,12 +547,10 @@ const initial = computed<FormValues>(() => ({
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
 	endCountOn: entry?.endCondition != null,
-	endPointType: entry?.endCondition
-		? String(entry.endCondition.pointTypeId)
-		: '',
 	endEventCount: entry?.endCondition
 		? String(entry.endCondition.eventCount)
 		: '',
+	endTriggers: effectTriggersToForm(entry?.endCondition?.triggers ?? []),
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -625,6 +622,16 @@ const checks = computed<FormCheck[]>(() => {
 							: undefined,
 				},
 			]
+		case 'effects':
+			return [
+				{
+					fields: ['endTriggers'],
+					check: (values) =>
+						values.endCountOn === true && endTriggersOf(values).length === 0
+							? 'Должен быть хотя бы один триггер счётчика'
+							: undefined,
+				},
+			]
 		default:
 			return []
 	}
@@ -632,6 +639,9 @@ const checks = computed<FormCheck[]>(() => {
 
 const triggersOf = (values: FormValues) =>
 	(values.abilityTriggers as TriggerFormRow[] | undefined) ?? []
+
+const endTriggersOf = (values: FormValues) =>
+	(values.endTriggers as TriggerFormRow[] | undefined) ?? []
 
 /** the ability the form describes, null for a perk without one */
 const abilityOf = (values: FormValues): PerkAbility | null => {
@@ -725,8 +735,8 @@ const onSave = async (values: FormValues) => {
 		input.endCondition =
 			values.endCountOn === true
 				? {
-						pointTypeId: Number(textOf(values, 'endPointType')),
 						eventCount: Number(textOf(values, 'endEventCount')),
+						triggers: parseEffectTriggers(endTriggersOf(values)),
 					}
 				: null
 	}

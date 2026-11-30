@@ -548,6 +548,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									:label="field.label"
 									:add-label="field.addLabel"
 									:invalid="!!problemOf(field)"
+									:hide-action="field.hideTriggerActions"
 								/>
 
 								<UiField
