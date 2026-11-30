@@ -545,6 +545,13 @@
 			"priority": 68,
 			"status": "done",
 			"evidence": "Done 2026-11-30. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "party-selection-table",
+			"title": "Show parties in a table with row opening and context actions; move progress reset from history and require a three-second hold to confirm reset or deletion",
+			"priority": 69,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
