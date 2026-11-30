@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiButton from './ui/UiButton.vue'
 import UiDialog from './ui/UiDialog.vue'
+import UiHoldButton from './ui/UiHoldButton.vue'
 
 type Props = {
 	open: boolean
@@ -9,6 +10,7 @@ type Props = {
 	okLabel?: string
 	cancelLabel?: string
 	busy?: boolean
+	hold?: boolean
 }
 
 const { okLabel = 'Удалить', cancelLabel = 'Отмена' } = defineProps<Props>()
@@ -24,7 +26,18 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 			<UiButton variant="ghost" :disabled="busy" @click="emit('close')">{{
 				cancelLabel
 			}}</UiButton>
-			<UiButton variant="danger" :disabled="busy" @click="emit('confirm')">
+			<UiHoldButton
+				v-if="hold && open"
+				:label="okLabel"
+				:disabled="busy"
+				@confirm="emit('confirm')"
+			/>
+			<UiButton
+				v-else
+				variant="danger"
+				:disabled="busy"
+				@click="emit('confirm')"
+			>
 				{{ busy ? 'Выполняется…' : okLabel }}
 			</UiButton>
 		</template>

@@ -58,14 +58,16 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		}
 	}
 
-	const reset = async () => {
-		const session = useSessionStore()
-		if (busy.value || !session.isAdmin || !session.season) return false
+	const reset = async (party: Party) => {
+		if (busy.value || party.role !== 'admin') return false
 		busy.value = true
 		try {
-			await api.parties.reset(session.season.id)
+			await api.parties.reset(party.id)
+			if (!party.current) return true
 			clearProgress()
 			useJournalStore().bump()
+			// The party screen can open before the session has ever been loaded.
+			if (useSessionStore().season?.id !== party.id) return true
 			await Promise.all([
 				useMembersStore().load(),
 				useResourcesStore().loadMine(),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Temporal } from '@js-temporal/polyfill'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Party } from '../../api-facade/contracts'
@@ -10,6 +11,7 @@ import TopbarControls from '../../components/TopbarControls.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAuthStore } from '../../stores/authStore'
 import { usePartiesStore } from '../../stores/partiesStore'
@@ -33,6 +35,24 @@ const authStore = useAuthStore()
 const partiesStore = usePartiesStore()
 const toastStore = useToastStore()
 const removing = ref<Party>()
+const clearing = ref<Party>()
+const loading = ref(true)
+const failed = ref(false)
+const opening = ref(false)
+const blocked = computed(() => partiesStore.busy || opening.value)
+
+const onClear = async () => {
+	const party = clearing.value
+	if (!party || partiesStore.busy) return
+	try {
+		if (await partiesStore.reset(party)) {
+			clearing.value = undefined
+			toastStore.show('Пати очищена', party.name)
+		}
+	} catch (e) {
+		toastStore.error(e)
+	}
+}
 
 const onRemove = async () => {
 	const party = removing.value
@@ -76,8 +96,55 @@ const items = computed(() =>
 		party,
 		meta: meta(party),
 		state: stateOf(party),
+		start: dateOf(party.startsAt),
+		end: dateOf(party.endsAt),
+		menu: menuOf(party),
 	})),
 )
+
+const dateOf = (iso: string) =>
+	Temporal.PlainDate.from(dayOf(iso)).toLocaleString('ru-RU', {
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric',
+	})
+
+function menuOf(party: Party): RowMenuItem[] {
+	return [
+		{
+			label: 'Открыть',
+			icon: 'arrow-right',
+			select: () => onOpen(party, meta(party)),
+		},
+		...(party.role === 'admin'
+			? [
+					{
+						label: 'Изменить',
+						icon: 'pencil',
+						select: () => {
+							editing.value = { party }
+						},
+					},
+					{
+						label: 'Очистить пати',
+						icon: 'rotate-ccw',
+						danger: true,
+						select: () => {
+							clearing.value = party
+						},
+					},
+					{
+						label: 'Удалить пати',
+						icon: 'trash-2',
+						danger: true,
+						select: () => {
+							removing.value = party
+						},
+					},
+				]
+			: []),
+	]
+}
 
 /** the party that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
 const editing = ref<{ party?: Party }>()
@@ -150,26 +217,34 @@ const onSave = async (values: FormValues) => {
 }
 
 const onOpen = async (party: Party, facts: string[]) => {
+	if (blocked.value) return
+	opening.value = true
 	try {
 		await partiesStore.select(party)
+		await router.push({ name: RouteName.Home })
+		if (!party.current)
+			toastStore.show(`Пати: ${party.name}`, facts.join('\n'), 'info')
 	} catch (e) {
 		toastStore.error(e)
-		return
+	} finally {
+		opening.value = false
 	}
-
-	await router.push({ name: RouteName.Home })
-
-	if (!party.current)
-		toastStore.show(`Пати: ${party.name}`, facts.join('\n'), 'info')
 }
 
-onMounted(async () => {
+const load = async () => {
+	loading.value = true
+	failed.value = false
 	try {
 		await partiesStore.load()
 	} catch (e) {
+		failed.value = true
 		toastStore.error(e)
+	} finally {
+		loading.value = false
 	}
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
@@ -184,60 +259,77 @@ onMounted(async () => {
 			<div class="content">
 				<div class="head">
 					<UiPageTitle>Мои пати</UiPageTitle>
-					<UiButton variant="outline" icon="plus" @click="editing = {}"
+					<UiButton
+						variant="outline"
+						icon="plus"
+						:disabled="blocked"
+						@click="editing = {}"
 						>Новая пати</UiButton
 					>
 				</div>
 
-				<div v-for="item in items" :key="item.party.id" class="card">
-					<span
-						class="card__accent"
-						:class="{ 'card__accent--on': item.party.current }"
-					></span>
-
-					<span class="hex" :class="{ 'hex--on': item.party.current }">
-						{{ item.party.name[0] }}
-					</span>
-
-					<div class="card__info">
-						<span class="card__head">
-							<span class="card__name">{{ item.party.name }}</span>
-							<UiBadge :tone="item.state.tone">
-								{{ item.state.label }}
-							</UiBadge>
-							<UiBadge tone="navy">
-								{{ item.party.role === 'admin' ? 'админ' : 'игрок' }}
-							</UiBadge>
-						</span>
-						<span class="card__meta">
-							<span v-for="fact in item.meta" :key="fact">{{ fact }}</span>
-						</span>
+				<div
+					class="table"
+					role="table"
+					aria-label="Мои пати"
+					:aria-busy="loading"
+				>
+					<div class="row row--head" role="row">
+						<span role="columnheader">Название</span>
+						<span role="columnheader">Состояние</span>
+						<span role="columnheader">Роль</span>
+						<span class="number" role="columnheader">Участников</span>
+						<span role="columnheader">Начало</span>
+						<span role="columnheader">Окончание</span>
 					</div>
-
-					<UiButton
-						v-if="item.party.role === 'admin'"
-						variant="ghost"
-						@click="editing = { party: item.party }"
-					>
-						Изменить
-					</UiButton>
-
-					<UiButton
-						v-if="item.party.role === 'admin'"
-						variant="ghost"
-						icon="trash-2"
-						:disabled="partiesStore.busy"
-						:aria-label="`Удалить пати «${item.party.name}»`"
-						:title="`Удалить пати «${item.party.name}»`"
-						@click="removing = item.party"
-					/>
-
-					<UiButton
-						:variant="item.party.current ? 'primary' : 'outline'"
-						@click="onOpen(item.party, item.meta)"
-					>
-						Открыть
-					</UiButton>
+					<div v-if="loading" class="empty" role="status">Загрузка пати…</div>
+					<div v-else-if="failed" class="empty" role="status">
+						<span>Не удалось загрузить пати</span>
+						<UiButton variant="outline" size="sm" @click="load"
+							>Повторить загрузку</UiButton
+						>
+					</div>
+					<template v-else>
+						<UiRowMenu
+							v-for="item in items"
+							:key="item.party.id"
+							class="row row--body"
+							role="row"
+							:items="item.menu"
+							:label="`Действия с пати «${item.party.name}»`"
+							:disabled="blocked"
+							@click="onOpen(item.party, item.meta)"
+						>
+							<span class="name" role="cell">
+								<button
+									type="button"
+									class="name__button"
+									:disabled="blocked"
+									@click.stop="onOpen(item.party, item.meta)"
+								>
+									{{ item.party.name }}
+								</button>
+							</span>
+							<span role="cell"
+								><UiBadge :tone="item.state.tone">{{
+									item.state.label
+								}}</UiBadge></span
+							>
+							<span role="cell"
+								><UiBadge tone="navy">{{
+									item.party.role === 'admin' ? 'админ' : 'игрок'
+								}}</UiBadge></span
+							>
+							<span class="number" role="cell">{{
+								item.party.membersCount
+							}}</span>
+							<span class="date" role="cell">{{ item.start }}</span>
+							<span class="date" role="cell">{{ item.end }}</span>
+						</UiRowMenu>
+						<div v-if="!items.length" class="empty" role="status">
+							У вас пока нет пати
+						</div>
+					</template>
 				</div>
 			</div>
 		</div>
@@ -247,8 +339,20 @@ onMounted(async () => {
 			:title="`Удалить пати «${removing?.name ?? ''}»?`"
 			text="Пати будет удалена вместе со всеми каталогами, участниками, ресурсами, играми и историей. Восстановить её нельзя."
 			:busy="partiesStore.busy"
+			hold
 			@close="removing = undefined"
 			@confirm="onRemove"
+		/>
+
+		<ConfirmDialog
+			:open="!!clearing"
+			:title="`Очистить пати «${clearing?.name ?? ''}»?`"
+			text="У всех участников исчезнут ресурсы, игры, списки желаемого, таймеры, оценки, отзывы, статистика и история. Очки вернутся к стартовым значениям. Участники, настройки, каталоги и пункты колеса сохранятся. Отменить очистку нельзя."
+			ok-label="Очистить пати"
+			:busy="partiesStore.busy"
+			hold
+			@close="clearing = undefined"
+			@confirm="onClear"
 		/>
 
 		<FormDialog
@@ -310,81 +414,86 @@ onMounted(async () => {
 	flex-direction: column;
 	gap: 16px;
 	box-sizing: border-box;
-	max-width: 760px;
-	padding: 48px 32px;
+	width: 100%;
+	max-width: var(--container-max);
+	padding: var(--space-12) var(--space-8);
 	margin: 0 auto;
 }
 
-.card {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 16px 20px;
+.table {
+	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-1);
 }
 
-.card__accent {
-	position: absolute;
-	top: 0;
-	left: 20px;
-	width: 40px;
-	height: 4px;
-	background: transparent;
-	border-radius: 0 0 2px 2px;
-}
-
-.card__accent--on {
-	background: var(--accent);
-}
-
-.hex {
-	display: flex;
-	flex: none;
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 100px 76px 100px 100px 100px;
+	gap: var(--space-4);
 	align-items: center;
-	justify-content: center;
-	width: 48px;
-	height: 53px;
-	font: 800 20px / 1 var(--font-display);
-	color: var(--text-strong);
+	padding: var(--space-4) var(--space-16) var(--space-4) var(--space-5);
+}
+
+.row--head {
+	font: var(--type-label);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	color: var(--text-muted);
 	background: var(--surface-sunken);
-	clip-path: var(--hex-clip);
 }
 
-.hex--on {
-	color: var(--text-on-accent);
-	background: var(--accent);
+.row--body {
+	min-height: var(--space-16);
+	font: var(--type-body-sm);
+	color: var(--text-body);
+	border-top: 1px solid var(--border-subtle);
+	cursor: pointer;
 }
 
-.card__info {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 6px;
+.row--body:hover,
+.row--body:focus-within {
+	background: var(--surface-sunken);
+}
+
+.name {
 	min-width: 0;
 }
 
-.card__head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-
-.card__name {
-	font: var(--type-h4);
-	letter-spacing: var(--tracking-display);
-	text-transform: uppercase;
+.name__button {
+	padding: 0;
+	font: 600 var(--fs-16) / var(--lh-normal) var(--font-body);
+	text-align: left;
+	overflow-wrap: anywhere;
 	color: var(--text-strong);
+	background: transparent;
+	border: 0;
+	border-radius: var(--radius-xs);
+	cursor: pointer;
 }
 
-.card__meta {
+.name__button:disabled {
+	cursor: not-allowed;
+}
+
+.number {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.date {
+	font: var(--type-mono);
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.empty {
 	display: flex;
-	flex-direction: column;
-	gap: 2px;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-4);
+	padding: var(--space-8);
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 }
