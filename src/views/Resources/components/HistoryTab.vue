@@ -7,10 +7,6 @@ import type {
 	ResourceRef,
 } from '../../../api-facade/contracts'
 import UiButton from '../../../components/ui/UiButton.vue'
-import ConfirmDialog from '../../../components/ConfirmDialog.vue'
-import { usePartiesStore } from '../../../stores/partiesStore'
-import { useSessionStore } from '../../../stores/sessionStore'
-import { useToastStore } from '../../../stores/toastStore'
 import UiFilterSelect from '../../../components/ui/UiFilterSelect.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
@@ -39,21 +35,6 @@ const { user } = defineProps<Props>()
 
 const membersStore = useMembersStore()
 const manualStore = useManualStore()
-const partiesStore = usePartiesStore()
-const sessionStore = useSessionStore()
-const confirmingReset = ref(false)
-
-const onReset = async () => {
-	if (partiesStore.busy) return
-	try {
-		if (await partiesStore.reset()) {
-			confirmingReset.value = false
-			useToastStore().show('Прогресс пати сброшен', sessionStore.season?.name)
-		}
-	} catch (e) {
-		useToastStore().error(e)
-	}
-}
 
 const ALL = ''
 
@@ -266,24 +247,7 @@ function showEntry(id: number) {
 			:active="filters[spec.key] !== ALL"
 		/>
 		<UiCountBadge class="bar__count" :value="entries.length" />
-		<UiButton
-			v-if="sessionStore.isAdmin"
-			variant="outline"
-			size="sm"
-			:disabled="partiesStore.busy"
-			@click="confirmingReset = true"
-			>Сбросить прогресс</UiButton
-		>
 	</div>
-	<ConfirmDialog
-		:open="confirmingReset"
-		:title="`Сбросить прогресс «${sessionStore.season?.name ?? ''}»?`"
-		text="У всех участников исчезнут ресурсы, игры, списки желаемого, таймеры, оценки, отзывы, статистика и история. Очки вернутся к стартовым значениям. Участники, настройки, каталоги и пункты колеса сохранятся. Отменить сброс нельзя."
-		ok-label="Сбросить прогресс"
-		:busy="partiesStore.busy"
-		@close="confirmingReset = false"
-		@confirm="onReset"
-	/>
 
 	<div
 		ref="table"
