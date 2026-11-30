@@ -304,6 +304,11 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
+					],
+				},
+				{
+					tab: 'counter',
+					fields: [
 						{
 							key: 'endCountOn',
 							type: 'check',
@@ -490,6 +495,7 @@ const tabs = computed<FormTab[] | undefined>(() => {
 	if (kind === 'effects')
 		return [
 			{ key: 'effect', label: 'Эффект' },
+			{ key: 'counter', label: 'Счётчик' },
 			{ key: 'end', label: 'Завершение' },
 		]
 
