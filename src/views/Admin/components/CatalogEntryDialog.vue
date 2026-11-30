@@ -21,9 +21,11 @@ import { formatSpanExact, parseSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
+	effectTriggersToForm,
 	itemEntriesToForm,
 	modifiersToForm,
 	parsedRows,
+	parseEffectTriggers,
 	parseItemEntries,
 	parseEffectEndEntries,
 	parseModifiers,
@@ -269,6 +271,7 @@ const sections = computed<FormSection[]>(() => {
 		case 'effects':
 			return [
 				{
+					tab: 'effect',
 					fields: [
 						...common,
 						{
@@ -301,10 +304,42 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
+						{
+							key: 'endCountOn',
+							type: 'check',
+							label: 'Завершается по счётчику событий',
+						},
+						{
+							key: 'endChangeOn',
+							type: 'check',
+							label: 'Изменения при завершении',
+						},
 					],
 				},
 				{
-					title: 'При завершении',
+					tab: 'counter',
+					fields: [
+						wholeField(
+							{
+								key: 'endEventCount',
+								label: 'Событий до завершения',
+								width: 120,
+								required: 'число событий до завершения',
+							},
+							'Число событий до завершения должно быть целым и больше нуля',
+							1,
+						),
+						{
+							key: 'endTriggers',
+							label: 'Триггеры счётчика',
+							type: 'triggers',
+							addLabel: 'Триггер',
+							hideTriggerActions: true,
+						},
+					],
+				},
+				{
+					tab: 'end',
 					fields: [
 						{
 							key: 'endEntries',
@@ -459,6 +494,21 @@ const sections = computed<FormSection[]>(() => {
 })
 
 const tabs = computed<FormTab[] | undefined>(() => {
+	if (kind === 'effects')
+		return [
+			{ key: 'effect', label: 'Эффект' },
+			{
+				key: 'counter',
+				label: 'Счётчик',
+				when: { key: 'endCountOn', is: true },
+			},
+			{
+				key: 'end',
+				label: 'Завершение',
+				when: { key: 'endChangeOn', is: true },
+			},
+		]
+
 	if (kind !== 'perks') return undefined
 
 	const perk = { key: 'perk', label: 'Перк' }
@@ -512,6 +562,12 @@ const initial = computed<FormValues>(() => ({
 	abilityLimit: entry?.ability?.uses ? 'limited' : 'unlimited',
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
+	endCountOn: entry?.endCondition != null,
+	endChangeOn: entry?.endChange != null,
+	endEventCount: entry?.endCondition
+		? String(entry.endCondition.eventCount)
+		: '',
+	endTriggers: effectTriggersToForm(entry?.endCondition?.triggers ?? []),
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -583,6 +639,25 @@ const checks = computed<FormCheck[]>(() => {
 							: undefined,
 				},
 			]
+		case 'effects':
+			return [
+				{
+					fields: ['endTriggers'],
+					check: (values) =>
+						values.endCountOn === true && endTriggersOf(values).length === 0
+							? 'Должен быть хотя бы один триггер счётчика'
+							: undefined,
+				},
+				{
+					fields: ['endEntries', 'endIsManualChange'],
+					check: (values) =>
+						values.endChangeOn === true &&
+						rowsOf(values, 'endEntries').length === 0 &&
+						values.endIsManualChange !== true
+							? 'При завершении должно быть изменение или ручное изменение'
+							: undefined,
+				},
+			]
 		default:
 			return []
 	}
@@ -590,6 +665,9 @@ const checks = computed<FormCheck[]>(() => {
 
 const triggersOf = (values: FormValues) =>
 	(values.abilityTriggers as TriggerFormRow[] | undefined) ?? []
+
+const endTriggersOf = (values: FormValues) =>
+	(values.endTriggers as TriggerFormRow[] | undefined) ?? []
 
 /** the ability the form describes, null for a perk without one */
 const abilityOf = (values: FormValues): PerkAbility | null => {
@@ -666,7 +744,7 @@ const onSave = async (values: FormValues) => {
 			parseEffectEndEntries(rowsOf(values, 'endEntries')),
 		)
 		const isManualChange = values.endIsManualChange === true
-		if (entries.length || isManualChange)
+		if (values.endChangeOn === true)
 			input.endChange = {
 				applyMode: textOf(values, 'endApplies') as ApplyMode,
 				entries,
@@ -679,6 +757,14 @@ const onSave = async (values: FormValues) => {
 				: preset === 'custom'
 					? (parseSpan(textOf(values, 'duration')) ?? null)
 					: Number(preset)
+
+		input.endCondition =
+			values.endCountOn === true
+				? {
+						eventCount: Number(textOf(values, 'endEventCount')),
+						triggers: parseEffectTriggers(endTriggersOf(values)),
+					}
+				: null
 	}
 
 	if (kind === 'perks') {

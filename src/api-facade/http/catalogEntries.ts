@@ -2,6 +2,7 @@ import type {
 	ApplyMode,
 	CatalogEntry,
 	EffectEndChange,
+	EffectTrigger,
 	PerkTrigger,
 	PointType,
 	ResourceKind,
@@ -33,6 +34,11 @@ export type EffectDto = {
 	description: string
 	/** ISO 8601 duration, left out for an effect that does not run out */
 	duration?: string
+	/** left out for an effect that does not end by a counter of events */
+	endCondition?: {
+		eventCount: number
+		triggers: EffectTrigger[]
+	}
 	endChange?: {
 		applyMode: ApplyMode
 		isManualChange: boolean
@@ -143,6 +149,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 				changes: effect.modifiers.map((m) => toModifierText(m, pointTypes)),
 				modifiers: effect.modifiers.map(toModifierRow),
 				duration: effect.duration ? toSeconds(effect.duration) : null,
+				endCondition: effect.endCondition ?? null,
 				...(endChange && { endChange }),
 			}
 		}

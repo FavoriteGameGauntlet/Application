@@ -1,7 +1,6 @@
 import type {
 	GameEndState,
 	HistoryEventKind,
-	PerkTrigger,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
 
@@ -90,7 +89,14 @@ const eventLabel = (eventKind: HistoryEventKind) =>
 		.find((o) => o.value === eventKind)?.label ?? eventKind
 
 /** the event of a trigger with its narrowing, as one phrase: «Очки изменились (Билеты)», «Обмен (Билет на перк)» */
-export const triggerEventText = (trigger: PerkTrigger) => {
+export const triggerEventText = (trigger: {
+	eventKind: HistoryEventKind
+	pointTypeId?: number
+	pointTypeName?: string | null
+	exchangeId?: number
+	exchangeName?: string | null
+	gameEndState?: GameEndState
+}) => {
 	const event = eventLabel(trigger.eventKind)
 
 	if (trigger.pointTypeId !== undefined) {

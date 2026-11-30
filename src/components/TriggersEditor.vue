@@ -23,6 +23,8 @@ type Props = {
 	addLabel?: string
 	/** the triggers break a rule of the form: the title turns red */
 	invalid?: boolean
+	/** the trigger has no action: it only counts the event (the end condition of an effect) */
+	hideAction?: boolean
 }
 
 const { addLabel = 'Строка' } = defineProps<Props>()
@@ -101,14 +103,19 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 
 <template>
 	<UiFormSection :title="label" :add-label :invalid @add="addRow">
-		<div v-if="rows.length" class="triggers">
-			<span class="triggers__sub">Действие</span>
+		<div
+			v-if="rows.length"
+			class="triggers"
+			:class="{ 'triggers--counting': hideAction }"
+		>
+			<span v-if="!hideAction" class="triggers__sub">Действие</span>
 			<span class="triggers__sub">Событие</span>
 			<span class="triggers__sub">Уточнение</span>
 			<span></span>
 
 			<template v-for="(row, i) in rows" :key="i">
 				<UiPicker
+					v-if="!hideAction"
 					compact
 					:groups="actionGroups"
 					:model-value="row.action"
@@ -152,6 +159,10 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 	grid-template-columns: 172px minmax(0, 1.25fr) minmax(0, 1fr) 32px;
 	align-items: center;
 	gap: 8px;
+}
+
+.triggers--counting {
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 32px;
 }
 
 .triggers__sub {

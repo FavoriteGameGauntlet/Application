@@ -113,6 +113,19 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 			return {
 				name,
 				description,
+				...(input.endCondition && {
+					endCondition: {
+						eventCount: input.endCondition.eventCount,
+						triggers: input.endCondition.triggers.map(
+							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
+								eventKind,
+								...(pointTypeId !== undefined && { pointTypeId }),
+								...(gameEndState !== undefined && { gameEndState }),
+								...(exchangeId !== undefined && { exchangeId }),
+							}),
+						),
+					},
+				}),
 				...(input.endChange && {
 					endChange: {
 						applyMode: input.endChange.applyMode,
@@ -222,6 +235,19 @@ export const adminCatalog: Pick<
 			body.modifiers = body.modifiers ?? []
 		if (kind === 'effects') {
 			body.durationInSeconds = input.duration ?? null
+			body.endCondition = input.endCondition
+				? {
+						eventCount: input.endCondition.eventCount,
+						triggers: input.endCondition.triggers.map(
+							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
+								eventKind,
+								...(pointTypeId !== undefined && { pointTypeId }),
+								...(gameEndState !== undefined && { gameEndState }),
+								...(exchangeId !== undefined && { exchangeId }),
+							}),
+						),
+					}
+				: null
 			body.endChange = body.endChange ?? null
 		}
 		if (kind === 'perks' && input.ability === null) body.ability = null

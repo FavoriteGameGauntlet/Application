@@ -4,6 +4,7 @@ import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
 import { applyModeLines, picksEntries } from '../utils/applyMode'
 import { formatSpan } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
+import { plural } from '../utils/plural'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
 import { type CatalogView, changeTone, itemEntryTone } from './catalogTable'
 import UiBadge from './ui/UiBadge.vue'
@@ -275,7 +276,27 @@ const units = computed(() => {
 					entry.duration ? formatSpan(entry.duration) : 'Пока не снимут'
 				}}</span>
 			</div>
+			<div v-if="entry.endCondition" class="stat">
+				<span class="stat__label">Завершается по счётчику</span>
+				<span class="stat__text">{{
+					`${entry.endCondition.eventCount} ${plural(entry.endCondition.eventCount, ['событие', 'события', 'событий'])}`
+				}}</span>
+			</div>
 		</div>
+
+		<section
+			v-if="view === 'effects' && entry.endCondition?.triggers.length"
+			class="block"
+		>
+			<span class="label">События счётчика</span>
+			<div
+				v-for="(trigger, i) in entry.endCondition.triggers"
+				:key="i"
+				class="line line--plain"
+			>
+				<span class="line__text">{{ triggerEventText(trigger) }}</span>
+			</div>
+		</section>
 
 		<template v-if="isPoints">
 			<section class="block">
@@ -415,6 +436,10 @@ const units = computed(() => {
 	padding: 10px 14px;
 	background: var(--surface-sunken);
 	border-radius: var(--radius-sm);
+}
+
+.line--plain {
+	grid-template-columns: minmax(0, 1fr);
 }
 
 .line__text {
