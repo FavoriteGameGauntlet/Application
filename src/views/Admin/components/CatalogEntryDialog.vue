@@ -304,23 +304,27 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
-					],
-				},
-				{
-					tab: 'counter',
-					fields: [
 						{
 							key: 'endCountOn',
 							type: 'check',
 							label: 'Завершается по счётчику событий',
 						},
+						{
+							key: 'endChangeOn',
+							type: 'check',
+							label: 'Изменения при завершении',
+						},
+					],
+				},
+				{
+					tab: 'counter',
+					fields: [
 						wholeField(
 							{
 								key: 'endEventCount',
 								label: 'Событий до завершения',
 								width: 120,
 								required: 'число событий до завершения',
-								when: { key: 'endCountOn', is: true },
 							},
 							'Число событий до завершения должно быть целым и больше нуля',
 							1,
@@ -331,7 +335,6 @@ const sections = computed<FormSection[]>(() => {
 							type: 'triggers',
 							addLabel: 'Триггер',
 							hideTriggerActions: true,
-							when: { key: 'endCountOn', is: true },
 						},
 					],
 				},
@@ -495,8 +498,16 @@ const tabs = computed<FormTab[] | undefined>(() => {
 	if (kind === 'effects')
 		return [
 			{ key: 'effect', label: 'Эффект' },
-			{ key: 'counter', label: 'Счётчик' },
-			{ key: 'end', label: 'Завершение' },
+			{
+				key: 'counter',
+				label: 'Счётчик',
+				when: { key: 'endCountOn', is: true },
+			},
+			{
+				key: 'end',
+				label: 'Завершение',
+				when: { key: 'endChangeOn', is: true },
+			},
 		]
 
 	if (kind !== 'perks') return undefined
@@ -553,6 +564,7 @@ const initial = computed<FormValues>(() => ({
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
 	endCountOn: entry?.endCondition != null,
+	endChangeOn: entry?.endChange != null,
 	endEventCount: entry?.endCondition
 		? String(entry.endCondition.eventCount)
 		: '',
@@ -635,6 +647,15 @@ const checks = computed<FormCheck[]>(() => {
 					check: (values) =>
 						values.endCountOn === true && endTriggersOf(values).length === 0
 							? 'Должен быть хотя бы один триггер счётчика'
+							: undefined,
+				},
+				{
+					fields: ['endEntries', 'endIsManualChange'],
+					check: (values) =>
+						values.endChangeOn === true &&
+						rowsOf(values, 'endEntries').length === 0 &&
+						values.endIsManualChange !== true
+							? 'При завершении должно быть изменение или ручное изменение'
 							: undefined,
 				},
 			]
@@ -724,7 +745,7 @@ const onSave = async (values: FormValues) => {
 			parseEffectEndEntries(rowsOf(values, 'endEntries')),
 		)
 		const isManualChange = values.endIsManualChange === true
-		if (entries.length || isManualChange)
+		if (values.endChangeOn === true)
 			input.endChange = {
 				applyMode: textOf(values, 'endApplies') as ApplyMode,
 				entries,
