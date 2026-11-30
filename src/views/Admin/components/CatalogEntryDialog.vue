@@ -340,7 +340,6 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'end',
-					title: 'При завершении',
 					fields: [
 						{
 							key: 'endEntries',
