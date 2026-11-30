@@ -67,6 +67,16 @@ const toPartyBody = ({ name, startsAt, endsAt }: PartyInput) => ({
 })
 
 export const parties: Api['parties'] = {
+	remove: async (id) => {
+		await http.delete(`/parties/${id}`)
+		if ((await persistentStorage.get(StoreKey.PartyId)) === id)
+			await persistentStorage.delete(StoreKey.PartyId)
+	},
+
+	reset: async (id) => {
+		await http.post(`/parties/${id}/reset`)
+	},
+
 	list: async () => {
 		const [{ body }, selected] = await Promise.all([
 			http.get<{ response: PartyDto[] }>('/parties'),

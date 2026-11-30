@@ -8,6 +8,7 @@ type Props = {
 	text: string
 	okLabel?: string
 	cancelLabel?: string
+	busy?: boolean
 }
 
 const { okLabel = 'Удалить', cancelLabel = 'Отмена' } = defineProps<Props>()
@@ -16,15 +17,15 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 </script>
 
 <template>
-	<UiDialog :open :title :width="440" @close="emit('close')">
+	<UiDialog :open :title :width="440" @close="!busy && emit('close')">
 		<span class="confirm__text">{{ text }}</span>
 
 		<template #footer>
-			<UiButton variant="ghost" @click="emit('close')">{{
+			<UiButton variant="ghost" :disabled="busy" @click="emit('close')">{{
 				cancelLabel
 			}}</UiButton>
-			<UiButton variant="danger" @click="emit('confirm')">
-				{{ okLabel }}
+			<UiButton variant="danger" :disabled="busy" @click="emit('confirm')">
+				{{ busy ? 'Выполняется…' : okLabel }}
 			</UiButton>
 		</template>
 	</UiDialog>

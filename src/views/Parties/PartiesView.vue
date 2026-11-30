@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Party } from '../../api-facade/contracts'
 import AppLogo from '../../components/AppLogo.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import TopbarControls from '../../components/TopbarControls.vue'
@@ -31,6 +32,20 @@ const router = useRouter()
 const authStore = useAuthStore()
 const partiesStore = usePartiesStore()
 const toastStore = useToastStore()
+const removing = ref<Party>()
+
+const onRemove = async () => {
+	const party = removing.value
+	if (!party || partiesStore.busy) return
+	try {
+		if (await partiesStore.remove(party)) {
+			removing.value = undefined
+			toastStore.show('Пати удалена', party.name)
+		}
+	} catch (e) {
+		toastStore.error(e)
+	}
+}
 
 /** a party status is only `active` or `finished`, so a party that has not started yet is told by its start day */
 const isUpcoming = (party: Party) =>
@@ -208,6 +223,16 @@ onMounted(async () => {
 					</UiButton>
 
 					<UiButton
+						v-if="item.party.role === 'admin'"
+						variant="ghost"
+						icon="trash-2"
+						:disabled="partiesStore.busy"
+						:aria-label="`Удалить пати «${item.party.name}»`"
+						:title="`Удалить пати «${item.party.name}»`"
+						@click="removing = item.party"
+					/>
+
+					<UiButton
 						:variant="item.party.current ? 'primary' : 'outline'"
 						@click="onOpen(item.party, item.meta)"
 					>
@@ -216,6 +241,15 @@ onMounted(async () => {
 				</div>
 			</div>
 		</div>
+
+		<ConfirmDialog
+			:open="!!removing"
+			:title="`Удалить пати «${removing?.name ?? ''}»?`"
+			text="Пати будет удалена вместе со всеми каталогами, участниками, ресурсами, играми и историей. Восстановить её нельзя."
+			:busy="partiesStore.busy"
+			@close="removing = undefined"
+			@confirm="onRemove"
+		/>
 
 		<FormDialog
 			:open="editing !== undefined"

@@ -7,9 +7,76 @@ import type {
 	PartyInput,
 } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
+import { useCompletedStore } from './completedStore'
+import { useCurrentGameStore } from './currentGameStore'
+import { useJournalStore } from './journalStore'
+import { useManualStore } from './manualStore'
+import { useMembersStore } from './membersStore'
+import { useResourcesStore } from './resourcesStore'
+import { useSessionStore } from './sessionStore'
+import { useTimerStore } from './timerStore'
+import { useTimerSoundStore } from './timerSoundStore'
+import { useToastStore } from './toastStore'
+import { useWheelStore } from './wheelStore'
+import { useWishlistStore } from './wishlistStore'
 
 export const usePartiesStore = defineStore(StoreName.Parties, () => {
 	const list = ref<Party[]>([])
+	const busy = ref(false)
+
+	const clearProgress = () => {
+		useManualStore().draft = null
+		useCurrentGameStore().current = undefined
+		useTimerStore().clear()
+		useTimerSoundStore().stop()
+		const resources = useResourcesStore()
+		resources.byUser = {}
+		resources.sharedPoints = {}
+		resources.standings = []
+		resources.summaries = {}
+		resources.pendingEndChanges = {}
+		useCompletedStore().lists = {}
+		useWishlistStore().lists = {}
+		useWishlistStore().removed = []
+		const wheel = useWheelStore()
+		wheel.result = null
+		wheel.landing = null
+		wheel.pendingChoices = null
+		wheel.pendingUse = undefined
+	}
+
+	const remove = async (party: Party) => {
+		if (busy.value || party.role !== 'admin') return false
+		busy.value = true
+		try {
+			await api.parties.remove(party.id)
+			list.value = list.value.filter((p) => p.id !== party.id)
+			if (party.current) clearProgress()
+			return true
+		} finally {
+			busy.value = false
+		}
+	}
+
+	const reset = async () => {
+		const session = useSessionStore()
+		if (busy.value || !session.isAdmin || !session.season) return false
+		busy.value = true
+		try {
+			await api.parties.reset(session.season.id)
+			clearProgress()
+			useJournalStore().bump()
+			await Promise.all([
+				useMembersStore().load(),
+				useResourcesStore().loadMine(),
+				useResourcesStore().loadSharedPoints(),
+				useCurrentGameStore().load(),
+			]).catch((e) => useToastStore().error(e))
+			return true
+		} finally {
+			busy.value = false
+		}
+	}
 
 	const load = async () => {
 		list.value = await api.parties.list()
@@ -29,5 +96,5 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		await load()
 	}
 
-	return { list, load, select, isSelected, create, update }
+	return { list, busy, load, select, isSelected, create, update, remove, reset }
 })

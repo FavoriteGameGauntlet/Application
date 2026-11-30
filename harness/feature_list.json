@@ -543,8 +543,8 @@
 			"id": "party-delete-reset",
 			"title": "Delete a party or reset all progress, resources, history and events while keeping members, settings and catalogues",
 			"priority": 68,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-11-30. Full record: harness/archive/features-done.json"
 		}
 	]
 }

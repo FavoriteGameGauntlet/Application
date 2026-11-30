@@ -1108,6 +1108,10 @@ export type Api = {
 		ping: () => Promise<void>
 	}
 	parties: {
+		/** DELETE /parties/{id}; permanently removes the party and its data, admins only. */
+		remove: (id: number) => Promise<void>
+		/** POST /parties/{id}/reset; clears all progress and history, keeps catalogues and members. */
+		reset: (id: number) => Promise<void>
 		/** Backend: GET /parties, `current` is the party chosen with `select` */
 		list: () => Promise<Party[]>
 		/** Backend: POST /parties, the creator joins as the first admin; 422 PARTY_DATES_INVALID */
