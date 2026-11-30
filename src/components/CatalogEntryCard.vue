@@ -13,9 +13,11 @@ import UiIcon from './ui/UiIcon.vue'
 type Props = {
 	view: CatalogView
 	entry: CatalogEntry
+	/** a hover card skips the unit forms block */
+	compact?: boolean
 }
 
-const { view, entry } = defineProps<Props>()
+const { view, entry, compact } = defineProps<Props>()
 
 /** `texts[i]` is the text the facade built for `rows[i]` */
 const toLines = (rows: ItemEntryRow[], texts: string[]) =>
@@ -317,7 +319,7 @@ const units = computed(() => {
 				</div>
 			</section>
 
-			<section class="block">
+			<section v-if="!compact" class="block">
 				<span class="label">Формы единиц</span>
 				<div class="stats stats--3">
 					<div v-for="unit in units" :key="unit.label" class="stat">

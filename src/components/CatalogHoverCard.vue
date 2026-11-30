@@ -28,6 +28,6 @@ const WIDTH = 360
 		passive
 		@close="emit('close')"
 	>
-		<CatalogEntryCard v-if="entry" :view :entry />
+		<CatalogEntryCard v-if="entry" :view :entry compact />
 	</UiPopover>
 </template>

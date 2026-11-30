@@ -552,6 +552,20 @@
 			"priority": 69,
 			"status": "done",
 			"evidence": "Done 2026-11-30. Hold progress is a filling circle inside the button to the right of its label, without a visible instruction or countdown. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "hover-card-hide-unit-forms",
+			"title": "Hide the unit forms block in catalogue hover cards",
+			"priority": 70,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-hover-cards",
+			"title": "Show catalogue hover cards on the changes of wheel entries and spin results",
+			"priority": 71,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		}
 	]
 }

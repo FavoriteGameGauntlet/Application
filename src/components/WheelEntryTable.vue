@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type {
 	WheelCatalogEntry,
 	WheelCatalogGroup,
 } from '../api-facade/contracts'
+import {
+	resourceOfEntry,
+	useResourceCard,
+} from '../composables/useResourceCard'
 import { applyModeFacts } from '../utils/applyMode'
 import { itemEntryTone } from './catalogTable'
+import CatalogHoverCard from './CatalogHoverCard.vue'
 import UiCountBadge from './ui/UiCountBadge.vue'
 import UiInput from './ui/UiInput.vue'
 import UiRowMenu, { type RowMenuItem } from './ui/UiRowMenu.vue'
@@ -39,7 +44,22 @@ const tagsOf = (entry: WheelCatalogEntry) =>
 	entry.changes.map((text, i) => ({
 		text,
 		tone: entry.entries[i] ? itemEntryTone(entry.entries[i]) : 'plain',
+		resource: entry.entries[i] && resourceOfEntry(entry.entries[i]),
 	}))
+
+const cardOfResource = useResourceCard()
+
+/** the card is read on every render, so it shows once the catalogue of its kind arrives */
+const hovered = ref<{
+	resource: NonNullable<ReturnType<typeof resourceOfEntry>>
+	anchor: HTMLElement
+}>()
+
+const hoveredCard = computed(
+	() =>
+		hovered.value &&
+		cardOfResource(hovered.value.resource.kind, hovered.value.resource.id),
+)
 </script>
 
 <template>
@@ -104,6 +124,13 @@ const tagsOf = (entry: WheelCatalogEntry) =>
 						:key="i"
 						class="tag"
 						:class="`tag--${tag.tone}`"
+						@mouseenter="
+							hovered = tag.resource && {
+								resource: tag.resource,
+								anchor: $event.currentTarget as HTMLElement,
+							}
+						"
+						@mouseleave="hovered = undefined"
 						>{{ tag.text }}</span
 					>
 					<span v-if="!entry.changes.length" class="muted">—</span>
@@ -124,6 +151,14 @@ const tagsOf = (entry: WheelCatalogEntry) =>
 
 		<slot name="add" />
 	</div>
+
+	<CatalogHoverCard
+		:anchor="hovered?.anchor"
+		:view="hoveredCard?.view ?? 'items'"
+		:entry="hoveredCard?.entry"
+		side="right"
+		@close="hovered = undefined"
+	/>
 </template>
 
 <style scoped>

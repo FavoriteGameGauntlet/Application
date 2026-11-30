@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
+import CatalogHoverCard from '../../components/CatalogHoverCard.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -10,6 +11,10 @@ import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
+import {
+	resourceOfEntry,
+	useResourceCard,
+} from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -78,11 +83,29 @@ const changeTones: Record<CatalogTone, Change['tone']> = {
 }
 
 /** what the entry changes by itself: green adds, red takes, an action on a picked copy has no colour */
-const resultChanges = computed<Change[]>(() =>
+const resultChanges = computed(() =>
 	(wheelStore.resultEntry?.entries ?? []).map((r) => ({
 		text: r.text ?? '',
 		tone: changeTones[itemEntryTone(r)],
+		resource: resourceOfEntry(r),
 	})),
+)
+
+const cardOfResource = useResourceCard()
+
+/** the card is read on every render, so it shows once the catalogue of its kind arrives */
+const hoveredChange = ref<{
+	resource: NonNullable<ReturnType<typeof resourceOfEntry>>
+	anchor: HTMLElement
+}>()
+
+const hoveredCard = computed(
+	() =>
+		hoveredChange.value &&
+		cardOfResource(
+			hoveredChange.value.resource.kind,
+			hoveredChange.value.resource.id,
+		),
 )
 
 const showResult = computed(
@@ -423,6 +446,13 @@ onBeforeUnmount(() => {
 							v-for="(change, i) in resultChanges"
 							:key="i"
 							:tone="change.tone"
+							@mouseenter="
+								hoveredChange = change.resource && {
+									resource: change.resource,
+									anchor: $event.currentTarget as HTMLElement,
+								}
+							"
+							@mouseleave="hoveredChange = undefined"
 							>{{ change.text }}</UiChange
 						>
 					</div>
@@ -437,6 +467,14 @@ onBeforeUnmount(() => {
 			</div>
 		</Transition>
 	</div>
+
+	<CatalogHoverCard
+		:anchor="hoveredChange?.anchor"
+		:view="hoveredCard?.view ?? 'items'"
+		:entry="hoveredCard?.entry"
+		side="right"
+		@close="hoveredChange = undefined"
+	/>
 
 	<UseDialog
 		:subject="wheelStore.pendingUse"
