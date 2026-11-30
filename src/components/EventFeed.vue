@@ -8,17 +8,16 @@ import {
 	watch,
 } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import type {
-	CatalogEntry,
-	JournalEntry,
-	ResourceRef,
-} from '../api-facade/contracts'
+import type { JournalEntry } from '../api-facade/contracts'
+import {
+	useResourceCard,
+	type ResourceCard,
+} from '../composables/useResourceCard'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { formatMoment } from '../utils/format'
 import { journalSourceCatalogKind } from '../utils/journalSource'
 import CatalogHoverCard from './CatalogHoverCard.vue'
-import type { CatalogView } from './catalogTable'
 import JournalSourceLabel from './JournalSourceLabel.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
@@ -47,6 +46,7 @@ const MORE_AHEAD = 200
 
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
+const cardOfResource = useResourceCard()
 
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
@@ -86,7 +86,7 @@ watch(
 	},
 )
 
-type Card = { view: CatalogView; entry: CatalogEntry }
+type Card = ResourceCard
 
 /** the card of the item, perk or effect an event names */
 const cardOfSource = ({ source }: JournalEntry): Card | undefined => {
@@ -99,26 +99,11 @@ const cardOfSource = ({ source }: JournalEntry): Card | undefined => {
 	return found ? { view: kind, entry: found } : undefined
 }
 
-const resourceViews = {
-	points: 'points',
-	item: 'items',
-	perk: 'perks',
-	effect: 'effects',
-} as const satisfies Record<ResourceRef['kind'], CatalogView>
-
 /** the card of the resource a change row moves; events about points name none in their source */
 const cardOfChange = ({
 	resource,
-}: JournalEntry['changes'][number]): Card | undefined => {
-	if (!resource) return undefined
-
-	const view = resourceViews[resource.kind]
-	const found = resourcesStore.catalogEntryOf(view, resource.id)
-
-	if (!found) return undefined
-
-	return { view: found.isShared ? 'shared' : view, entry: found }
-}
+}: JournalEntry['changes'][number]): Card | undefined =>
+	resource && cardOfResource(resource.kind, resource.id)
 
 /** the card is read on every render, so it shows once the catalogue of its kind arrives */
 const hovered = ref<{ card: () => Card | undefined; anchor: HTMLElement }>()

@@ -559,6 +559,13 @@
 			"priority": 70,
 			"status": "done",
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-hover-cards",
+			"title": "Show catalogue hover cards on the changes of wheel entries and spin results",
+			"priority": 71,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		}
 	]
 }
