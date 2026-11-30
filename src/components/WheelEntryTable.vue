@@ -264,7 +264,6 @@ const hoveredCard = computed(
 }
 
 .tag {
-	cursor: default;
 	background: var(--surface-sunken);
 }
 

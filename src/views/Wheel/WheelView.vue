@@ -739,10 +739,6 @@ onBeforeUnmount(() => {
 	color: var(--text-body);
 }
 
-.result__changes > * {
-	cursor: default;
-}
-
 .result__changes {
 	display: flex;
 	flex-wrap: wrap;
