@@ -10,7 +10,7 @@ test('Home locations are available before any screen is mounted', () => {
 	for (const label of [
 		'Текущая игра',
 		'Таймер',
-		'Мои очки',
+		'Очки',
 		'Предметы',
 		'Перки',
 		'Эффекты',

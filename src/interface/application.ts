@@ -125,7 +125,6 @@ export const interfacePages = {
 	[RouteName.Home]: partyPage('Главная', {
 		currentGame: currentGameInterface,
 		...playerInterface,
-		points: { label: 'Мои очки' },
 	}),
 	[RouteName.Games]: partyPage('Игры', {
 		wishlist: {

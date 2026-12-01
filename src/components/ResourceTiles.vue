@@ -14,7 +14,7 @@ import { interfacePages as pages } from '../interface/application'
 
 type Props = {
 	resources?: UserResources
-	/** tiles of the current user: «Мои очки» and no user in the links */
+	/** links to the current user's resources omit the user query */
 	mine?: boolean
 }
 
