@@ -13,17 +13,17 @@ const sections = computed<FormSection[]>(() => {
 	const page = feedbackPages.find((p) => p.name === values.value.page)
 	return [
 		{
-			fields: [
-				{
-					key: 'type',
-					label: 'Тип обращения',
-					type: 'choice',
-					options: [
-						{ value: 'bug', label: 'Ошибка' },
-						{ value: 'wish', label: 'Пожелание' },
-					],
-				},
-			],
+			title: 'Тип обращения',
+			aside: {
+				key: 'type',
+				label: 'Тип обращения',
+				type: 'segment',
+				options: [
+					{ value: 'bug', label: 'Ошибка' },
+					{ value: 'wish', label: 'Пожелание' },
+				],
+			},
+			fields: [],
 		},
 		{
 			columns: '1fr 1fr',
