@@ -88,6 +88,7 @@ When the user asks for a design (a screen, a form, a table, a layout), don't gue
 
 ## Code conventions
 
+- Shared dialogs must support mounting both closed and already open. Initialize state used by immediate watchers before registering those watchers. Do not rely on a dialog mounting closed first.
 - Imports are relative (`../../stores/x`). The `@` alias is configured in Vite but not used in the code.
 - Components use `<script setup lang="ts">`, with props through `defineProps` and destructuring.
 - Show API errors through `useToastStore().error(e)`; the message comes from `body.message` of the response. Own messages to the user go through `toast.show(title, text, tone)`.
