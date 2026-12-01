@@ -26,6 +26,7 @@ import UiTextarea from './ui/UiTextarea.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import { useToastStore } from '../stores/toastStore'
 import { isMemberColor } from '../utils/memberColor'
+import type { InterfaceLocation } from '../interface/locations'
 import type {
 	FormCheck,
 	FormField,
@@ -38,8 +39,9 @@ import type {
 } from './formDialog'
 
 type Props = {
+	location: InterfaceLocation
 	open: boolean
-	title: string
+	title?: string
 	/** the line under the title, an array for several lines */
 	subtitle?: string | string[]
 	/** the title is a name that keeps its case, not a heading in capitals */
@@ -419,6 +421,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 <template>
 	<UiDialog
+		:location
 		:open
 		:title
 		:subtitle

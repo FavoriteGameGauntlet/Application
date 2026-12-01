@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { Member } from '../../api-facade/contracts'
@@ -90,7 +91,12 @@ const stats = computed(() => [
 			<span class="breadcrumbs__current">{{ name }}</span>
 		</div>
 
-		<div v-if="member" class="header">
+		<div
+			v-if="member"
+			class="header"
+			role="region"
+			:aria-label="pages['user-detail'].label"
+		>
 			<span class="header__accent" :style="{ background: color }"></span>
 
 			<span
@@ -122,6 +128,7 @@ const stats = computed(() => [
 				<div
 					id="profile-avatar-preview"
 					role="tooltip"
+					:aria-label="pages['user-detail'].children.avatar.label"
 					@mouseenter="enterAvatarPreview"
 					@mouseleave="leaveAvatarPreview"
 				>
@@ -142,7 +149,7 @@ const stats = computed(() => [
 					</UiBadge>
 				</span>
 				<span class="header__now">
-					Текущая игра:
+					{{ pages['user-detail'].children.currentGame.label }}:
 					<span class="header__game">{{
 						member.currentGame ?? 'нет игры'
 					}}</span>

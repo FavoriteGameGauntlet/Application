@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
@@ -329,8 +330,8 @@ watch(
 			<span class="crumbs__current">{{ currentLabel }}</span>
 		</div>
 
-		<UiPageTitle>
-			{{ draft.kind === 'fix' ? 'Исправить запись' : 'Ручное изменение' }}
+		<UiPageTitle :location="pages.manual">
+			{{ draft.kind === 'fix' ? 'Исправить запись' : pages.manual.label }}
 		</UiPageTitle>
 
 		<div class="layout">

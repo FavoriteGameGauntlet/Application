@@ -16,6 +16,7 @@ import type {
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
+import { catalogEditors } from '../../../interface/application'
 import { applyModeOptions } from '../../../utils/applyMode'
 import { formatSpanExact, parseSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
@@ -93,13 +94,6 @@ const rowsOf = (values: FormValues, key: string) =>
 
 /** the time of a renewal is at most ten years */
 const MAX_RENEWAL = 315_360_000
-
-const adds: Record<CatalogKind, string> = {
-	'point-types': 'Новый тип очков',
-	items: 'Новый предмет',
-	effects: 'Новый эффект',
-	perks: 'Новый перк',
-}
 
 /** a chip per length that is asked for most; `custom` opens a line for the rest */
 const durationPresets = [
@@ -496,28 +490,28 @@ const sections = computed<FormSection[]>(() => {
 const tabs = computed<FormTab[] | undefined>(() => {
 	if (kind === 'effects')
 		return [
-			{ key: 'effect', label: 'Эффект' },
+			{ key: 'effect', label: catalogEditors.effects.label },
 			{
 				key: 'counter',
-				label: 'Счётчик',
+				label: catalogEditors.effects.children.counter.label,
 				when: { key: 'endCountOn', is: true },
 			},
 			{
 				key: 'end',
-				label: 'Завершение',
+				label: catalogEditors.effects.children.end.label,
 				when: { key: 'endChangeOn', is: true },
 			},
 		]
 
 	if (kind !== 'perks') return undefined
 
-	const perk = { key: 'perk', label: 'Перк' }
+	const perk = { key: 'perk', label: catalogEditors.perks.label }
 
 	return [
 		perk,
 		{
 			key: 'ability',
-			label: 'Способность',
+			label: catalogEditors.perks.children.ability.label,
 			when: { key: 'abilityOn', is: true },
 		},
 	]
@@ -575,7 +569,7 @@ const initial = computed<FormValues>(() => ({
 	visibility: entry?.isPublic === false ? 'admins' : 'all',
 }))
 
-const title = computed(() => (entry ? `Изменить «${entry.name}»` : adds[kind]))
+const title = computed(() => (entry ? `Изменить «${entry.name}»` : undefined))
 
 const submitLabel = computed(() => (entry ? 'Сохранить' : 'Создать'))
 
@@ -785,6 +779,7 @@ const onSave = async (values: FormValues) => {
 
 <template>
 	<FormDialog
+		:location="catalogEditors[kind]"
 		:open
 		:title
 		:sections

@@ -13,6 +13,7 @@ import RewardPopover from './RewardPopover.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
 import UiIcon from './ui/UiIcon.vue'
+import { currentGameInterface as location } from '../interface/application'
 
 type Props = {
 	/** the timer block is shown on the home screen only */
@@ -71,11 +72,11 @@ const onCancel = () => {
 		<div class="current-game__row">
 			<div class="current-game__info">
 				<span class="current-game__label-row">
-					<span class="label">Текущая игра</span>
+					<span class="label">{{ location.label }}</span>
 
 					<button
 						class="info-button"
-						aria-label="Награда за прохождение"
+						:aria-label="location.children.reward.label"
 						:aria-expanded="gameInfoOpen"
 						@mouseenter="gameInfoOpen = true"
 						@mouseleave="gameInfoOpen = false"
@@ -93,7 +94,7 @@ const onCancel = () => {
 					<RewardPopover
 						v-if="gameInfoOpen"
 						class="popover popover--game"
-						title="Награда за прохождение"
+						:title="location.children.reward.label"
 						:changes="
 							rewardChanges(currentGameStore.current?.completionReward ?? [])
 						"
@@ -158,7 +159,7 @@ const onCancel = () => {
 			<!-- the same rows as the clock, so the card keeps its height -->
 			<div class="timer__info">
 				<span class="current-game__label-row">
-					<span class="label">Таймер</span>
+					<span class="label">{{ location.children.timer.label }}</span>
 				</span>
 				<span class="timer__time">
 					<span class="timer__done">Время вышло</span>
@@ -207,10 +208,10 @@ const onCancel = () => {
 
 			<div class="timer__info">
 				<span class="current-game__label-row">
-					<span class="label">Таймер</span>
+					<span class="label">{{ location.children.timer.label }}</span>
 					<button
 						class="info-button"
-						aria-label="Награда за таймер"
+						:aria-label="location.children.timer.children.reward.label"
 						:aria-expanded="timerInfoOpen"
 						@mouseenter="timerInfoOpen = true"
 						@mouseleave="timerInfoOpen = false"
@@ -240,7 +241,7 @@ const onCancel = () => {
 			<RewardPopover
 				v-if="timerInfoOpen"
 				class="popover popover--timer"
-				title="Награда за таймер"
+				:title="location.children.timer.children.reward.label"
 				:changes="rewardChanges(timerStore.reward)"
 			/>
 

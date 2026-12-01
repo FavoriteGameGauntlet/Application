@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, reactive, ref } from 'vue'
 import type {
 	CatalogEntry,
@@ -56,11 +57,23 @@ const defaultAmounts: Record<Kind, string> = {
 }
 
 const blocks = computed<{ key: Block; title: string }[]>(() => [
-	{ key: 'timer_created', title: 'За созданный таймер' },
-	{ key: 'timer', title: 'За завершённый таймер' },
-	{ key: 'game_completed', title: 'За завершение игры' },
-	{ key: 'game_cancelled', title: 'За отмену игры' },
-	{ key: 'game_rerolled', title: 'За перекрут игры' },
+	{
+		key: 'timer_created',
+		title: pages['admin-rewards'].children.timer_created.label,
+	},
+	{ key: 'timer', title: pages['admin-rewards'].children.timer.label },
+	{
+		key: 'game_completed',
+		title: pages['admin-rewards'].children.game_completed.label,
+	},
+	{
+		key: 'game_cancelled',
+		title: pages['admin-rewards'].children.game_cancelled.label,
+	},
+	{
+		key: 'game_rerolled',
+		title: pages['admin-rewards'].children.game_rerolled.label,
+	},
 ])
 
 /** what is wrong in the rows of each block; a block with a problem does not save */
@@ -136,7 +149,7 @@ onMounted(async () => {
 
 <template>
 	<div class="rewards">
-		<UiPageTitle>Награды</UiPageTitle>
+		<UiPageTitle :location="pages['admin-rewards']" />
 
 		<div v-for="block in blocks" :key="block.key" class="card">
 			<span class="card__label">{{ block.title }}</span>

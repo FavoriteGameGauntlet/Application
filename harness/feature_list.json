@@ -4,8 +4,8 @@
 			"id": "interface-location-definitions",
 			"title": "Use shared interface definitions for navigation, headings, dialogs and feedback locations",
 			"priority": 76,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "conditions-grants-pages",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resourcePanelInterface } from '../interface/application'
 import { computed, ref, watch } from 'vue'
 import type { ResourceHistoryRow } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
@@ -118,7 +119,7 @@ const toggleRow = async (id: number, expandable: boolean) => {
 
 <template>
 	<div class="panel">
-		<span class="label">Ресурсы игрока</span>
+		<span class="label">{{ resourcePanelInterface.label }}</span>
 
 		<div class="panel__selects">
 			<UiSelect v-model="user" :options="userOptions" aria-label="Игрок" />

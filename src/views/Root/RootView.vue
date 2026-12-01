@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { partyInterface } from '../../interface/application'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePresence } from '../../composables/usePresence'
@@ -59,8 +60,8 @@ onMounted(async () => {
 	<template v-if="isReady">
 		<MiniTimer v-if="miniModeStore.isMini" />
 		<ConfirmDialog
+			:location="partyInterface.children.replaceManual"
 			:open="manualStore.replacing"
-			title="Заменить ручное изменение?"
 			text="Есть незавершённое ручное изменение. Если продолжить, его черновик будет заменён новым."
 			ok-label="Заменить"
 			cancel-label="Сохранить черновик"

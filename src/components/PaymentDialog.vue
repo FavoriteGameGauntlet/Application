@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { paymentInterface } from '../interface/application'
 import { computed } from 'vue'
 import FormDialog from './FormDialog.vue'
 import type { FormSection, FormValues } from './formDialog'
@@ -88,8 +89,8 @@ const onSave = (values: FormValues) => {
 
 <template>
 	<FormDialog
+		:location="paymentInterface"
 		:open="!!choices"
-		title="Чем заплатить"
 		:subtitle
 		:sections
 		:initial="{}"

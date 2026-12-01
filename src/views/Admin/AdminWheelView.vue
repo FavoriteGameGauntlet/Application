@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
+import {
+	locationTitle,
+	type InterfaceLocation,
+} from '../../interface/locations'
 import { computed, onMounted, ref, watch } from 'vue'
 import type {
 	ApplyMode,
@@ -32,13 +37,18 @@ import AdminWheelGroups from './components/AdminWheelGroups.vue'
 /** `{}` adds an item of changes, undefined means the dialog is closed */
 type Dialog = { entry?: WheelCatalogEntry }
 
-type Confirm = { title: string; text: string; run: () => void }
+type Confirm = {
+	location: InterfaceLocation
+	title?: string
+	text: string
+	run: () => void
+}
 
 const store = useAdminWheelStore()
 
 const tabs = [
-	{ value: 'changes', label: 'Пункты' },
-	{ value: 'games', label: 'Игры' },
+	{ value: 'changes', label: pages['admin-wheel'].children.changes.label },
+	{ value: 'games', label: pages['admin-wheel'].children.games.label },
 ]
 
 const dialog = ref<Dialog>()
@@ -151,7 +161,7 @@ const dialogTitle = computed(() => {
 	if (dialog.value?.entry)
 		return isChanges.value ? 'Изменить пункт' : 'Изменить игру'
 
-	return 'Новый пункт'
+	return locationTitle(pages['admin-wheel'].children.entry)
 })
 
 const dialogSubtitle = computed(() =>
@@ -189,6 +199,7 @@ const onSave = async (values: FormValues) => {
 
 const askRemoveGroup = (target: WheelCatalogGroup) => {
 	confirm.value = {
+		location: pages['admin-wheel'].children.removeGroup,
 		title: `Удалить группу «${target.name}»?`,
 		text: `Пропадут все ${isChanges.value ? 'пункты' : 'игры'} группы (${target.entries.length}). Уже выпавшие останутся в журнале.`,
 		run: () => store.removeGroup(target),
@@ -200,7 +211,9 @@ const askRemoveEntry = (
 	entry: WheelCatalogEntry,
 ) => {
 	confirm.value = {
-		title: isChanges.value ? 'Удалить пункт?' : 'Убрать игру из списка?',
+		location: isChanges.value
+			? pages['admin-wheel'].children.removeEntry
+			: pages['admin-wheel'].children.removeGame,
 		text: `«${entry.name}» больше не выпадет на колесе.`,
 		run: () => store.removeEntry(target, entry),
 	}
@@ -261,7 +274,7 @@ onMounted(() => store.load())
 
 <template>
 	<div class="wheel">
-		<UiPageTitle>Колесо</UiPageTitle>
+		<UiPageTitle :location="pages['admin-wheel']" />
 
 		<UiTabs
 			:model-value="store.kind"
@@ -306,6 +319,11 @@ onMounted(() => store.load())
 	</div>
 
 	<FormDialog
+		:location="
+			isChanges
+				? pages['admin-wheel'].children.entry
+				: pages['admin-wheel'].children.game
+		"
 		:open="!!dialog"
 		:title="dialogTitle"
 		:subtitle="dialogSubtitle"
@@ -318,8 +336,9 @@ onMounted(() => store.load())
 	/>
 
 	<ConfirmDialog
+		:location="confirm?.location ?? pages['admin-wheel'].children.removeEntry"
 		:open="!!confirm"
-		:title="confirm?.title ?? ''"
+		:title="confirm?.title"
 		:text="confirm?.text ?? ''"
 		@close="confirm = undefined"
 		@confirm="onConfirm"

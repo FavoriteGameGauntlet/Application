@@ -2,10 +2,12 @@
 import UiButton from './ui/UiButton.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiHoldButton from './ui/UiHoldButton.vue'
+import type { InterfaceLocation } from '../interface/locations'
 
 type Props = {
+	location: InterfaceLocation
 	open: boolean
-	title: string
+	title?: string
 	text: string
 	okLabel?: string
 	cancelLabel?: string
@@ -19,7 +21,7 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 </script>
 
 <template>
-	<UiDialog :open :title :width="440" @close="!busy && emit('close')">
+	<UiDialog :location :open :title :width="440" @close="!busy && emit('close')">
 		<span class="confirm__text">{{ text }}</span>
 
 		<template #footer>

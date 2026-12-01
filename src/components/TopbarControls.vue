@@ -7,6 +7,7 @@ import { useMembersStore } from '../stores/membersStore'
 import UiIcon from './ui/UiIcon.vue'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
 import UserSettingsDialog from './UserSettingsDialog.vue'
+import { interfacePages as pages } from '../interface/application'
 
 const { inParty } = defineProps<{ inParty?: boolean }>()
 
@@ -68,7 +69,7 @@ const onLogOut = () => {
 				@click="menuOpen = false"
 			>
 				<UiIcon name="book-open" :size="16" />
-				Обратная связь
+				{{ pages.feedback.label }}
 			</RouterLink>
 
 			<button type="button" class="user-menu__item" @click="onLogOut">

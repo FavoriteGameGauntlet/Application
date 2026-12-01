@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CatalogEntry, Condition } from '../../api-facade/contracts'
@@ -249,7 +250,7 @@ const removalText = computed(() => {
 <template>
 	<div class="conditions">
 		<ListHead
-			title="Условия"
+			:location="pages['admin-conditions']"
 			:count="loading.isLoaded.value ? store.list.length : undefined"
 			@add="openEditor()"
 		/>
@@ -313,8 +314,9 @@ const removalText = computed(() => {
 		</div>
 	</div>
 	<FormDialog
+		:location="pages['admin-conditions'].children.entry"
 		:open="!!editing"
-		:title="editing?.condition ? 'Изменить условие' : 'Новое условие'"
+		:title="editing?.condition ? 'Изменить условие' : undefined"
 		:submit-label="editing?.condition ? 'Сохранить' : 'Создать'"
 		:width="560"
 		:sections
@@ -324,8 +326,8 @@ const removalText = computed(() => {
 		@save="onSave"
 	/>
 	<ConfirmDialog
+		:location="pages['admin-conditions'].children.remove"
 		:open="!!removing"
-		title="Удалить условие?"
 		:text="removalText"
 		:busy="store.busy"
 		@close="removing = undefined"

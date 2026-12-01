@@ -11,6 +11,7 @@ import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import { useFeedbackStore } from '../../stores/feedbackStore'
 import { useToastStore } from '../../stores/toastStore'
 import FeedbackDialog from './components/FeedbackDialog.vue'
+import { interfacePages as pages } from '../../interface/application'
 
 const router = useRouter()
 const store = useFeedbackStore()
@@ -54,7 +55,7 @@ onMounted(load)
 					>
 				</div>
 				<div class="head">
-					<UiPageTitle>Обратная связь</UiPageTitle>
+					<UiPageTitle :location="pages.feedback" />
 					<UiCountBadge v-if="!loading && !failed" :value="store.list.length" />
 					<div class="head__spacer"></div>
 					<UiButton
@@ -92,7 +93,7 @@ onMounted(load)
 								<span>Страница</span><span>{{ entry.page }}</span>
 							</div>
 							<div v-if="entry.form" class="entry__fact">
-								<span>Форма</span><span>{{ entry.form }}</span>
+								<span>Форма или блок</span><span>{{ entry.form }}</span>
 							</div>
 						</div>
 						<div

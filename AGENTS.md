@@ -31,7 +31,7 @@ Keep `harness/archive/` locally. Git ignores this directory. Its `features-done.
 
 ## Checks
 
-The project has no tests. Before treating work as finished, run:
+The project has no general test suite. Focused interface definition checks live in `src/interface/locations.test.ts`; run them with `node --experimental-transform-types src/interface/locations.test.ts` when changing the interface tree or its traversal. Before treating work as finished, run:
 
 ```bash
 npm run lint            # eslint ./src
@@ -91,6 +91,7 @@ When the user asks for a design (a screen, a form, a table, a layout), don't gue
 ## Code conventions
 
 - Shared dialogs must support mounting both closed and already open. Initialize state used by immediate watchers before registering those watchers. Do not rely on a dialog mounting closed first.
+- Define pages, blocks and dialogs in `src/interface/application.ts` under their owner and use those definitions in the rendered interface. Reuse shared definitions across owners. Page titles and dialogs require a `location`; keep record-specific titles separate from its stable label. Feedback derives choices from this tree: do not maintain a second list or register places only after mounting a screen.
 - Imports are relative (`../../stores/x`). The `@` alias is configured in Vite but not used in the code.
 - Components use `<script setup lang="ts">`, with props through `defineProps` and destructuring.
 - Show API errors through `useToastStore().error(e)`; the message comes from `body.message` of the response. Own messages to the user go through `toast.show(title, text, tone)`.

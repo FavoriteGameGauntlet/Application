@@ -11,8 +11,10 @@ import { useSessionStore } from '../../stores/sessionStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
 import CompletedTab from './components/CompletedTab.vue'
 import WishlistTab from './components/WishlistTab.vue'
+import { interfacePages as pages } from '../../interface/application'
 
-const tabs = ['Список желаемого', 'Пройденные']
+const page = pages.games
+const tabs = [page.children.wishlist.label, page.children.completed.label]
 
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
@@ -37,7 +39,7 @@ const user = ref(sessionStore.login)
 
 const mine = computed(() => user.value === sessionStore.login)
 
-const isWishlistTab = computed(() => tab.value === 'Список желаемого')
+const isWishlistTab = computed(() => tab.value === page.children.wishlist.label)
 
 const count = computed(() =>
 	isWishlistTab.value
@@ -91,7 +93,7 @@ const onAdd = async (values: FormValues) => {
 
 <template>
 	<div class="games">
-		<ListHead title="Игры" :count :no-add="!isWishlistTab" @add="openAdd" />
+		<ListHead :location="page" :count :no-add="!isWishlistTab" @add="openAdd" />
 
 		<UiTabs v-model="tab" :items="tabs" />
 
@@ -103,8 +105,8 @@ const onAdd = async (values: FormValues) => {
 	</div>
 
 	<FormDialog
+		:location="page.children.wishlist.children.add"
 		:open="isAdding"
-		title="Добавить игру"
 		:subtitle="addOwner ? `В список желаемого${addOwner}` : undefined"
 		:sections="[{ fields: addFields }]"
 		:initial="addInitial"

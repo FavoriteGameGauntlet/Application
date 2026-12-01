@@ -9,15 +9,15 @@ import HistoryTab from './components/HistoryTab.vue'
 import UserResourcesTab from './components/UserResourcesTab.vue'
 import PointsTab from './components/PointsTab.vue'
 import SharedPointsTab from './components/SharedPointsTab.vue'
+import {
+	interfacePages as pages,
+	resourceInterface,
+} from '../../interface/application'
 
-const tabs = [
-	{ value: 'points', label: 'Очки' },
-	{ value: 'shared', label: 'Общие очки' },
-	{ value: 'items', label: 'Предметы' },
-	{ value: 'perks', label: 'Перки' },
-	{ value: 'effects', label: 'Эффекты' },
-	{ value: 'history', label: 'История' },
-]
+const tabs = Object.entries(resourceInterface).map(([value, { label }]) => ({
+	value,
+	label,
+}))
 
 const route = useRoute()
 const router = useRouter()
@@ -42,7 +42,7 @@ const setTab = (value: string | undefined) =>
 
 <template>
 	<div class="resources">
-		<UiPageTitle>Ресурсы</UiPageTitle>
+		<UiPageTitle :location="pages.resources" />
 
 		<UiTabs :model-value="tab" :items="tabs" @update:model-value="setTab" />
 

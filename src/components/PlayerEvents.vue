@@ -3,6 +3,7 @@ import type { Login } from '../api-facade/contracts'
 import { useJournalPages } from '../composables/useJournalPages'
 import { RouteName } from '../router/routeNames'
 import EventFeed from './EventFeed.vue'
+import { playerInterface } from '../interface/application'
 
 type Props = {
 	login: Login
@@ -18,7 +19,7 @@ const { entries, pending, ended, more } = useJournalPages(() => ({
 
 <template>
 	<EventFeed
-		title="Недавние события"
+		:title="playerInterface.events.label"
 		link-label="Вся история"
 		:link-to="{
 			name: RouteName.Resources,

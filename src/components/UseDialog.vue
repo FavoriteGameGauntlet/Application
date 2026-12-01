@@ -14,6 +14,7 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { picksEntries, pickLimit } from '../utils/applyMode'
 import { formatUsesLeft } from '../utils/formatResource'
+import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
 	appliedEntries,
@@ -39,6 +40,7 @@ export type UseSubject = {
 }
 
 type Props = {
+	location: InterfaceLocation
 	subject?: UseSubject
 }
 
@@ -400,6 +402,7 @@ watch(
 
 <template>
 	<FormDialog
+		:location
 		:open="!!subject"
 		:title="subject?.title ?? ''"
 		:subtitle="subject?.text"

@@ -8,7 +8,6 @@ import {
 	catalogHolders,
 	catalogKindOf,
 	catalogTags,
-	catalogViews,
 	filterCatalogEntries,
 } from '../../../components/catalogTable'
 import ListBar from '../../../components/ListBar.vue'
@@ -20,6 +19,10 @@ import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
 import CatalogEntryDialog from './CatalogEntryDialog.vue'
 import CatalogEntryDrawer from './CatalogEntryDrawer.vue'
+import {
+	interfacePages,
+	catalogPageNames,
+} from '../../../interface/application'
 
 type Props = {
 	/** the page of the catalogue: its own route picks it */
@@ -40,9 +43,7 @@ const editing = ref<{ entry?: CatalogEntry }>()
 
 const kind = computed(() => catalogKindOf(view))
 
-const title = computed(
-	() => catalogViews.find((v) => v.value === view)?.label ?? '',
-)
+const location = computed(() => interfacePages[catalogPageNames[view]])
 
 /** Undefined while the list of the page is not loaded yet; the point types are split into own and shared ones. */
 const entries = computed((): CatalogEntry[] | undefined => {
@@ -125,7 +126,7 @@ watch(
 
 <template>
 	<div class="catalog">
-		<ListHead :title :count @add="editing = {}" />
+		<ListHead :location :count @add="editing = {}" />
 		<ListBar v-model:query="query">
 			<UiSwitch v-model="store.showDeleted" label="Показать удалённые" />
 		</ListBar>

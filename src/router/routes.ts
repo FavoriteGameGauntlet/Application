@@ -25,8 +25,16 @@ import UserProfileView from '../views/Users/UserProfileView.vue'
 import UsersView from '../views/Users/UsersView.vue'
 import WheelView from '../views/Wheel/WheelView.vue'
 import { RouteName } from './routeNames'
+import { interfacePages } from '../interface/application'
+import type { InterfaceLocation } from '../interface/locations'
 
-export const routes: RouteRecordRaw[] = [
+declare module 'vue-router' {
+	interface RouteMeta {
+		location?: InterfaceLocation
+	}
+}
+
+const definitions: RouteRecordRaw[] = [
 	{
 		path: '/',
 		component: RootView,
@@ -185,3 +193,17 @@ export const routes: RouteRecordRaw[] = [
 		redirect: { name: RouteName.Home },
 	},
 ]
+
+const attachLocations = (records: RouteRecordRaw[]): RouteRecordRaw[] =>
+	records.map((record) => {
+		const name = record.name
+		if (typeof name === 'string' && name in interfacePages)
+			record.meta = {
+				...record.meta,
+				location: interfacePages[name as keyof typeof interfacePages],
+			}
+		if (record.children) record.children = attachLocations(record.children)
+		return record
+	})
+
+export const routes = attachLocations(definitions)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Member, UserStatus } from '../../api-facade/contracts'
@@ -73,7 +74,7 @@ onMounted(() => membersStore.load())
 <template>
 	<div class="users">
 		<div class="head">
-			<UiPageTitle>Участники</UiPageTitle>
+			<UiPageTitle :location="pages.users" />
 			<UiCountBadge :value="members.length" />
 		</div>
 

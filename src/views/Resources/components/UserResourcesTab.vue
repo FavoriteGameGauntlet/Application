@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resourceInterface } from '../../../interface/application'
 import { computed, ref, watch } from 'vue'
 import type {
 	Effect,
@@ -386,13 +387,20 @@ const emptyText = computed(
 	</div>
 
 	<UseDialog
+		:location="
+			kind === 'items'
+				? resourceInterface.items.children.use
+				: kind === 'perks'
+					? resourceInterface.perks.children.use
+					: resourceInterface.effects.children.changes
+		"
 		:subject="using?.subject"
 		@close="using = undefined"
 		@confirm="onConfirmUse"
 	/>
 	<ConfirmDialog
+		:location="resourceInterface.effects.children.end"
 		:open="!!ending"
-		title="Завершить эффект?"
 		:text="
 			ending
 				? `Завершить эффект «${ending.effect.name}» у игрока ${ending.name}? Применятся настроенные последствия завершения.`

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { catalogInterface } from '../interface/application'
 import type { WheelCatalogGroup } from '../api-facade/contracts'
 import { plural } from '../utils/plural'
 import UiBadge from './ui/UiBadge.vue'
@@ -28,7 +29,9 @@ const meta = (group: WheelCatalogGroup) => {
 <template>
 	<div class="groups">
 		<div class="groups__head">
-			<span class="groups__label">Группы</span>
+			<span class="groups__label">{{
+				catalogInterface.wheel.children.groups.label
+			}}</span>
 			<slot name="action" />
 		</div>
 

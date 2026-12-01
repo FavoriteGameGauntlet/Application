@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Login, PartyMember } from '../../api-facade/contracts'
 import ListBar from '../../components/ListBar.vue'
@@ -290,7 +291,7 @@ onMounted(() => store.loadMembers())
 
 <template>
 	<div class="members">
-		<ListHead title="Участники и права" @add="openAdd" />
+		<ListHead :location="pages['admin-members']" @add="openAdd" />
 		<ListBar v-model:query="query">
 			<UiChoiceChips
 				v-model="filter"
@@ -357,8 +358,8 @@ onMounted(() => store.loadMembers())
 	</div>
 
 	<FormDialog
+		:location="pages['admin-members'].children.add"
 		:open="isAdding"
-		title="Добавить участника"
 		:sections="[{ fields: addFields }]"
 		:initial="addInitial"
 		submit-label="Добавить"
@@ -368,6 +369,7 @@ onMounted(() => store.loadMembers())
 	/>
 
 	<FormDialog
+		:location="pages['admin-members'].children.edit"
 		:open="!!editing"
 		:title="editing?.login ?? ''"
 		plain-title
@@ -413,6 +415,7 @@ onMounted(() => store.loadMembers())
 	</FormDialog>
 
 	<ConfirmDialog
+		:location="pages['admin-members'].children.remove"
 		:open="!!removing"
 		:title="
 			removing ? `Удалить ${membersStore.nameOf(removing.login)} из пати?` : ''

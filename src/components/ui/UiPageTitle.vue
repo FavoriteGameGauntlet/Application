@@ -1,5 +1,16 @@
+<script setup lang="ts">
+import {
+	locationTitle,
+	type InterfaceLocation,
+} from '../../interface/locations'
+
+defineProps<{ location: InterfaceLocation }>()
+</script>
+
 <template>
-	<span class="ui-page-title"><slot /></span>
+	<span class="ui-page-title"
+		><slot>{{ locationTitle(location) }}</slot></span
+	>
 </template>
 
 <style scoped>
