@@ -582,6 +582,13 @@
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
+			"id": "feedback-type-choice-single-action",
+			"title": "Use a fixed feedback type choice and keep one Write button",
+			"priority": 75,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "account-feedback",
 			"title": "Private feedback from the user menu, version and OS badges, and the app version in user settings",
 			"priority": 73,

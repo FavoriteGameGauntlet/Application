@@ -76,7 +76,6 @@ onMounted(load)
 				<template v-else>
 					<div v-if="!store.list.length" class="empty">
 						<span>Пока нет обращений</span>
-						<UiButton icon="plus" @click="writing = true">Написать</UiButton>
 					</div>
 					<article v-for="entry in store.list" :key="entry.id" class="entry">
 						<div class="entry__head">

@@ -17,7 +17,7 @@ const sections = computed<FormSection[]>(() => {
 				{
 					key: 'type',
 					label: 'Тип обращения',
-					type: 'segment',
+					type: 'choice',
 					options: [
 						{ value: 'bug', label: 'Ошибка' },
 						{ value: 'wish', label: 'Пожелание' },
