@@ -575,6 +575,13 @@
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
+			"id": "feedback-dialog-opening",
+			"title": "Fix opening the feedback form from the Write button",
+			"priority": 74,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "account-feedback",
 			"title": "Private feedback from the user menu, version and OS badges, and the app version in user settings",
 			"priority": 73,

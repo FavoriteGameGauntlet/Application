@@ -164,6 +164,8 @@ const readTargetsIfNeeded = () => {
 		.catch((e) => useToastStore().error(e))
 }
 
+const chosenTab = ref('')
+
 watch(
 	() => open,
 	(isOpen) => {
@@ -211,8 +213,6 @@ const holds = (when: NonNullable<FormField['when']>) =>
 const isShown = (field: FormField) => !field.when || holds(field.when)
 
 const visibleTabs = computed(() => tabs.filter((t) => !t.when || holds(t.when)))
-
-const chosenTab = ref('')
 
 /** the tab that is open; the first one when the chosen one is gone */
 const currentTab = computed(() =>
