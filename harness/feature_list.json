@@ -4,8 +4,8 @@
 			"id": "feedback-card-metadata-layout",
 			"title": "Move feedback badges and location facts above the message",
 			"priority": 77,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "interface-location-definitions",
