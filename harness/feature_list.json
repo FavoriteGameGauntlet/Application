@@ -573,6 +573,13 @@
 			"priority": 71,
 			"status": "done",
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "account-feedback",
+			"title": "Send private bug reports and wishes and read own submissions from the user menu without a party; include version and OS badges and show the app version in user settings",
+			"priority": 73,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }

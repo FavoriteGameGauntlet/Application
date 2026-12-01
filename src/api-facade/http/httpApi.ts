@@ -7,6 +7,7 @@ import { auth } from './auth'
 import { conditions } from './conditions'
 import { conditionalGrants } from './conditionalGrants'
 import { adminExchanges, exchanges } from './exchanges'
+import { feedback } from './feedback'
 import { completed, currentGame, wishlist } from './games'
 import { journal } from './journal'
 import { manual } from './manual'
@@ -18,6 +19,7 @@ import { timer } from './timers'
 import { wheel } from './wheel'
 
 export const httpApi: Api = {
+	feedback,
 	auth,
 	session,
 	currentGame,

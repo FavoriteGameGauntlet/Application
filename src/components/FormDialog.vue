@@ -54,6 +54,7 @@ type Props = {
 	submitLabel?: string
 	/** the width in px; by default the rows and the columns get more room than a single line */
 	width?: number
+	busy?: boolean
 }
 
 const {
@@ -64,6 +65,7 @@ const {
 	initial,
 	submitLabel = 'Сохранить',
 	width: fixedWidth,
+	busy = false,
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -272,6 +274,13 @@ const ownProblem = (
 	values: FormValues,
 ): FormProblem | undefined => {
 	if (field.required && !isFilled(field)) return undefined
+	if (
+		field.maxLength !== undefined &&
+		[...String(values[field.key] ?? '')].length > field.maxLength
+	)
+		return {
+			text: `${field.label} должен быть не длиннее ${field.maxLength} символов`,
+		}
 	if (field.type === 'color' && !isMemberColor(texts[field.key] ?? ''))
 		return { text: 'Цвет должен быть в формате #rrggbb' }
 
@@ -309,7 +318,7 @@ const problems = computed(() => {
 })
 
 const isBlocked = computed(
-	() => missing.value.length > 0 || problems.value.size > 0,
+	() => busy || missing.value.length > 0 || problems.value.size > 0,
 )
 
 /** the tabs with something still to fill or to fix, as the bar shows them */
@@ -416,7 +425,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		:plain-title
 		:width="dialogWidth"
 		as-form
-		@close="emit('close')"
+		@close="!busy && emit('close')"
 		@submit="onSubmit"
 	>
 		<template v-if="$slots.lead" #lead>
@@ -436,7 +445,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			/>
 		</template>
 
-		<div class="form__sections">
+		<fieldset class="form__sections" :disabled="busy" :aria-busy="busy">
 			<template v-for="(section, i) in sections" :key="i">
 				<UiFormSection v-if="isSectionShown(section)" :title="section.title">
 					<template v-if="section.aside || countOf(section)" #aside>
@@ -654,6 +663,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										:label="field.label"
 										:placeholder="field.placeholder"
 										:hint="field.hint"
+										:max-length="field.maxLength"
+										:invalid="!!problemOf(field)"
 									/>
 
 									<UiPicker
@@ -663,6 +674,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										:sub="!!section.columns"
 										:groups="groupsOf(field)"
 										:hint="field.hint"
+										:placeholder="field.placeholder"
+										:disabled="field.disabled"
 										:invalid="!!problemOf(field)"
 									/>
 
@@ -683,13 +696,17 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 					</div>
 				</UiFormSection>
 			</template>
-		</div>
+		</fieldset>
 
 		<template #footer>
 			<span class="form__why" :class="{ 'form__why--error': firstProblem }">{{
 				why
 			}}</span>
-			<UiButton type="button" variant="ghost" @click="emit('close')"
+			<UiButton
+				type="button"
+				variant="ghost"
+				:disabled="busy"
+				@click="emit('close')"
 				>Отмена</UiButton
 			>
 			<UiButton type="submit" :disabled="isBlocked">{{ submitLabel }}</UiButton>
@@ -702,6 +719,10 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	display: flex;
 	flex-direction: column;
 	gap: 22px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
 }
 
 .form__fields {

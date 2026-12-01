@@ -57,6 +57,24 @@ export type CostRef = {
 
 export type ApiError = { code: string; message: string }
 
+export type FeedbackInput = {
+	text: string
+	context?: Record<string, string>
+} & (
+	| { type: 'bug'; page?: string; form?: string }
+	| { type: 'wish'; page?: never; form?: never }
+)
+
+export type Feedback = {
+	id: number
+	type: 'bug' | 'wish'
+	text: string
+	context: Record<string, string>
+	page?: string
+	form?: string
+	createdDate: ISODate
+}
+
 // 1. Auth and session
 
 export type Credentials = { login: Login; password: string }
@@ -795,6 +813,13 @@ export type PartyMember = UserRef & {
 // the http implementation has to refetch and adapt the shapes.
 
 export type Api = {
+	/** Signed-in users send feedback and read only their own submissions, without a party. */
+	feedback: {
+		/** GET /feedback, newest first. */
+		list: () => Promise<Feedback[]>
+		/** POST /feedback; text has 1 to 2000 characters, a form requires a page. */
+		create: (input: FeedbackInput) => Promise<Feedback>
+	}
 	auth: {
 		/** Backend: POST /auth/signup (the email is not confirmed) */
 		signUp: (data: SignUpData) => Promise<void>

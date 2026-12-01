@@ -14,6 +14,7 @@ import AdminWheelView from '../views/Admin/AdminWheelView.vue'
 import AuthView from '../views/Auth/AuthView.vue'
 import CatalogView from '../views/Catalog/CatalogView.vue'
 import ExchangesView from '../views/Exchanges/ExchangesView.vue'
+import FeedbackView from '../views/Feedback/FeedbackView.vue'
 import GamesView from '../views/Games/GamesView.vue'
 import HomeView from '../views/Home/HomeView.vue'
 import ManualView from '../views/Manual/ManualView.vue'
@@ -172,6 +173,11 @@ export const routes: RouteRecordRaw[] = [
 		path: '/parties',
 		component: PartiesView,
 		name: RouteName.Parties,
+	},
+	{
+		path: '/feedback',
+		component: FeedbackView,
+		name: RouteName.Feedback,
 	},
 
 	{

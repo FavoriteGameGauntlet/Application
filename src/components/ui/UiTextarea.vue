@@ -7,6 +7,8 @@ type Props = {
 	label?: string
 	hint?: string
 	error?: string
+	invalid?: boolean
+	maxLength?: number
 }
 
 defineProps<Props>()
@@ -15,8 +17,18 @@ const model = defineModel<string>({ default: '' })
 </script>
 
 <template>
-	<UiField :label :hint :error>
-		<textarea v-model="model" v-bind="$attrs" class="ui-textarea" rows="3"></textarea>
+	<UiField :label :hint :error :invalid>
+		<textarea
+			v-model="model"
+			v-bind="$attrs"
+			class="ui-textarea"
+			:class="{ 'ui-textarea--invalid': invalid }"
+			:aria-invalid="invalid || undefined"
+			rows="3"
+		></textarea>
+		<span v-if="maxLength !== undefined" class="ui-textarea__count">
+			{{ [...model].length }} из {{ maxLength }}
+		</span>
 	</UiField>
 </template>
 
@@ -36,5 +48,15 @@ const model = defineModel<string>({ default: '' })
 .ui-textarea:focus {
 	border-color: var(--border-strong);
 	box-shadow: var(--shadow-focus);
+}
+
+.ui-textarea--invalid {
+	border-color: var(--danger);
+}
+
+.ui-textarea__count {
+	align-self: flex-end;
+	font: var(--type-caption);
+	color: var(--text-muted);
 }
 </style>

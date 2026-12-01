@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useClickOutside } from '../composables/useClickOutside'
+import { RouteName } from '../router/routeNames'
 import { useAuthStore } from '../stores/authStore'
 import { useMembersStore } from '../stores/membersStore'
 import UiIcon from './ui/UiIcon.vue'
@@ -39,7 +40,12 @@ const onLogOut = () => {
 
 <template>
 	<div ref="userMenu" class="user-menu">
-		<div class="user-menu__trigger" @click="menuOpen = !menuOpen">
+		<button
+			type="button"
+			class="user-menu__trigger"
+			:aria-expanded="menuOpen"
+			@click="menuOpen = !menuOpen"
+		>
 			<UiUserAvatar
 				:name
 				:color="membersStore.colorOf(login)"
@@ -48,18 +54,27 @@ const onLogOut = () => {
 			/>
 			{{ name }}
 			<UiIcon name="chevron-down" :size="16" />
-		</div>
+		</button>
 
 		<div v-if="menuOpen" class="user-menu__popup">
-			<div class="user-menu__item" @click="onOpenSettings">
+			<button type="button" class="user-menu__item" @click="onOpenSettings">
 				<UiIcon name="settings" :size="16" />
 				Настройки
-			</div>
+			</button>
 
-			<div class="user-menu__item" @click="onLogOut">
+			<RouterLink
+				class="user-menu__item"
+				:to="{ name: RouteName.Feedback }"
+				@click="menuOpen = false"
+			>
+				<UiIcon name="book-open" :size="16" />
+				Обратная связь
+			</RouterLink>
+
+			<button type="button" class="user-menu__item" @click="onLogOut">
 				<UiIcon name="log-out" :size="16" />
 				Выйти
-			</div>
+			</button>
 		</div>
 
 		<UserSettingsDialog :open="settingsOpen" @close="settingsOpen = false" />
@@ -107,6 +122,8 @@ const onLogOut = () => {
 }
 
 .user-menu__item {
+	width: 100%;
 	padding: 0 12px;
+	text-decoration: none;
 }
 </style>

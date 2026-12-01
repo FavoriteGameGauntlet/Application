@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { applicationInfo } from '../services/applicationInfo'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
@@ -140,6 +141,11 @@ const onClose = () => {
 					</span>
 				</div>
 			</UiFormSection>
+			<span class="settings__divider"></span>
+			<div class="settings__row">
+				<span>Версия приложения</span>
+				<span>{{ applicationInfo.version }}</span>
+			</div>
 		</div>
 	</UiDialog>
 </template>
