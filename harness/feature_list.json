@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "feedback-card-metadata-layout",
+			"title": "Move feedback badges and location facts above the message",
+			"priority": 77,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "interface-location-definitions",
 			"title": "Use shared interface definitions for navigation, headings, dialogs and feedback locations",
 			"priority": 76,

@@ -80,33 +80,32 @@ onMounted(load)
 					</div>
 					<article v-for="entry in store.list" :key="entry.id" class="entry">
 						<div class="entry__head">
-							<UiBadge>{{
-								entry.type === 'bug' ? 'Ошибка' : 'Пожелание'
-							}}</UiBadge>
+							<div class="entry__badges">
+								<UiBadge>{{
+									entry.type === 'bug' ? 'Ошибка' : 'Пожелание'
+								}}</UiBadge>
+								<UiBadge v-if="entry.context.version"
+									>Версия приложения: {{ entry.context.version }}</UiBadge
+								>
+								<UiBadge v-if="entry.context.platform"
+									>Операционная система: {{ entry.context.platform }}</UiBadge
+								>
+							</div>
 							<time :datetime="entry.createdDate">{{
 								dateOf(entry.createdDate)
 							}}</time>
 						</div>
-						<p class="entry__text">{{ entry.text }}</p>
-						<div v-if="entry.page || entry.form" class="entry__facts">
+						<dl v-if="entry.page || entry.form" class="entry__facts">
 							<div v-if="entry.page" class="entry__fact">
-								<span>Страница</span><span>{{ entry.page }}</span>
+								<dt>Страница</dt>
+								<dd>{{ entry.page }}</dd>
 							</div>
 							<div v-if="entry.form" class="entry__fact">
-								<span>Форма или блок</span><span>{{ entry.form }}</span>
+								<dt>Форма или блок</dt>
+								<dd>{{ entry.form }}</dd>
 							</div>
-						</div>
-						<div
-							v-if="entry.context.version || entry.context.platform"
-							class="entry__context"
-						>
-							<UiBadge v-if="entry.context.version"
-								>Версия приложения: {{ entry.context.version }}</UiBadge
-							>
-							<UiBadge v-if="entry.context.platform"
-								>Операционная система: {{ entry.context.platform }}</UiBadge
-							>
-						</div>
+						</dl>
+						<p class="entry__text">{{ entry.text }}</p>
 					</article>
 				</template>
 			</div>
@@ -186,12 +185,15 @@ onMounted(load)
 
 .entry__head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-3);
+	gap: var(--space-3) var(--space-6);
 }
 
 .entry__head time {
+	margin-left: auto;
+	white-space: nowrap;
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 }
@@ -204,25 +206,39 @@ onMounted(load)
 	color: var(--text-body);
 }
 
-.entry__facts,
-.entry__context {
+.entry__badges {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
+	min-width: 0;
 }
 
 .entry__facts {
-	gap: var(--space-8);
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-8);
+	margin: 0;
 }
 
 .entry__fact {
 	display: flex;
+	align-items: baseline;
 	gap: var(--space-2);
+	min-width: 0;
+	max-width: 100%;
 	font: var(--type-body-sm);
-	color: var(--text-strong);
 }
 
-.entry__fact > :first-child {
+.entry__fact dt {
+	flex: none;
 	color: var(--text-muted);
+}
+
+.entry__fact dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-weight: var(--fw-medium);
+	color: var(--text-strong);
 }
 </style>
