@@ -608,6 +608,13 @@
 			"priority": 73,
 			"status": "done",
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "release-0.14.0",
+			"title": "Prepare version 0.14.0 for a stable release",
+			"priority": 78,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
