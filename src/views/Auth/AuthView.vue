@@ -9,6 +9,7 @@ import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAuthStore } from '../../stores/authStore'
 import { useToastStore } from '../../stores/toastStore'
+import { interfacePages as pages } from '../../interface/application'
 
 const MIN_PASSWORD_LENGTH = 8
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -17,8 +18,13 @@ const router = useRouter()
 const authStore = useAuthStore()
 const toastStore = useToastStore()
 
-const tab = ref('Вход')
-const isRegister = computed(() => tab.value === 'Регистрация')
+const tabs = Object.values(pages.login.children).map(
+	(location) => location.label,
+)
+const tab = ref(pages.login.children.login.label)
+const isRegister = computed(
+	() => tab.value === pages.login.children.register.label,
+)
 
 const login = ref('')
 const email = ref('')
@@ -107,7 +113,7 @@ const onSubmit = async () => {
 
 			<AppLogo class="card__logo" :height="48" />
 
-			<UiTabs v-model="tab" :items="['Вход', 'Регистрация']" />
+			<UiTabs v-model="tab" :items="tabs" />
 
 			<form class="form" @submit.prevent="onSubmit">
 				<div class="form__fields">

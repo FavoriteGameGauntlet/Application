@@ -6,6 +6,7 @@ import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import { RouteName } from '../../../router/routeNames'
 import { useMiniModeStore } from '../../../stores/miniModeStore'
 import { useSessionStore } from '../../../stores/sessionStore'
+import { partyInterface } from '../../../interface/application'
 
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
@@ -31,7 +32,7 @@ const sessionStore = useSessionStore()
 
 		<UiIconButton
 			icon="minimize-2"
-			label="Мини-режим"
+			:label="partyInterface.children.miniTimer.label"
 			@click="miniModeStore.toggle()"
 		/>
 

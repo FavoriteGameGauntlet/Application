@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
 import type {
 	AdminExchange,
@@ -214,7 +215,7 @@ watch(
 
 <template>
 	<div class="exchanges">
-		<ListHead title="Обмены" :count @add="editing = {}" />
+		<ListHead :location="pages['admin-exchanges']" :count @add="editing = {}" />
 		<ListBar v-model:query="query">
 			<UiSwitch v-model="store.showDeleted" label="Показать удалённые" />
 		</ListBar>
@@ -293,9 +294,10 @@ watch(
 	</div>
 
 	<FormDialog
+		:location="pages['admin-exchanges'].children.entry"
 		:open="!!editing"
 		:title="
-			editing?.exchange ? `Изменить «${editing.exchange.name}»` : 'Новый обмен'
+			editing?.exchange ? `Изменить «${editing.exchange.name}»` : undefined
 		"
 		:submit-label="editing?.exchange ? 'Сохранить' : 'Создать'"
 		:width="840"

@@ -31,7 +31,7 @@ Keep `harness/archive/` locally. Git ignores this directory. Its `features-done.
 
 ## Checks
 
-The project has no tests. Before treating work as finished, run:
+The project has no general test suite. Focused interface definition checks live in `src/interface/locations.test.ts`; run them with `node --experimental-transform-types src/interface/locations.test.ts` when changing the interface tree or its traversal. Before treating work as finished, run:
 
 ```bash
 npm run lint            # eslint ./src
@@ -47,6 +47,8 @@ Run manual checks and checks with mocked data only when the user explicitly requ
 
 After the startup steps and before the first edit of any file, write a plan of changes in the reply and wait until the user has read it and answered. Until then only read, no edits.
 
+A user choosing an offered option or agreeing to a described change approves that decision. Proceed without another plan confirmation. Resolve routine implementation details within the agreed scope yourself, including placing an existing control in its supported location. Ask again only when a new decision materially changes the agreed behaviour, scope, removals or consequences. When the user explicitly asks to change this approval rule, apply that instruction without asking them to approve the same rule change again.
+
 The user reads the architecture and the questions, not lists of items. The plan has three parts:
 
 1. **Design.** One or two paragraphs: what the feature does, which screen, store or `Api` layer owns each concept, how data moves between them. A flow of three to five lines is fine. No names of components, stores, `Api` methods, contract fields, routes or `StoreKey` keys.
@@ -57,7 +59,7 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 - Put nothing into the plan "for compatibility".
 - Name every helper, type or check that two or more sections use and put it where the concept it works on lives, not in one of its users for the other to call.
-- If the plan has to change during the work (a new field, method or removal), stop, say what changes and why, and wait for an answer. A fix inside the plan needs no new answer.
+- If a change to the plan materially affects the agreed behaviour, scope, removals or consequences, stop, explain it and wait for an answer. Routine implementation details and fixes inside the approved plan need no new answer.
 - A one-line fix gets a one-line plan.
 
 ### Design work
@@ -88,6 +90,8 @@ When the user asks for a design (a screen, a form, a table, a layout), don't gue
 
 ## Code conventions
 
+- Shared dialogs must support mounting both closed and already open. Initialize state used by immediate watchers before registering those watchers. Do not rely on a dialog mounting closed first.
+- Define pages, blocks and dialogs in `src/interface/application.ts` under their owner and use those definitions in the rendered interface. Reuse shared definitions across owners. Page titles and dialogs require a `location`; keep record-specific titles separate from its stable label. Feedback derives choices from this tree: do not maintain a second list or register places only after mounting a screen.
 - Imports are relative (`../../stores/x`). The `@` alias is configured in Vite but not used in the code.
 - Components use `<script setup lang="ts">`, with props through `defineProps` and destructuring.
 - Show API errors through `useToastStore().error(e)`; the message comes from `body.message` of the response. Own messages to the user go through `toast.show(title, text, tone)`.

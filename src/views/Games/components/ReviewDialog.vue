@@ -11,6 +11,7 @@ import { useCompletedStore } from '../../../stores/completedStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useParametersStore } from '../../../stores/parametersStore'
 import { formatDuration, formatPeriod } from '../../../utils/format'
+import { interfacePages as pages } from '../../../interface/application'
 
 type Props = {
 	game?: GameHistoryEntry
@@ -101,6 +102,7 @@ onMounted(() => parametersStore.load())
 
 <template>
 	<FormDialog
+		:location="pages.games.children.completed.children.review"
 		:open="!!game && editing"
 		:title
 		:subtitle
@@ -112,6 +114,7 @@ onMounted(() => parametersStore.load())
 	/>
 
 	<UiDialog
+		:location="pages.games.children.completed.children.review"
 		:open="!!game && !editing"
 		:title
 		:subtitle

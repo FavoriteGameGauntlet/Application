@@ -1,6 +1,20 @@
 {
 	"features": [
 		{
+			"id": "feedback-card-metadata-layout",
+			"title": "Move feedback badges and location facts above the message",
+			"priority": 77,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "interface-location-definitions",
+			"title": "Use shared interface definitions for navigation, headings, dialogs and feedback locations",
+			"priority": 76,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "conditions-grants-pages",
 			"title": "Add separate admin pages for reusable conditions and automatic perk grants; remove the sidebar catalogue heading",
 			"priority": 72,
@@ -571,6 +585,27 @@
 			"id": "wheel-hover-cards",
 			"title": "Show catalogue hover cards on the changes of wheel entries and spin results",
 			"priority": 71,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "feedback-dialog-opening",
+			"title": "Fix opening the feedback form from the Write button",
+			"priority": 74,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "feedback-type-choice-single-action",
+			"title": "Use a segmented feedback type choice and keep one Write button",
+			"priority": 75,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "account-feedback",
+			"title": "Private feedback from the user menu, version and OS badges, and the app version in user settings",
+			"priority": 73,
 			"status": "done",
 			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		}

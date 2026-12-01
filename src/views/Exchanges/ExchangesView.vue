@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import type {
 	ApplyMode,
@@ -244,7 +245,7 @@ onMounted(() => exchangesStore.load())
 
 <template>
 	<div class="exchanges">
-		<UiPageTitle>Обмены</UiPageTitle>
+		<UiPageTitle :location="pages.exchanges" />
 
 		<div class="layout">
 			<div class="list">
@@ -335,8 +336,8 @@ onMounted(() => exchangesStore.load())
 	</div>
 
 	<UiDialog
+		:location="pages.exchanges.children.exchange"
 		:open="!!confirming"
-		title="Обменять?"
 		:subtitle="confirming?.name"
 		:width="480"
 		@close="confirming = undefined"

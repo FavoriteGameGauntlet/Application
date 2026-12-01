@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import type { SystemParameter } from '../../api-facade/contracts'
 import ListBar from '../../components/ListBar.vue'
@@ -111,7 +112,7 @@ onMounted(async () => {
 
 <template>
 	<div class="parameters">
-		<ListHead title="Системные параметры" no-add />
+		<ListHead :location="pages['admin-parameters']" no-add />
 		<ListBar v-model:query="query" />
 
 		<div class="table" role="table" aria-label="Системные параметры">
@@ -158,6 +159,7 @@ onMounted(async () => {
 	</div>
 
 	<FormDialog
+		:location="pages['admin-parameters'].children.entry"
 		:open="!!editing"
 		:title="editing?.name ?? ''"
 		:subtitle="editing?.description"

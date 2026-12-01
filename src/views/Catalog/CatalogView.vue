@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+	interfacePages as pages,
+	catalogInterface,
+} from '../../interface/application'
 import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '../../api-facade/contracts'
 import CatalogEntryCard from '../../components/CatalogEntryCard.vue'
@@ -46,7 +50,10 @@ const entriesOf = (tab: CatalogView): CatalogEntry[] | undefined => {
 		.map((type) => ({ ...type, deleted: false }))
 }
 
-const tabs = [...catalogViews, { value: 'wheel', label: 'Колесо' }]
+const tabs = [
+	...catalogViews,
+	{ value: 'wheel', label: catalogInterface.wheel.label },
+]
 
 const entries = computed(() => entriesOf(listView.value))
 
@@ -81,7 +88,7 @@ watch(
 
 <template>
 	<div class="catalog">
-		<UiPageTitle>Каталог</UiPageTitle>
+		<UiPageTitle :location="pages.catalog" />
 
 		<UiTabs
 			:model-value="view"

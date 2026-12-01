@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CatalogEntry, ConditionalGrant } from '../../api-facade/contracts'
@@ -213,7 +214,7 @@ const removalText = computed(() =>
 <template>
 	<div class="grants">
 		<ListHead
-			title="Выдачи"
+			:location="pages['admin-conditional-grants']"
 			:count="loading.isLoaded.value ? store.list.length : undefined"
 			@add="openEditor()"
 		/>
@@ -285,8 +286,9 @@ const removalText = computed(() =>
 		</div>
 	</div>
 	<FormDialog
+		:location="pages['admin-conditional-grants'].children.entry"
 		:open="!!editing"
-		:title="editing?.grant ? 'Изменить выдачу' : 'Новая выдача'"
+		:title="editing?.grant ? 'Изменить выдачу' : undefined"
 		:submit-label="editing?.grant ? 'Сохранить' : 'Создать'"
 		:width="560"
 		:sections
@@ -296,8 +298,8 @@ const removalText = computed(() =>
 		@save="onSave"
 	/>
 	<ConfirmDialog
+		:location="pages['admin-conditional-grants'].children.remove"
 		:open="!!removing"
-		title="Удалить выдачу?"
 		:text="removalText"
 		:busy="store.busy"
 		@close="removing = undefined"

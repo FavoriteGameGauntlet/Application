@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../interface/application'
 import { Temporal } from '@js-temporal/polyfill'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -258,7 +259,7 @@ onMounted(load)
 		<div class="scroll">
 			<div class="content">
 				<div class="head">
-					<UiPageTitle>Мои пати</UiPageTitle>
+					<UiPageTitle :location="pages.parties" />
 					<UiButton
 						variant="outline"
 						icon="plus"
@@ -335,6 +336,7 @@ onMounted(load)
 		</div>
 
 		<ConfirmDialog
+			:location="pages.parties.children.remove"
 			:open="!!removing"
 			:title="`Удалить пати «${removing?.name ?? ''}»?`"
 			text="Пати будет удалена вместе со всеми каталогами, участниками, ресурсами, играми и историей. Восстановить её нельзя."
@@ -345,6 +347,7 @@ onMounted(load)
 		/>
 
 		<ConfirmDialog
+			:location="pages.parties.children.clear"
 			:open="!!clearing"
 			:title="`Очистить пати «${clearing?.name ?? ''}»?`"
 			text="У всех участников исчезнут ресурсы, игры, списки желаемого, таймеры, оценки, отзывы, статистика и история. Очки вернутся к стартовым значениям. Участники, настройки, каталоги и пункты колеса сохранятся. Отменить очистку нельзя."
@@ -356,10 +359,13 @@ onMounted(load)
 		/>
 
 		<FormDialog
-			:open="editing !== undefined"
-			:title="
-				editing?.party ? `Изменить «${editing.party.name}»` : 'Новая пати'
+			:location="
+				editing?.party
+					? pages.parties.children.edit
+					: pages.parties.children.create
 			"
+			:open="editing !== undefined"
+			:title="editing?.party ? `Изменить «${editing.party.name}»` : undefined"
 			:submit-label="editing?.party ? 'Сохранить' : 'Создать'"
 			:width="480"
 			:sections="[{ fields }]"

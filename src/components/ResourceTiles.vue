@@ -10,16 +10,20 @@ import CatalogHoverCard from './CatalogHoverCard.vue'
 import type { CatalogView } from './catalogTable'
 import UiBadge from './ui/UiBadge.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
+import { interfacePages as pages } from '../interface/application'
 
 type Props = {
 	resources?: UserResources
-	/** tiles of the current user: «Мои очки» and no user in the links */
+	/** links to the current user's resources omit the user query */
 	mine?: boolean
 }
 
 const { resources, mine } = defineProps<Props>()
 
 const resourcesStore = useResourcesStore()
+const locations = computed(() =>
+	mine ? pages.home.children : pages['user-detail'].children,
+)
 
 const points = computed(() =>
 	resourcesStore.personalTypes.map((type) => ({
@@ -56,7 +60,7 @@ const hoveredEntry = computed(
 	<div class="tiles">
 		<div class="tile">
 			<div class="tile__head">
-				<span class="tile__title">{{ mine ? 'Мои очки' : 'Очки' }}</span>
+				<span class="tile__title">{{ locations.points.label }}</span>
 				<RouterLink class="tile__link" :to="linkTo('points')">Все</RouterLink>
 			</div>
 			<UiScrollArea class="tile__list">
@@ -75,7 +79,7 @@ const hoveredEntry = computed(
 
 		<div class="tile">
 			<div class="tile__head">
-				<span class="tile__title">Предметы</span>
+				<span class="tile__title">{{ locations.items.label }}</span>
 				<RouterLink class="tile__link" :to="linkTo('items')">Все</RouterLink>
 			</div>
 			<UiScrollArea v-if="items.length" class="tile__list">
@@ -96,7 +100,7 @@ const hoveredEntry = computed(
 
 		<div class="tile">
 			<div class="tile__head">
-				<span class="tile__title">Перки</span>
+				<span class="tile__title">{{ locations.perks.label }}</span>
 				<RouterLink class="tile__link" :to="linkTo('perks')">Все</RouterLink>
 			</div>
 			<UiScrollArea v-if="resources?.perks.length" class="tile__list">
@@ -118,7 +122,7 @@ const hoveredEntry = computed(
 
 		<div class="tile">
 			<div class="tile__head">
-				<span class="tile__title">Эффекты</span>
+				<span class="tile__title">{{ locations.effects.label }}</span>
 				<RouterLink class="tile__link" :to="linkTo('effects')">Все</RouterLink>
 			</div>
 			<UiScrollArea v-if="resources?.effects.length" class="tile__list">

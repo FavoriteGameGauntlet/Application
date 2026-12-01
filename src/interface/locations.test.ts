@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { interfacePages } from './application.ts'
+import { locationOptions, locationTitle } from './locations.ts'
+
+test('Home locations are available before any screen is mounted', () => {
+	const labels = locationOptions(interfacePages.home).map(
+		(option) => option.label,
+	)
+	for (const label of [
+		'Текущая игра',
+		'Таймер',
+		'Очки',
+		'Предметы',
+		'Перки',
+		'Эффекты',
+		'Недавние события',
+		'Награда за прохождение',
+		'Награда за таймер',
+		'Настройки пользователя',
+	])
+		assert.ok(labels.includes(label), label)
+	assert.ok(!labels.includes('Использование предмета'))
+	assert.ok(!labels.includes('Завершение игры'))
+})
+
+test('Read-only pages do not inherit resource actions or the Home timer', () => {
+	const resources = locationOptions(interfacePages.resources).map(
+		(option) => option.label,
+	)
+	assert.ok(resources.includes('Использование предмета'))
+	assert.ok(resources.includes('Применение перка'))
+	assert.ok(resources.includes('Завершение эффекта'))
+	assert.ok(resources.includes('Изменения завершения эффекта'))
+	for (const page of [interfacePages.catalog, interfacePages['user-detail']]) {
+		const labels = locationOptions(page).map((option) => option.label)
+		assert.ok(!labels.includes('Использование предмета'))
+		assert.ok(!labels.includes('Таймер'))
+	}
+})
+
+test('Every page has unambiguous options and shared settings appear once', () => {
+	for (const page of Object.values(interfacePages)) {
+		const options = locationOptions(page)
+		assert.equal(
+			new Set(options.map((option) => option.value)).size,
+			options.length,
+		)
+		assert.ok(options.every((option) => option.label.trim() && option.value))
+		if (page !== interfacePages.login)
+			assert.equal(
+				options.filter((option) => option.label === 'Настройки пользователя')
+					.length,
+				1,
+			)
+	}
+	assert.equal(locationTitle(interfacePages['admin-conditions']), 'Условия')
+	assert.equal(locationTitle(interfacePages.home), 'Главная')
+})

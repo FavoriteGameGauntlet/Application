@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../../interface/application'
 import { computed, ref } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
 import FormDialog from '../../../components/FormDialog.vue'
@@ -57,8 +58,8 @@ const onSave = async (values: FormValues) => {
 	</UiButton>
 
 	<FormDialog
+		:location="pages['admin-wheel'].children.payment"
 		:open="isEditing"
-		title="Цена прокрута"
 		:subtitle="`Группа «${group.name}»`"
 		submit-label="Сохранить"
 		:sections="[{ fields }]"

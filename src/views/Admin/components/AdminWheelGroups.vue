@@ -6,6 +6,7 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
+import { interfacePages as pages } from '../../../interface/application'
 
 const { selectedId } = defineProps<{ selectedId?: number }>()
 
@@ -66,7 +67,7 @@ watch(() => store.kind, cancel)
 					compact
 					auto-focus
 					placeholder="Название"
-					aria-label="Название новой группы"
+					:aria-label="pages['admin-wheel'].children.groups.children.add.title"
 					@keydown="onKey"
 				/>
 				<UiIconButton

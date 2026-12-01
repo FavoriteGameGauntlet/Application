@@ -2,8 +2,13 @@
 import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 
 import UiIconButton from './UiIconButton.vue'
+import {
+	locationTitle,
+	type InterfaceLocation,
+} from '../../interface/locations'
 
 type Props = {
+	location: InterfaceLocation
 	open?: boolean
 	title?: string
 	/** one line under the title; facts of different kinds go in an array, a line each */
@@ -73,6 +78,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 				class="ui-dialog"
 				role="dialog"
 				aria-modal="true"
+				:aria-label="location.label"
 				:style="{ width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
@@ -86,7 +92,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 							class="ui-dialog__title"
 							:class="{ 'ui-dialog__title--plain': plainTitle }"
 						>
-							{{ title }}
+							{{ title ?? locationTitle(location) }}
 						</div>
 						<div
 							v-for="(line, i) in subtitleLines"

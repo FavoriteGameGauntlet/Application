@@ -7,10 +7,11 @@ import WheelGroupCard from '../../../components/WheelGroupCard.vue'
 import WheelGroupList from '../../../components/WheelGroupList.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
 import { useToastStore } from '../../../stores/toastStore'
+import { catalogInterface } from '../../../interface/application'
 
 const tabs = [
-	{ value: 'changes', label: 'Пункты' },
-	{ value: 'games', label: 'Игры' },
+	{ value: 'changes', label: catalogInterface.wheel.children.changes.label },
+	{ value: 'games', label: catalogInterface.wheel.children.games.label },
 ]
 
 const kind = ref<WheelCatalogGroup['kind']>('changes')

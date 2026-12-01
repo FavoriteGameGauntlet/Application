@@ -4,6 +4,7 @@ import CatalogEntryCard from '../../../components/CatalogEntryCard.vue'
 import type { CatalogView } from '../../../components/catalogTable'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
+import { catalogCardInterface } from '../../../interface/application'
 
 type Props = {
 	view: CatalogView
@@ -21,7 +22,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<aside class="drawer" aria-label="Карточка записи">
+	<aside class="drawer" :aria-label="catalogCardInterface.label">
 		<div class="drawer__bar">
 			<template v-if="!entry.deleted">
 				<UiButton

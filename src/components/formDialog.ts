@@ -36,6 +36,8 @@ export type FormField = {
 		| 'rating'
 		| 'triggers'
 	placeholder?: string
+	/** for `area`: maximum character count, shown below the text */
+	maxLength?: number
 	hint?: string
 	/** the `hint` names why the form cannot be filled yet, so it is red */
 	invalid?: boolean

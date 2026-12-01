@@ -7,11 +7,12 @@ import { RouteName } from '../../../router/routeNames'
 import { useManualStore } from '../../../stores/manualStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useSidebarStore } from '../../../stores/sidebarStore'
+import { interfacePages as pages } from '../../../interface/application'
+import { locationTitle } from '../../../interface/locations'
 
 type NavItem = {
-	label: string
 	icon: string
-	name: RouteName
+	name: keyof typeof pages
 	alsoActiveOn?: RouteName[]
 }
 
@@ -22,43 +23,41 @@ const sidebarStore = useSidebarStore()
 
 /** without the label next to it, the icon needs one on hover */
 const hint = (label: string) => (sidebarStore.isCollapsed ? label : undefined)
+const labelOf = (item: NavItem) => locationTitle(pages[item.name])
 
 const items: NavItem[] = [
-	{ label: 'Главная', icon: 'house', name: RouteName.Home },
-	{ label: 'Игры', icon: 'gamepad-2', name: RouteName.Games },
-	{ label: 'Колесо', icon: 'refresh-cw', name: RouteName.Wheel },
+	{ icon: 'house', name: RouteName.Home },
+	{ icon: 'gamepad-2', name: RouteName.Games },
+	{ icon: 'refresh-cw', name: RouteName.Wheel },
 	{
-		label: 'Участники',
 		icon: 'users',
 		name: RouteName.Users,
 		alsoActiveOn: [RouteName.UserDetail],
 	},
-	{ label: 'Ресурсы', icon: 'coins', name: RouteName.Resources },
-	{ label: 'Обмены', icon: 'arrow-left-right', name: RouteName.Exchanges },
-	{ label: 'Каталог', icon: 'book-open', name: RouteName.Catalog },
+	{ icon: 'coins', name: RouteName.Resources },
+	{ icon: 'arrow-left-right', name: RouteName.Exchanges },
+	{ icon: 'book-open', name: RouteName.Catalog },
 ]
 
 const adminCatalogs: NavItem[] = [
-	{ label: 'Очки', icon: 'coins', name: RouteName.AdminCatalogPoints },
-	{ label: 'Общие очки', icon: 'users', name: RouteName.AdminCatalogShared },
-	{ label: 'Предметы', icon: 'hexagon', name: RouteName.AdminCatalogItems },
-	{ label: 'Перки', icon: 'star', name: RouteName.AdminCatalogPerks },
-	{ label: 'Эффекты', icon: 'sparkles', name: RouteName.AdminCatalogEffects },
-	{ label: 'Обмены', icon: 'arrow-left-right', name: RouteName.AdminExchanges },
-	{ label: 'Колесо', icon: 'refresh-cw', name: RouteName.AdminWheel },
-	{ label: 'Награды', icon: 'gift', name: RouteName.AdminRewards },
+	{ icon: 'coins', name: RouteName.AdminCatalogPoints },
+	{ icon: 'users', name: RouteName.AdminCatalogShared },
+	{ icon: 'hexagon', name: RouteName.AdminCatalogItems },
+	{ icon: 'star', name: RouteName.AdminCatalogPerks },
+	{ icon: 'sparkles', name: RouteName.AdminCatalogEffects },
+	{ icon: 'arrow-left-right', name: RouteName.AdminExchanges },
+	{ icon: 'refresh-cw', name: RouteName.AdminWheel },
+	{ icon: 'gift', name: RouteName.AdminRewards },
 	{
-		label: 'Условия',
 		icon: 'sliders-horizontal',
 		name: RouteName.AdminConditions,
 	},
-	{ label: 'Выдачи', icon: 'gift', name: RouteName.AdminConditionalGrants },
+	{ icon: 'gift', name: RouteName.AdminConditionalGrants },
 ]
 
 const adminSystem: NavItem[] = [
-	{ label: 'Участники и права', icon: 'users', name: RouteName.AdminMembers },
+	{ icon: 'users', name: RouteName.AdminMembers },
 	{
-		label: 'Системные параметры',
 		icon: 'sliders-horizontal',
 		name: RouteName.AdminParameters,
 	},
@@ -100,10 +99,10 @@ const isActive = (item: NavItem) =>
 				class="nav-item"
 				:class="{ 'nav-item--active': isActive(item) }"
 				:to="{ name: item.name }"
-				:title="hint(item.label)"
+				:title="hint(labelOf(item))"
 			>
 				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ item.label }}</span>
+				<span class="label">{{ labelOf(item) }}</span>
 			</RouterLink>
 
 			<span class="divider"></span>
@@ -114,10 +113,10 @@ const isActive = (item: NavItem) =>
 				class="nav-item"
 				:class="{ 'nav-item--active': isActive(item) }"
 				:to="{ name: item.name }"
-				:title="hint(item.label)"
+				:title="hint(labelOf(item))"
 			>
 				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ item.label }}</span>
+				<span class="label">{{ labelOf(item) }}</span>
 			</RouterLink>
 		</template>
 
@@ -128,10 +127,10 @@ const isActive = (item: NavItem) =>
 				class="nav-item"
 				:class="{ 'nav-item--active': isActive(item) }"
 				:to="{ name: item.name }"
-				:title="hint(item.label)"
+				:title="hint(labelOf(item))"
 			>
 				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ item.label }}</span>
+				<span class="label">{{ labelOf(item) }}</span>
 			</RouterLink>
 
 			<span v-if="manualStore.canAccess" class="divider"></span>
@@ -141,11 +140,11 @@ const isActive = (item: NavItem) =>
 				class="nav-item"
 				:class="{ 'nav-item--active': isManual }"
 				type="button"
-				:title="hint('Ручное изменение')"
+				:title="hint(pages.manual.label)"
 				@click="manualStore.startFree()"
 			>
 				<UiIcon name="pencil" :size="18" />
-				<span class="label">Ручное изменение</span>
+				<span class="label">{{ pages.manual.label }}</span>
 			</button>
 
 			<template v-if="sessionStore.isAdmin">
@@ -154,10 +153,10 @@ const isActive = (item: NavItem) =>
 				<RouterLink
 					class="nav-item"
 					:to="{ name: RouteName.Admin }"
-					:title="hint('Панель админа')"
+					:title="hint(pages.admin.label)"
 				>
 					<UiIcon name="shield" :size="18" />
-					<span class="label">Панель админа</span>
+					<span class="label">{{ pages.admin.label }}</span>
 				</RouterLink>
 			</template>
 		</template>

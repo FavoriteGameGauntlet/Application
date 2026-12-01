@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { accountInterface } from '../interface/application'
+import { applicationInfo } from '../services/applicationInfo'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
@@ -38,9 +40,16 @@ const onClose = () => {
 </script>
 
 <template>
-	<UiDialog :open title="Настройки пользователя" :width="520" @close="onClose">
+	<UiDialog
+		:location="accountInterface.children.settings"
+		:open
+		:width="520"
+		@close="onClose"
+	>
 		<div class="settings">
-			<UiFormSection title="Интерфейс">
+			<UiFormSection
+				:title="accountInterface.children.settings.children.appearance.label"
+			>
 				<div class="settings__row">
 					Тема
 					<UiSegmented
@@ -67,7 +76,9 @@ const onClose = () => {
 
 			<span class="settings__divider"></span>
 
-			<UiFormSection title="Звук таймера">
+			<UiFormSection
+				:title="accountInterface.children.settings.children.timerSound.label"
+			>
 				<div class="settings__row">
 					Звук по окончании таймера
 					<UiSwitch
@@ -140,6 +151,11 @@ const onClose = () => {
 					</span>
 				</div>
 			</UiFormSection>
+			<span class="settings__divider"></span>
+			<div class="settings__row">
+				<span>Версия приложения</span>
+				<span>{{ applicationInfo.version }}</span>
+			</div>
 		</div>
 	</UiDialog>
 </template>

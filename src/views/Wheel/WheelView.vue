@@ -28,6 +28,7 @@ import { useToastStore } from '../../stores/toastStore'
 import UseDialog from '../../components/UseDialog.vue'
 import PaymentDialog from '../../components/PaymentDialog.vue'
 import WheelTape from './components/WheelTape.vue'
+import { interfacePages as pages } from '../../interface/application'
 
 const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
@@ -59,8 +60,8 @@ const gameInProgress = computed(
 )
 
 const tabs = [
-	{ value: 'points', label: 'Пункты' },
-	{ value: 'games', label: 'Игры' },
+	{ value: 'points', label: pages.wheel.children.changes.label },
+	{ value: 'games', label: pages.wheel.children.games.label },
 ]
 
 const emptyText = computed(() => {
@@ -281,7 +282,7 @@ onBeforeUnmount(() => {
 <template>
 	<div class="wheel">
 		<div class="head">
-			<UiPageTitle>Колесо</UiPageTitle>
+			<UiPageTitle :location="pages.wheel" />
 			<UiTabs
 				:model-value="wheelStore.tab"
 				:items="tabs"
@@ -369,7 +370,7 @@ onBeforeUnmount(() => {
 			<RewardPopover
 				v-if="costTip"
 				class="cost-tip"
-				title="Цена прокрута"
+				:title="pages.wheel.children.cost.label"
 				:changes="costTip.changes"
 				:style="costTip.style"
 			/>
@@ -477,6 +478,7 @@ onBeforeUnmount(() => {
 	/>
 
 	<UseDialog
+		:location="pages.wheel.children.result"
 		:subject="wheelStore.pendingUse"
 		@close="wheelStore.cancelUse()"
 		@confirm="wheelStore.confirmUse($event)"

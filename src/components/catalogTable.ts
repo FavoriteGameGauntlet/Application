@@ -7,6 +7,7 @@ import type {
 import { applyModeFacts } from '../utils/applyMode'
 import { formatBounds, formatSpan } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
+import { catalogInterface } from '../interface/application'
 
 /** the tabs of the catalogue: the point types are split into own and shared ones */
 export type CatalogView = 'points' | 'shared' | ResourceKind
@@ -17,11 +18,11 @@ export type CatalogTone = 'plus' | 'minus' | 'plain'
 export type CatalogTag = { text: string; tone: CatalogTone }
 
 export const catalogViews: { value: CatalogView; label: string }[] = [
-	{ value: 'points', label: 'Очки' },
-	{ value: 'shared', label: 'Общие очки' },
-	{ value: 'items', label: 'Предметы' },
-	{ value: 'perks', label: 'Перки' },
-	{ value: 'effects', label: 'Эффекты' },
+	{ value: 'points', label: catalogInterface.points.label },
+	{ value: 'shared', label: catalogInterface.shared.label },
+	{ value: 'items', label: catalogInterface.items.label },
+	{ value: 'perks', label: catalogInterface.perks.label },
+	{ value: 'effects', label: catalogInterface.effects.label },
 ]
 
 export const changeTone = (amount: number): CatalogTone =>

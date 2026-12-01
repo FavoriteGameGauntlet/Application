@@ -2,6 +2,7 @@ export const enum RouteName {
 	Root = 'root',
 	Login = 'login',
 	Parties = 'parties',
+	Feedback = 'feedback',
 	Home = 'home',
 	Games = 'games',
 	Wheel = 'wheel',

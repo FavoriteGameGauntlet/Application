@@ -1,5 +1,6 @@
 export const enum StoreName {
 	Auth = 'auth',
+	Feedback = 'feedback',
 	Theme = 'theme',
 	Scale = 'scale',
 	MiniMode = 'mini-mode',

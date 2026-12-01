@@ -18,6 +18,7 @@ import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { useWishlistStore } from '../../../stores/wishlistStore'
 import { dayOf, formatShortDay } from '../../../utils/calendar'
+import { interfacePages as pages } from '../../../interface/application'
 
 type Props = {
 	/** whose wishlist is shown */
@@ -181,7 +182,7 @@ const emptyText = computed(() => {
 					compact
 					auto-focus
 					:invalid="isNameEmpty"
-					aria-label="Название игры"
+					:aria-label="pages.games.children.wishlist.children.rename.label"
 					@keydown="onEditKeydown"
 				/>
 				<UiIconButton

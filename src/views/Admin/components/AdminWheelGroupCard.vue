@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfacePages as pages } from '../../../interface/application'
 import { ref, watch } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
 import WheelGroupCard from '../../../components/WheelGroupCard.vue'
@@ -60,7 +61,9 @@ watch(() => group.id, cancel)
 						v-model="draft"
 						compact
 						auto-focus
-						aria-label="Название группы"
+						:aria-label="
+							pages['admin-wheel'].children.groups.children.rename.title
+						"
 						@keydown="onKey"
 					/>
 				</div>
