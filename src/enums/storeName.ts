@@ -22,4 +22,6 @@ export const enum StoreName {
 	AdminWheel = 'admin-wheel',
 	AdminSettings = 'admin-settings',
 	Parameters = 'parameters',
+	Conditions = 'conditions',
+	ConditionalGrants = 'conditional-grants',
 }

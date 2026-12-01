@@ -47,6 +47,12 @@ const adminCatalogs: NavItem[] = [
 	{ label: 'Обмены', icon: 'arrow-left-right', name: RouteName.AdminExchanges },
 	{ label: 'Колесо', icon: 'refresh-cw', name: RouteName.AdminWheel },
 	{ label: 'Награды', icon: 'gift', name: RouteName.AdminRewards },
+	{
+		label: 'Условия',
+		icon: 'sliders-horizontal',
+		name: RouteName.AdminConditions,
+	},
+	{ label: 'Выдачи', icon: 'gift', name: RouteName.AdminConditionalGrants },
 ]
 
 const adminSystem: NavItem[] = [
@@ -87,8 +93,6 @@ const isActive = (item: NavItem) =>
 				<UiIcon name="arrow-left" :size="16" />
 				<span class="label">К пати</span>
 			</RouterLink>
-
-			<span class="group">Каталоги</span>
 
 			<RouterLink
 				v-for="item in adminCatalogs"
@@ -196,8 +200,7 @@ const isActive = (item: NavItem) =>
 	margin-inline: 0;
 }
 
-.sidebar--collapsed .label,
-.sidebar--collapsed .group {
+.sidebar--collapsed .label {
 	display: none;
 }
 
@@ -265,14 +268,6 @@ const isActive = (item: NavItem) =>
 .back:hover {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
-}
-
-.group {
-	padding: 16px 12px 6px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-subtle);
 }
 
 .divider {

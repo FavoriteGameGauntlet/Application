@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "conditions-grants-pages",
+			"title": "Add separate admin pages for reusable conditions and automatic perk grants; remove the sidebar catalogue heading",
+			"priority": 72,
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "effect-early-removal",
 			"title": "End an active effect copy from its card with confirmation and party access rules",
 			"priority": 65,
