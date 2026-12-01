@@ -20,6 +20,8 @@ export const enum RouteName {
 	AdminExchanges = 'admin-exchanges',
 	AdminWheel = 'admin-wheel',
 	AdminRewards = 'admin-rewards',
+	AdminConditions = 'admin-conditions',
+	AdminConditionalGrants = 'admin-conditional-grants',
 	AdminMembers = 'admin-members',
 	AdminParameters = 'admin-parameters',
 }

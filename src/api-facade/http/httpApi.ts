@@ -4,6 +4,8 @@ import { parameters } from './parameters'
 import { adminRewards } from './adminRewards'
 import { adminWheel } from './adminWheel'
 import { auth } from './auth'
+import { conditions } from './conditions'
+import { conditionalGrants } from './conditionalGrants'
 import { adminExchanges, exchanges } from './exchanges'
 import { completed, currentGame, wishlist } from './games'
 import { journal } from './journal'
@@ -31,6 +33,8 @@ export const httpApi: Api = {
 	presence,
 	parties,
 	parameters,
+	conditions,
+	conditionalGrants,
 	admin: {
 		catalog: adminCatalog,
 		exchanges: adminExchanges,

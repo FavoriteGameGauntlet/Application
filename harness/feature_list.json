@@ -4,8 +4,8 @@
 			"id": "conditions-grants-pages",
 			"title": "Add separate admin pages for reusable conditions and automatic perk grants; remove the sidebar catalogue heading",
 			"priority": 72,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "effect-early-removal",

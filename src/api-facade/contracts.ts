@@ -655,6 +655,27 @@ export type CatalogEntryInput = Omit<
 	'id' | 'deleted' | 'holdersTotal' | 'changes' | 'ability'
 > & { ability?: PerkAbility | null }
 
+/** An independent point condition; it does not grant resources by itself. */
+export type Condition = {
+	id: number
+	name: string
+	pointTypeId: number
+	comparison: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne'
+	threshold: number
+}
+
+export type ConditionInput = Omit<Condition, 'id'>
+
+/** A perk has at most one rule; a condition may be used by several rules. */
+export type ConditionalGrant = {
+	id: number
+	conditionId: number
+	perkId: number
+	revokeWhenFalse: boolean
+}
+
+export type ConditionalGrantInput = Omit<ConditionalGrant, 'id'>
+
 export type AdminExchange = {
 	id: number
 	name: string
@@ -1134,6 +1155,31 @@ export type Api = {
 		save: (code: string, value: string) => Promise<void>
 		/** the party goes back to the default value */
 		reset: (code: string) => Promise<void>
+	}
+	/** Members may read conditions; only admins create, change or delete them. */
+	conditions: {
+		/** GET {party}/conditions */
+		list: () => Promise<Condition[]>
+		/** POST {party}/conditions */
+		create: (input: ConditionInput) => Promise<Condition>
+		/** PATCH {party}/conditions/{id}; reconciles linked grants immediately. */
+		update: (id: number, input: ConditionInput) => Promise<Condition>
+		/** Deletes linked rules and revokes their automatic ownership, including former members. */
+		remove: (id: number) => Promise<void>
+	}
+	/** Rules have their own lifecycle; manual ownership is never adopted or revoked. */
+	conditionalGrants: {
+		/** GET {party}/grants/conditional, available to all members. */
+		list: () => Promise<ConditionalGrant[]>
+		/** POST {party}/grants/conditional, admins only. */
+		create: (input: ConditionalGrantInput) => Promise<ConditionalGrant>
+		/** PATCH {party}/grants/conditional/{id}, admins only. */
+		update: (
+			id: number,
+			input: ConditionalGrantInput,
+		) => Promise<ConditionalGrant>
+		/** Admins only; revokes this rule's automatic ownership even when revokeWhenFalse is off. */
+		remove: (id: number) => Promise<void>
 	}
 	admin: {
 		// Backend: the catalogs are the create/update/delete/restore addresses of

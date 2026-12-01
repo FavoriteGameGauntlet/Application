@@ -4,6 +4,8 @@ import AdminCatalogItemsView from '../views/Admin/AdminCatalogItemsView.vue'
 import AdminCatalogPerksView from '../views/Admin/AdminCatalogPerksView.vue'
 import AdminCatalogPointsView from '../views/Admin/AdminCatalogPointsView.vue'
 import AdminCatalogSharedView from '../views/Admin/AdminCatalogSharedView.vue'
+import AdminConditionsView from '../views/Admin/AdminConditionsView.vue'
+import AdminConditionalGrantsView from '../views/Admin/AdminConditionalGrantsView.vue'
 import AdminExchangesView from '../views/Admin/AdminExchangesView.vue'
 import AdminMembersView from '../views/Admin/AdminMembersView.vue'
 import AdminParametersView from '../views/Admin/AdminParametersView.vue'
@@ -134,6 +136,16 @@ export const routes: RouteRecordRaw[] = [
 						path: 'rewards',
 						component: AdminRewardsView,
 						name: RouteName.AdminRewards,
+					},
+					{
+						path: 'conditions',
+						component: AdminConditionsView,
+						name: RouteName.AdminConditions,
+					},
+					{
+						path: 'grants',
+						component: AdminConditionalGrantsView,
+						name: RouteName.AdminConditionalGrants,
 					},
 					{
 						path: 'members',
