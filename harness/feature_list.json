@@ -585,8 +585,8 @@
 			"id": "feedback-type-choice-single-action",
 			"title": "Use a fixed feedback type choice and keep one Write button",
 			"priority": 75,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "account-feedback",
