@@ -578,8 +578,8 @@
 			"id": "feedback-dialog-opening",
 			"title": "Fix opening the feedback form from the Write button",
 			"priority": 74,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-01. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "account-feedback",
