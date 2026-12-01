@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CatalogEntry, Condition } from '../../api-facade/contracts'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
@@ -12,6 +12,7 @@ import type {
 import ListBar from '../../components/ListBar.vue'
 import ListHead from '../../components/ListHead.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiTag from '../../components/ui/UiTag.vue'
 import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
@@ -167,45 +168,38 @@ const openEditor = async (condition?: Condition) => {
 	}
 }
 
-const editFromLink = async () => {
-	const id = Number(route.query.edit)
-	if (!Number.isInteger(id) || id <= 0) return
-	const condition = store.list.find((c) => c.id === id)
-	if (condition) await openEditor(condition)
-	else toast.show('Условие не найдено', '', 'info')
-	await router.replace({ name: RouteName.AdminConditions })
-}
+const filterId = computed(() => {
+	const id = Number(route.query.condition)
+	return Number.isInteger(id) && id > 0 ? id : undefined
+})
+const filteredCondition = computed(() =>
+	store.list.find((c) => c.id === filterId.value),
+)
 
 const load = async () => {
 	loading.status.value = LoadingStatus.LOADING
 	try {
 		await readOptions()
 		loading.status.value = LoadingStatus.LOADED
-		await editFromLink()
 	} catch (e) {
 		loading.status.value = LoadingStatus.ERROR
 		toast.error(e)
 	}
 }
 
-watch(
-	() => route.query.edit,
-	() => {
-		if (loading.isLoaded.value) void editFromLink()
-	},
-)
 onMounted(load)
 
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 	return store.list.filter(
 		(c) =>
-			!q ||
-			c.name.toLowerCase().includes(q) ||
-			resources.pointTypes
-				.find((p) => p.id === c.pointTypeId)
-				?.name.toLowerCase()
-				.includes(q),
+			(!filterId.value || c.id === filterId.value) &&
+			(!q ||
+				c.name.toLowerCase().includes(q) ||
+				resources.pointTypes
+					.find((p) => p.id === c.pointTypeId)
+					?.name.toLowerCase()
+					.includes(q)),
 	)
 })
 
@@ -259,7 +253,14 @@ const removalText = computed(() => {
 			:count="loading.isLoaded.value ? store.list.length : undefined"
 			@add="openEditor()"
 		/>
-		<ListBar v-model:query="query" />
+		<ListBar v-model:query="query">
+			<UiTag
+				v-if="loading.isLoaded.value && filterId"
+				removable
+				@remove="router.replace({ name: RouteName.AdminConditions })"
+				>Условие: {{ filteredCondition?.name ?? 'удалено' }}</UiTag
+			>
+		</ListBar>
 		<div v-if="loading.isError.value" class="state" role="alert">
 			<span>Не удалось загрузить условия.</span>
 			<UiButton variant="secondary" @click="load">Повторить</UiButton>
@@ -301,7 +302,13 @@ const removalText = computed(() => {
 				</div>
 			</UiRowMenu>
 			<div v-if="!rows.length" class="empty">
-				{{ query.trim() ? 'Ничего не найдено.' : 'Условий пока нет.' }}
+				{{
+					query.trim()
+						? 'Ничего не найдено.'
+						: filterId
+							? 'Условие не найдено.'
+							: 'Условий пока нет.'
+				}}
 			</div>
 		</div>
 	</div>

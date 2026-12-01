@@ -253,7 +253,7 @@ const removalText = computed(() =>
 						class="link"
 						:to="{
 							name: RouteName.AdminConditions,
-							query: { edit: grant.conditionId },
+							query: { condition: grant.conditionId },
 						}"
 						>{{
 							conditionOf(grant.conditionId)?.name ?? 'Условие удалено'
