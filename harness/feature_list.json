@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "interface-location-definitions",
+			"title": "Use shared interface definitions for navigation, headings, dialogs and feedback locations",
+			"priority": 76,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "conditions-grants-pages",
 			"title": "Add separate admin pages for reusable conditions and automatic perk grants; remove the sidebar catalogue heading",
 			"priority": 72,
