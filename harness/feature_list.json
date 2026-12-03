@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "bump-version-0.14.2",
+			"title": "Bump the application version to 0.14.2",
+			"priority": 85,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "fix-dependabot-alerts",
 			"title": "Update dependencies to resolve open Dependabot alerts",
 			"priority": 84,
