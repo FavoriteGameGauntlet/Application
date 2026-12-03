@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "fix-timer-end-sound",
+			"title": "Restore the built-in timer sound in packaged apps",
+			"priority": 79,
+			"status": "done",
+			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "feedback-card-metadata-layout",
 			"title": "Move feedback badges and location facts above the message",
 			"priority": 77,

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import defaultSound from '../assets/sounds/timer-end.mp3'
+import defaultSound from '../assets/sounds/timer-end.mp3?no-inline'
 import { usePersistentRef } from '../composables/usePersistentRef'
 import { StoreName } from '../enums/storeName'
 import { StoreKey } from '../services/persistentStorage'
@@ -54,6 +54,25 @@ export const useTimerSoundStore = defineStore(StoreName.TimerSound, () => {
 		storedStop.value = value
 	}
 
+	let defaultUrl: Promise<string> | undefined
+
+	const defaultSource = () => {
+		// WebKitGTK cannot play media directly from Tauri's custom URI scheme.
+		defaultUrl ??= fetch(defaultSound)
+			.then(async (response) => {
+				if (!response.ok) {
+					throw new Error(`Could not load timer sound (${response.status})`)
+				}
+				const bytes = await response.arrayBuffer()
+				return URL.createObjectURL(new Blob([bytes], { type: SOUND_TYPES.mp3 }))
+			})
+			.catch((error: unknown) => {
+				defaultUrl = undefined
+				throw error
+			})
+		return defaultUrl
+	}
+
 	/** the object URL of the user's file, read once */
 	let customUrl: string | undefined
 
@@ -64,7 +83,7 @@ export const useTimerSoundStore = defineStore(StoreName.TimerSound, () => {
 
 	const source = async () => {
 		const name = customName.value
-		if (!name) return defaultSound
+		if (!name) return defaultSource()
 
 		if (!customUrl) {
 			try {
@@ -74,7 +93,7 @@ export const useTimerSoundStore = defineStore(StoreName.TimerSound, () => {
 				)
 			} catch {
 				// the copy is gone from the app folder; the end of the timer still has to sound
-				return defaultSound
+				return defaultSource()
 			}
 		}
 
@@ -94,26 +113,35 @@ export const useTimerSoundStore = defineStore(StoreName.TimerSound, () => {
 	const start = async (loop: boolean) => {
 		stop()
 
-		const audio = new Audio(await source())
+		const audio = new Audio()
 		audio.loop = loop
 		audio.addEventListener('ended', () => {
 			if (playing.value === audio) stop()
 		})
 		playing.value = audio
 
-		// a window that never had a click may refuse to play; the end of the timer is not worth an error
-		await audio.play().catch(stop)
+		try {
+			const url = await source()
+			if (playing.value !== audio) return
+			audio.src = url
+			await audio.play()
+			return audio
+		} catch (error) {
+			if (playing.value !== audio) return
+			console.warn('Timer sound playback failed', error)
+			stop()
+		}
 	}
 
 	/** a focused window never gets the focus that stops the sound, so there it repeats only until the button */
 	const play = async () => {
 		if (!enabled.value) return
 
-		await start(
+		const audio = await start(
 			repeat.value &&
 				(stopMode.value === TimerSoundStop.Button || !document.hasFocus()),
 		)
-		if (playing.value) ringing.value = true
+		if (audio && playing.value === audio) ringing.value = true
 	}
 
 	/** the button in the settings: listen to the sound, or stop it */
