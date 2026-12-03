@@ -22,6 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Require the RPM signing key
+        if: runner.os == 'Linux'
+        env:
+          RPM_SIGNING_KEY_CONFIGURED: ${{ secrets.TAURI_SIGNING_RPM_KEY != '' }}
+        run: |
+          if [ "$RPM_SIGNING_KEY_CONFIGURED" != 'true' ]; then
+            echo '::error::Configure the TAURI_SIGNING_RPM_KEY repository secret before building a release.'
+            exit 1
+          fi
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -45,10 +55,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_RPM_KEY: ${{ runner.os == 'Linux' && secrets.TAURI_SIGNING_RPM_KEY || '' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: '${{ github.ref_name }}'
-          releaseBody: 'Для Windows скачайте `_x64-setup.exe`. Для Fedora используйте `.rpm`, для Debian и Ubuntu используйте `.deb`. Для запуска на Linux без установки скачайте `.AppImage`.'
+          releaseBody: |
+            Для Windows скачайте `_x64-setup.exe`. Для Fedora используйте `.rpm`, для Debian и Ubuntu используйте `.deb`. Для запуска на Linux без установки скачайте `.AppImage`.
+
+            Перед первым автообновлением из `.rpm` [добавьте ключ подписи проекта](https://github.com/FavoriteGameGauntlet/Application/blob/master/.github/keys/README.md).
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}
