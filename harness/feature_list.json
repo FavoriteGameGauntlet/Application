@@ -629,6 +629,13 @@
 			"priority": 79,
 			"status": "done",
 			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "sign-rpm-updates",
+			"title": "Sign RPM updates for Fedora",
+			"priority": 80,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
