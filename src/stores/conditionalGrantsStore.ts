@@ -16,6 +16,9 @@ export const useConditionalGrantsStore = defineStore(
 		const list = ref<ConditionalGrant[]>([])
 		const busy = ref(false)
 
+		const grantForPerk = (perkId: number) =>
+			list.value.find((grant) => grant.perkId === perkId)
+
 		const load = async () => {
 			list.value = await api.conditionalGrants.list()
 		}
@@ -75,6 +78,6 @@ export const useConditionalGrantsStore = defineStore(
 			}
 		}
 
-		return { list, busy, load, refresh, save, remove }
+		return { list, busy, grantForPerk, load, refresh, save, remove }
 	},
 )

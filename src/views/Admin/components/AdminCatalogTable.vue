@@ -17,6 +17,8 @@ import UiRowMenu, {
 } from '../../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
+import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
+import { useToastStore } from '../../../stores/toastStore'
 import CatalogEntryDialog from './CatalogEntryDialog.vue'
 import CatalogEntryDrawer from './CatalogEntryDrawer.vue'
 import {
@@ -34,6 +36,8 @@ const { view } = defineProps<Props>()
 const MAX_TAGS = 3
 
 const store = useAdminCatalogStore()
+const grants = useConditionalGrantsStore()
+const toast = useToastStore()
 
 const query = ref('')
 /** the entry in the drawer */
@@ -90,6 +94,26 @@ const current = computed(() =>
 const setDeleted = (entry: CatalogEntry, deleted: boolean) =>
 	store.setDeleted(kind.value, entry, deleted)
 
+const openingEditor = ref(false)
+
+const openEditor = async (entry?: CatalogEntry) => {
+	if (openingEditor.value) return
+
+	if (kind.value === 'perks' && entry) {
+		openingEditor.value = true
+		try {
+			await grants.load()
+		} catch (e) {
+			toast.error(e)
+			return
+		} finally {
+			openingEditor.value = false
+		}
+	}
+
+	editing.value = { entry }
+}
+
 const menuOf = (entry: CatalogEntry): RowMenuItem[] =>
 	entry.deleted
 		? [
@@ -103,7 +127,7 @@ const menuOf = (entry: CatalogEntry): RowMenuItem[] =>
 				{
 					label: 'Изменить',
 					icon: 'pencil',
-					select: () => (editing.value = { entry }),
+					select: () => openEditor(entry),
 				},
 				{
 					label: 'Удалить',
@@ -126,7 +150,7 @@ watch(
 
 <template>
 	<div class="catalog">
-		<ListHead :location :count @add="editing = {}" />
+		<ListHead :location :count @add="openEditor()" />
 		<ListBar v-model:query="query">
 			<UiSwitch v-model="store.showDeleted" label="Показать удалённые" />
 		</ListBar>
@@ -217,7 +241,7 @@ watch(
 		:view
 		:entry="current"
 		@close="openId = undefined"
-		@edit="editing = { entry: current }"
+		@edit="openEditor(current)"
 		@remove="setDeleted(current, true)"
 		@restore="setDeleted(current, false)"
 	/>

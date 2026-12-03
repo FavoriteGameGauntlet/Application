@@ -4,7 +4,13 @@ import UiIcon from './UiIcon.vue'
 
 export type OptionGroup = {
 	title?: string
-	options: { value: string; label: string; hint?: string; meta?: string }[]
+	options: {
+		value: string
+		label: string
+		hint?: string
+		meta?: string
+		disabled?: boolean
+	}[]
 }
 
 type Props = {
@@ -34,7 +40,9 @@ const found = computed(() => {
 
 /** Enter in the search field takes the first match */
 function pickFirst() {
-	const first = found.value[0]?.options[0]
+	const first = found.value
+		.flatMap((group) => group.options)
+		.find((option) => !option.disabled)
 
 	if (first) emit('select', first.value)
 }
@@ -44,7 +52,9 @@ onMounted(async () => {
 	await nextTick()
 	list.value
 		?.querySelector<HTMLElement>(
-			search ? 'input' : '[aria-selected="true"], [role="option"]',
+			search
+				? 'input'
+				: '[role="option"][aria-selected="true"]:enabled, [role="option"]:enabled',
 		)
 		?.focus()
 })
@@ -75,6 +85,7 @@ onMounted(async () => {
 					type="button"
 					role="option"
 					:aria-selected="o.value === selected"
+					:disabled="o.disabled"
 					@click="emit('select', o.value)"
 				>
 					<span class="ui-option-list__text">
@@ -144,9 +155,14 @@ onMounted(async () => {
 	cursor: pointer;
 }
 
-.ui-option-list__option:hover,
+.ui-option-list__option:enabled:hover,
 .ui-option-list__option:focus-visible {
 	background: var(--surface-sunken);
+}
+
+.ui-option-list__option:disabled {
+	color: var(--text-muted);
+	cursor: default;
 }
 
 .ui-option-list__option--on {
