@@ -22,6 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Require the RPM signing key
+        if: runner.os == 'Linux'
+        env:
+          RPM_SIGNING_KEY_CONFIGURED: ${{ secrets.TAURI_SIGNING_RPM_KEY != '' }}
+        run: |
+          if [ "$RPM_SIGNING_KEY_CONFIGURED" != 'true' ]; then
+            echo '::error::Configure the TAURI_SIGNING_RPM_KEY repository secret before building a release.'
+            exit 1
+          fi
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -45,11 +55,54 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_RPM_KEY: ${{ runner.os == 'Linux' && secrets.TAURI_SIGNING_RPM_KEY || '' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: '${{ github.ref_name }}'
-          releaseBody: 'Для Windows скачайте `_x64-setup.exe`. Для Fedora используйте `.rpm`, для Debian и Ubuntu используйте `.deb`. Для запуска на Linux без установки скачайте `.AppImage`.'
+          releaseBody: |
+            Для Windows скачайте `_x64-setup.exe`. Для Fedora используйте `.rpm`, для Debian и Ubuntu используйте `.deb`. Для запуска на Linux без установки скачайте `.AppImage`.
+
+            После [установки RPM](https://github.com/FavoriteGameGauntlet/Application/blob/master/.github/keys/README.md) обновления приходят через DNF.
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}
           assetNamePattern: '[name]_[arch][setup][ext]'
+
+  remove-signature-assets:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove signatures already recorded in the updater manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          release_dir=$(mktemp -d)
+          trap 'rm -rf -- "$release_dir"' EXIT
+
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$release_dir"
+          manifest="$release_dir/latest.json"
+          jq -e '
+            .platforms as $platforms
+            | ["windows-x86_64", "windows-x86_64-nsis", "linux-x86_64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm"]
+            | all(.[]; $platforms[.].signature | type == "string" and length > 0)
+              or error("Missing updater platform signatures in latest.json")
+          ' "$manifest" > /dev/null
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name | select(endswith(".sig"))' > "$release_dir/signatures.txt"
+
+          while IFS= read -r signature; do
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$signature" --dir "$release_dir"
+            jq -e --arg installer "${signature%.sig}" --rawfile signature "$release_dir/$signature" '
+              any(.platforms[];
+                .signature == $signature and (.url | endswith("/" + $installer))
+              ) or error("Signature missing or different in latest.json for \($installer)")
+            ' "$manifest" > /dev/null
+          done < "$release_dir/signatures.txt"
+
+          while IFS= read -r signature; do
+            gh release delete-asset "$RELEASE_TAG" "$signature" --repo "$GITHUB_REPOSITORY" --yes
+          done < "$release_dir/signatures.txt"

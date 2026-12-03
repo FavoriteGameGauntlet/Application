@@ -629,6 +629,27 @@
 			"priority": 79,
 			"status": "done",
 			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "sign-rpm-updates",
+			"title": "Deliver Fedora RPM updates through DNF",
+			"priority": 80,
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "release-signatures-in-manifest",
+			"title": "Keep release update signatures in the manifest",
+			"priority": 81,
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "bump-version-0.14.1",
+			"title": "Bump the application version to 0.14.1",
+			"priority": 82,
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		}
 	]
 }
