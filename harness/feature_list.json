@@ -648,8 +648,8 @@
 			"id": "bump-version-0.14.1",
 			"title": "Bump the application version to 0.14.1",
 			"priority": 82,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		}
 	]
 }
