@@ -632,10 +632,10 @@
 		},
 		{
 			"id": "sign-rpm-updates",
-			"title": "Sign RPM updates for Fedora",
+			"title": "Deliver Fedora RPM updates through DNF",
 			"priority": 80,
 			"status": "done",
-			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		}
 	]
 }

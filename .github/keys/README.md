@@ -1,17 +1,13 @@
-# Ключ подписи RPM
+# Установка на Fedora
 
-Чтобы Fedora могла устанавливать и обновлять RPM-пакет Favorite Game Gauntlet, один раз добавьте открытый ключ проекта. [Скачать ключ](https://raw.githubusercontent.com/FavoriteGameGauntlet/Application/master/.github/keys/fgg-rpm-signing.asc)
-
-Проверьте отпечаток скачанного файла.
+Скачайте `FavoriteGameGauntlet_x86_64.rpm` и установите его через DNF. [Последний стабильный выпуск](https://github.com/FavoriteGameGauntlet/Application/releases/latest)
 
 ```bash
-gpg --show-keys --with-fingerprint fgg-rpm-signing.asc
+sudo dnf install ./FavoriteGameGauntlet_x86_64.rpm
 ```
 
-Отпечаток ключа проекта — `434D 6D24 A56B BF83 B7F0 A70A 88A6 870E BB76 E8A4`.
+Пакет подключит источник обновлений и установит открытый ключ. Fedora будет получать новые версии вместе с системными обновлениями. Если DNF попросит подтвердить ключ, сверьте отпечаток с `434D 6D24 A56B BF83 B7F0 A70A 88A6 870E BB76 E8A4`. [Открытый ключ проекта](./fgg-rpm-signing.asc)
 
-Импортируйте ключ, если отпечаток совпадает.
+## Публикация
 
-```bash
-sudo rpmkeys --import fgg-rpm-signing.asc
-```
+В настройках Pages выберите GitHub Actions. Если среда `github-pages` ограничена ветками, разрешите публикацию с тегов `v*` и с `master` для ручного перезапуска. При публикации стабильного выпуска workflow берёт последний стабильный RPM, проверяет его подпись и публикует индекс DNF на Pages.
