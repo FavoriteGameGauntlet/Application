@@ -4,8 +4,8 @@
 			"id": "fix-dependabot-alerts",
 			"title": "Update dependencies to resolve open Dependabot alerts",
 			"priority": 84,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "fix-timer-end-sound",
