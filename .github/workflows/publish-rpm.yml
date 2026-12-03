@@ -43,9 +43,9 @@ jobs:
           rpmkeys --dbpath "$rpm_keyring" --define '_pkgverify_level all' --checksig "$rpm_repo/$rpm_asset"
           createrepo_c "$rpm_repo"
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: public
 
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment
