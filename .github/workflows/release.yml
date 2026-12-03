@@ -67,3 +67,42 @@ jobs:
           prerelease: true
           args: ${{ matrix.args }}
           assetNamePattern: '[name]_[arch][setup][ext]'
+
+  remove-signature-assets:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove signatures already recorded in the updater manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          release_dir=$(mktemp -d)
+          trap 'rm -rf -- "$release_dir"' EXIT
+
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$release_dir"
+          manifest="$release_dir/latest.json"
+          jq -e '
+            .platforms as $platforms
+            | ["windows-x86_64", "windows-x86_64-nsis", "linux-x86_64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm"]
+            | all(.[]; $platforms[.].signature | type == "string" and length > 0)
+              or error("Missing updater platform signatures in latest.json")
+          ' "$manifest" > /dev/null
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name | select(endswith(".sig"))' > "$release_dir/signatures.txt"
+
+          while IFS= read -r signature; do
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$signature" --dir "$release_dir"
+            jq -e --arg installer "${signature%.sig}" --rawfile signature "$release_dir/$signature" '
+              any(.platforms[];
+                .signature == $signature and (.url | endswith("/" + $installer))
+              ) or error("Signature missing or different in latest.json for \($installer)")
+            ' "$manifest" > /dev/null
+          done < "$release_dir/signatures.txt"
+
+          while IFS= read -r signature; do
+            gh release delete-asset "$RELEASE_TAG" "$signature" --repo "$GITHUB_REPOSITORY" --yes
+          done < "$release_dir/signatures.txt"
