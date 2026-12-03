@@ -1003,7 +1003,7 @@ dependencies = [
 
 [[package]]
 name = "fgg"
-version = "0.14.1"
+version = "0.14.2"
 dependencies = [
  "cookie_store",
  "reqwest 0.12.28",
