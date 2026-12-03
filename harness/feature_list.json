@@ -4,8 +4,8 @@
 			"id": "fix-timer-end-sound",
 			"title": "Restore the built-in timer sound in packaged apps",
 			"priority": 79,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "feedback-card-metadata-layout",
