@@ -49,14 +49,6 @@ const readOptions = async () => {
 	perks.value = list
 }
 
-// Removed perks still prevent these point types from being used by a condition.
-const pointOptions = computed(() => {
-	const modified = new Set(
-		perks.value.flatMap((p) => p.modifiers?.map((m) => m.pointTypeId) ?? []),
-	)
-	return resources.pointTypes.filter((p) => !modified.has(p.id))
-})
-
 const sections = computed<FormSection[]>(() => [
 	{
 		fields: [
@@ -81,16 +73,16 @@ const sections = computed<FormSection[]>(() => [
 				type: 'select',
 				required: 'очки',
 				placeholder: 'Выбрать очки',
-				options: pointOptions.value.map((p) => ({
+				options: resources.pointTypes.map((p) => ({
 					value: String(p.id),
 					label: p.name,
 					hint: p.isShared ? 'Общие очки' : undefined,
 				})),
 				check: (values) =>
-					pointOptions.value.some((p) => p.id === Number(values.pointTypeId))
+					resources.pointTypes.some((p) => p.id === Number(values.pointTypeId))
 						? undefined
 						: {
-								text: 'Нужно выбрать действующий тип очков без модификаторов перков',
+								text: 'Нужно выбрать действующий тип очков',
 							},
 			},
 		],
@@ -137,9 +129,7 @@ const checks: FormCheck[] = [
 	{
 		fields: ['pointTypeId'],
 		check: () =>
-			pointOptions.value.length
-				? undefined
-				: 'Для условия нужен тип очков без модификаторов перков',
+			resources.pointTypes.length ? undefined : 'Сначала создайте тип очков',
 	},
 ]
 

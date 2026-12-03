@@ -16,6 +16,7 @@ import type {
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
+import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { catalogEditors } from '../../../interface/application'
 import { applyModeOptions } from '../../../utils/applyMode'
 import { formatSpanExact, parseSpan } from '../../../utils/format'
@@ -55,6 +56,7 @@ const { open, kind, entry, shared = false } = defineProps<Props>()
 const emit = defineEmits<{ close: [] }>()
 
 const store = useAdminCatalogStore()
+const grants = useConditionalGrantsStore()
 
 const textOf = (values: FormValues, key: string) =>
 	String(values[key] ?? '').trim()
@@ -617,6 +619,15 @@ const checks = computed<FormCheck[]>(() => {
 			]
 		case 'perks':
 			return [
+				{
+					fields: ['modifiers'],
+					check: (values) =>
+						entry &&
+						grants.grantForPerk(entry.id) &&
+						rowsOf(values, 'modifiers').length
+							? 'Перк с автоматической выдачей должен быть без модификаторов очков'
+							: undefined,
+				},
 				{
 					fields: ['abilityCharges', 'abilityTriggers'],
 					check: (values) =>

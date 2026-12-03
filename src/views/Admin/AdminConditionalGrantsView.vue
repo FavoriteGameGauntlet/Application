@@ -56,13 +56,18 @@ const filterId = computed(() => {
 const conditionOf = (id: number) => conditions.list.find((c) => c.id === id)
 const perkName = (id: number) =>
 	perks.value.find((p) => p.id === id)?.name ?? 'Перк удалён'
-const availablePerks = computed(() =>
-	perks.value.filter(
-		(p) =>
-			!store.list.some(
-				(g) => g.perkId === p.id && g.id !== editing.value?.grant?.id,
-			),
-	),
+const perkOptions = computed(() =>
+	perks.value
+		.filter((perk) => {
+			const grant = store.grantForPerk(perk.id)
+			return !grant || grant.id === editing.value?.grant?.id
+		})
+		.map((perk) => ({
+			value: String(perk.id),
+			label: perk.name,
+			disabled: !!perk.modifiers?.length,
+			hint: perk.modifiers?.length ? 'Есть модификаторы очков' : undefined,
+		})),
 )
 
 const sections = computed<FormSection[]>(() => [
@@ -89,14 +94,18 @@ const sections = computed<FormSection[]>(() => [
 				type: 'select',
 				required: 'перк',
 				placeholder: 'Выбрать перк',
-				options: availablePerks.value.map((p) => ({
-					value: String(p.id),
-					label: p.name,
-				})),
-				check: (values) =>
-					availablePerks.value.some((p) => p.id === Number(values.perkId))
-						? undefined
-						: { text: 'Нужно выбрать действующий перк без другой выдачи' },
+				options: perkOptions.value,
+				check: (values) => {
+					const option = perkOptions.value.find(
+						(p) => p.value === values.perkId,
+					)
+					if (option?.disabled)
+						return {
+							text: 'Перк для выдачи должен быть без модификаторов очков',
+						}
+					if (!option)
+						return { text: 'Нужно выбрать действующий перк без другой выдачи' }
+				},
 			},
 		],
 	},
@@ -120,9 +129,9 @@ const checks: FormCheck[] = [
 	{
 		fields: ['perkId'],
 		check: () =>
-			availablePerks.value.length
+			perkOptions.value.some((option) => !option.disabled)
 				? undefined
-				: 'Для выдачи нужен действующий перк без другой выдачи',
+				: 'Для выдачи нужен перк без модификаторов очков и другой выдачи',
 	},
 ]
 

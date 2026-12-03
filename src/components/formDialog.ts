@@ -61,7 +61,7 @@ export type FormField = {
 		meta?: string
 		color?: string
 		avatarUrl?: string | null
-		/** a `pick` row that is shown but cannot be picked */
+		/** shown but cannot be picked in `select` or `pick` */
 		disabled?: boolean
 	}[]
 	/** for `pick`: exactly this many are picked; 1 makes it a choice of one. Without it any number from one up */

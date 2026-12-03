@@ -620,8 +620,8 @@
 			"id": "allow-perk-modifiers-on-condition-points",
 			"title": "Apply the automatic grant modifier rule in the admin forms",
 			"priority": 79,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-03. Full record: harness/archive/features-done.json"
 		}
 	]
 }
