@@ -636,6 +636,13 @@
 			"priority": 80,
 			"status": "done",
 			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "release-signatures-in-manifest",
+			"title": "Keep release update signatures in the manifest",
+			"priority": 81,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
