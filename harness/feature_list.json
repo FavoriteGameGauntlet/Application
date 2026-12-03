@@ -655,8 +655,8 @@
 			"id": "pages-node-24",
 			"title": "Update GitHub Pages actions to Node.js 24",
 			"priority": 83,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		}
 	]
 }
