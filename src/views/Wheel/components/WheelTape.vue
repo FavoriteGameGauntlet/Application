@@ -318,7 +318,7 @@ const streaks = computed(() => {
 			></span>
 		</div>
 
-		<span class="frame"></span>
+		<span v-if="phase !== 'settle' && !result" class="frame"></span>
 		<span class="mark mark--top"></span>
 		<span class="mark mark--bottom"></span>
 
@@ -345,7 +345,6 @@ const streaks = computed(() => {
 }
 
 .tape--result {
-	--frame-w: 272px;
 	--frame-h: 194px;
 }
 
@@ -430,21 +429,12 @@ const streaks = computed(() => {
 	border-radius: var(--radius-xl);
 	transition:
 		opacity 200ms var(--ease-out),
-		transform 320ms var(--ease-snap),
-		width 240ms var(--ease-out),
-		height 240ms var(--ease-out),
-		top 240ms var(--ease-out),
-		left 240ms var(--ease-out);
+		transform 320ms var(--ease-snap);
 }
 
-/* the entry is not decided while the tape moves, so the frame shows up only when the winner snaps in */
 .tape--moving .frame {
 	opacity: 0;
 	transform: scale(1.18);
-}
-
-.tape--result .frame {
-	box-shadow: var(--shadow-3);
 }
 
 .mark {
