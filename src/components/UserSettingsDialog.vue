@@ -9,6 +9,7 @@ import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
 import UiButton from './ui/UiButton.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiIcon from './ui/UiIcon.vue'
+import UiIconButton from './ui/UiIconButton.vue'
 import UiSegmented from './ui/UiSegmented.vue'
 import UiSelect from './ui/UiSelect.vue'
 import UiSwitch from './ui/UiSwitch.vue'
@@ -178,6 +179,15 @@ const onClose = () => {
 									{{ sound.customName ?? 'Стандартный звук' }}
 								</span>
 							</div>
+							<UiIconButton
+								v-if="sound.customName"
+								class="settings__reset"
+								type="button"
+								icon="x"
+								size="sm"
+								label="Вернуть стандартный звук"
+								@click="sound.reset()"
+							/>
 						</div>
 
 						<div class="settings__actions">
@@ -191,15 +201,6 @@ const onClose = () => {
 							</UiButton>
 							<UiButton size="sm" icon="upload" @click="sound.choose()">
 								Выбрать файл
-							</UiButton>
-							<UiButton
-								v-if="sound.customName"
-								variant="ghost"
-								size="sm"
-								icon="rotate-ccw"
-								@click="sound.reset()"
-							>
-								Вернуть стандартный звук
 							</UiButton>
 						</div>
 
@@ -351,6 +352,10 @@ const onClose = () => {
 	font: 600 var(--fs-14) / var(--lh-snug) var(--font-body);
 	color: var(--text-strong);
 	overflow-wrap: anywhere;
+}
+
+.settings__reset {
+	flex: none;
 }
 
 .settings__actions {
