@@ -678,6 +678,13 @@
 			"priority": 83,
 			"status": "done",
 			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "appimage-audio-crash",
+			"title": "Bundle the GStreamer plugins needed for timer sounds in AppImage",
+			"priority": 88,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
