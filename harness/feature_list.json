@@ -699,6 +699,13 @@
 			"priority": 89,
 			"status": "done",
 			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-card-spacing",
+			"title": "Keep the gaps between wheel cards equal",
+			"priority": 90,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
