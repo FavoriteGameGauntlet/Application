@@ -19,6 +19,7 @@ test('Home locations are available before any screen is mounted', () => {
 		'Награда за таймер',
 		'Настройки пользователя',
 		'Настройки таймера',
+		'Настройки колеса',
 	])
 		assert.ok(labels.includes(label), label)
 	assert.equal(labels.filter((label) => label === 'Таймер').length, 1)

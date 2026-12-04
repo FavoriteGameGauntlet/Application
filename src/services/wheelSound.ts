@@ -14,10 +14,11 @@ let chargeSource: AudioBufferSourceNode | undefined
 let releaseLoading: Promise<void> | undefined
 let release: AudioBuffer | undefined
 
-const decodeWheelSound = async (url: string) => {
-	const audio = (context ??= new AudioContext())
-	return audio.decodeAudioData(await loadBundledAudio(url))
-}
+export const decodeWheelAudio = (bytes: ArrayBuffer) =>
+	(context ??= new AudioContext()).decodeAudioData(bytes)
+
+const decodeWheelSound = async (url: string) =>
+	decodeWheelAudio(await loadBundledAudio(url))
 
 export const preloadWheelSound = () => {
 	loading ??= decodeWheelSound(tickSound)
@@ -53,10 +54,11 @@ export const preloadWheelCharge = () => {
 }
 
 export const enableWheelSound = () => {
+	context ??= new AudioContext()
 	preloadWheelSound()
 	// Resume within the user gesture that starts the charge or reroll.
-	if (context && context.state !== 'running') {
-		void context.resume().catch(() => {})
+	if (context.state !== 'running') {
+		return context.resume().catch(() => {})
 	}
 }
 
@@ -67,17 +69,22 @@ const createWheelSource = (audio: AudioContext, buffer: AudioBuffer) => {
 	return source
 }
 
-const playOneShot = (buffer: AudioBuffer | undefined) => {
+export const playWheelAudio = (buffer: AudioBuffer | undefined) => {
 	if (!buffer || context?.state !== 'running') return
 
 	const source = createWheelSource(context, buffer)
-	source.onended = () => source.disconnect()
+	source.addEventListener('ended', () => source.disconnect(), { once: true })
 	source.start()
+	return source
 }
 
-export const playWheelTick = () => playOneShot(tick)
+export const playWheelTick = () => {
+	playWheelAudio(tick)
+}
 
-export const playWheelRelease = () => playOneShot(release)
+export const playWheelRelease = () => {
+	playWheelAudio(release)
+}
 
 export const stopWheelCharge = () => {
 	chargeSource?.stop()
@@ -85,7 +92,6 @@ export const stopWheelCharge = () => {
 }
 
 export const playWheelCharge = (elapsedMs: number) => {
-	enableWheelSound()
 	if (!charge || !context) return
 
 	stopWheelCharge()

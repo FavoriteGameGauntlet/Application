@@ -14,6 +14,7 @@ export const enum StoreName {
 	Wishlist = 'wishlist',
 	Completed = 'completed',
 	Wheel = 'wheel',
+	WheelSound = 'wheel-sound',
 	Resources = 'resources',
 	Journal = 'journal',
 	Exchanges = 'exchanges',

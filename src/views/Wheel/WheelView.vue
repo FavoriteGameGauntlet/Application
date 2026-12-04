@@ -18,6 +18,7 @@ import {
 } from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
 import {
+	enableWheelSound,
 	playWheelCharge,
 	playWheelRelease,
 	preloadWheelCharge,
@@ -26,6 +27,7 @@ import {
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useWheelStore, type WheelTab } from '../../stores/wheelStore'
+import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
@@ -40,14 +42,20 @@ import { interfacePages as pages } from '../../interface/application'
 const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
 const wheelStore = useWheelStore()
+const wheelSound = useWheelSoundStore()
 const wishlistStore = useWishlistStore()
 
 const spinLabel = 'Крутить колесо'
 const chargeDurationMs = ref<number>()
 
 const spin = () => {
-	playWheelRelease()
+	if (wheelSound.enabled('release')) playWheelRelease()
 	return wheelStore.spin()
+}
+
+const startCharge = (elapsedMs: number) => {
+	void enableWheelSound()
+	if (wheelSound.enabled('charge')) playWheelCharge(elapsedMs)
 }
 
 /** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
@@ -424,7 +432,7 @@ onBeforeUnmount(() => {
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
-				@hold-start="playWheelCharge"
+				@hold-start="startCharge"
 				@hold-end="stopWheelCharge"
 				@confirm="spin"
 			>

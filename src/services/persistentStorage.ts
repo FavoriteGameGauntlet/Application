@@ -12,7 +12,10 @@ export enum StoreKey {
 	TimerSoundName = 'timerSoundName',
 	TimerSoundRepeat = 'timerSoundRepeat',
 	TimerSoundStop = 'timerSoundStop',
+	WheelSounds = 'wheelSounds',
 }
+
+export type WheelSoundKind = 'track' | 'tick' | 'charge' | 'release'
 
 export type StoredData = Partial<{
 	[StoreKey.Login]: string
@@ -33,6 +36,7 @@ export type StoredData = Partial<{
 	[StoreKey.TimerSoundRepeat]: boolean
 	/** `TimerSoundStop` of the timer sound store */
 	[StoreKey.TimerSoundStop]: string
+	[StoreKey.WheelSounds]: Partial<Record<WheelSoundKind, boolean>>
 }>
 
 const defaults: StoredData = {
@@ -47,6 +51,7 @@ const defaults: StoredData = {
 	[StoreKey.TimerSoundName]: undefined,
 	[StoreKey.TimerSoundRepeat]: undefined,
 	[StoreKey.TimerSoundStop]: undefined,
+	[StoreKey.WheelSounds]: undefined,
 } as const
 
 let store: Store | null = null
