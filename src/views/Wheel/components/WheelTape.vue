@@ -29,6 +29,7 @@ const emit = defineEmits<{ landed: [] }>()
 
 const CARD_WIDTH = 216
 const CARD_GAP = 16
+const CENTER_SCALE = 1.1
 const PITCH = CARD_WIDTH + CARD_GAP
 const BASE_SPIN_MS = 6200
 const BRAKE_START_MS = 2400
@@ -211,7 +212,7 @@ const cards = computed(() => {
 	const layout = OFFSETS.map((offset) => {
 		const d = offset - fraction
 		const isWin = result.value && Math.abs(d) < 0.5
-		const scale = 1 + 0.1 * Math.max(0, 1 - Math.abs(d))
+		const scale = 1 + (CENTER_SCALE - 1) * Math.max(0, 1 - Math.abs(d))
 		const width = CARD_WIDTH * scale
 		const center = left + width / 2
 
@@ -265,7 +266,10 @@ const streaks = computed(() => {
 <template>
 	<div
 		class="tape"
-		:style="{ '--card-width': `${CARD_WIDTH}px` }"
+		:style="{
+			'--card-width': `${CARD_WIDTH}px`,
+			'--center-scale': CENTER_SCALE,
+		}"
 		:class="{
 			'tape--active': phase !== 'idle',
 			'tape--busy': busy,
@@ -301,8 +305,7 @@ const streaks = computed(() => {
 
 <style scoped>
 .tape {
-	--frame-w: 256px;
-	--frame-h: 178px;
+	--pointer-gap: 186px;
 	--frame-color: var(--border-default);
 
 	position: relative;
@@ -337,17 +340,21 @@ const streaks = computed(() => {
 	);
 }
 
-.card {
+.card,
+.frame {
 	position: absolute;
 	top: 74px;
 	left: calc(50% - var(--card-width) / 2);
+	box-sizing: border-box;
+	width: var(--card-width);
+	height: 148px;
+}
+
+.card {
 	will-change: transform;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	box-sizing: border-box;
-	width: var(--card-width);
-	height: 148px;
 	padding: 16px;
 	background: var(--surface-card);
 	border: 1.5px solid var(--border-default);
@@ -387,12 +394,7 @@ const streaks = computed(() => {
 }
 
 .frame {
-	position: absolute;
-	top: calc((296px - var(--frame-h)) / 2);
-	left: calc(50% - var(--frame-w) / 2);
-	box-sizing: border-box;
-	width: var(--frame-w);
-	height: var(--frame-h);
+	transform: scale(var(--center-scale));
 	pointer-events: none;
 	border: 3px solid var(--frame-color);
 	border-radius: var(--radius-xl);
@@ -407,12 +409,12 @@ const streaks = computed(() => {
 }
 
 .mark--top {
-	top: calc((296px - var(--frame-h)) / 2 - 14px);
+	top: calc((296px - var(--pointer-gap)) / 2 - 10px);
 	clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 .mark--bottom {
-	top: calc((296px + var(--frame-h)) / 2 + 4px);
+	top: calc((296px + var(--pointer-gap)) / 2);
 	clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
