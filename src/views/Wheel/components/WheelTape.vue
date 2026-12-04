@@ -26,7 +26,9 @@ const {
 
 const emit = defineEmits<{ landed: [] }>()
 
-const PITCH = 232
+const CARD_WIDTH = 216
+const CARD_GAP = 16
+const PITCH = CARD_WIDTH + CARD_GAP
 const SPIN_MS = 6200
 const HOLD_MS = 700
 const SETTLE_MS = 450
@@ -169,20 +171,36 @@ const moving = computed(() => phase.value === 'spin' || phase.value === 'hold')
 
 const cards = computed(() => {
 	const base = Math.floor(pos.value)
+	const fraction = pos.value - base
 	// a few steps and not a radius per frame: a card with the same blur is drawn once and then only moved
 	const blur = speed.value > 6 ? 3 : speed.value > 2 ? 1 : 0
+	let left = 0
 
-	return OFFSETS.map((k) => {
-		const i = base + k
-		const d = i - pos.value
-		const x = d * PITCH
+	const layout = OFFSETS.map((offset) => {
+		const d = offset - fraction
 		const isWin = result.value && Math.abs(d) < 0.5
 		const scale = isWin ? 1.16 : 1 + 0.1 * Math.max(0, 1 - Math.abs(d))
+		const width = CARD_WIDTH * scale
+		const center = left + width / 2
+
+		left += width + CARD_GAP
+
+		return { offset, d, isWin, scale, center }
+	})
+
+	// Anchor the tape between the two cards on either side of the current position.
+	const currentIndex = -OFFSETS[0]
+	const currentCenter = layout[currentIndex].center
+	const nextCenter = layout[currentIndex + 1].center
+	const tapeCenter = currentCenter + fraction * (nextCenter - currentCenter)
+
+	return layout.map(({ offset, d, isWin, scale, center }) => {
+		const x = center - tapeCenter
 		const dimmed = result.value && !isWin ? 0.22 : 1
 
 		return {
-			key: k,
-			text: textAt(i),
+			key: offset,
+			text: textAt(base + offset),
 			win: isWin,
 			style: {
 				// the place is a transform, not `left`: the tape moves without a layout every frame
@@ -215,6 +233,7 @@ const streaks = computed(() => {
 <template>
 	<div
 		class="tape"
+		:style="{ '--card-width': `${CARD_WIDTH}px` }"
 		:class="{
 			'tape--active': phase !== 'idle',
 			'tape--moving': moving,
@@ -296,13 +315,13 @@ const streaks = computed(() => {
 .card {
 	position: absolute;
 	top: 74px;
-	left: calc(50% - 108px);
+	left: calc(50% - var(--card-width) / 2);
 	will-change: transform;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
 	box-sizing: border-box;
-	width: 216px;
+	width: var(--card-width);
 	height: 148px;
 	padding: 16px;
 	background: var(--surface-card);
