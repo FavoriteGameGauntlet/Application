@@ -23,6 +23,7 @@ const name = computed(() =>
 
 const menuOpen = ref(false)
 const userMenu = useTemplateRef('userMenu')
+const userTrigger = useTemplateRef<HTMLButtonElement>('userTrigger')
 
 useClickOutside(userMenu, () => (menuOpen.value = false))
 
@@ -31,6 +32,11 @@ const settingsOpen = ref(false)
 const onOpenSettings = () => {
 	menuOpen.value = false
 	settingsOpen.value = true
+}
+
+const onCloseSettings = () => {
+	settingsOpen.value = false
+	userTrigger.value?.focus()
 }
 
 const onLogOut = () => {
@@ -42,6 +48,7 @@ const onLogOut = () => {
 <template>
 	<div ref="userMenu" class="user-menu">
 		<button
+			ref="userTrigger"
 			type="button"
 			class="user-menu__trigger"
 			:aria-expanded="menuOpen"
@@ -78,7 +85,7 @@ const onLogOut = () => {
 			</button>
 		</div>
 
-		<UserSettingsDialog :open="settingsOpen" @close="settingsOpen = false" />
+		<UserSettingsDialog :open="settingsOpen" @close="onCloseSettings" />
 	</div>
 </template>
 

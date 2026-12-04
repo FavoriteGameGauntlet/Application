@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import {
+	computed,
+	onBeforeUnmount,
+	useTemplateRef,
+	watch,
+	watchPostEffect,
+} from 'vue'
 
 import UiIconButton from './UiIconButton.vue'
 import {
@@ -16,11 +22,18 @@ type Props = {
 	/** the title is a name that keeps its case, not a heading in capitals */
 	plainTitle?: boolean
 	width?: number
+	layout?: 'split'
 	/** the dialog is a form: the footer buttons submit it, and so does Enter */
 	asForm?: boolean
 }
 
-const { open = true, width = 480, asForm, subtitle } = defineProps<Props>()
+const {
+	open = true,
+	width = 480,
+	layout,
+	asForm,
+	subtitle,
+} = defineProps<Props>()
 
 const subtitleLines = computed(() =>
 	(typeof subtitle === 'string' ? [subtitle] : (subtitle ?? [])).filter(
@@ -31,6 +44,37 @@ const subtitleLines = computed(() =>
 const emit = defineEmits<{ close: []; submit: [] }>()
 
 const dialog = useTemplateRef<HTMLElement>('dialog')
+
+watchPostEffect(() => {
+	if (layout === 'split') dialog.value?.focus()
+})
+
+function keepFocus(event: KeyboardEvent) {
+	const root = dialog.value
+	if (!root) return
+
+	const stops = Array.from(
+		root.querySelectorAll<HTMLElement>(
+			'a[href], button, input, select, textarea, [tabindex]',
+		),
+	).filter(
+		(node) =>
+			node.tabIndex >= 0 &&
+			!node.matches(':disabled') &&
+			node.getClientRects().length > 0,
+	)
+	const first = stops[0]
+	const last = stops.at(-1)
+	const active = document.activeElement
+	const atEdge = event.shiftKey
+		? active === first || active === root
+		: active === last
+	const next = event.shiftKey ? last : first
+	if (next && (atEdge || !root.contains(active))) {
+		event.preventDefault()
+		next.focus()
+	}
+}
 
 /** Enter keeps its own meaning on a button, a link and in a textarea of the dialog */
 function keepsEnter(target: EventTarget | null) {
@@ -44,6 +88,8 @@ function keepsEnter(target: EventTarget | null) {
 function onKeydown(event: KeyboardEvent) {
 	if (event.key === 'Escape') {
 		emit('close')
+	} else if (event.key === 'Tab' && layout === 'split') {
+		keepFocus(event)
 	} else if (
 		event.key === 'Enter' &&
 		asForm &&
@@ -71,14 +117,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
 	<Teleport to="body">
-		<div v-if="open" class="ui-dialog-overlay">
+		<div
+			v-if="open"
+			class="ui-dialog-overlay"
+			:class="{ 'ui-dialog-overlay--split': layout === 'split' }"
+		>
 			<component
 				:is="asForm ? 'form' : 'div'"
 				ref="dialog"
 				class="ui-dialog"
+				:class="{ 'ui-dialog--split': layout === 'split' }"
 				role="dialog"
 				aria-modal="true"
 				:aria-label="location.label"
+				:tabindex="layout === 'split' ? -1 : undefined"
 				:style="{ width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
@@ -153,6 +205,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	box-shadow: var(--shadow-3);
 }
 
+.ui-dialog-overlay--split {
+	padding-block: var(--space-4);
+}
+
+.ui-dialog--split {
+	height: 540px;
+}
+
 /* the accent notch the title hangs from */
 .ui-dialog::before {
 	content: '';
@@ -217,6 +277,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	padding: 18px 28px 26px;
 	font: var(--type-body);
 	color: var(--text-body);
+}
+
+.ui-dialog--split .ui-dialog__head {
+	align-items: center;
+	min-height: 72px;
+	padding: var(--space-3) var(--space-5) var(--space-3) 28px;
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.ui-dialog--split .ui-dialog__body {
+	display: flex;
+	flex: 1;
+	padding: 0;
+	overflow: hidden;
 }
 
 .ui-dialog__foot {
