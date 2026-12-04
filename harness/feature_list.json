@@ -762,6 +762,13 @@
 			"priority": 98,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-charge-setting",
+			"title": "Allow single-press wheel spins",
+			"priority": 99,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
