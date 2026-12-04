@@ -19,6 +19,7 @@ import {
 import { useWheelStore } from './wheelStore'
 
 const DEFAULT_CHARGE_DURATION_MS = 2280
+const MAX_AWARD_DURATION_SECONDS = 2
 const durationLimits = {
 	track: [4, 30],
 	charge: [1, 5],
@@ -31,6 +32,10 @@ const soundFileOptions = (kind: WheelFileSound) => ({
 })
 
 const rangeError = (kind: WheelFileSound, duration: number) => {
+	if (kind === 'award' && duration > MAX_AWARD_DURATION_SECONDS) {
+		return `Звук результата должен длиться не более ${MAX_AWARD_DURATION_SECONDS} секунд.`
+	}
+
 	if (kind !== 'track' && kind !== 'charge') return
 
 	const [min, max] = durationLimits[kind]
