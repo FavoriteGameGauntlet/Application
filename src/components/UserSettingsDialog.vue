@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue'
 import { accountInterface } from '../interface/application'
+import { locationTitle } from '../interface/locations'
 import { applicationInfo } from '../services/applicationInfo'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
@@ -30,9 +31,9 @@ const icons: Record<string, string> = {
 	timerSound: 'volume-2',
 	about: 'info',
 }
-const tabs = Object.entries(location.children).map(([value, { label }]) => ({
+const tabs = Object.entries(location.children).map(([value, section]) => ({
 	value,
-	label,
+	label: locationTitle(section),
 	icon: icons[value],
 	panel: panelId(value),
 }))
@@ -122,11 +123,11 @@ const onClose = () => {
 					:id="panelId('timerSound')"
 					class="settings__panel"
 					role="tabpanel"
-					:aria-label="location.children.timerSound.label"
+					:aria-label="locationTitle(location.children.timerSound)"
 					tabindex="0"
 				>
 					<h2 class="settings__title">
-						{{ location.children.timerSound.label }}
+						{{ locationTitle(location.children.timerSound) }}
 					</h2>
 					<div class="settings__group">
 						<div class="settings__row">

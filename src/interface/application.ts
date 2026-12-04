@@ -8,7 +8,7 @@ export const accountInterface = {
 			label: 'Настройки пользователя',
 			children: {
 				appearance: { label: 'Интерфейс' },
-				timerSound: { label: 'Звук таймера' },
+				timerSound: { label: 'Настройки таймера', title: 'Таймер' },
 				about: { label: 'О приложении' },
 			},
 		},
