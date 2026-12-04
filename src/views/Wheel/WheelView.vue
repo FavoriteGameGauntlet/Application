@@ -16,6 +16,7 @@ import {
 	useResourceCard,
 } from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
+import { enableWheelSound } from '../../services/wheelSound'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useWheelStore, type WheelTab } from '../../stores/wheelStore'
@@ -34,6 +35,11 @@ const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
 const wheelStore = useWheelStore()
 const wishlistStore = useWishlistStore()
+
+const spin = () => {
+	enableWheelSound()
+	return wheelStore.spin()
+}
 
 /** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
 const costRows = (group: WheelGroup) =>
@@ -397,7 +403,7 @@ onBeforeUnmount(() => {
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
-				@click="wheelStore.spin()"
+				@click="spin"
 			>
 				{{ wheelStore.spinning ? 'Крутится…' : 'Крутить колесо' }}
 			</UiButton>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import tickSound from '../../../assets/sounds/single-tick.mp3?no-inline'
-import { loadBundledMp3Url } from '../../../utils/bundledAudio'
+import { playWheelTick, preloadWheelSound } from '../../../services/wheelSound'
 
 type Props = {
 	entries: string[]
@@ -58,8 +57,6 @@ const speed = ref(0)
 const phase = ref<Phase>(winner === undefined ? 'idle' : 'result')
 
 let frame = 0
-let tickAudio: HTMLAudioElement | undefined
-let disposed = false
 
 /** the cards of the spin that is rolling; `land` is the place of the winner, the middle is random */
 let reel: { first: number; land: number; to: number; filler: string[] } | null =
@@ -82,15 +79,7 @@ const advance = (position: number) => {
 	const crossedGap = Math.floor(position + 0.5) > Math.floor(pos.value + 0.5)
 	pos.value = position
 
-	if (
-		!crossedGap ||
-		!tickAudio ||
-		tickAudio.readyState < tickAudio.HAVE_CURRENT_DATA
-	)
-		return
-
-	tickAudio.currentTime = 0
-	void tickAudio.play().catch(() => {})
+	if (crossedGap) playWheelTick()
 }
 
 const run = (to: number) => {
@@ -202,24 +191,11 @@ watch(
 	},
 )
 
-onMounted(async () => {
-	try {
-		const url = await loadBundledMp3Url(tickSound)
-		if (disposed) URL.revokeObjectURL(url)
-		else tickAudio = new Audio(url)
-	} catch (error) {
-		console.warn('Wheel tick sound failed to load', error)
-	}
-})
+onMounted(preloadWheelSound)
 
 onBeforeUnmount(() => {
-	disposed = true
 	cancelAnimationFrame(frame)
 	reel = null
-	if (tickAudio) {
-		tickAudio.pause()
-		URL.revokeObjectURL(tickAudio.src)
-	}
 })
 
 const empty = computed(() => !entries.length)
