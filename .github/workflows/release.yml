@@ -10,27 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows-latest
-            args: ''
-          # Build Linux packages against an older glibc for wider compatibility.
-          - platform: ubuntu-22.04
-            args: '--bundles appimage,deb,rpm'
+        # Ubuntu 22.04 keeps the AppImage compatible with older glibc versions.
+        platform: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.platform }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-
-      - name: Require the RPM signing key
-        if: runner.os == 'Linux'
-        env:
-          RPM_SIGNING_KEY_CONFIGURED: ${{ secrets.TAURI_SIGNING_RPM_KEY != '' }}
-        run: |
-          if [ "$RPM_SIGNING_KEY_CONFIGURED" != 'true' ]; then
-            echo '::error::Configure the TAURI_SIGNING_RPM_KEY repository secret before building a release.'
-            exit 1
-          fi
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -57,17 +43,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_SIGNING_RPM_KEY: ${{ runner.os == 'Linux' && secrets.TAURI_SIGNING_RPM_KEY || '' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: '${{ github.ref_name }}'
           releaseBody: |
-            Для Windows скачайте `_x64-setup.exe`. Для Fedora используйте `.rpm`, для Debian и Ubuntu используйте `.deb`. Для запуска на Linux без установки скачайте `.AppImage`.
-
-            После [установки RPM](https://github.com/FavoriteGameGauntlet/Application/blob/master/.github/keys/README.md) обновления приходят через DNF.
+            Для Windows скачайте установщик `_x64-setup.exe`. Для Linux скачайте `.AppImage`, разрешите запуск файла и откройте его.
           releaseDraft: false
           prerelease: true
-          args: ${{ matrix.args }}
           assetNamePattern: '[name]_[arch][setup][ext]'
 
   remove-signature-assets:
@@ -88,7 +70,7 @@ jobs:
           manifest="$release_dir/latest.json"
           jq -e '
             .platforms as $platforms
-            | ["windows-x86_64", "windows-x86_64-nsis", "linux-x86_64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm"]
+            | ["windows-x86_64", "windows-x86_64-nsis", "linux-x86_64", "linux-x86_64-appimage"]
             | all(.[]; $platforms[.].signature | type == "string" and length > 0)
               or error("Missing updater platform signatures in latest.json")
           ' "$manifest" > /dev/null
