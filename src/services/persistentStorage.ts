@@ -18,6 +18,7 @@ export enum StoreKey {
 }
 
 export type WheelSoundKind = 'track' | 'tick' | 'charge' | 'release'
+export type WheelFileSound = Exclude<WheelSoundKind, 'tick'>
 
 export type StoredData = Partial<{
 	[StoreKey.Login]: string

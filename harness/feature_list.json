@@ -774,8 +774,8 @@
 			"id": "wheel-replaceable-sounds",
 			"title": "Set default wheel music and allow separate sound replacements",
 			"priority": 100,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

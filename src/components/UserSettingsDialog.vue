@@ -3,6 +3,8 @@ import { onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { accountInterface } from '../interface/application'
 import { locationTitle } from '../interface/locations'
 import { applicationInfo } from '../services/applicationInfo'
+import type { WheelFileSound } from '../services/persistentStorage'
+import { defaultWheelSoundName, wheelFileSounds } from '../services/wheelSound'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
@@ -25,8 +27,10 @@ const sound = useTimerSoundStore()
 const wheel = useWheelStore()
 const wheelSound = useWheelSoundStore()
 const wheelSoundInput = useTemplateRef<HTMLInputElement>('wheel-sound-input')
+let pickingSound: WheelFileSound = 'track'
 
 const location = accountInterface.children.settings
+const wheelSoundLocation = location.children.wheelSound
 const tab = ref('appearance')
 const dialogId = useId()
 const panelId = (value: string) => `${dialogId}-${value}`
@@ -68,24 +72,22 @@ const stopOptions = [
 
 const scaleOptions = SCALES.map((s) => ({ value: String(s), label: `${s}%` }))
 
-const wheelSounds = [
-	{ kind: 'track', label: 'Звук из файла' },
-	{ kind: 'tick', label: 'Щелчки при прокруте' },
-	{ kind: 'charge', label: 'Звук заряда' },
-	{ kind: 'release', label: 'Сигнал запуска' },
-] as const
-
 const animationOptions = [
 	{ value: WheelAnimationMode.Skip, label: 'Всегда пропускать' },
 	{ value: WheelAnimationMode.Button, label: 'Кнопка «Пропустить»' },
 	{ value: WheelAnimationMode.Play, label: 'Всегда проигрывать' },
 ]
 
+const openSoundPicker = (kind: WheelFileSound) => {
+	pickingSound = kind
+	wheelSoundInput.value?.click()
+}
+
 const chooseWheelSound = (event: Event) => {
 	const input = event.currentTarget as HTMLInputElement
 	const file = input.files?.[0]
 	input.value = ''
-	if (file) void wheelSound.choose(file)
+	if (file) void wheelSound.choose(pickingSound, file)
 }
 
 const onClose = () => {
@@ -216,11 +218,11 @@ const onClose = () => {
 					:id="panelId('wheelSound')"
 					class="settings__panel"
 					role="tabpanel"
-					:aria-label="locationTitle(location.children.wheelSound)"
+					:aria-label="locationTitle(wheelSoundLocation)"
 					tabindex="0"
 				>
 					<h2 class="settings__title">
-						{{ locationTitle(location.children.wheelSound) }}
+						{{ locationTitle(wheelSoundLocation) }}
 					</h2>
 					<div class="settings__group">
 						<div class="settings__row">
@@ -247,14 +249,20 @@ const onClose = () => {
 								@update:model-value="wheel.setChargeEnabled($event)"
 							/>
 						</div>
-						<div
-							v-for="{ kind, label } in wheelSounds"
-							:key="kind"
-							class="settings__row"
-						>
-							{{ label }}
+					</div>
+
+					<section
+						v-for="kind in wheelFileSounds"
+						:key="kind"
+						class="settings__sound"
+						:aria-labelledby="panelId(kind)"
+					>
+						<div class="settings__sound-head">
+							<h3 :id="panelId(kind)">
+								{{ locationTitle(wheelSoundLocation.children[kind]) }}
+							</h3>
 							<UiSwitch
-								:aria-label="label"
+								:aria-label="locationTitle(wheelSoundLocation.children[kind])"
 								:disabled="
 									!wheelSound.isReady ||
 									(kind === 'charge' && !wheel.chargeEnabled)
@@ -263,19 +271,37 @@ const onClose = () => {
 								@update:model-value="wheelSound.setEnabled(kind, $event)"
 							/>
 						</div>
-					</div>
-					<SoundFileSettings
-						:name="wheelSound.customName"
-						default-name="Файл не выбран"
-						reset-label="Убрать выбранный звук"
-						:playing="wheelSound.previewing"
-						:can-preview="!!wheelSound.customName"
-						:busy="wheelSound.fileBusy"
-						:error="wheelSound.chooseError"
-						@reset="wheelSound.reset()"
-						@preview="wheelSound.preview()"
-						@choose="wheelSoundInput?.click()"
-					/>
+						<SoundFileSettings
+							:name="wheelSound.customName(kind)"
+							:default-name="defaultWheelSoundName(kind)"
+							default-label="Стандартный звук"
+							reset-label="Вернуть стандартный звук"
+							:playing="wheelSound.previewing === kind"
+							:can-preview="wheelSound.canPreview(kind)"
+							:busy="wheelSound.fileBusy"
+							:error="wheelSound.errors[kind]"
+							:show-title="false"
+							@reset="wheelSound.reset(kind)"
+							@preview="wheelSound.preview(kind)"
+							@choose="openSoundPicker(kind)"
+						/>
+					</section>
+
+					<section
+						class="settings__sound settings__sound-head"
+						:aria-labelledby="panelId('tick')"
+					>
+						<h3 :id="panelId('tick')">
+							{{ locationTitle(wheelSoundLocation.children.tick) }}
+						</h3>
+						<UiSwitch
+							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
+							:disabled="!wheelSound.isReady"
+							:model-value="wheelSound.enabled('tick')"
+							@update:model-value="wheelSound.setEnabled('tick', $event)"
+						/>
+					</section>
+
 					<input
 						ref="wheel-sound-input"
 						type="file"
@@ -382,6 +408,27 @@ const onClose = () => {
 
 .settings__control--wide {
 	width: 220px;
+}
+
+.settings__sound {
+	display: grid;
+	gap: var(--space-2);
+	margin-top: var(--space-5);
+}
+
+.settings__sound-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+
+.settings__sound-head h3 {
+	margin: 0;
+	font: 700 var(--fs-14) / var(--lh-snug) var(--font-display);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	color: var(--text-strong);
 }
 
 .settings__version {

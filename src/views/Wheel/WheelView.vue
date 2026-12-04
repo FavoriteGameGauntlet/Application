@@ -27,9 +27,7 @@ import {
 import { RouteName } from '../../router/routeNames'
 import {
 	enableWheelSound,
-	playWheelCharge,
-	playWheelRelease,
-	preloadWheelCharge,
+	playWheelAudio,
 	stopWheelCharge,
 } from '../../services/wheelSound'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
@@ -54,7 +52,6 @@ const wheelSound = useWheelSoundStore()
 const wishlistStore = useWishlistStore()
 
 const spinLabel = 'Крутить колесо'
-const chargeDurationMs = ref<number>()
 const spinControl = useTemplateRef<HTMLElement>('spin-control')
 
 watch(
@@ -68,22 +65,22 @@ watch(
 )
 
 const spin = () => {
-	void enableWheelSound().then(() => {
-		if (wheelSound.enabled('release')) return playWheelRelease()
+	void enableWheelSound().then(async () => {
+		playWheelAudio(await wheelSound.playback('release'))
 	})
 	return wheelStore.spin()
 }
 
 const startCharge = (elapsedMs: number) => {
 	void enableWheelSound()
-	if (wheelSound.enabled('charge')) playWheelCharge(elapsedMs)
+	wheelSound.playCharge(elapsedMs)
 }
 
 const spinButtonProps = computed(() =>
 	wheelStore.chargeEnabled
 		? {
 				label: spinLabel,
-				durationMs: chargeDurationMs.value,
+				durationMs: wheelSound.chargeDurationMs,
 				cooldown: true,
 				fill: true,
 				title: 'Удерживай, чтобы прокрутить колесо',
@@ -325,10 +322,6 @@ watch(
 let stripObserver: ResizeObserver | undefined
 
 onMounted(() => {
-	void preloadWheelCharge().then((durationMs) => {
-		chargeDurationMs.value = durationMs
-	})
-
 	if (!ticketsEl.value) return
 
 	stripObserver = new ResizeObserver(updateStrip)
@@ -463,7 +456,8 @@ onBeforeUnmount(() => {
 				variant="primary"
 				:disabled="
 					!wheelStore.chargeSettingReady ||
-					(wheelStore.chargeEnabled && chargeDurationMs === undefined) ||
+					(wheelStore.chargeEnabled &&
+						wheelSound.chargeDurationMs === undefined) ||
 					wheelStore.spinning ||
 					wheelStore.loading ||
 					!wheelStore.pool.length ||

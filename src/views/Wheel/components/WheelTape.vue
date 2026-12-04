@@ -194,7 +194,7 @@ watch(
 			speed.value = 0
 		})
 
-		const audio = await sound.spinTrack()
+		const audio = await sound.playback('track')
 		if (cancelled) return
 		source = playWheelAudio(audio)
 		run(to, source && source.buffer ? source.buffer.duration * 1000 : undefined)

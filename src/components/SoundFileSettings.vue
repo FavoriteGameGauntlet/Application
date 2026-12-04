@@ -3,26 +3,39 @@ import UiButton from './ui/UiButton.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 
-const { name, defaultName, resetLabel, playing, error, busy, canPreview } =
-	defineProps<{
-		name?: string
-		defaultName: string
-		resetLabel: string
-		playing: boolean
-		error?: string
-		busy?: boolean
-		canPreview: boolean
-	}>()
+const {
+	name,
+	defaultName,
+	defaultLabel,
+	resetLabel,
+	playing,
+	error,
+	busy,
+	canPreview,
+	showTitle = true,
+} = defineProps<{
+	name?: string
+	defaultName: string
+	defaultLabel?: string
+	resetLabel: string
+	playing: boolean
+	error?: string
+	busy?: boolean
+	canPreview: boolean
+	showTitle?: boolean
+}>()
 const emit = defineEmits<{ reset: []; preview: []; choose: [] }>()
 </script>
 
 <template>
-	<h3 class="sound-file__title">Выбранный звук</h3>
+	<h3 v-if="showTitle" class="sound-file__title">Выбранный звук</h3>
 	<div class="sound-file">
 		<div class="sound-file__track">
 			<UiIcon name="volume-2" :size="20" />
 			<div class="sound-file__text">
-				<span v-if="name" class="sound-file__label">Пользовательский файл</span>
+				<span v-if="name || defaultLabel" class="sound-file__label">
+					{{ name ? 'Пользовательский файл' : defaultLabel }}
+				</span>
 				<span class="sound-file__name" :title="name">
 					{{ name ?? defaultName }}
 				</span>
