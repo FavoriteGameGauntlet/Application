@@ -29,7 +29,9 @@ const emit = defineEmits<{ landed: [] }>()
 const CARD_WIDTH = 216
 const CARD_GAP = 16
 const PITCH = CARD_WIDTH + CARD_GAP
-const SPIN_MS = 9200
+const BASE_SPIN_MS = 6200
+const BRAKE_START_MS = 2400
+const EXTRA_BRAKE_CARDS = 4
 const HOLD_MS = 700
 const SETTLE_MS = 750
 /**
@@ -37,7 +39,7 @@ const SETTLE_MS = 750
  * tape follows the distance, and a card that moves more than half a pitch per
  * frame looks like it stands still or runs back.
  */
-const REEL_CARDS = 40
+const REEL_CARDS = 20 + EXTRA_BRAKE_CARDS
 /** the cards at each end of the reel that are the pool in its own order, so the tape starts and lands without a jump */
 const REEL_EDGE = 5
 /** the slots of the cards around the centre; the tape is at most about 1140px wide, so a card is out of it from 3 pitches on */
@@ -85,7 +87,17 @@ const run = (to: number) => {
 			? edgeStart + Math.random() * (edgeEnd - edgeStart)
 			: Math.random() * edgeStart
 	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
-	const distance = stop - start
+	const baseStop = stop - EXTRA_BRAKE_CARDS
+	const baseDistance = baseStop - start
+	const baseSpeed = (4 * baseDistance) / (BASE_SPIN_MS / 1000)
+	const remainingAtBrake = 1 - BRAKE_START_MS / BASE_SPIN_MS
+	const brakeStart = baseStop - baseDistance * remainingAtBrake ** 4
+	const brakeDistance = stop - brakeStart
+	const brakeSpeed = baseSpeed * remainingAtBrake ** 3
+	// Match the speed at the handoff from the opening curve to the longer braking curve.
+	const brakeMs = ((3 * brakeDistance) / brakeSpeed) * 1000
+	const stopMs = BRAKE_START_MS + brakeMs
+	const holdEndMs = stopMs + HOLD_MS
 	const t0 = performance.now()
 
 	// no two equal cards in a row: they would read as one card that stands still
@@ -103,18 +115,23 @@ const run = (to: number) => {
 	const step = (now: number) => {
 		const t = now - t0
 
-		if (t < SPIN_MS) {
-			const remaining = 1 - t / SPIN_MS
+		if (t < BRAKE_START_MS) {
+			const remaining = 1 - t / BASE_SPIN_MS
 
-			pos.value = stop - distance * remaining ** 3
-			speed.value = (distance * 3 * remaining ** 2) / (SPIN_MS / 1000)
-		} else if (t < SPIN_MS + HOLD_MS) {
+			pos.value = baseStop - baseDistance * remaining ** 4
+			speed.value = baseSpeed * remaining ** 3
+		} else if (t < stopMs) {
+			const remaining = (stopMs - t) / brakeMs
+
+			pos.value = stop - brakeDistance * remaining ** 3
+			speed.value = brakeSpeed * remaining ** 2
+		} else if (t < holdEndMs) {
 			pos.value = stop
 			speed.value = 0
 			phase.value = 'hold'
-		} else if (t < SPIN_MS + HOLD_MS + SETTLE_MS) {
+		} else if (t < holdEndMs + SETTLE_MS) {
 			// easeOutBack: the card runs a little past the frame and comes back
-			const q = (t - SPIN_MS - HOLD_MS) / SETTLE_MS
+			const q = (t - holdEndMs) / SETTLE_MS
 			const c1 = 1.70158
 			const e = 1 + (c1 + 1) * Math.pow(q - 1, 3) + c1 * Math.pow(q - 1, 2)
 
