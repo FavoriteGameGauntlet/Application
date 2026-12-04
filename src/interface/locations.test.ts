@@ -23,6 +23,7 @@ test('Home locations are available before any screen is mounted', () => {
 		'Музыка прокрута',
 		'Звук заряда',
 		'Звук запуска',
+		'Звук результата',
 		'Щелчки при прокруте',
 	])
 		assert.ok(labels.includes(label), label)

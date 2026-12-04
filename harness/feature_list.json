@@ -788,8 +788,8 @@
 			"id": "wheel-result-sound",
 			"title": "Play a configurable sound when the wheel result appears",
 			"priority": 102,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

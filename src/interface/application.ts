@@ -16,6 +16,7 @@ export const accountInterface = {
 						track: { label: 'Музыка прокрута' },
 						charge: { label: 'Звук заряда' },
 						release: { label: 'Звук запуска' },
+						award: { label: 'Звук результата' },
 						tick: { label: 'Щелчки при прокруте' },
 					},
 				},

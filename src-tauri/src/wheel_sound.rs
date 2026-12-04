@@ -14,6 +14,7 @@ fn sound_path(app: &AppHandle, request: &Request<'_>) -> Result<PathBuf, String>
         Some("track") => "wheel-sound",
         Some("charge") => "wheel-charge-sound",
         Some("release") => "wheel-release-sound",
+        Some("award") => "wheel-award-sound",
         _ => return Err("Unknown wheel sound".into()),
     };
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;

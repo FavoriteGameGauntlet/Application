@@ -31,7 +31,7 @@ const soundFileOptions = (kind: WheelFileSound) => ({
 })
 
 const rangeError = (kind: WheelFileSound, duration: number) => {
-	if (kind === 'release') return
+	if (kind !== 'track' && kind !== 'charge') return
 
 	const [min, max] = durationLimits[kind]
 	if (duration < min || duration > max) {
@@ -66,7 +66,7 @@ const readSoundFile = async (
 export const useWheelSoundStore = defineStore(StoreName.WheelSound, () => {
 	const { state: preferences, isReady } = usePersistentRef(StoreKey.WheelSounds)
 	const available = (kind: WheelSoundKind) =>
-		kind === 'track' || kind === 'tick' || useWheelStore().chargeEnabled
+		!(kind === 'charge' || kind === 'release') || useWheelStore().chargeEnabled
 	const enabled = (kind: WheelSoundKind) =>
 		available(kind) && preferences.value?.[kind] !== false
 	const setEnabled = (kind: WheelSoundKind, value: boolean) => {

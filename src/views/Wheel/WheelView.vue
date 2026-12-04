@@ -169,6 +169,24 @@ const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
 )
 
+watch(
+	[() => wheelStore.spinning, showResult],
+	async ([spinning, visible], [wasSpinning], onCleanup) => {
+		if (!wasSpinning || spinning || !visible) return
+
+		let cancelled = false
+		let source: AudioBufferSourceNode | undefined
+		onCleanup(() => {
+			cancelled = true
+			source?.stop()
+		})
+
+		const audio = await wheelSound.playback('award')
+		if (!cancelled) source = playWheelAudio(audio)
+	},
+	{ flush: 'post' },
+)
+
 /** the result keeps what it does to itself until the player opens it, as in the generator the testers know */
 const resultOpen = ref(false)
 
