@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
+import { onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { accountInterface } from '../interface/application'
 import { locationTitle } from '../interface/locations'
 import { applicationInfo } from '../services/applicationInfo'
+import type { WheelFileSound } from '../services/persistentStorage'
+import { wheelFileSounds } from '../services/wheelSound'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
-import UiButton from './ui/UiButton.vue'
+import { useWheelSoundStore } from '../stores/wheelSoundStore'
+import { WheelAnimationMode, useWheelStore } from '../stores/wheelStore'
+import SoundFileSettings from './SoundFileSettings.vue'
 import UiDialog from './ui/UiDialog.vue'
-import UiIcon from './ui/UiIcon.vue'
-import UiIconButton from './ui/UiIconButton.vue'
 import UiSegmented from './ui/UiSegmented.vue'
 import UiSelect from './ui/UiSelect.vue'
 import UiSwitch from './ui/UiSwitch.vue'
@@ -22,14 +24,20 @@ const emit = defineEmits<{ close: [] }>()
 const scaleStore = useScaleStore()
 const themeStore = useThemeStore()
 const sound = useTimerSoundStore()
+const wheel = useWheelStore()
+const wheelSound = useWheelSoundStore()
+const wheelSoundInput = useTemplateRef<HTMLInputElement>('wheel-sound-input')
+let pickingSound: WheelFileSound = 'track'
 
 const location = accountInterface.children.settings
+const wheelSoundLocation = location.children.wheelSound
 const tab = ref('appearance')
 const dialogId = useId()
 const panelId = (value: string) => `${dialogId}-${value}`
 const icons: Record<string, string> = {
 	appearance: 'sliders-horizontal',
 	timerSound: 'volume-2',
+	wheelSound: 'rotate-ccw',
 	about: 'info',
 }
 const tabs = Object.entries(location.children).map(([value, section]) => ({
@@ -43,8 +51,14 @@ watch(
 	() => open,
 	(isOpen) => {
 		if (isOpen) tab.value = 'appearance'
+		else wheelSound.stopPreview()
 	},
 )
+
+watch(tab, (section) => {
+	if (section !== 'wheelSound') wheelSound.stopPreview()
+})
+onBeforeUnmount(wheelSound.stopPreview)
 
 const themeOptions = [
 	{ value: Theme.Light, label: 'Светлая' },
@@ -58,9 +72,28 @@ const stopOptions = [
 
 const scaleOptions = SCALES.map((s) => ({ value: String(s), label: `${s}%` }))
 
+const animationOptions = [
+	{ value: WheelAnimationMode.Skip, label: 'Всегда пропускать' },
+	{ value: WheelAnimationMode.Button, label: 'Кнопка «Пропустить»' },
+	{ value: WheelAnimationMode.Play, label: 'Всегда проигрывать' },
+]
+
+const openSoundPicker = (kind: WheelFileSound) => {
+	pickingSound = kind
+	wheelSoundInput.value?.click()
+}
+
+const chooseWheelSound = (event: Event) => {
+	const input = event.currentTarget as HTMLInputElement
+	const file = input.files?.[0]
+	input.value = ''
+	if (file) void wheelSound.choose(pickingSound, file)
+}
+
 const onClose = () => {
 	// a sound left playing has nobody to stop it once the window is gone
 	sound.stop()
+	wheelSound.stopPreview()
 	emit('close')
 }
 </script>
@@ -132,15 +165,6 @@ const onClose = () => {
 					</h2>
 					<div class="settings__group">
 						<div class="settings__row">
-							Звук по окончании таймера
-							<UiSwitch
-								aria-label="Звук по окончании таймера"
-								:model-value="sound.enabled"
-								@update:model-value="sound.setEnabled($event)"
-							/>
-						</div>
-
-						<div class="settings__row">
 							Повторять звук
 							<UiSwitch
 								aria-label="Повторять звук"
@@ -167,48 +191,126 @@ const onClose = () => {
 						</div>
 					</div>
 
-					<h3 class="settings__subtitle">Выбранный звук</h3>
-					<div class="settings__source">
-						<div class="settings__track">
-							<UiIcon name="volume-2" :size="20" />
-							<div class="settings__track-text">
-								<span v-if="sound.customName" class="settings__track-label">
-									Пользовательский файл
-								</span>
-								<span class="settings__track-name" :title="sound.customName">
-									{{ sound.customName ?? 'Стандартный звук' }}
-								</span>
-							</div>
-							<UiIconButton
-								v-if="sound.customName"
-								class="settings__reset"
-								type="button"
-								icon="x"
-								size="sm"
-								label="Вернуть стандартный звук"
-								@click="sound.reset()"
+					<section
+						class="settings__sound settings__group"
+						:aria-labelledby="panelId('timer-sound-file')"
+					>
+						<div class="settings__row">
+							<h3
+								:id="panelId('timer-sound-file')"
+								class="settings__sound-title"
+							>
+								Звук по окончании таймера
+							</h3>
+							<UiSwitch
+								aria-label="Звук по окончании таймера"
+								:model-value="sound.enabled"
+								@update:model-value="sound.setEnabled($event)"
 							/>
 						</div>
+						<SoundFileSettings
+							:name="sound.customName"
+							reset-label="Вернуть стандартный звук"
+							:playing="sound.isPlaying"
+							:error="sound.chooseError"
+							can-preview
+							@reset="sound.reset()"
+							@preview="sound.preview()"
+							@choose="sound.choose()"
+						/>
+					</section>
+				</section>
 
-						<div class="settings__actions">
-							<UiButton
-								variant="outline"
-								size="sm"
-								:icon="sound.isPlaying ? 'square' : 'play'"
-								@click="sound.preview()"
-							>
-								{{ sound.isPlaying ? 'Остановить' : 'Прослушать' }}
-							</UiButton>
-							<UiButton size="sm" icon="upload" @click="sound.choose()">
-								Выбрать файл
-							</UiButton>
+				<section
+					v-show="tab === 'wheelSound'"
+					:id="panelId('wheelSound')"
+					class="settings__panel"
+					role="tabpanel"
+					:aria-label="locationTitle(wheelSoundLocation)"
+					tabindex="0"
+				>
+					<h2 class="settings__title">
+						{{ locationTitle(wheelSoundLocation) }}
+					</h2>
+					<div class="settings__group">
+						<div class="settings__row">
+							Анимация прокрута
+							<div class="settings__control settings__control--wide">
+								<UiSelect
+									compact
+									aria-label="Анимация прокрута"
+									:disabled="!wheel.animationModeReady"
+									:options="animationOptions"
+									:model-value="wheel.animationMode"
+									@update:model-value="
+										wheel.setAnimationMode($event as WheelAnimationMode)
+									"
+								/>
+							</div>
 						</div>
-
-						<span v-if="sound.chooseError" class="settings__error" role="alert">
-							<UiIcon name="alert-triangle" :size="16" />
-							{{ sound.chooseError }}
-						</span>
+						<div class="settings__row">
+							Зарядка колеса
+							<UiSwitch
+								aria-label="Зарядка колеса"
+								:disabled="!wheel.chargeSettingReady"
+								:model-value="wheel.chargeEnabled"
+								@update:model-value="wheel.setChargeEnabled($event)"
+							/>
+						</div>
 					</div>
+
+					<section
+						v-for="kind in wheelFileSounds"
+						:key="kind"
+						class="settings__sound settings__group"
+						:aria-labelledby="panelId(kind)"
+					>
+						<div class="settings__row">
+							<h3 :id="panelId(kind)" class="settings__sound-title">
+								{{ locationTitle(wheelSoundLocation.children[kind]) }}
+							</h3>
+							<UiSwitch
+								:aria-label="locationTitle(wheelSoundLocation.children[kind])"
+								:disabled="!wheelSound.isReady || !wheelSound.available(kind)"
+								:model-value="wheelSound.enabled(kind)"
+								@update:model-value="wheelSound.setEnabled(kind, $event)"
+							/>
+						</div>
+						<SoundFileSettings
+							:name="wheelSound.customName(kind)"
+							reset-label="Вернуть стандартный звук"
+							:playing="wheelSound.previewing === kind"
+							:can-preview="wheelSound.canPreview(kind)"
+							:busy="wheelSound.fileBusy"
+							:error="wheelSound.errors[kind]"
+							@reset="wheelSound.reset(kind)"
+							@preview="wheelSound.preview(kind)"
+							@choose="openSoundPicker(kind)"
+						/>
+					</section>
+
+					<section
+						class="settings__sound settings__group settings__row"
+						:aria-labelledby="panelId('tick')"
+					>
+						<h3 :id="panelId('tick')" class="settings__sound-title">
+							{{ locationTitle(wheelSoundLocation.children.tick) }}
+						</h3>
+						<UiSwitch
+							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
+							:disabled="!wheelSound.isReady"
+							:model-value="wheelSound.enabled('tick')"
+							@update:model-value="wheelSound.setEnabled('tick', $event)"
+						/>
+					</section>
+
+					<input
+						ref="wheel-sound-input"
+						type="file"
+						accept=".mp3,.ogg,.wav"
+						hidden
+						@change="chooseWheelSound"
+					/>
 				</section>
 
 				<section
@@ -280,14 +382,6 @@ const onClose = () => {
 	color: var(--text-strong);
 }
 
-.settings__subtitle {
-	margin: var(--space-5) 0 var(--space-2);
-	font: 700 var(--fs-14) / var(--lh-snug) var(--font-display);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-strong);
-}
-
 .settings__group {
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-md);
@@ -318,58 +412,13 @@ const onClose = () => {
 	width: 220px;
 }
 
-.settings__source {
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	padding: 14px 16px;
-	background: var(--surface-page);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
+.settings__sound {
+	margin-top: var(--space-5);
 }
 
-.settings__track {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-width: 0;
-	color: var(--text-muted);
-}
-
-.settings__track-text {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.settings__track-label {
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.settings__track-name {
-	font: 600 var(--fs-14) / var(--lh-snug) var(--font-body);
-	color: var(--text-strong);
-	overflow-wrap: anywhere;
-}
-
-.settings__reset {
-	flex: none;
-}
-
-.settings__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-
-.settings__error {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	font: var(--type-body-sm);
-	color: var(--danger-text);
+.settings__sound-title {
+	margin: 0;
+	font: inherit;
 }
 
 .settings__version {

@@ -9,6 +9,17 @@ export const accountInterface = {
 			children: {
 				appearance: { label: 'Интерфейс' },
 				timerSound: { label: 'Настройки таймера', title: 'Таймер' },
+				wheelSound: {
+					label: 'Настройки колеса',
+					title: 'Колесо',
+					children: {
+						track: { label: 'Музыка прокрута' },
+						charge: { label: 'Звук заряда' },
+						release: { label: 'Звук запуска' },
+						award: { label: 'Звук результата' },
+						tick: { label: 'Щелчки при прокруте' },
+					},
+				},
 				about: { label: 'О приложении' },
 			},
 		},

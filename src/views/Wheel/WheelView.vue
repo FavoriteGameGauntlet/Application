@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
 import CatalogHoverCard from '../../components/CatalogHoverCard.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
@@ -18,14 +26,14 @@ import {
 } from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
 import {
-	playWheelCharge,
-	playWheelRelease,
-	preloadWheelCharge,
+	enableWheelSound,
+	playWheelAudio,
 	stopWheelCharge,
 } from '../../services/wheelSound'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useWheelStore, type WheelTab } from '../../stores/wheelStore'
+import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
@@ -40,15 +48,48 @@ import { interfacePages as pages } from '../../interface/application'
 const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
 const wheelStore = useWheelStore()
+const wheelSound = useWheelSoundStore()
 const wishlistStore = useWishlistStore()
 
 const spinLabel = 'Крутить колесо'
-const chargeDurationMs = ref<number>()
+const spinControl = useTemplateRef<HTMLElement>('spin-control')
+
+watch(
+	() => wheelStore.canSkipAnimation,
+	(canSkip) => {
+		const control = spinControl.value
+		if (!canSkip && control?.contains(document.activeElement)) {
+			void nextTick(() => control.querySelector('button')?.focus())
+		}
+	},
+)
 
 const spin = () => {
-	playWheelRelease()
+	void enableWheelSound().then(async () => {
+		playWheelAudio(await wheelSound.playback('release'))
+	})
 	return wheelStore.spin()
 }
+
+const startCharge = (elapsedMs: number) => {
+	void enableWheelSound()
+	wheelSound.playCharge(elapsedMs)
+}
+
+const spinButtonProps = computed(() =>
+	wheelStore.chargeEnabled
+		? {
+				label: spinLabel,
+				durationMs: wheelSound.chargeDurationMs,
+				cooldown: true,
+				fill: true,
+				title: 'Удерживай, чтобы прокрутить колесо',
+				onHoldStart: startCharge,
+				onHoldEnd: stopWheelCharge,
+				onConfirm: spin,
+			}
+		: { onClick: spin },
+)
 
 /** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
 const costRows = (group: WheelGroup) =>
@@ -126,6 +167,24 @@ const hoveredCard = computed(
 
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
+)
+
+watch(
+	[() => wheelStore.spinning, showResult],
+	async ([spinning, visible], [wasSpinning], onCleanup) => {
+		if (!wasSpinning || spinning || !visible) return
+
+		let cancelled = false
+		let source: AudioBufferSourceNode | undefined
+		onCleanup(() => {
+			cancelled = true
+			source?.stop()
+		})
+
+		const audio = await wheelSound.playback('award')
+		if (!cancelled) source = playWheelAudio(audio)
+	},
+	{ flush: 'post' },
 )
 
 /** the result keeps what it does to itself until the player opens it, as in the generator the testers know */
@@ -281,10 +340,6 @@ watch(
 let stripObserver: ResizeObserver | undefined
 
 onMounted(() => {
-	void preloadWheelCharge().then((durationMs) => {
-		chargeDurationMs.value = durationMs
-	})
-
 	if (!ticketsEl.value) return
 
 	stripObserver = new ResizeObserver(updateStrip)
@@ -406,27 +461,26 @@ onBeforeUnmount(() => {
 			@landed="wheelStore.landed()"
 		/>
 
-		<div class="spin">
-			<UiHoldButton
+		<div ref="spin-control" class="spin">
+			<component
+				:is="wheelStore.chargeEnabled ? UiHoldButton : UiButton"
 				:key="`${wheelStore.tab}:${wheelStore.group?.id ?? ''}`"
-				:label="spinLabel"
-				:duration-ms="chargeDurationMs"
-				cooldown
-				fill
+				v-bind="spinButtonProps"
+				class="spin__button"
+				:class="{ 'spin__button--hidden': wheelStore.canSkipAnimation }"
+				type="button"
 				size="lg"
 				icon="refresh-cw"
-				title="Удерживай, чтобы прокрутить колесо"
 				variant="primary"
 				:disabled="
-					chargeDurationMs === undefined ||
+					!wheelStore.chargeSettingReady ||
+					(wheelStore.chargeEnabled &&
+						wheelSound.chargeDurationMs === undefined) ||
 					wheelStore.spinning ||
 					wheelStore.loading ||
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
-				@hold-start="playWheelCharge"
-				@hold-end="stopWheelCharge"
-				@confirm="spin"
 			>
 				<span class="spin__label">
 					<span :class="{ 'spin__label--hidden': wheelStore.spinning }">{{
@@ -436,7 +490,17 @@ onBeforeUnmount(() => {
 						Крутится…
 					</span>
 				</span>
-			</UiHoldButton>
+			</component>
+			<UiButton
+				class="spin__button"
+				:class="{ 'spin__button--hidden': !wheelStore.canSkipAnimation }"
+				type="button"
+				size="lg"
+				:disabled="!wheelStore.canSkipAnimation"
+				@click="wheelStore.landed()"
+			>
+				Пропустить
+			</UiButton>
 		</div>
 
 		<Transition name="result">
@@ -691,10 +755,16 @@ onBeforeUnmount(() => {
 }
 
 .spin {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	align-items: center;
+	display: grid;
+	justify-content: center;
+}
+
+.spin__button {
+	grid-area: 1 / 1;
+}
+
+.spin__button--hidden {
+	visibility: hidden;
 }
 
 .spin__label {

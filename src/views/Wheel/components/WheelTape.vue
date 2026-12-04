@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { playWheelTick, preloadWheelSound } from '../../../services/wheelSound'
+import {
+	playWheelAudio,
+	playWheelTick,
+	preloadWheelSound,
+} from '../../../services/wheelSound'
+import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 
 type Props = {
 	entries: string[]
@@ -26,6 +31,7 @@ const {
 } = defineProps<Props>()
 
 const emit = defineEmits<{ landed: [] }>()
+const sound = useWheelSoundStore()
 
 const CARD_WIDTH = 216
 const CARD_GAP = 16
@@ -37,9 +43,8 @@ const EXTRA_BRAKE_CARDS = 4
 const HOLD_MS = 700
 const SETTLE_MS = 750
 /**
- * The cards a spin passes, whatever the size of the group: the speed of the
- * tape follows the distance, and a card that moves more than half a pitch per
- * frame looks like it stands still or runs back.
+ * The default distance keeps the opening speed independent of group size.
+ * Moving more than half a pitch per frame can make the tape look reversed.
  */
 const REEL_CARDS = 20 + EXTRA_BRAKE_CARDS
 /** the cards at each end of the reel that are the pool in its own order, so the tape starts and lands without a jump */
@@ -80,14 +85,13 @@ const advance = (position: number) => {
 	const crossedGap = Math.floor(position + 0.5) > Math.floor(pos.value + 0.5)
 	pos.value = position
 
-	if (crossedGap) playWheelTick()
+	if (crossedGap && sound.enabled('tick')) playWheelTick()
 }
 
-const run = (to: number) => {
+const run = (to: number, durationMs?: number) => {
 	const n = entries.length
 	const start = pos.value
 	const first = Math.floor(start)
-	const land = first + REEL_CARDS
 	// Leave enough room for the whole pointer over the winning card.
 	const edgeStart = 0.34
 	const edgeEnd = 0.42
@@ -95,17 +99,26 @@ const run = (to: number) => {
 		Math.random() < 0.75
 			? edgeStart + Math.random() * (edgeEnd - edgeStart)
 			: Math.random() * edgeStart
-	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
-	const baseStop = stop - EXTRA_BRAKE_CARDS
+	const stopOffset = Math.random() < 0.5 ? -stopDistance : stopDistance
+	const baseStop = first + REEL_CARDS + stopOffset - EXTRA_BRAKE_CARDS
 	const baseDistance = baseStop - start
 	const baseSpeed = (4 * baseDistance) / (BASE_SPIN_MS / 1000)
 	const remainingAtBrake = 1 - BRAKE_START_MS / BASE_SPIN_MS
-	const brakeStart = baseStop - baseDistance * remainingAtBrake ** 4
-	const brakeDistance = stop - brakeStart
+	const openingEnd = baseStop - baseDistance * remainingAtBrake ** 4
 	const brakeSpeed = baseSpeed * remainingAtBrake ** 3
-	// Match the speed at the handoff from the opening curve to the longer braking curve.
-	const brakeMs = ((3 * brakeDistance) / brakeSpeed) * 1000
-	const stopMs = BRAKE_START_MS + brakeMs
+	const defaultBrakeMs =
+		((3 * (baseStop + EXTRA_BRAKE_CARDS - openingEnd)) / brakeSpeed) * 1000
+	const slowMs = durationMs ? durationMs - BRAKE_START_MS : defaultBrakeMs
+	const brakeMs = Math.min(slowMs, defaultBrakeMs)
+	const cruiseMs = slowMs - brakeMs
+	const brakeStart = openingEnd + (brakeSpeed * cruiseMs) / 1000
+	const idealStop = brakeStart + (brakeSpeed * brakeMs) / 3000
+	const land = Math.round(idealStop - stopOffset)
+	const stop = land + stopOffset
+	const brakeDistance = stop - brakeStart
+	// Match the entry speed after rounding the stop to a card.
+	const brakePower = (brakeSpeed * brakeMs) / (1000 * brakeDistance)
+	const stopMs = BRAKE_START_MS + slowMs
 	const holdEndMs = stopMs + HOLD_MS
 	const t0 = performance.now()
 
@@ -113,7 +126,7 @@ const run = (to: number) => {
 	const filler: string[] = []
 	let prev = mod(first, n)
 
-	for (let j = 0; j <= REEL_CARDS; j++) {
+	for (let j = first; j <= land; j++) {
 		prev = n > 1 ? (prev + 1 + Math.floor(Math.random() * (n - 1))) % n : 0
 		filler.push(entries[prev])
 	}
@@ -129,11 +142,14 @@ const run = (to: number) => {
 
 			advance(baseStop - baseDistance * remaining ** 4)
 			speed.value = baseSpeed * remaining ** 3
+		} else if (t < BRAKE_START_MS + cruiseMs) {
+			advance(openingEnd + (brakeSpeed * (t - BRAKE_START_MS)) / 1000)
+			speed.value = brakeSpeed
 		} else if (t < stopMs) {
 			const remaining = (stopMs - t) / brakeMs
 
-			advance(stop - brakeDistance * remaining ** 3)
-			speed.value = brakeSpeed * remaining ** 2
+			advance(stop - brakeDistance * remaining ** brakePower)
+			speed.value = brakeSpeed * remaining ** (brakePower - 1)
 		} else if (t < holdEndMs) {
 			pos.value = stop
 			speed.value = 0
@@ -164,8 +180,24 @@ const run = (to: number) => {
 
 watch(
 	() => target,
-	(to) => {
-		if (to !== undefined && entries.length) run(to)
+	async (to, _, onCleanup) => {
+		if (to === undefined || !entries.length) return
+
+		let cancelled = false
+		let source: AudioBufferSourceNode | undefined
+		onCleanup(() => {
+			cancelled = true
+			source?.stop()
+			cancelAnimationFrame(frame)
+			frame = 0
+			reel = null
+			speed.value = 0
+		})
+
+		const audio = await sound.playback('track')
+		if (cancelled) return
+		source = playWheelAudio(audio)
+		run(to, source && source.buffer ? source.buffer.duration * 1000 : undefined)
 	},
 	// a spin that started before the tape was mounted still lands
 	{ immediate: true },

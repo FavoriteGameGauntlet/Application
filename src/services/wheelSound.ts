@@ -1,23 +1,33 @@
 import chargeSound from '../assets/sounds/charging-up.mp3?no-inline'
 import releaseSound from '../assets/sounds/spring-release.mp3?no-inline'
 import tickSound from '../assets/sounds/single-tick.mp3?no-inline'
+import awardSound from '../assets/sounds/wheel-award.mp3?no-inline'
+import music from '../assets/sounds/wheel-music.mp3?no-inline'
+import type { WheelFileSound } from './persistentStorage'
 import { loadBundledAudio } from '../utils/bundledAudio'
 
-const CHARGE_DURATION_MS = 2280
+const defaultFiles = {
+	track: music,
+	charge: chargeSound,
+	release: releaseSound,
+	award: awardSound,
+} satisfies Record<WheelFileSound, string>
+
+export const wheelFileSounds = Object.keys(defaultFiles) as WheelFileSound[]
 
 let context: AudioContext | undefined
 let loading: Promise<void> | undefined
 let tick: AudioBuffer | undefined
-let chargeLoading: Promise<number> | undefined
-let charge: AudioBuffer | undefined
 let chargeSource: AudioBufferSourceNode | undefined
-let releaseLoading: Promise<void> | undefined
-let release: AudioBuffer | undefined
 
-const decodeWheelSound = async (url: string) => {
-	const audio = (context ??= new AudioContext())
-	return audio.decodeAudioData(await loadBundledAudio(url))
-}
+export const decodeWheelAudio = (bytes: ArrayBuffer) =>
+	(context ??= new AudioContext()).decodeAudioData(bytes)
+
+const decodeWheelSound = async (url: string) =>
+	decodeWheelAudio(await loadBundledAudio(url))
+
+export const loadDefaultWheelAudio = (kind: WheelFileSound) =>
+	decodeWheelSound(defaultFiles[kind])
 
 export const preloadWheelSound = () => {
 	loading ??= decodeWheelSound(tickSound)
@@ -30,33 +40,14 @@ export const preloadWheelSound = () => {
 		})
 }
 
-export const preloadWheelCharge = () => {
-	releaseLoading ??= decodeWheelSound(releaseSound)
-		.then((buffer) => {
-			release = buffer
-		})
-		.catch((error: unknown) => {
-			releaseLoading = undefined
-			console.warn('Wheel release sound failed to load', error)
-		})
-	chargeLoading ??= decodeWheelSound(chargeSound)
-		.then((buffer) => {
-			charge = buffer
-			return buffer.duration * 1000
-		})
-		.catch((error: unknown) => {
-			chargeLoading = undefined
-			console.warn('Wheel charge sound failed to load', error)
-			return CHARGE_DURATION_MS
-		})
-	return chargeLoading
-}
-
-export const enableWheelSound = () => {
-	preloadWheelSound()
-	// Resume within the user gesture that starts the charge or reroll.
-	if (context && context.state !== 'running') {
-		void context.resume().catch(() => {})
+export const enableWheelSound = async () => {
+	try {
+		context ??= new AudioContext()
+		preloadWheelSound()
+		// Resume within the user gesture that starts the wheel.
+		if (context.state !== 'running') await context.resume()
+	} catch (error) {
+		console.warn('Wheel audio could not start', error)
 	}
 }
 
@@ -67,25 +58,28 @@ const createWheelSource = (audio: AudioContext, buffer: AudioBuffer) => {
 	return source
 }
 
-const playOneShot = (buffer: AudioBuffer | undefined) => {
+export const playWheelAudio = (buffer: AudioBuffer | undefined) => {
 	if (!buffer || context?.state !== 'running') return
 
 	const source = createWheelSource(context, buffer)
-	source.onended = () => source.disconnect()
+	source.addEventListener('ended', () => source.disconnect(), { once: true })
 	source.start()
+	return source
 }
 
-export const playWheelTick = () => playOneShot(tick)
-
-export const playWheelRelease = () => playOneShot(release)
+export const playWheelTick = () => {
+	playWheelAudio(tick)
+}
 
 export const stopWheelCharge = () => {
 	chargeSource?.stop()
 	chargeSource = undefined
 }
 
-export const playWheelCharge = (elapsedMs: number) => {
-	enableWheelSound()
+export const playWheelCharge = (
+	charge: AudioBuffer | undefined,
+	elapsedMs: number,
+) => {
 	if (!charge || !context) return
 
 	stopWheelCharge()

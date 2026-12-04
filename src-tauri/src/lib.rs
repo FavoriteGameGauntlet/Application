@@ -1,6 +1,7 @@
 mod aspect_ratio;
 mod http;
 mod timer_sound;
+mod wheel_sound;
 
 use tauri::Manager;
 
@@ -44,7 +45,10 @@ pub fn run() {
             http::http_request,
             timer_sound::timer_sound_save,
             timer_sound::timer_sound_read,
-            timer_sound::timer_sound_clear
+            timer_sound::timer_sound_clear,
+            wheel_sound::wheel_sound_read,
+            wheel_sound::wheel_sound_save,
+            wheel_sound::wheel_sound_clear
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

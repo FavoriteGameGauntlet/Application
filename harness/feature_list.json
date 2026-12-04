@@ -748,6 +748,48 @@
 			"priority": 96,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-spin-sound",
+			"title": "Play a custom sound while the wheel spins",
+			"priority": 97,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-animation-mode",
+			"title": "Configure when to skip the wheel animation",
+			"priority": 98,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-charge-setting",
+			"title": "Allow single-press wheel spins",
+			"priority": 99,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-replaceable-sounds",
+			"title": "Set default wheel music and allow separate sound replacements",
+			"priority": 100,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "timer-sound-card",
+			"title": "Use the shared sound card layout in timer settings",
+			"priority": 101,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-result-sound",
+			"title": "Play a configurable sound when the wheel result appears",
+			"priority": 102,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }
