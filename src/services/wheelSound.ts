@@ -31,7 +31,7 @@ export const preloadWheelSound = () => {
 		})
 }
 
-export const preloadWheelCharge = () => {
+const preloadWheelRelease = () => {
 	releaseLoading ??= decodeWheelSound(releaseSound)
 		.then((buffer) => {
 			release = buffer
@@ -40,6 +40,11 @@ export const preloadWheelCharge = () => {
 			releaseLoading = undefined
 			console.warn('Wheel release sound failed to load', error)
 		})
+	return releaseLoading
+}
+
+export const preloadWheelCharge = () => {
+	void preloadWheelRelease()
 	chargeLoading ??= decodeWheelSound(chargeSound)
 		.then((buffer) => {
 			charge = buffer
@@ -53,12 +58,14 @@ export const preloadWheelCharge = () => {
 	return chargeLoading
 }
 
-export const enableWheelSound = () => {
-	context ??= new AudioContext()
-	preloadWheelSound()
-	// Resume within the user gesture that starts the charge or reroll.
-	if (context.state !== 'running') {
-		return context.resume().catch(() => {})
+export const enableWheelSound = async () => {
+	try {
+		context ??= new AudioContext()
+		preloadWheelSound()
+		// Resume within the user gesture that starts the wheel.
+		if (context.state !== 'running') await context.resume()
+	} catch (error) {
+		console.warn('Wheel audio could not start', error)
 	}
 }
 
@@ -82,7 +89,8 @@ export const playWheelTick = () => {
 	playWheelAudio(tick)
 }
 
-export const playWheelRelease = () => {
+export const playWheelRelease = async () => {
+	await preloadWheelRelease()
 	playWheelAudio(release)
 }
 

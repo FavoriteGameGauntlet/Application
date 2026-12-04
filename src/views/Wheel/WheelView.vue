@@ -68,7 +68,9 @@ watch(
 )
 
 const spin = () => {
-	if (wheelSound.enabled('release')) playWheelRelease()
+	void enableWheelSound().then(() => {
+		if (wheelSound.enabled('release')) return playWheelRelease()
+	})
 	return wheelStore.spin()
 }
 
@@ -76,6 +78,21 @@ const startCharge = (elapsedMs: number) => {
 	void enableWheelSound()
 	if (wheelSound.enabled('charge')) playWheelCharge(elapsedMs)
 }
+
+const spinButtonProps = computed(() =>
+	wheelStore.chargeEnabled
+		? {
+				label: spinLabel,
+				durationMs: chargeDurationMs.value,
+				cooldown: true,
+				fill: true,
+				title: 'Удерживай, чтобы прокрутить колесо',
+				onHoldStart: startCharge,
+				onHoldEnd: stopWheelCharge,
+				onConfirm: spin,
+			}
+		: { onClick: spin },
+)
 
 /** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
 const costRows = (group: WheelGroup) =>
@@ -434,28 +451,24 @@ onBeforeUnmount(() => {
 		/>
 
 		<div ref="spin-control" class="spin">
-			<UiHoldButton
+			<component
+				:is="wheelStore.chargeEnabled ? UiHoldButton : UiButton"
 				:key="`${wheelStore.tab}:${wheelStore.group?.id ?? ''}`"
+				v-bind="spinButtonProps"
 				class="spin__button"
 				:class="{ 'spin__button--hidden': wheelStore.canSkipAnimation }"
-				:label="spinLabel"
-				:duration-ms="chargeDurationMs"
-				cooldown
-				fill
+				type="button"
 				size="lg"
 				icon="refresh-cw"
-				title="Удерживай, чтобы прокрутить колесо"
 				variant="primary"
 				:disabled="
-					chargeDurationMs === undefined ||
+					!wheelStore.chargeSettingReady ||
+					(wheelStore.chargeEnabled && chargeDurationMs === undefined) ||
 					wheelStore.spinning ||
 					wheelStore.loading ||
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
-				@hold-start="startCharge"
-				@hold-end="stopWheelCharge"
-				@confirm="spin"
 			>
 				<span class="spin__label">
 					<span :class="{ 'spin__label--hidden': wheelStore.spinning }">{{
@@ -465,7 +478,7 @@ onBeforeUnmount(() => {
 						Крутится…
 					</span>
 				</span>
-			</UiHoldButton>
+			</component>
 			<UiButton
 				class="spin__button"
 				:class="{ 'spin__button--hidden': !wheelStore.canSkipAnimation }"

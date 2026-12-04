@@ -71,6 +71,13 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		() =>
 			!!landing.value && activeAnimation.value === WheelAnimationMode.Button,
 	)
+	const { state: storedCharge, isReady: chargeSettingReady } = usePersistentRef(
+		StoreKey.WheelCharge,
+	)
+	const chargeEnabled = computed(() => storedCharge.value !== false)
+	const setChargeEnabled = (enabled: boolean) => {
+		storedCharge.value = enabled
+	}
 	let onLanded: (() => void) | undefined
 	/** the groups or the spin of the selected group are on their way: the screen draws no cards until they are here */
 	const loading = ref(false)
@@ -453,6 +460,9 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		animationModeReady,
 		setAnimationMode,
 		canSkipAnimation,
+		chargeEnabled,
+		chargeSettingReady,
+		setChargeEnabled,
 		result,
 		shownResult,
 		landing,

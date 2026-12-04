@@ -238,6 +238,15 @@ const onClose = () => {
 								/>
 							</div>
 						</div>
+						<div class="settings__row">
+							Зарядка колеса
+							<UiSwitch
+								aria-label="Зарядка колеса"
+								:disabled="!wheel.chargeSettingReady"
+								:model-value="wheel.chargeEnabled"
+								@update:model-value="wheel.setChargeEnabled($event)"
+							/>
+						</div>
 						<div
 							v-for="{ kind, label } in wheelSounds"
 							:key="kind"
@@ -246,7 +255,10 @@ const onClose = () => {
 							{{ label }}
 							<UiSwitch
 								:aria-label="label"
-								:disabled="!wheelSound.isReady"
+								:disabled="
+									!wheelSound.isReady ||
+									(kind === 'charge' && !wheel.chargeEnabled)
+								"
 								:model-value="wheelSound.enabled(kind)"
 								@update:model-value="wheelSound.setEnabled(kind, $event)"
 							/>
