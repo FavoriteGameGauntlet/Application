@@ -727,6 +727,13 @@
 			"priority": 93,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-stable-centre",
+			"title": "Keep the centre card and pointers consistent across wheel states",
+			"priority": 94,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
