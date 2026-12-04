@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import tickSound from '../../../assets/sounds/single-tick.mp3?no-inline'
+import { loadBundledMp3Url } from '../../../utils/bundledAudio'
 
 type Props = {
 	entries: string[]
@@ -56,6 +58,8 @@ const speed = ref(0)
 const phase = ref<Phase>(winner === undefined ? 'idle' : 'result')
 
 let frame = 0
+let tickAudio: HTMLAudioElement | undefined
+let disposed = false
 
 /** the cards of the spin that is rolling; `land` is the place of the winner, the middle is random */
 let reel: { first: number; land: number; to: number; filler: string[] } | null =
@@ -72,6 +76,21 @@ const textAt = (i: number) => {
 		return entries[mod(reel.to + i - reel.land, n)]
 
 	return reel.filler[i - reel.first]
+}
+
+const advance = (position: number) => {
+	const crossedGap = Math.floor(position + 0.5) > Math.floor(pos.value + 0.5)
+	pos.value = position
+
+	if (
+		!crossedGap ||
+		!tickAudio ||
+		tickAudio.readyState < tickAudio.HAVE_CURRENT_DATA
+	)
+		return
+
+	tickAudio.currentTime = 0
+	void tickAudio.play().catch(() => {})
 }
 
 const run = (to: number) => {
@@ -118,12 +137,12 @@ const run = (to: number) => {
 		if (t < BRAKE_START_MS) {
 			const remaining = 1 - t / BASE_SPIN_MS
 
-			pos.value = baseStop - baseDistance * remaining ** 4
+			advance(baseStop - baseDistance * remaining ** 4)
 			speed.value = baseSpeed * remaining ** 3
 		} else if (t < stopMs) {
 			const remaining = (stopMs - t) / brakeMs
 
-			pos.value = stop - brakeDistance * remaining ** 3
+			advance(stop - brakeDistance * remaining ** 3)
 			speed.value = brakeSpeed * remaining ** 2
 		} else if (t < holdEndMs) {
 			pos.value = stop
@@ -183,9 +202,24 @@ watch(
 	},
 )
 
+onMounted(async () => {
+	try {
+		const url = await loadBundledMp3Url(tickSound)
+		if (disposed) URL.revokeObjectURL(url)
+		else tickAudio = new Audio(url)
+	} catch (error) {
+		console.warn('Wheel tick sound failed to load', error)
+	}
+})
+
 onBeforeUnmount(() => {
+	disposed = true
 	cancelAnimationFrame(frame)
 	reel = null
+	if (tickAudio) {
+		tickAudio.pause()
+		URL.revokeObjectURL(tickAudio.src)
+	}
 })
 
 const empty = computed(() => !entries.length)
