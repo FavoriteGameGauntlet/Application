@@ -6,14 +6,12 @@ import type { WheelFileSound } from './persistentStorage'
 import { loadBundledAudio } from '../utils/bundledAudio'
 
 const defaultFiles = {
-	track: { name: 'wheel-music.mp3', url: music },
-	charge: { name: 'charging-up.mp3', url: chargeSound },
-	release: { name: 'spring-release.mp3', url: releaseSound },
-} satisfies Record<WheelFileSound, { name: string; url: string }>
+	track: music,
+	charge: chargeSound,
+	release: releaseSound,
+} satisfies Record<WheelFileSound, string>
 
 export const wheelFileSounds = Object.keys(defaultFiles) as WheelFileSound[]
-export const defaultWheelSoundName = (kind: WheelFileSound) =>
-	defaultFiles[kind].name
 
 let context: AudioContext | undefined
 let loading: Promise<void> | undefined
@@ -27,7 +25,7 @@ const decodeWheelSound = async (url: string) =>
 	decodeWheelAudio(await loadBundledAudio(url))
 
 export const loadDefaultWheelAudio = (kind: WheelFileSound) =>
-	decodeWheelSound(defaultFiles[kind].url)
+	decodeWheelSound(defaultFiles[kind])
 
 export const preloadWheelSound = () => {
 	loading ??= decodeWheelSound(tickSound)

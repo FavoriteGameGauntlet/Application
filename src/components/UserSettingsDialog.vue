@@ -4,7 +4,7 @@ import { accountInterface } from '../interface/application'
 import { locationTitle } from '../interface/locations'
 import { applicationInfo } from '../services/applicationInfo'
 import type { WheelFileSound } from '../services/persistentStorage'
-import { defaultWheelSoundName, wheelFileSounds } from '../services/wheelSound'
+import { wheelFileSounds } from '../services/wheelSound'
 import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
@@ -202,7 +202,6 @@ const onClose = () => {
 
 					<SoundFileSettings
 						:name="sound.customName"
-						default-name="Стандартный звук"
 						reset-label="Вернуть стандартный звук"
 						:playing="sound.isPlaying"
 						:error="sound.chooseError"
@@ -254,11 +253,11 @@ const onClose = () => {
 					<section
 						v-for="kind in wheelFileSounds"
 						:key="kind"
-						class="settings__sound"
+						class="settings__sound settings__group"
 						:aria-labelledby="panelId(kind)"
 					>
-						<div class="settings__sound-head">
-							<h3 :id="panelId(kind)">
+						<div class="settings__row">
+							<h3 :id="panelId(kind)" class="settings__sound-title">
 								{{ locationTitle(wheelSoundLocation.children[kind]) }}
 							</h3>
 							<UiSwitch
@@ -273,14 +272,12 @@ const onClose = () => {
 						</div>
 						<SoundFileSettings
 							:name="wheelSound.customName(kind)"
-							:default-name="defaultWheelSoundName(kind)"
-							default-label="Стандартный звук"
 							reset-label="Вернуть стандартный звук"
 							:playing="wheelSound.previewing === kind"
 							:can-preview="wheelSound.canPreview(kind)"
 							:busy="wheelSound.fileBusy"
 							:error="wheelSound.errors[kind]"
-							:show-title="false"
+							embedded
 							@reset="wheelSound.reset(kind)"
 							@preview="wheelSound.preview(kind)"
 							@choose="openSoundPicker(kind)"
@@ -288,10 +285,10 @@ const onClose = () => {
 					</section>
 
 					<section
-						class="settings__sound settings__sound-head"
+						class="settings__sound settings__group settings__row"
 						:aria-labelledby="panelId('tick')"
 					>
-						<h3 :id="panelId('tick')">
+						<h3 :id="panelId('tick')" class="settings__sound-title">
 							{{ locationTitle(wheelSoundLocation.children.tick) }}
 						</h3>
 						<UiSwitch
@@ -411,24 +408,12 @@ const onClose = () => {
 }
 
 .settings__sound {
-	display: grid;
-	gap: var(--space-2);
 	margin-top: var(--space-5);
 }
 
-.settings__sound-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
-}
-
-.settings__sound-head h3 {
+.settings__sound-title {
 	margin: 0;
-	font: 700 var(--fs-14) / var(--lh-snug) var(--font-display);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-strong);
+	font: inherit;
 }
 
 .settings__version {

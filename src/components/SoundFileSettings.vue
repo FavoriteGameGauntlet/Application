@@ -5,39 +5,33 @@ import UiIconButton from './ui/UiIconButton.vue'
 
 const {
 	name,
-	defaultName,
-	defaultLabel,
 	resetLabel,
 	playing,
 	error,
 	busy,
 	canPreview,
-	showTitle = true,
+	embedded = false,
 } = defineProps<{
 	name?: string
-	defaultName: string
-	defaultLabel?: string
 	resetLabel: string
 	playing: boolean
 	error?: string
 	busy?: boolean
 	canPreview: boolean
-	showTitle?: boolean
+	embedded?: boolean
 }>()
 const emit = defineEmits<{ reset: []; preview: []; choose: [] }>()
 </script>
 
 <template>
-	<h3 v-if="showTitle" class="sound-file__title">Выбранный звук</h3>
-	<div class="sound-file">
+	<h3 v-if="!embedded" class="sound-file__title">Выбранный звук</h3>
+	<div class="sound-file" :class="{ 'sound-file--embedded': embedded }">
 		<div class="sound-file__track">
 			<UiIcon name="volume-2" :size="20" />
 			<div class="sound-file__text">
-				<span v-if="name || defaultLabel" class="sound-file__label">
-					{{ name ? 'Пользовательский файл' : defaultLabel }}
-				</span>
+				<span v-if="name" class="sound-file__label">Пользовательский файл</span>
 				<span class="sound-file__name" :title="name">
-					{{ name ?? defaultName }}
+					{{ name ?? 'Стандартный звук' }}
 				</span>
 			</div>
 			<UiIconButton
@@ -96,6 +90,12 @@ const emit = defineEmits<{ reset: []; preview: []; choose: [] }>()
 	background: var(--surface-page);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-md);
+}
+
+.sound-file--embedded {
+	background: transparent;
+	border-width: 1px 0 0;
+	border-radius: 0;
 }
 
 .sound-file__track {
