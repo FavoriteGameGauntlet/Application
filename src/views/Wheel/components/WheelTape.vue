@@ -31,7 +31,7 @@ const CARD_GAP = 16
 const PITCH = CARD_WIDTH + CARD_GAP
 const SPIN_MS = 6200
 const HOLD_MS = 700
-const SETTLE_MS = 450
+const SETTLE_MS = 750
 /**
  * The cards a spin passes, whatever the size of the group: the speed of the
  * tape follows the distance, and a card that moves more than half a pitch per
@@ -40,8 +40,6 @@ const SETTLE_MS = 450
 const REEL_CARDS = 20
 /** the cards at each end of the reel that are the pool in its own order, so the tape starts and lands without a jump */
 const REEL_EDGE = 5
-/** the spin stops past the winner and snaps back into the frame */
-const OVERSHOOT = 0.42
 /** the slots of the cards around the centre; the tape is at most about 1140px wide, so a card is out of it from 3 pitches on */
 const OFFSETS = [-3, -2, -1, 0, 1, 2, 3, 4]
 /** a card farther from the centre than this, in pitches, is outside the tape and is not drawn */
@@ -79,7 +77,10 @@ const run = (to: number) => {
 	const start = pos.value
 	const first = Math.floor(start)
 	const land = first + REEL_CARDS
-	const stop = land + OVERSHOOT
+	// A half-step puts the pointer in the gap between the two scaled cards.
+	const stopDistance =
+		Math.random() < 0.75 ? 0.47 + Math.random() * 0.06 : Math.random() * 0.46
+	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
 	const t0 = performance.now()
 
 	// no two equal cards in a row: they would read as one card that stands still
