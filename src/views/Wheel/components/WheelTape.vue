@@ -200,7 +200,6 @@ onBeforeUnmount(() => {
 
 const empty = computed(() => !entries.length)
 const result = computed(() => phase.value === 'result' && !empty.value)
-const moving = computed(() => phase.value === 'spin' || phase.value === 'hold')
 
 const cards = computed(() => {
 	const base = Math.floor(pos.value)
@@ -212,7 +211,7 @@ const cards = computed(() => {
 	const layout = OFFSETS.map((offset) => {
 		const d = offset - fraction
 		const isWin = result.value && Math.abs(d) < 0.5
-		const scale = isWin ? 1.16 : 1 + 0.1 * Math.max(0, 1 - Math.abs(d))
+		const scale = 1 + 0.1 * Math.max(0, 1 - Math.abs(d))
 		const width = CARD_WIDTH * scale
 		const center = left + width / 2
 
@@ -269,8 +268,6 @@ const streaks = computed(() => {
 		:style="{ '--card-width': `${CARD_WIDTH}px` }"
 		:class="{
 			'tape--active': phase !== 'idle',
-			'tape--moving': moving,
-			'tape--result': result,
 			'tape--busy': busy,
 		}"
 	>
@@ -294,7 +291,7 @@ const streaks = computed(() => {
 			></span>
 		</div>
 
-		<span v-if="phase !== 'settle' && !result" class="frame"></span>
+		<span v-if="loading" class="frame"></span>
 		<span class="mark mark--top"></span>
 		<span class="mark mark--bottom"></span>
 
@@ -318,10 +315,6 @@ const streaks = computed(() => {
 
 .tape--active {
 	--frame-color: var(--accent);
-}
-
-.tape--result {
-	--frame-h: 194px;
 }
 
 /* the edge fade lives here and not on the tape, so the tape keeps its background and border; the width of the window doesn't matter */
@@ -403,14 +396,6 @@ const streaks = computed(() => {
 	pointer-events: none;
 	border: 3px solid var(--frame-color);
 	border-radius: var(--radius-xl);
-	transition:
-		opacity 200ms var(--ease-out),
-		transform 320ms var(--ease-snap);
-}
-
-.tape--moving .frame {
-	opacity: 0;
-	transform: scale(1.18);
 }
 
 .mark {
@@ -419,7 +404,6 @@ const streaks = computed(() => {
 	width: 18px;
 	height: 10px;
 	background: var(--frame-color);
-	transition: top 240ms var(--ease-out);
 }
 
 .mark--top {
