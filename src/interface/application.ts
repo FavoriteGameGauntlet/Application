@@ -15,7 +15,7 @@ export const accountInterface = {
 					children: {
 						track: { label: 'Музыка прокрута' },
 						charge: { label: 'Звук заряда' },
-						release: { label: 'Сигнал запуска' },
+						release: { label: 'Звук запуска' },
 						tick: { label: 'Щелчки при прокруте' },
 					},
 				},

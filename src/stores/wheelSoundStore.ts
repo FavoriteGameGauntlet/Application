@@ -16,6 +16,7 @@ import {
 	playWheelCharge,
 	wheelFileSounds,
 } from '../services/wheelSound'
+import { useWheelStore } from './wheelStore'
 
 const DEFAULT_CHARGE_DURATION_MS = 2280
 const durationLimits = {
@@ -64,7 +65,10 @@ const readSoundFile = async (
 
 export const useWheelSoundStore = defineStore(StoreName.WheelSound, () => {
 	const { state: preferences, isReady } = usePersistentRef(StoreKey.WheelSounds)
-	const enabled = (kind: WheelSoundKind) => preferences.value?.[kind] !== false
+	const available = (kind: WheelSoundKind) =>
+		kind === 'track' || kind === 'tick' || useWheelStore().chargeEnabled
+	const enabled = (kind: WheelSoundKind) =>
+		available(kind) && preferences.value?.[kind] !== false
 	const setEnabled = (kind: WheelSoundKind, value: boolean) => {
 		preferences.value = { ...preferences.value, [kind]: value }
 	}
@@ -166,13 +170,13 @@ export const useWheelSoundStore = defineStore(StoreName.WheelSound, () => {
 			if (!music)
 				return 'Не получилось определить длительность музыки прокрута.'
 			if (duration >= music.duration) {
-				return 'Сигнал запуска должен быть короче музыки прокрута.'
+				return 'Звук запуска должен быть короче музыки прокрута.'
 			}
 		}
 
 		const cue = audioFor('release')
 		if (kind === 'track' && cue && duration <= cue.duration) {
-			return 'Музыка прокрута должна быть длиннее сигнала запуска.'
+			return 'Музыка прокрута должна быть длиннее звука запуска.'
 		}
 	}
 
@@ -235,6 +239,7 @@ export const useWheelSoundStore = defineStore(StoreName.WheelSound, () => {
 	}
 
 	return {
+		available,
 		enabled,
 		setEnabled,
 		isReady,

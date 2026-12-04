@@ -262,10 +262,7 @@ const onClose = () => {
 							</h3>
 							<UiSwitch
 								:aria-label="locationTitle(wheelSoundLocation.children[kind])"
-								:disabled="
-									!wheelSound.isReady ||
-									(kind === 'charge' && !wheel.chargeEnabled)
-								"
+								:disabled="!wheelSound.isReady || !wheelSound.available(kind)"
 								:model-value="wheelSound.enabled(kind)"
 								@update:model-value="wheelSound.setEnabled(kind, $event)"
 							/>
