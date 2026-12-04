@@ -3,6 +3,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
+import { enableWheelSound } from '../services/wheelSound'
 import { useCurrentGameStore } from '../stores/currentGameStore'
 import { useTimerSoundStore } from '../stores/timerSoundStore'
 import { useTimerStore } from '../stores/timerStore'
@@ -56,6 +57,7 @@ const onComplete = () => {
 
 const onReroll = () => {
 	menuOpen.value = false
+	enableWheelSound()
 	currentGameStore.reroll()
 }
 

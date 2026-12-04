@@ -6,6 +6,7 @@ import defaultSound from '../assets/sounds/timer-end.mp3?no-inline'
 import { usePersistentRef } from '../composables/usePersistentRef'
 import { StoreName } from '../enums/storeName'
 import { StoreKey } from '../services/persistentStorage'
+import { loadBundledAudio } from '../utils/bundledAudio'
 
 /** the types the file window offers; the copy keeps no extension, so the stored name gives the type */
 const SOUND_TYPES: Record<string, string> = {
@@ -58,14 +59,10 @@ export const useTimerSoundStore = defineStore(StoreName.TimerSound, () => {
 
 	const defaultSource = () => {
 		// WebKitGTK cannot play media directly from Tauri's custom URI scheme.
-		defaultUrl ??= fetch(defaultSound)
-			.then(async (response) => {
-				if (!response.ok) {
-					throw new Error(`Could not load timer sound (${response.status})`)
-				}
-				const bytes = await response.arrayBuffer()
-				return URL.createObjectURL(new Blob([bytes], { type: SOUND_TYPES.mp3 }))
-			})
+		defaultUrl ??= loadBundledAudio(defaultSound)
+			.then((bytes) =>
+				URL.createObjectURL(new Blob([bytes], { type: SOUND_TYPES.mp3 })),
+			)
 			.catch((error: unknown) => {
 				defaultUrl = undefined
 				throw error

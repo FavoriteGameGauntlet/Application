@@ -7,6 +7,7 @@ import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiChange from '../../components/ui/UiChange.vue'
 import UiCountBadge from '../../components/ui/UiCountBadge.vue'
+import UiHoldButton from '../../components/ui/UiHoldButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
@@ -16,6 +17,12 @@ import {
 	useResourceCard,
 } from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
+import {
+	playWheelCharge,
+	playWheelRelease,
+	preloadWheelCharge,
+	stopWheelCharge,
+} from '../../services/wheelSound'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useWheelStore, type WheelTab } from '../../stores/wheelStore'
@@ -34,6 +41,14 @@ const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
 const wheelStore = useWheelStore()
 const wishlistStore = useWishlistStore()
+
+const spinLabel = 'Крутить колесо'
+const chargeDurationMs = ref<number>()
+
+const spin = () => {
+	playWheelRelease()
+	return wheelStore.spin()
+}
 
 /** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
 const costRows = (group: WheelGroup) =>
@@ -266,6 +281,10 @@ watch(
 let stripObserver: ResizeObserver | undefined
 
 onMounted(() => {
+	void preloadWheelCharge().then((durationMs) => {
+		chargeDurationMs.value = durationMs
+	})
+
 	if (!ticketsEl.value) return
 
 	stripObserver = new ResizeObserver(updateStrip)
@@ -275,6 +294,7 @@ onMounted(() => {
 // a spin must not hang when the tape is gone before it lands
 onBeforeUnmount(() => {
 	stripObserver?.disconnect()
+	stopWheelCharge()
 	wheelStore.landed()
 })
 </script>
@@ -387,20 +407,36 @@ onBeforeUnmount(() => {
 		/>
 
 		<div class="spin">
-			<UiButton
+			<UiHoldButton
+				:key="`${wheelStore.tab}:${wheelStore.group?.id ?? ''}`"
+				:label="spinLabel"
+				:duration-ms="chargeDurationMs"
+				cooldown
+				fill
 				size="lg"
 				icon="refresh-cw"
-				:variant="showResult ? 'outline' : 'primary'"
+				title="Удерживай, чтобы прокрутить колесо"
+				variant="primary"
 				:disabled="
+					chargeDurationMs === undefined ||
 					wheelStore.spinning ||
 					wheelStore.loading ||
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
-				@click="wheelStore.spin()"
+				@hold-start="playWheelCharge"
+				@hold-end="stopWheelCharge"
+				@confirm="spin"
 			>
-				{{ wheelStore.spinning ? 'Крутится…' : 'Крутить колесо' }}
-			</UiButton>
+				<span class="spin__label">
+					<span :class="{ 'spin__label--hidden': wheelStore.spinning }">{{
+						spinLabel
+					}}</span>
+					<span :class="{ 'spin__label--hidden': !wheelStore.spinning }">
+						Крутится…
+					</span>
+				</span>
+			</UiHoldButton>
 		</div>
 
 		<Transition name="result">
@@ -659,6 +695,19 @@ onBeforeUnmount(() => {
 	flex-direction: column;
 	gap: 10px;
 	align-items: center;
+}
+
+.spin__label {
+	display: inline-grid;
+	place-items: center;
+}
+
+.spin__label > span {
+	grid-area: 1 / 1;
+}
+
+.spin__label--hidden {
+	visibility: hidden;
 }
 
 .result {

@@ -699,6 +699,48 @@
 			"priority": 89,
 			"status": "done",
 			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-card-spacing",
+			"title": "Keep the gaps between wheel cards equal",
+			"priority": 90,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-random-stop",
+			"title": "Vary the wheel pause before centering the winner",
+			"priority": 91,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-tick-sound",
+			"title": "Play a tick as the wheel passes each gap",
+			"priority": 92,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-result-frame",
+			"title": "Remove the outer frame from the winning wheel card",
+			"priority": 93,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-stable-centre",
+			"title": "Keep the centre card and pointers consistent across wheel states",
+			"priority": 94,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-charge-hold",
+			"title": "Charge the wheel by holding the spin button",
+			"priority": 95,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

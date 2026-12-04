@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { playWheelTick, preloadWheelSound } from '../../../services/wheelSound'
 
 type Props = {
 	entries: string[]
@@ -26,20 +27,23 @@ const {
 
 const emit = defineEmits<{ landed: [] }>()
 
-const PITCH = 232
-const SPIN_MS = 6200
+const CARD_WIDTH = 216
+const CARD_GAP = 16
+const CENTER_SCALE = 1.1
+const PITCH = CARD_WIDTH + CARD_GAP
+const BASE_SPIN_MS = 6200
+const BRAKE_START_MS = 2400
+const EXTRA_BRAKE_CARDS = 4
 const HOLD_MS = 700
-const SETTLE_MS = 450
+const SETTLE_MS = 750
 /**
  * The cards a spin passes, whatever the size of the group: the speed of the
  * tape follows the distance, and a card that moves more than half a pitch per
  * frame looks like it stands still or runs back.
  */
-const REEL_CARDS = 20
+const REEL_CARDS = 20 + EXTRA_BRAKE_CARDS
 /** the cards at each end of the reel that are the pool in its own order, so the tape starts and lands without a jump */
 const REEL_EDGE = 5
-/** the spin stops past the winner and snaps back into the frame */
-const OVERSHOOT = 0.42
 /** the slots of the cards around the centre; the tape is at most about 1140px wide, so a card is out of it from 3 pitches on */
 const OFFSETS = [-3, -2, -1, 0, 1, 2, 3, 4]
 /** a card farther from the centre than this, in pitches, is outside the tape and is not drawn */
@@ -72,12 +76,37 @@ const textAt = (i: number) => {
 	return reel.filler[i - reel.first]
 }
 
+const advance = (position: number) => {
+	const crossedGap = Math.floor(position + 0.5) > Math.floor(pos.value + 0.5)
+	pos.value = position
+
+	if (crossedGap) playWheelTick()
+}
+
 const run = (to: number) => {
 	const n = entries.length
 	const start = pos.value
 	const first = Math.floor(start)
 	const land = first + REEL_CARDS
-	const stop = land + OVERSHOOT
+	// Leave enough room for the whole pointer over the winning card.
+	const edgeStart = 0.34
+	const edgeEnd = 0.42
+	const stopDistance =
+		Math.random() < 0.75
+			? edgeStart + Math.random() * (edgeEnd - edgeStart)
+			: Math.random() * edgeStart
+	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
+	const baseStop = stop - EXTRA_BRAKE_CARDS
+	const baseDistance = baseStop - start
+	const baseSpeed = (4 * baseDistance) / (BASE_SPIN_MS / 1000)
+	const remainingAtBrake = 1 - BRAKE_START_MS / BASE_SPIN_MS
+	const brakeStart = baseStop - baseDistance * remainingAtBrake ** 4
+	const brakeDistance = stop - brakeStart
+	const brakeSpeed = baseSpeed * remainingAtBrake ** 3
+	// Match the speed at the handoff from the opening curve to the longer braking curve.
+	const brakeMs = ((3 * brakeDistance) / brakeSpeed) * 1000
+	const stopMs = BRAKE_START_MS + brakeMs
+	const holdEndMs = stopMs + HOLD_MS
 	const t0 = performance.now()
 
 	// no two equal cards in a row: they would read as one card that stands still
@@ -95,18 +124,23 @@ const run = (to: number) => {
 	const step = (now: number) => {
 		const t = now - t0
 
-		if (t < SPIN_MS) {
-			const p = t / SPIN_MS
+		if (t < BRAKE_START_MS) {
+			const remaining = 1 - t / BASE_SPIN_MS
 
-			pos.value = start + (stop - start) * (1 - Math.pow(1 - p, 4))
-			speed.value = ((stop - start) * 4 * Math.pow(1 - p, 3)) / (SPIN_MS / 1000)
-		} else if (t < SPIN_MS + HOLD_MS) {
+			advance(baseStop - baseDistance * remaining ** 4)
+			speed.value = baseSpeed * remaining ** 3
+		} else if (t < stopMs) {
+			const remaining = (stopMs - t) / brakeMs
+
+			advance(stop - brakeDistance * remaining ** 3)
+			speed.value = brakeSpeed * remaining ** 2
+		} else if (t < holdEndMs) {
 			pos.value = stop
 			speed.value = 0
 			phase.value = 'hold'
-		} else if (t < SPIN_MS + HOLD_MS + SETTLE_MS) {
+		} else if (t < holdEndMs + SETTLE_MS) {
 			// easeOutBack: the card runs a little past the frame and comes back
-			const q = (t - SPIN_MS - HOLD_MS) / SETTLE_MS
+			const q = (t - holdEndMs) / SETTLE_MS
 			const c1 = 1.70158
 			const e = 1 + (c1 + 1) * Math.pow(q - 1, 3) + c1 * Math.pow(q - 1, 2)
 
@@ -158,6 +192,8 @@ watch(
 	},
 )
 
+onMounted(preloadWheelSound)
+
 onBeforeUnmount(() => {
 	cancelAnimationFrame(frame)
 	reel = null
@@ -165,24 +201,39 @@ onBeforeUnmount(() => {
 
 const empty = computed(() => !entries.length)
 const result = computed(() => phase.value === 'result' && !empty.value)
-const moving = computed(() => phase.value === 'spin' || phase.value === 'hold')
 
 const cards = computed(() => {
 	const base = Math.floor(pos.value)
+	const fraction = pos.value - base
 	// a few steps and not a radius per frame: a card with the same blur is drawn once and then only moved
 	const blur = speed.value > 6 ? 3 : speed.value > 2 ? 1 : 0
+	let left = 0
 
-	return OFFSETS.map((k) => {
-		const i = base + k
-		const d = i - pos.value
-		const x = d * PITCH
+	const layout = OFFSETS.map((offset) => {
+		const d = offset - fraction
 		const isWin = result.value && Math.abs(d) < 0.5
-		const scale = isWin ? 1.16 : 1 + 0.1 * Math.max(0, 1 - Math.abs(d))
+		const scale = 1 + (CENTER_SCALE - 1) * Math.max(0, 1 - Math.abs(d))
+		const width = CARD_WIDTH * scale
+		const center = left + width / 2
+
+		left += width + CARD_GAP
+
+		return { offset, d, isWin, scale, center }
+	})
+
+	// Anchor the tape between the two cards on either side of the current position.
+	const currentIndex = -OFFSETS[0]
+	const currentCenter = layout[currentIndex].center
+	const nextCenter = layout[currentIndex + 1].center
+	const tapeCenter = currentCenter + fraction * (nextCenter - currentCenter)
+
+	return layout.map(({ offset, d, isWin, scale, center }) => {
+		const x = center - tapeCenter
 		const dimmed = result.value && !isWin ? 0.22 : 1
 
 		return {
-			key: k,
-			text: textAt(i),
+			key: offset,
+			text: textAt(base + offset),
 			win: isWin,
 			style: {
 				// the place is a transform, not `left`: the tape moves without a layout every frame
@@ -215,10 +266,12 @@ const streaks = computed(() => {
 <template>
 	<div
 		class="tape"
+		:style="{
+			'--card-width': `${CARD_WIDTH}px`,
+			'--center-scale': CENTER_SCALE,
+		}"
 		:class="{
 			'tape--active': phase !== 'idle',
-			'tape--moving': moving,
-			'tape--result': result,
 			'tape--busy': busy,
 		}"
 	>
@@ -242,7 +295,7 @@ const streaks = computed(() => {
 			></span>
 		</div>
 
-		<span class="frame"></span>
+		<span v-if="loading" class="frame"></span>
 		<span class="mark mark--top"></span>
 		<span class="mark mark--bottom"></span>
 
@@ -252,8 +305,7 @@ const streaks = computed(() => {
 
 <style scoped>
 .tape {
-	--frame-w: 256px;
-	--frame-h: 178px;
+	--pointer-gap: 186px;
 	--frame-color: var(--border-default);
 
 	position: relative;
@@ -266,11 +318,6 @@ const streaks = computed(() => {
 
 .tape--active {
 	--frame-color: var(--accent);
-}
-
-.tape--result {
-	--frame-w: 272px;
-	--frame-h: 194px;
 }
 
 /* the edge fade lives here and not on the tape, so the tape keeps its background and border; the width of the window doesn't matter */
@@ -293,17 +340,21 @@ const streaks = computed(() => {
 	);
 }
 
-.card {
+.card,
+.frame {
 	position: absolute;
 	top: 74px;
-	left: calc(50% - 108px);
+	left: calc(50% - var(--card-width) / 2);
+	box-sizing: border-box;
+	width: var(--card-width);
+	height: 148px;
+}
+
+.card {
 	will-change: transform;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	box-sizing: border-box;
-	width: 216px;
-	height: 148px;
 	padding: 16px;
 	background: var(--surface-card);
 	border: 1.5px solid var(--border-default);
@@ -343,32 +394,10 @@ const streaks = computed(() => {
 }
 
 .frame {
-	position: absolute;
-	top: calc((296px - var(--frame-h)) / 2);
-	left: calc(50% - var(--frame-w) / 2);
-	box-sizing: border-box;
-	width: var(--frame-w);
-	height: var(--frame-h);
+	transform: scale(var(--center-scale));
 	pointer-events: none;
 	border: 3px solid var(--frame-color);
 	border-radius: var(--radius-xl);
-	transition:
-		opacity 200ms var(--ease-out),
-		transform 320ms var(--ease-snap),
-		width 240ms var(--ease-out),
-		height 240ms var(--ease-out),
-		top 240ms var(--ease-out),
-		left 240ms var(--ease-out);
-}
-
-/* the entry is not decided while the tape moves, so the frame shows up only when the winner snaps in */
-.tape--moving .frame {
-	opacity: 0;
-	transform: scale(1.18);
-}
-
-.tape--result .frame {
-	box-shadow: var(--shadow-3);
 }
 
 .mark {
@@ -377,16 +406,15 @@ const streaks = computed(() => {
 	width: 18px;
 	height: 10px;
 	background: var(--frame-color);
-	transition: top 240ms var(--ease-out);
 }
 
 .mark--top {
-	top: calc((296px - var(--frame-h)) / 2 - 14px);
+	top: calc((296px - var(--pointer-gap)) / 2 - 10px);
 	clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 .mark--bottom {
-	top: calc((296px + var(--frame-h)) / 2 + 4px);
+	top: calc((296px + var(--pointer-gap)) / 2);
 	clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
