@@ -781,8 +781,8 @@
 			"id": "timer-sound-card",
 			"title": "Use the shared sound card layout in timer settings",
 			"priority": 101,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

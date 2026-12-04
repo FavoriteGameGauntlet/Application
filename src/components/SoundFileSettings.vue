@@ -3,29 +3,19 @@ import UiButton from './ui/UiButton.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 
-const {
-	name,
-	resetLabel,
-	playing,
-	error,
-	busy,
-	canPreview,
-	embedded = false,
-} = defineProps<{
+const { name, resetLabel, playing, error, busy, canPreview } = defineProps<{
 	name?: string
 	resetLabel: string
 	playing: boolean
 	error?: string
 	busy?: boolean
 	canPreview: boolean
-	embedded?: boolean
 }>()
 const emit = defineEmits<{ reset: []; preview: []; choose: [] }>()
 </script>
 
 <template>
-	<h3 v-if="!embedded" class="sound-file__title">Выбранный звук</h3>
-	<div class="sound-file" :class="{ 'sound-file--embedded': embedded }">
+	<div class="sound-file">
 		<div class="sound-file__track">
 			<UiIcon name="volume-2" :size="20" />
 			<div class="sound-file__text">
@@ -74,28 +64,12 @@ const emit = defineEmits<{ reset: []; preview: []; choose: [] }>()
 </template>
 
 <style scoped>
-.sound-file__title {
-	margin: var(--space-5) 0 var(--space-2);
-	font: 700 var(--fs-14) / var(--lh-snug) var(--font-display);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-strong);
-}
-
 .sound-file {
 	display: flex;
 	flex-direction: column;
 	gap: 14px;
 	padding: 14px 16px;
-	background: var(--surface-page);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
-}
-
-.sound-file--embedded {
-	background: transparent;
-	border-width: 1px 0 0;
-	border-radius: 0;
+	border-top: 1px solid var(--border-subtle);
 }
 
 .sound-file__track {

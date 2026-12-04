@@ -165,15 +165,6 @@ const onClose = () => {
 					</h2>
 					<div class="settings__group">
 						<div class="settings__row">
-							Звук по окончании таймера
-							<UiSwitch
-								aria-label="Звук по окончании таймера"
-								:model-value="sound.enabled"
-								@update:model-value="sound.setEnabled($event)"
-							/>
-						</div>
-
-						<div class="settings__row">
 							Повторять звук
 							<UiSwitch
 								aria-label="Повторять звук"
@@ -200,16 +191,34 @@ const onClose = () => {
 						</div>
 					</div>
 
-					<SoundFileSettings
-						:name="sound.customName"
-						reset-label="Вернуть стандартный звук"
-						:playing="sound.isPlaying"
-						:error="sound.chooseError"
-						can-preview
-						@reset="sound.reset()"
-						@preview="sound.preview()"
-						@choose="sound.choose()"
-					/>
+					<section
+						class="settings__sound settings__group"
+						:aria-labelledby="panelId('timer-sound-file')"
+					>
+						<div class="settings__row">
+							<h3
+								:id="panelId('timer-sound-file')"
+								class="settings__sound-title"
+							>
+								Звук по окончании таймера
+							</h3>
+							<UiSwitch
+								aria-label="Звук по окончании таймера"
+								:model-value="sound.enabled"
+								@update:model-value="sound.setEnabled($event)"
+							/>
+						</div>
+						<SoundFileSettings
+							:name="sound.customName"
+							reset-label="Вернуть стандартный звук"
+							:playing="sound.isPlaying"
+							:error="sound.chooseError"
+							can-preview
+							@reset="sound.reset()"
+							@preview="sound.preview()"
+							@choose="sound.choose()"
+						/>
+					</section>
 				</section>
 
 				<section
@@ -274,7 +283,6 @@ const onClose = () => {
 							:can-preview="wheelSound.canPreview(kind)"
 							:busy="wheelSound.fileBusy"
 							:error="wheelSound.errors[kind]"
-							embedded
 							@reset="wheelSound.reset(kind)"
 							@preview="wheelSound.preview(kind)"
 							@choose="openSoundPicker(kind)"
