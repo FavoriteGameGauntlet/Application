@@ -77,9 +77,13 @@ const run = (to: number) => {
 	const start = pos.value
 	const first = Math.floor(start)
 	const land = first + REEL_CARDS
-	// A half-step puts the pointer in the gap between the two scaled cards.
+	// Leave enough room for the whole pointer over the winning card.
+	const edgeStart = 0.34
+	const edgeEnd = 0.42
 	const stopDistance =
-		Math.random() < 0.75 ? 0.47 + Math.random() * 0.06 : Math.random() * 0.46
+		Math.random() < 0.75
+			? edgeStart + Math.random() * (edgeEnd - edgeStart)
+			: Math.random() * edgeStart
 	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
 	const t0 = performance.now()
 
