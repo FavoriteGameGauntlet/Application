@@ -713,6 +713,13 @@
 			"priority": 91,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-tick-sound",
+			"title": "Play a tick as the wheel passes each gap",
+			"priority": 92,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
