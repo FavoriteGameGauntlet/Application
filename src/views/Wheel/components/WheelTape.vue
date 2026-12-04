@@ -29,7 +29,7 @@ const emit = defineEmits<{ landed: [] }>()
 const CARD_WIDTH = 216
 const CARD_GAP = 16
 const PITCH = CARD_WIDTH + CARD_GAP
-const SPIN_MS = 6200
+const SPIN_MS = 9200
 const HOLD_MS = 700
 const SETTLE_MS = 750
 /**
@@ -37,7 +37,7 @@ const SETTLE_MS = 750
  * tape follows the distance, and a card that moves more than half a pitch per
  * frame looks like it stands still or runs back.
  */
-const REEL_CARDS = 20
+const REEL_CARDS = 40
 /** the cards at each end of the reel that are the pool in its own order, so the tape starts and lands without a jump */
 const REEL_EDGE = 5
 /** the slots of the cards around the centre; the tape is at most about 1140px wide, so a card is out of it from 3 pitches on */
@@ -85,6 +85,7 @@ const run = (to: number) => {
 			? edgeStart + Math.random() * (edgeEnd - edgeStart)
 			: Math.random() * edgeStart
 	const stop = land + (Math.random() < 0.5 ? -stopDistance : stopDistance)
+	const distance = stop - start
 	const t0 = performance.now()
 
 	// no two equal cards in a row: they would read as one card that stands still
@@ -103,10 +104,10 @@ const run = (to: number) => {
 		const t = now - t0
 
 		if (t < SPIN_MS) {
-			const p = t / SPIN_MS
+			const remaining = 1 - t / SPIN_MS
 
-			pos.value = start + (stop - start) * (1 - Math.pow(1 - p, 4))
-			speed.value = ((stop - start) * 4 * Math.pow(1 - p, 3)) / (SPIN_MS / 1000)
+			pos.value = stop - distance * remaining ** 3
+			speed.value = (distance * 3 * remaining ** 2) / (SPIN_MS / 1000)
 		} else if (t < SPIN_MS + HOLD_MS) {
 			pos.value = stop
 			speed.value = 0
