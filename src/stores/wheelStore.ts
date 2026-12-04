@@ -8,7 +8,9 @@ import type {
 	WheelSpinResult,
 } from '../api-facade/contracts'
 import type { UseSubject } from '../components/UseDialog.vue'
+import { usePersistentRef } from '../composables/usePersistentRef'
 import { StoreName } from '../enums/storeName'
+import { StoreKey } from '../services/persistentStorage'
 import { needsUseForm } from '../utils/itemUse'
 import {
 	buildPayment,
@@ -30,6 +32,12 @@ import { useWishlistStore } from './wishlistStore'
 
 export type WheelTab = 'points' | 'games'
 
+export enum WheelAnimationMode {
+	Skip = 'skip',
+	Button = 'button',
+	Play = 'play',
+}
+
 const REROLL_START_DELAY_MS = 350
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -46,6 +54,23 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	const result = ref<WheelSpinResult | null>(null)
 	/** the spin the tape is rolling to; it becomes the result when the tape lands */
 	const landing = ref<WheelSpinResult | null>(null)
+	const activeAnimation = ref(WheelAnimationMode.Play)
+	const { state: storedAnimationMode, isReady: animationModeReady } =
+		usePersistentRef(StoreKey.WheelAnimation)
+	const animationMode = computed(() => {
+		const mode = storedAnimationMode.value
+		return mode === WheelAnimationMode.Skip ||
+			mode === WheelAnimationMode.Button
+			? mode
+			: WheelAnimationMode.Play
+	})
+	const setAnimationMode = (mode: WheelAnimationMode) => {
+		storedAnimationMode.value = mode
+	}
+	const canSkipAnimation = computed(
+		() =>
+			!!landing.value && activeAnimation.value === WheelAnimationMode.Button,
+	)
 	let onLanded: (() => void) | undefined
 	/** the groups or the spin of the selected group are on their way: the screen draws no cards until they are here */
 	const loading = ref(false)
@@ -209,8 +234,10 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	const roll = (spin: WheelSpinResult) =>
 		new Promise<void>((resolve) => {
+			activeAnimation.value = animationMode.value
 			onLanded = resolve
 			landing.value = spin
+			if (activeAnimation.value === WheelAnimationMode.Skip) landed()
 		})
 
 	const spin = async () => {
@@ -422,6 +449,10 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		group,
 		loading,
 		spinning,
+		animationMode,
+		animationModeReady,
+		setAnimationMode,
+		canSkipAnimation,
 		result,
 		shownResult,
 		landing,

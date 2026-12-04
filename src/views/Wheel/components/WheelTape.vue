@@ -190,6 +190,8 @@ watch(
 			source?.stop()
 			cancelAnimationFrame(frame)
 			frame = 0
+			reel = null
+			speed.value = 0
 		})
 
 		const audio = await sound.spinTrack()

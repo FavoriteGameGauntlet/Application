@@ -760,8 +760,8 @@
 			"id": "wheel-animation-mode",
 			"title": "Configure when to skip the wheel animation",
 			"priority": 98,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

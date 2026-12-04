@@ -7,6 +7,7 @@ import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
 import { useWheelSoundStore } from '../stores/wheelSoundStore'
+import { WheelAnimationMode, useWheelStore } from '../stores/wheelStore'
 import SoundFileSettings from './SoundFileSettings.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiSegmented from './ui/UiSegmented.vue'
@@ -21,6 +22,7 @@ const emit = defineEmits<{ close: [] }>()
 const scaleStore = useScaleStore()
 const themeStore = useThemeStore()
 const sound = useTimerSoundStore()
+const wheel = useWheelStore()
 const wheelSound = useWheelSoundStore()
 const wheelSoundInput = useTemplateRef<HTMLInputElement>('wheel-sound-input')
 
@@ -72,6 +74,12 @@ const wheelSounds = [
 	{ kind: 'charge', label: 'Звук заряда' },
 	{ kind: 'release', label: 'Сигнал запуска' },
 ] as const
+
+const animationOptions = [
+	{ value: WheelAnimationMode.Skip, label: 'Всегда пропускать' },
+	{ value: WheelAnimationMode.Button, label: 'Кнопка «Пропустить»' },
+	{ value: WheelAnimationMode.Play, label: 'Всегда проигрывать' },
+]
 
 const chooseWheelSound = (event: Event) => {
 	const input = event.currentTarget as HTMLInputElement
@@ -215,6 +223,21 @@ const onClose = () => {
 						{{ locationTitle(location.children.wheelSound) }}
 					</h2>
 					<div class="settings__group">
+						<div class="settings__row">
+							Анимация прокрута
+							<div class="settings__control settings__control--wide">
+								<UiSelect
+									compact
+									aria-label="Анимация прокрута"
+									:disabled="!wheel.animationModeReady"
+									:options="animationOptions"
+									:model-value="wheel.animationMode"
+									@update:model-value="
+										wheel.setAnimationMode($event as WheelAnimationMode)
+									"
+								/>
+							</div>
+						</div>
 						<div
 							v-for="{ kind, label } in wheelSounds"
 							:key="kind"

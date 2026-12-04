@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
 import CatalogHoverCard from '../../components/CatalogHoverCard.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
@@ -47,6 +55,17 @@ const wishlistStore = useWishlistStore()
 
 const spinLabel = 'Крутить колесо'
 const chargeDurationMs = ref<number>()
+const spinControl = useTemplateRef<HTMLElement>('spin-control')
+
+watch(
+	() => wheelStore.canSkipAnimation,
+	(canSkip) => {
+		const control = spinControl.value
+		if (!canSkip && control?.contains(document.activeElement)) {
+			void nextTick(() => control.querySelector('button')?.focus())
+		}
+	},
+)
 
 const spin = () => {
 	if (wheelSound.enabled('release')) playWheelRelease()
@@ -414,8 +433,17 @@ onBeforeUnmount(() => {
 			@landed="wheelStore.landed()"
 		/>
 
-		<div class="spin">
+		<div ref="spin-control" class="spin">
+			<UiButton
+				v-if="wheelStore.canSkipAnimation"
+				type="button"
+				size="lg"
+				@click="wheelStore.landed()"
+			>
+				Пропустить
+			</UiButton>
 			<UiHoldButton
+				v-else
 				:key="`${wheelStore.tab}:${wheelStore.group?.id ?? ''}`"
 				:label="spinLabel"
 				:duration-ms="chargeDurationMs"
