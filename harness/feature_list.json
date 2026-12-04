@@ -720,6 +720,13 @@
 			"priority": 92,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-result-frame",
+			"title": "Remove the outer frame from the winning wheel card",
+			"priority": 93,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
