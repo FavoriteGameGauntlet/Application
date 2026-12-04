@@ -734,6 +734,13 @@
 			"priority": 94,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-charge-hold",
+			"title": "Charge the wheel by holding the spin button",
+			"priority": 95,
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }
