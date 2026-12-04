@@ -746,8 +746,8 @@
 			"id": "user-settings-tabs",
 			"title": "Organize existing user settings in a dialog that fits up to ten tabs",
 			"priority": 96,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
 		}
 	]
 }

@@ -9,6 +9,7 @@ export const accountInterface = {
 			children: {
 				appearance: { label: 'Интерфейс' },
 				timerSound: { label: 'Звук таймера' },
+				about: { label: 'О приложении' },
 			},
 		},
 	},
