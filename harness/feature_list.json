@@ -678,6 +678,13 @@
 			"priority": 83,
 			"status": "done",
 			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "release-appimage-and-nsis",
+			"title": "Publish Linux AppImage and Windows NSIS releases",
+			"priority": 87,
+			"status": "done",
+			"evidence": "Done 2026-12-04. Full record: harness/archive/features-done.json"
 		}
 	]
 }
