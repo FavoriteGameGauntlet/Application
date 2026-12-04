@@ -434,17 +434,10 @@ onBeforeUnmount(() => {
 		/>
 
 		<div ref="spin-control" class="spin">
-			<UiButton
-				v-if="wheelStore.canSkipAnimation"
-				type="button"
-				size="lg"
-				@click="wheelStore.landed()"
-			>
-				Пропустить
-			</UiButton>
 			<UiHoldButton
-				v-else
 				:key="`${wheelStore.tab}:${wheelStore.group?.id ?? ''}`"
+				class="spin__button"
+				:class="{ 'spin__button--hidden': wheelStore.canSkipAnimation }"
 				:label="spinLabel"
 				:duration-ms="chargeDurationMs"
 				cooldown
@@ -473,6 +466,16 @@ onBeforeUnmount(() => {
 					</span>
 				</span>
 			</UiHoldButton>
+			<UiButton
+				class="spin__button"
+				:class="{ 'spin__button--hidden': !wheelStore.canSkipAnimation }"
+				type="button"
+				size="lg"
+				:disabled="!wheelStore.canSkipAnimation"
+				@click="wheelStore.landed()"
+			>
+				Пропустить
+			</UiButton>
 		</div>
 
 		<Transition name="result">
@@ -727,10 +730,16 @@ onBeforeUnmount(() => {
 }
 
 .spin {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	align-items: center;
+	display: grid;
+	justify-content: center;
+}
+
+.spin__button {
+	grid-area: 1 / 1;
+}
+
+.spin__button--hidden {
+	visibility: hidden;
 }
 
 .spin__label {
