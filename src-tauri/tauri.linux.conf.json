@@ -1,12 +1,5 @@
 {
 	"bundle": {
-		"linux": {
-			"rpm": {
-				"files": {
-					"/etc/yum.repos.d/favorite-game-gauntlet.repo": "rpm/favorite-game-gauntlet.repo",
-					"/usr/share/pki/rpm-gpg/RPM-GPG-KEY-favorite-game-gauntlet": "../.github/keys/fgg-rpm-signing.asc"
-				}
-			}
-		}
+		"targets": "appimage"
 	}
 }
