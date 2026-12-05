@@ -1,23 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import {
-	playWheelAudio,
-	playWheelTick,
-	preloadWheelSound,
-} from '../../../services/wheelSound'
+import { computed, ref, watch } from 'vue'
+import { playWheelTick } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
-
-type Props = {
-	entries: string[]
-	/** the index the tape rolls to; set while a spin is landing */
-	target?: number
-	/** the index of the shown result */
-	winner?: number
-	busy?: boolean
-	/** the tape is still being filled: no cards and no empty text, only the frame */
-	loading?: boolean
-	emptyText: string
-}
+import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
 
 type Phase = 'idle' | 'spin' | 'hold' | 'settle' | 'result'
 
@@ -28,7 +13,7 @@ const {
 	busy = false,
 	loading = false,
 	emptyText,
-} = defineProps<Props>()
+} = defineProps<WheelDisplayProps>()
 
 const emit = defineEmits<{ landed: [] }>()
 const sound = useWheelSoundStore()
@@ -178,29 +163,15 @@ const run = (to: number, durationMs?: number) => {
 	frame = requestAnimationFrame(step)
 }
 
-watch(
-	() => target,
-	async (to, _, onCleanup) => {
-		if (to === undefined || !entries.length) return
-
-		let cancelled = false
-		let source: AudioBufferSourceNode | undefined
-		onCleanup(() => {
-			cancelled = true
-			source?.stop()
-			cancelAnimationFrame(frame)
-			frame = 0
-			reel = null
-			speed.value = 0
-		})
-
-		const audio = await sound.playback('track')
-		if (cancelled) return
-		source = playWheelAudio(audio)
-		run(to, source && source.buffer ? source.buffer.duration * 1000 : undefined)
+useWheelSpinTrack(
+	() => (entries.length ? target : undefined),
+	run,
+	() => {
+		cancelAnimationFrame(frame)
+		frame = 0
+		reel = null
+		speed.value = 0
 	},
-	// a spin that started before the tape was mounted still lands
-	{ immediate: true },
 )
 
 watch(
@@ -223,13 +194,6 @@ watch(
 		if (!frame && winner === undefined) pos.value = 0
 	},
 )
-
-onMounted(preloadWheelSound)
-
-onBeforeUnmount(() => {
-	cancelAnimationFrame(frame)
-	reel = null
-})
 
 const empty = computed(() => !entries.length)
 const result = computed(() => phase.value === 'result' && !empty.value)

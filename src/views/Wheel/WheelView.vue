@@ -32,7 +32,11 @@ import {
 } from '../../services/wheelSound'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { useWheelStore, type WheelTab } from '../../stores/wheelStore'
+import {
+	useWheelStore,
+	WheelFormat,
+	type WheelTab,
+} from '../../stores/wheelStore'
 import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
@@ -42,6 +46,7 @@ import { useSessionStore } from '../../stores/sessionStore'
 import { useToastStore } from '../../stores/toastStore'
 import UseDialog from '../../components/UseDialog.vue'
 import PaymentDialog from '../../components/PaymentDialog.vue'
+import WheelMosaic from './components/WheelMosaic.vue'
 import WheelTape from './components/WheelTape.vue'
 import { interfacePages as pages } from '../../interface/application'
 
@@ -346,7 +351,7 @@ onMounted(() => {
 	stripObserver.observe(ticketsEl.value)
 })
 
-// a spin must not hang when the tape is gone before it lands
+// The store still needs to finish a spin when the page closes during animation.
 onBeforeUnmount(() => {
 	stripObserver?.disconnect()
 	stopWheelCharge()
@@ -451,12 +456,19 @@ onBeforeUnmount(() => {
 			/>
 		</div>
 
-		<WheelTape
+		<component
+			:is="
+				wheelStore.displayFormat === WheelFormat.Mosaic
+					? WheelMosaic
+					: WheelTape
+			"
+			role="region"
+			:aria-label="pages.wheel.children.display.label"
 			:entries="wheelStore.pool"
 			:target="wheelStore.landing?.resultIndex"
 			:winner="showResult ? wheelStore.shownResult?.resultIndex : undefined"
 			:busy="gameInProgress"
-			:loading="wheelStore.loading"
+			:loading="wheelStore.loading || !wheelStore.formatReady"
 			:empty-text="emptyText"
 			@landed="wheelStore.landed()"
 		/>
@@ -473,6 +485,7 @@ onBeforeUnmount(() => {
 				icon="refresh-cw"
 				variant="primary"
 				:disabled="
+					!wheelStore.formatReady ||
 					!wheelStore.chargeSettingReady ||
 					(wheelStore.chargeEnabled &&
 						wheelSound.chargeDurationMs === undefined) ||

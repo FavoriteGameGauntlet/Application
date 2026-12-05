@@ -13,6 +13,7 @@ export const accountInterface = {
 					label: 'Настройки колеса',
 					title: 'Колесо',
 					children: {
+						format: { label: 'Формат колеса' },
 						track: { label: 'Музыка прокрута' },
 						charge: { label: 'Звук заряда' },
 						release: { label: 'Звук запуска' },
@@ -153,6 +154,7 @@ export const interfacePages = {
 	}),
 	[RouteName.Wheel]: partyPage('Колесо', {
 		...catalogInterface.wheel.children,
+		display: { label: 'Поле колеса' },
 		result: { label: 'Применение результата' },
 		cost: spinCostInterface,
 		payment: paymentInterface,
