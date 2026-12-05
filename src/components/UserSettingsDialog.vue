@@ -9,7 +9,11 @@ import { SCALES, useScaleStore } from '../stores/scaleStore'
 import { Theme, useThemeStore } from '../stores/themeStore'
 import { TimerSoundStop, useTimerSoundStore } from '../stores/timerSoundStore'
 import { useWheelSoundStore } from '../stores/wheelSoundStore'
-import { WheelAnimationMode, useWheelStore } from '../stores/wheelStore'
+import {
+	WheelAnimationMode,
+	WheelFormat,
+	useWheelStore,
+} from '../stores/wheelStore'
 import SoundFileSettings from './SoundFileSettings.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiSegmented from './ui/UiSegmented.vue'
@@ -71,6 +75,12 @@ const stopOptions = [
 ]
 
 const scaleOptions = SCALES.map((s) => ({ value: String(s), label: `${s}%` }))
+
+const formatLabel = wheelSoundLocation.children.format.label
+const formatOptions = [
+	{ value: WheelFormat.Tape, label: 'Лента' },
+	{ value: WheelFormat.Mosaic, label: 'Мозаика' },
+]
 
 const animationOptions = [
 	{ value: WheelAnimationMode.Skip, label: 'Всегда пропускать' },
@@ -234,6 +244,19 @@ const onClose = () => {
 					</h2>
 					<div class="settings__group">
 						<div class="settings__row">
+							{{ formatLabel }}
+							<div class="settings__control settings__control--wide">
+								<UiSelect
+									compact
+									:aria-label="formatLabel"
+									:disabled="!wheel.formatReady"
+									:options="formatOptions"
+									:model-value="wheel.format"
+									@update:model-value="wheel.setFormat($event as WheelFormat)"
+								/>
+							</div>
+						</div>
+						<div class="settings__row">
 							Анимация прокрута
 							<div class="settings__control settings__control--wide">
 								<UiSelect
@@ -258,6 +281,21 @@ const onClose = () => {
 							/>
 						</div>
 					</div>
+
+					<section
+						class="settings__sound settings__group settings__row"
+						:aria-labelledby="panelId('tick')"
+					>
+						<h3 :id="panelId('tick')" class="settings__sound-title">
+							{{ locationTitle(wheelSoundLocation.children.tick) }}
+						</h3>
+						<UiSwitch
+							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
+							:disabled="!wheelSound.isReady"
+							:model-value="wheelSound.enabled('tick')"
+							@update:model-value="wheelSound.setEnabled('tick', $event)"
+						/>
+					</section>
 
 					<section
 						v-for="kind in wheelFileSounds"
@@ -286,21 +324,6 @@ const onClose = () => {
 							@reset="wheelSound.reset(kind)"
 							@preview="wheelSound.preview(kind)"
 							@choose="openSoundPicker(kind)"
-						/>
-					</section>
-
-					<section
-						class="settings__sound settings__group settings__row"
-						:aria-labelledby="panelId('tick')"
-					>
-						<h3 :id="panelId('tick')" class="settings__sound-title">
-							{{ locationTitle(wheelSoundLocation.children.tick) }}
-						</h3>
-						<UiSwitch
-							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
-							:disabled="!wheelSound.isReady"
-							:model-value="wheelSound.enabled('tick')"
-							@update:model-value="wheelSound.setEnabled('tick', $event)"
 						/>
 					</section>
 

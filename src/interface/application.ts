@@ -13,11 +13,12 @@ export const accountInterface = {
 					label: 'Настройки колеса',
 					title: 'Колесо',
 					children: {
+						format: { label: 'Формат колеса' },
+						tick: { label: 'Звуки движения колеса' },
 						track: { label: 'Музыка прокрута' },
 						charge: { label: 'Звук заряда' },
 						release: { label: 'Звук запуска' },
 						award: { label: 'Звук результата' },
-						tick: { label: 'Щелчки при прокруте' },
 					},
 				},
 				about: { label: 'О приложении' },
@@ -153,6 +154,7 @@ export const interfacePages = {
 	}),
 	[RouteName.Wheel]: partyPage('Колесо', {
 		...catalogInterface.wheel.children,
+		display: { label: 'Поле колеса' },
 		result: { label: 'Применение результата' },
 		cost: spinCostInterface,
 		payment: paymentInterface,

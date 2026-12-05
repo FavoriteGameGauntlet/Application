@@ -32,6 +32,11 @@ import { useWishlistStore } from './wishlistStore'
 
 export type WheelTab = 'points' | 'games'
 
+export enum WheelFormat {
+	Tape = 'tape',
+	Mosaic = 'mosaic',
+}
+
 export enum WheelAnimationMode {
 	Skip = 'skip',
 	Button = 'button',
@@ -52,9 +57,27 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	const spinning = ref(false)
 	const result = ref<WheelSpinResult | null>(null)
-	/** the spin the tape is rolling to; it becomes the result when the tape lands */
 	const landing = ref<WheelSpinResult | null>(null)
+	const { state: storedFormat, isReady: formatReady } = usePersistentRef(
+		StoreKey.WheelFormat,
+	)
+	const format = computed(() =>
+		storedFormat.value === WheelFormat.Mosaic
+			? WheelFormat.Mosaic
+			: WheelFormat.Tape,
+	)
+	const setFormat = (value: WheelFormat) => {
+		storedFormat.value = value
+	}
+	const activeFormat = ref(WheelFormat.Tape)
+	const displayFormat = computed(() =>
+		spinning.value ? activeFormat.value : format.value,
+	)
+
 	const activeAnimation = ref(WheelAnimationMode.Play)
+	const animating = computed(
+		() => spinning.value && activeAnimation.value !== WheelAnimationMode.Skip,
+	)
 	const { state: storedAnimationMode, isReady: animationModeReady } =
 		usePersistentRef(StoreKey.WheelAnimation)
 	const animationMode = computed(() => {
@@ -79,6 +102,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		storedCharge.value = enabled
 	}
 	let onLanded: (() => void) | undefined
+	let viewOpen = false
 	/** the groups or the spin of the selected group are on their way: the screen draws no cards until they are here */
 	const loading = ref(false)
 	/** the number of the last `restore`, an older one that comes back late is dropped */
@@ -116,7 +140,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		result.value?.source.groupId === group.value?.id ? result.value : null,
 	)
 
-	/** the tape of the spin that is rolling or shown, so it does not change with the group; else the pool of the group */
+	/** Keep the pool tied to the spin while it animates or displays its result. */
 	const pool = computed(() => {
 		const spun = landing.value ?? shownResult.value
 
@@ -182,6 +206,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	/** the screen opens empty and draws the groups and the spin of the selected one once, so a shown spin does not blink in */
 	const open = async () => {
+		viewOpen = true
 		loading.value = true
 
 		try {
@@ -228,7 +253,6 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		void restore()
 	}
 
-	/** the tape calls it when it stops on the spun entry, or when it is gone before that */
 	const landed = () => {
 		if (!landing.value) return
 
@@ -239,12 +263,16 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		onLanded = undefined
 	}
 
+	const close = () => {
+		viewOpen = false
+		landed()
+	}
+
 	const roll = (spin: WheelSpinResult) =>
 		new Promise<void>((resolve) => {
-			activeAnimation.value = animationMode.value
 			onLanded = resolve
 			landing.value = spin
-			if (activeAnimation.value === WheelAnimationMode.Skip) landed()
+			if (!animating.value || !viewOpen) landed()
 		})
 
 	const spin = async () => {
@@ -255,6 +283,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		// a spin replaces whatever a restore of the group is still bringing
 		restoreSeq++
 		loading.value = false
+		activeFormat.value = format.value
+		activeAnimation.value = animationMode.value
 		spinning.value = true
 		result.value = null
 
@@ -456,6 +486,11 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		group,
 		loading,
 		spinning,
+		animating,
+		format,
+		formatReady,
+		setFormat,
+		displayFormat,
 		animationMode,
 		animationModeReady,
 		setAnimationMode,
@@ -472,6 +507,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		pendingChoices,
 		pendingUse,
 		open,
+		close,
 		setTab,
 		setGroup,
 		discardResult,
