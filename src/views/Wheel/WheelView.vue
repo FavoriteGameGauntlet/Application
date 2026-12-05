@@ -34,6 +34,7 @@ import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import {
 	useWheelStore,
+	WheelAnimationMode,
 	WheelFormat,
 	type WheelTab,
 } from '../../stores/wheelStore'
@@ -173,6 +174,16 @@ const hoveredCard = computed(
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
 )
+
+const waitingForMosaicResult = computed(() => {
+	if (wheelStore.displayFormat !== WheelFormat.Mosaic) return
+
+	return (
+		wheelStore.spinning &&
+		!wheelStore.landing &&
+		wheelStore.animationMode !== WheelAnimationMode.Skip
+	)
+})
 
 watch(
 	[() => wheelStore.spinning, showResult],
@@ -466,6 +477,7 @@ onBeforeUnmount(() => {
 			:aria-label="pages.wheel.children.display.label"
 			:entries="wheelStore.pool"
 			:target="wheelStore.landing?.resultIndex"
+			:waiting-for-result="waitingForMosaicResult"
 			:winner="showResult ? wheelStore.shownResult?.resultIndex : undefined"
 			:busy="gameInProgress"
 			:loading="wheelStore.loading || !wheelStore.formatReady"

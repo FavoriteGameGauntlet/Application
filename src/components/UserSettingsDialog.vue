@@ -283,6 +283,21 @@ const onClose = () => {
 					</div>
 
 					<section
+						class="settings__sound settings__group settings__row"
+						:aria-labelledby="panelId('tick')"
+					>
+						<h3 :id="panelId('tick')" class="settings__sound-title">
+							{{ locationTitle(wheelSoundLocation.children.tick) }}
+						</h3>
+						<UiSwitch
+							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
+							:disabled="!wheelSound.isReady"
+							:model-value="wheelSound.enabled('tick')"
+							@update:model-value="wheelSound.setEnabled('tick', $event)"
+						/>
+					</section>
+
+					<section
 						v-for="kind in wheelFileSounds"
 						:key="kind"
 						class="settings__sound settings__group"
@@ -309,21 +324,6 @@ const onClose = () => {
 							@reset="wheelSound.reset(kind)"
 							@preview="wheelSound.preview(kind)"
 							@choose="openSoundPicker(kind)"
-						/>
-					</section>
-
-					<section
-						class="settings__sound settings__group settings__row"
-						:aria-labelledby="panelId('tick')"
-					>
-						<h3 :id="panelId('tick')" class="settings__sound-title">
-							{{ locationTitle(wheelSoundLocation.children.tick) }}
-						</h3>
-						<UiSwitch
-							:aria-label="locationTitle(wheelSoundLocation.children.tick)"
-							:disabled="!wheelSound.isReady"
-							:model-value="wheelSound.enabled('tick')"
-							@update:model-value="wheelSound.setEnabled('tick', $event)"
 						/>
 					</section>
 

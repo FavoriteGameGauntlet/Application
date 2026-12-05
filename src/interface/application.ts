@@ -14,11 +14,11 @@ export const accountInterface = {
 					title: 'Колесо',
 					children: {
 						format: { label: 'Формат колеса' },
+						tick: { label: 'Звуки движения колеса' },
 						track: { label: 'Музыка прокрута' },
 						charge: { label: 'Звук заряда' },
 						release: { label: 'Звук запуска' },
 						award: { label: 'Звук результата' },
-						tick: { label: 'Звуки движения колеса' },
 					},
 				},
 				about: { label: 'О приложении' },

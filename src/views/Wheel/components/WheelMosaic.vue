@@ -11,8 +11,8 @@ import { loadWheelLaser, playWheelAudio } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
 
-const { entries, target, winner, busy, loading, emptyText } =
-	defineProps<WheelDisplayProps>()
+const { entries, target, winner, busy, loading, emptyText, waitingForResult } =
+	defineProps<WheelDisplayProps & { waitingForResult?: boolean }>()
 const emit = defineEmits<{ landed: [] }>()
 const sound = useWheelSoundStore()
 
@@ -20,8 +20,10 @@ const NAMED_STAGE_SIZE = 40
 const FINALISTS = 3
 const SWEEP_MS = 650
 const BURN_MS = 270
+const SWEEP_INTERVAL_MS = SWEEP_MS + BURN_MS
 const REBUILD_MS = 560
 const SETTLE_MS = 700
+const TILE_MOVE_MS = 500
 const PADDING = 12
 const tileSizes = [
 	{ maxCount: FINALISTS, width: 280, gap: 24 },
@@ -51,8 +53,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 const scene = shallowRef<number[]>()
 const burns = shallowRef(new Map<number, number>())
-const beam = shallowRef<{ pass: number; reverse: boolean }>()
+const beam = shallowRef<{ key: string; reverse: boolean }>()
 const visibleBeam = shallowRef<EventTarget | null>(null)
+const animationScale = shallowRef(1)
 let laserOffset = 0
 
 const onBeamHidden = (event: AnimationEvent) => {
@@ -150,7 +153,13 @@ const layout = computed(() => {
 
 type Step = { eliminate: number[] } | { arrange: number[] }
 
-const spinSteps = (index: number) => {
+const stepDuration = (step: Step) => {
+	if ('eliminate' in step) return SWEEP_INTERVAL_MS
+
+	return step.arrange.length === 1 ? SETTLE_MS : REBUILD_MS
+}
+
+const spinPlan = (index: number, trackDurationMs?: number) => {
 	// Only the visual elimination order is random. The API result stays in every scene.
 	const losers = pool.value.filter((tile) => tile !== index)
 	for (let i = losers.length - 1; i > 0; i--) {
@@ -161,10 +170,12 @@ const spinSteps = (index: number) => {
 	}
 
 	const steps: Step[] = []
+	let finalSweepStart = 0
 	for (const remaining of [NAMED_STAGE_SIZE, FINALISTS, 1]) {
 		const remove = losers.length + 1 - remaining
 		if (remove <= 0) continue
 
+		if (remaining === 1) finalSweepStart = steps.length
 		const passes = remove > 150 ? 3 : remove > 12 ? 2 : 1
 		const passSize = remaining === 1 ? 1 : Math.ceil(remove / passes)
 		const eliminated = losers.splice(0, remove)
@@ -175,16 +186,45 @@ const spinSteps = (index: number) => {
 		steps.push({ arrange: [index, ...losers].sort((a, b) => a - b) })
 	}
 
-	return steps
+	if (trackDurationMs === undefined) return { steps, scale: 1 }
+
+	const baseDuration = steps.reduce(
+		(total, step) => total + stepDuration(step),
+		REBUILD_MS,
+	)
+	const extraSweeps = Math.max(
+		0,
+		Math.ceil((trackDurationMs - baseDuration) / SWEEP_INTERVAL_MS),
+	)
+	steps.splice(
+		finalSweepStart,
+		0,
+		...Array.from({ length: extraSweeps }, () => ({ eliminate: [] })),
+	)
+
+	return {
+		steps,
+		scale: trackDurationMs / (baseDuration + extraSweeps * SWEEP_INTERVAL_MS),
+	}
 }
 
 let timer: number | undefined
 
-const run = (index: number) => {
+const run = (index: number, trackDurationMs?: number) => {
+	let deadline = performance.now()
 	laserOffset = 0
 	scene.value = pool.value
-	const steps = spinSteps(index)
+	const { steps, scale } = spinPlan(index, trackDurationMs)
+	animationScale.value = scale
 	let pass = 0
+
+	const schedule = (duration: number) => {
+		deadline += duration * scale
+		timer = window.setTimeout(
+			advance,
+			Math.max(0, deadline - performance.now()),
+		)
+	}
 
 	const advance = () => {
 		visibleBeam.value = null
@@ -198,10 +238,7 @@ const run = (index: number) => {
 			beam.value = undefined
 			burns.value = new Map()
 			scene.value = step.arrange
-			timer = window.setTimeout(
-				advance,
-				centered.value ? SETTLE_MS : REBUILD_MS,
-			)
+			schedule(stepDuration(step))
 			return
 		}
 
@@ -213,19 +250,45 @@ const run = (index: number) => {
 
 			const edge = reverse ? tile.x + tile.width / 2 : tile.x - tile.width / 2
 			const position = edge / size.value.width
-			nextBurns.set(tile.index, (reverse ? 1 - position : position) * SWEEP_MS)
+			nextBurns.set(
+				tile.index,
+				(reverse ? 1 - position : position) * SWEEP_MS * scale,
+			)
 		}
 
 		burns.value = nextBurns
-		beam.value = { pass: pass++, reverse }
-		timer = window.setTimeout(advance, SWEEP_MS + BURN_MS)
+		beam.value = { key: `spin-${pass++}`, reverse }
+		schedule(stepDuration(step))
 	}
 
-	timer = window.setTimeout(advance, REBUILD_MS)
+	schedule(REBUILD_MS)
 }
 
+watch(
+	() => waitingForResult && entries.length > 1,
+	(waiting, _, onCleanup) => {
+		if (!waiting) return
+
+		laserOffset = 0
+		let pass = 0
+		const sweep = () => {
+			visibleBeam.value = null
+			beam.value = { key: `waiting-${pass}`, reverse: pass++ % 2 !== 0 }
+		}
+
+		sweep()
+		const interval = window.setInterval(sweep, SWEEP_INTERVAL_MS)
+		onCleanup(() => {
+			window.clearInterval(interval)
+			visibleBeam.value = null
+			beam.value = undefined
+		})
+	},
+	{ immediate: true },
+)
+
 useWheelSpinTrack(
-	() => (entries.length ? target : undefined),
+	() => (entries.length > 1 ? target : undefined),
 	run,
 	() => {
 		window.clearTimeout(timer)
@@ -233,7 +296,16 @@ useWheelSpinTrack(
 		scene.value = undefined
 		burns.value = new Map()
 		beam.value = undefined
+		animationScale.value = 1
 	},
+)
+
+watch(
+	() => (entries.length === 1 ? target : undefined),
+	(index) => {
+		if (index !== undefined) emit('landed')
+	},
+	{ immediate: true },
 )
 </script>
 
@@ -246,10 +318,11 @@ useWheelSpinTrack(
 			'mosaic--finalists': layout.length <= FINALISTS,
 			'mosaic--compact': layout.length > 16,
 		}"
-		:aria-busy="loading || target !== undefined"
+		:aria-busy="loading || waitingForResult || target !== undefined"
 		:style="{
-			'--sweep-duration': `${SWEEP_MS}ms`,
-			'--burn-duration': `${BURN_MS}ms`,
+			'--sweep-duration': `${SWEEP_MS * animationScale}ms`,
+			'--burn-duration': `${BURN_MS * animationScale}ms`,
+			'--tile-move-duration': `${TILE_MOVE_MS * animationScale}ms`,
 		}"
 	>
 		<div
@@ -287,7 +360,7 @@ useWheelSpinTrack(
 		</div>
 		<span
 			v-if="beam"
-			:key="beam.pass"
+			:key="beam.key"
 			class="mosaic__beam"
 			:class="{ 'mosaic__beam--reverse': beam.reverse }"
 			aria-hidden="true"
@@ -324,10 +397,10 @@ useWheelSpinTrack(
 	border-radius: var(--radius-md);
 	transform: translate(-50%, -50%);
 	transition:
-		left 500ms var(--ease-out),
-		top 500ms var(--ease-out),
-		width 500ms var(--ease-out),
-		height 500ms var(--ease-out);
+		left var(--tile-move-duration) var(--ease-out),
+		top var(--tile-move-duration) var(--ease-out),
+		width var(--tile-move-duration) var(--ease-out),
+		height var(--tile-move-duration) var(--ease-out);
 }
 
 .mosaic--busy .mosaic__tile:not(.mosaic__tile--winner) {
