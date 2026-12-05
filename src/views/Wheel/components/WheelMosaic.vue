@@ -32,16 +32,10 @@ const tileSizes = [
 
 const stage = useTemplateRef<HTMLElement>('stage')
 const size = shallowRef({ width: 0, height: 0 })
-const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-const reducedMotion = shallowRef(motionPreference.matches)
-const updateMotionPreference = (event: MediaQueryListEvent) => {
-	reducedMotion.value = event.matches
-}
 let observer: ResizeObserver | undefined
 
 onMounted(() => {
 	void loadWheelLaser()
-	motionPreference.addEventListener('change', updateMotionPreference)
 	const el = stage.value
 	if (!el) return
 
@@ -53,18 +47,17 @@ onMounted(() => {
 	observer.observe(el)
 })
 
-onBeforeUnmount(() => {
-	observer?.disconnect()
-	motionPreference.removeEventListener('change', updateMotionPreference)
-})
+onBeforeUnmount(() => observer?.disconnect())
 
 const scene = shallowRef<number[]>()
 const burns = shallowRef(new Map<number, number>())
-const beam = shallowRef<{ pass: number; count: number; reverse: boolean }>()
-const visibleBeam = computed(() =>
-	reducedMotion.value ? undefined : beam.value,
-)
+const beam = shallowRef<{ pass: number; reverse: boolean }>()
+const visibleBeam = shallowRef<EventTarget | null>(null)
 let laserOffset = 0
+
+const onBeamHidden = (event: AnimationEvent) => {
+	if (visibleBeam.value === event.currentTarget) visibleBeam.value = null
+}
 
 const pool = computed(() => entries.map((_, index) => index))
 const placeholder = Array.from(
@@ -76,7 +69,7 @@ const centered = computed(
 )
 
 watch(
-	() => visibleBeam.value !== undefined && sound.enabled('tick'),
+	() => visibleBeam.value !== null && sound.enabled('tick'),
 	async (sweeping, _, onCleanup) => {
 		if (!sweeping) return
 
@@ -155,7 +148,7 @@ const layout = computed(() => {
 	})
 })
 
-type Step = { eliminate: number[][]; final: boolean } | { arrange: number[] }
+type Step = { eliminate: number[] } | { arrange: number[] }
 
 const spinSteps = (index: number) => {
 	// Only the visual elimination order is random. The API result stays in every scene.
@@ -172,18 +165,14 @@ const spinSteps = (index: number) => {
 		const remove = losers.length + 1 - remaining
 		if (remove <= 0) continue
 
-		const passCount = remove > 150 ? 3 : remove > 12 ? 2 : 1
-		const passSize = remaining === 1 ? 1 : Math.ceil(remove / passCount)
+		const passes = remove > 150 ? 3 : remove > 12 ? 2 : 1
+		const passSize = remaining === 1 ? 1 : Math.ceil(remove / passes)
 		const eliminated = losers.splice(0, remove)
-		const passes: number[][] = []
 		for (let start = 0; start < remove; start += passSize) {
-			passes.push(eliminated.slice(start, start + passSize))
+			steps.push({ eliminate: eliminated.slice(start, start + passSize) })
 		}
 
-		steps.push(
-			{ eliminate: passes, final: remaining === 1 },
-			{ arrange: [index, ...losers].sort((a, b) => a - b) },
-		)
+		steps.push({ arrange: [index, ...losers].sort((a, b) => a - b) })
 	}
 
 	return steps
@@ -198,6 +187,7 @@ const run = (index: number) => {
 	let pass = 0
 
 	const advance = () => {
+		visibleBeam.value = null
 		const step = steps.shift()
 		if (!step) {
 			emit('landed')
@@ -205,6 +195,7 @@ const run = (index: number) => {
 		}
 
 		if ('arrange' in step) {
+			beam.value = undefined
 			burns.value = new Map()
 			scene.value = step.arrange
 			timer = window.setTimeout(
@@ -214,38 +205,20 @@ const run = (index: number) => {
 			return
 		}
 
-		const passes = step.eliminate
-		beam.value = { pass, count: passes.length, reverse: pass % 2 !== 0 }
+		const reverse = pass % 2 !== 0
+		const out = new Set(step.eliminate)
+		const nextBurns = new Map(burns.value)
+		for (const tile of layout.value) {
+			if (!out.has(tile.index)) continue
 
-		const sweep = (index: number) => {
-			const reverse = pass++ % 2 !== 0
-			const out = new Set(passes[index])
-			const nextBurns = new Map(burns.value)
-			for (const tile of layout.value) {
-				if (!out.has(tile.index)) continue
-
-				const edge = reverse ? tile.x + tile.width / 2 : tile.x - tile.width / 2
-				const position = edge / size.value.width
-				nextBurns.set(
-					tile.index,
-					(reverse ? 1 - position : position) * SWEEP_MS,
-				)
-			}
-			burns.value = nextBurns
-
-			if (index + 1 < passes.length) {
-				timer = window.setTimeout(() => sweep(index + 1), SWEEP_MS)
-				return
-			}
-
-			// Hold the beam at the edge until the next scene can reverse it.
-			timer = window.setTimeout(() => {
-				if (step.final) beam.value = undefined
-				timer = window.setTimeout(advance, BURN_MS)
-			}, SWEEP_MS)
+			const edge = reverse ? tile.x + tile.width / 2 : tile.x - tile.width / 2
+			const position = edge / size.value.width
+			nextBurns.set(tile.index, (reverse ? 1 - position : position) * SWEEP_MS)
 		}
 
-		sweep(0)
+		burns.value = nextBurns
+		beam.value = { pass: pass++, reverse }
+		timer = window.setTimeout(advance, SWEEP_MS + BURN_MS)
 	}
 
 	timer = window.setTimeout(advance, REBUILD_MS)
@@ -256,9 +229,10 @@ useWheelSpinTrack(
 	run,
 	() => {
 		window.clearTimeout(timer)
-		beam.value = undefined
+		visibleBeam.value = null
 		scene.value = undefined
 		burns.value = new Map()
+		beam.value = undefined
 	},
 )
 </script>
@@ -312,12 +286,14 @@ useWheelSpinTrack(
 			</div>
 		</div>
 		<span
-			v-if="visibleBeam"
-			:key="visibleBeam.pass"
+			v-if="beam"
+			:key="beam.pass"
 			class="mosaic__beam"
-			:class="{ 'mosaic__beam--reverse': visibleBeam.reverse }"
-			:style="{ animationIterationCount: visibleBeam.count }"
+			:class="{ 'mosaic__beam--reverse': beam.reverse }"
 			aria-hidden="true"
+			@animationstart="visibleBeam = $event.currentTarget"
+			@animationend="onBeamHidden"
+			@animationcancel="onBeamHidden"
 		></span>
 		<div v-if="!entries.length && !loading" class="mosaic__empty">
 			{{ emptyText }}
@@ -413,27 +389,18 @@ useWheelSpinTrack(
 	z-index: 1;
 	width: clamp(24px, 12%, 120px);
 	pointer-events: none;
-	background: linear-gradient(
-		to right,
-		transparent,
-		var(--accent-soft),
-		transparent
-	);
-	transform: translateX(-50%);
-	animation: mosaic-sweep var(--sweep-duration) linear alternate both;
-}
-
-.mosaic__beam::after {
-	position: absolute;
-	inset: 0 auto 0 50%;
-	width: 2px;
-	background: var(--accent);
-	transform: translateX(-50%);
-	content: '';
+	background: linear-gradient(to right, transparent, var(--accent-soft));
+	border-right: 2px solid var(--accent);
+	transform: translateX(-100%);
+	animation: mosaic-sweep var(--sweep-duration) linear both;
 }
 
 .mosaic__beam--reverse {
-	animation-direction: alternate-reverse;
+	background: linear-gradient(to left, transparent, var(--accent-soft));
+	border-right: 0;
+	border-left: 2px solid var(--accent);
+	transform: none;
+	animation-direction: reverse;
 }
 
 .mosaic__tile--burn {
@@ -457,10 +424,16 @@ useWheelSpinTrack(
 
 @keyframes mosaic-sweep {
 	from {
-		left: 1px;
+		left: 0;
+		opacity: 0;
+	}
+	12%,
+	88% {
+		opacity: 1;
 	}
 	to {
-		left: calc(100% - 1px);
+		left: 100%;
+		opacity: 0;
 	}
 }
 
@@ -487,6 +460,10 @@ useWheelSpinTrack(
 
 	.mosaic__tile--burn {
 		animation-name: mosaic-fade;
+	}
+
+	.mosaic__beam {
+		display: none;
 	}
 }
 </style>
