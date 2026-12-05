@@ -275,6 +275,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		fetchHistory,
 		useItem,
 		usePerk,
+		canActFor,
 		canEndEffect,
 		endingEffect,
 		endEffect,

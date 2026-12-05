@@ -52,7 +52,7 @@ type FreeDraft = {
 
 export type ManualRow = {
 	who: Login
-	type: ManualChange['kind']
+	type: Exclude<ManualChange['kind'], 'item-removal'>
 	resId: string
 	act: string
 	n: string
@@ -73,6 +73,7 @@ export type ManualDraft = ManualSource & {
 
 export const useManualStore = defineStore(StoreName.Manual, () => {
 	const draft = ref<ManualDraft | null>(null)
+	const applying = ref(false)
 	const replacing = ref(false)
 	let replacementAnswer: ((accepted: boolean) => void) | undefined
 	const canAccess = computed(
@@ -237,22 +238,40 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		const current = draft.value
 		const toast = useToastStore()
 
-		if (!current || !canAccess.value) return
+		if (!current || !canAccess.value || applying.value) return
 
+		applying.value = true
 		try {
 			await api.manual.apply({
 				changes,
 				...(current.kind === 'fix' && { correctsEntryId: current.entry.id }),
 			})
+		} catch (e) {
+			toast.error(e)
+			return
+		} finally {
+			applying.value = false
+		}
 
-			toast.show(
-				current.kind === 'fix' ? 'Исправление записано' : 'Применено',
-				`${changes.length} ${plural(changes.length, ['изменение', 'изменения', 'изменений'])} в журнале.`,
-			)
+		useJournalStore().bump()
+		if (draft.value !== current) return
 
+		toast.show(
+			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
+			`${changes.length} ${plural(changes.length, ['изменение', 'изменения', 'изменений'])} в записи журнала.`,
+		)
+
+		try {
 			await close()
-			await useResourcesStore().loadMine()
-			useJournalStore().bump()
+			const resources = useResourcesStore()
+			const logins = new Set(
+				changes.flatMap((change) => ('user' in change ? [change.user] : [])),
+			)
+			const refresh = [...logins].map((login) => resources.loadUser(login))
+			if (changes.some((change) => change.kind === 'shared-points')) {
+				refresh.push(resources.loadSharedPoints())
+			}
+			await Promise.all(refresh)
 		} catch (e) {
 			toast.error(e)
 		}
@@ -260,6 +279,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 
 	return {
 		draft,
+		applying,
 		canAccess,
 		replacing,
 		confirmReplacement,

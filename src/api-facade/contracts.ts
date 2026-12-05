@@ -397,12 +397,13 @@ export type ExchangeOffer = {
 
 // 9. Manual changes
 
-/** a change of one user made by hand: the wheel entry with `isManualChange` or a journal correction */
+/** One row of a manual change. */
 export type ManualChange =
 	| { user: Login; kind: 'points'; id: number; delta: number }
 	/** the shared points of the party have no user */
 	| { kind: 'shared-points'; id: number; delta: number }
 	| { user: Login; kind: 'item'; id: number; delta: number }
+	| { user: Login; kind: 'item-removal'; userItemId: number }
 	| { user: Login; kind: 'perk'; id: number; op: 'grant' | 'revoke' }
 	| {
 			user: Login
@@ -1133,16 +1134,10 @@ export type Api = {
 	}
 	manual: {
 		/**
-		 * Any user can make a manual change. An item can't be taken away (422
-		 * ITEM_REMOVAL_NOT_SUPPORTED), a perk the user already holds can't be
-		 * granted again (409 PERK_ALREADY_OWNED).
-		 *
-		 * Backend: POST {party}/grants with `targetLogins`, `entries` and
-		 * `correctsEntryId`; the shared points go to
-		 * PATCH {party}/points/party/types/{id}. The entry in the journal has the
-		 * event kind `manual_granted`.
+		 * Backend: POST {party}/grants. A manual change is applied in one
+		 * transaction and has one `manual_granted` journal entry.
 		 */
-		apply: (request: ManualRequest) => Promise<{ journalEntry: JournalEntry }>
+		apply: (request: ManualRequest) => Promise<void>
 	}
 	presence: {
 		/**

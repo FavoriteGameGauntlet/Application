@@ -17,9 +17,10 @@ import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { formatMoment } from '../../utils/format'
+import { formatUsesLeft } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 
-type RowType = ManualChange['kind']
+type RowType = Row['type']
 
 const router = useRouter()
 const manualStore = useManualStore()
@@ -76,6 +77,10 @@ const typeOptions = [
 const isNumeric = (type: RowType) =>
 	type === 'points' || type === 'shared-points' || type === 'item'
 
+const isItemRemoval = (row: Row) => row.type === 'item' && row.act === 'minus'
+
+const userItems = (row: Row) => resourcesStore.byUser[row.who]?.items ?? []
+
 /** the shared points belong to the party, so there is nobody to pick */
 const SHARED_WHO = [{ value: '', label: 'Вся пати' }]
 
@@ -111,12 +116,18 @@ const actionOptions = (type: RowType) =>
 	isNumeric(type)
 		? [
 				{ value: 'plus', label: 'Добавить' },
-				{ value: 'minus', label: 'Снять' },
+				{ value: 'minus', label: type === 'item' ? 'Забрать' : 'Снять' },
 			]
 		: [
 				{ value: 'grant', label: 'Выдать' },
 				{ value: 'revoke', label: 'Забрать' },
 			]
+
+const itemsForRemoval = (row: Row) =>
+	userItems(row).map((item) => ({
+		value: String(item.id),
+		label: `${item.name} №${item.id}`,
+	}))
 
 const held = (row: Row) => {
 	const resources = resourcesStore.byUser[row.who]
@@ -151,11 +162,41 @@ const outOfBounds = (row: Row, value: number) => {
 	)
 }
 
+const calcItemRemoval = (row: Row) => {
+	const items = userItems(row)
+	const copy = items.find((item) => String(item.id) === row.resId)
+	const duplicate =
+		!!copy &&
+		rows.value.some(
+			(other) =>
+				other !== row && isItemRemoval(other) && other.resId === row.resId,
+		)
+	let error = ''
+	if (!resourcesStore.canActFor(row.who)) {
+		error = 'Только администратор может забрать чужой предмет в строке %'
+	} else if (duplicate) {
+		error = 'Копия в строке % уже выбрана в другом изменении'
+	} else if (row.resId && !copy) {
+		error = 'У участника больше нет копии из строки %'
+	}
+
+	return {
+		delta: -1,
+		was: copy ? formatUsesLeft(copy) : '—',
+		now: copy ? 'нет' : '—',
+		changed: !!copy,
+		empty: copy ? '' : 'копию предмета в строке %',
+		error,
+	}
+}
+
 /**
  * what the row does to the resources of the user; `empty` names the field to
  * fill and `error` says what is wrong (`%` stands for the number of the row)
  */
 const calc = (row: Row) => {
+	if (isItemRemoval(row)) return calcItemRemoval(row)
+
 	const was = held(row)
 	const name =
 		resourceOptions(row.type).find((o) => o.value === row.resId)?.label ?? ''
@@ -170,14 +211,15 @@ const calc = (row: Row) => {
 			was: String(was),
 			now: String(now),
 			changed: was !== now,
-			empty: amount ? '' : 'количество в строке %',
-			error: !amount
-				? ''
-				: row.type === 'item' && now < 0
-					? `Количество в строке % должно быть не больше, чем есть у ${row.who}: ${name}`
-					: outOfBounds(row, now)
-						? `Значение в строке % должно быть в границах «${name}»`
-						: '',
+			empty: !row.resId
+				? 'ресурс в строке %'
+				: amount
+					? ''
+					: 'количество в строке %',
+			error:
+				amount && outOfBounds(row, now)
+					? `Значение в строке % должно быть в границах «${name}»`
+					: '',
 		}
 	}
 
@@ -188,9 +230,9 @@ const calc = (row: Row) => {
 		was: was ? 'есть' : 'нет',
 		now: grant ? 'есть' : 'нет',
 		changed: !!was !== grant,
-		empty: '',
+		empty: row.resId ? '' : 'ресурс в строке %',
 		error:
-			!grant && !was
+			row.resId && !grant && !was
 				? `Ресурс в строке % должен быть у ${row.who}, чтобы его забрать`
 				: '',
 	}
@@ -203,18 +245,20 @@ const views = computed(() =>
 	rows.value.map((row) => {
 		const result = calc(row)
 		const failed = !!result.error && row === firstWrong.value
+		const removesItem = isItemRemoval(row)
 
 		return {
 			row,
 			result,
 			isShared: row.type === 'shared-points',
-			hasAmount: isNumeric(row.type),
-			resources: resourceOptions(row.type),
+			removesItem,
+			hasAmount: !removesItem && isNumeric(row.type),
+			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
 			actions: actionOptions(row.type),
 			tone: failed ? 'failed' : result.changed ? 'changed' : 'same',
 			// a take of what the user lacks is wrong in its action, the rest in the amount
 			wrongAct: failed && !isNumeric(row.type),
-			wrongAmount: failed && isNumeric(row.type),
+			wrongAmount: failed && !removesItem && isNumeric(row.type),
 		}
 	}),
 )
@@ -228,13 +272,26 @@ const onType = (row: Row, type: string) => {
 
 const onWho = (row: Row, who: string) => {
 	row.who = who
+	if (isItemRemoval(row)) row.resId = ''
 	panelUser.value = who
+}
+
+const onAction = (row: Row, action: string) => {
+	row.act = action
+	if (row.type === 'item') {
+		row.resId = isItemRemoval(row)
+			? ''
+			: (resourceOptions(row.type)[0]?.value ?? '')
+	}
 }
 
 const addRow = () => rows.value.push(manualStore.newRow(panelUser.value))
 
 const toChange = (row: Row): ManualChange => {
 	const id = Number(row.resId)
+	if (isItemRemoval(row))
+		return { user: row.who, kind: 'item-removal', userItemId: id }
+
 	const result = calc(row)
 
 	switch (row.type) {
@@ -279,7 +336,9 @@ const why = computed(() => {
 	return empty ? { text: `Заполните ${empty}`, isError: false } : undefined
 })
 
-const onApply = () => manualStore.apply(rows.value.map(toChange))
+const onApply = () => {
+	if (!why.value) void manualStore.apply(rows.value.map(toChange))
+}
 
 /** an inventory in the store may be old, so each one is read once per opening */
 const refreshed = new Set<Login>()
@@ -434,17 +493,21 @@ watch(
 							@update:model-value="onType(view.row, $event)"
 						/>
 						<UiSelect
+							:key="view.removesItem ? 'copy' : 'resource'"
 							v-model="view.row.resId"
 							compact
-							label="Ресурс"
+							:label="view.removesItem ? 'Копия' : 'Ресурс'"
+							:placeholder="view.resources.length ? 'Выбрать' : 'Нет вариантов'"
 							:options="view.resources"
+							:invalid="view.removesItem && view.tone === 'failed'"
 						/>
 						<UiSelect
-							v-model="view.row.act"
+							:model-value="view.row.act"
 							compact
 							label="Действие"
 							:options="view.actions"
 							:invalid="view.wrongAct"
+							@update:model-value="onAction(view.row, $event)"
 						/>
 						<UiInput
 							v-if="view.hasAmount"
@@ -492,9 +555,14 @@ watch(
 						<UiButton variant="outline" @click="manualStore.close()"
 							>Отмена</UiButton
 						>
-						<UiButton icon="check" :disabled="!!why" @click="onApply">{{
-							draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
-						}}</UiButton>
+						<UiButton
+							icon="check"
+							:disabled="!!why || manualStore.applying"
+							@click="onApply"
+							>{{
+								draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
+							}}</UiButton
+						>
 					</div>
 				</div>
 			</div>
