@@ -4,8 +4,8 @@
 			"id": "perk-item-use-trigger",
 			"title": "Filter a perk charge trigger by the item used",
 			"priority": 104,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "fix-tauri-dialog-version",
