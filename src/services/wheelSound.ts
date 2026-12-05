@@ -71,14 +71,14 @@ const createWheelSource = (audio: AudioContext, buffer: AudioBuffer) => {
 
 export const playWheelAudio = (
 	buffer: AudioBuffer | undefined,
-	loop = false,
+	{ loop = false, offset = 0 } = {},
 ) => {
 	if (!buffer || context?.state !== 'running') return
 
 	const source = createWheelSource(context, buffer)
 	source.loop = loop
 	source.addEventListener('ended', () => source.disconnect(), { once: true })
-	source.start()
+	source.start(0, offset)
 	return source
 }
 

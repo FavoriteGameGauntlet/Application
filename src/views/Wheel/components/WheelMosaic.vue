@@ -52,6 +52,13 @@ onBeforeUnmount(() => observer?.disconnect())
 const scene = shallowRef<number[]>()
 const burns = shallowRef(new Map<number, number>())
 const beam = shallowRef<{ pass: number; reverse: boolean }>()
+const visibleBeam = shallowRef<EventTarget | null>(null)
+let laserOffset = 0
+
+const onBeamHidden = (event: AnimationEvent) => {
+	if (visibleBeam.value === event.currentTarget) visibleBeam.value = null
+}
+
 const pool = computed(() => entries.map((_, index) => index))
 const placeholder = Array.from(
 	{ length: NAMED_STAGE_SIZE },
@@ -62,7 +69,7 @@ const centered = computed(
 )
 
 watch(
-	() => beam.value !== undefined && sound.enabled('tick'),
+	() => visibleBeam.value !== null && sound.enabled('tick'),
 	async (sweeping, _, onCleanup) => {
 		if (!sweeping) return
 
@@ -72,11 +79,20 @@ watch(
 		})
 
 		const audio = await loadWheelLaser()
-		if (cancelled) return
+		if (cancelled || !audio) return
 
-		const source = playWheelAudio(audio, true)
-		onCleanup(() => source?.stop())
+		const offset = laserOffset
+		const source = playWheelAudio(audio, { loop: true, offset })
+		if (!source) return
+
+		const startedAt = source.context.currentTime
+		onCleanup(() => {
+			laserOffset =
+				(offset + (source.context.currentTime - startedAt)) % audio.duration
+			source.stop()
+		})
 	},
+	{ flush: 'sync' },
 )
 
 const layout = computed(() => {
@@ -165,11 +181,13 @@ const spinSteps = (index: number) => {
 let timer: number | undefined
 
 const run = (index: number) => {
+	laserOffset = 0
 	scene.value = pool.value
 	const steps = spinSteps(index)
 	let pass = 0
 
 	const advance = () => {
+		visibleBeam.value = null
 		const step = steps.shift()
 		if (!step) {
 			emit('landed')
@@ -211,6 +229,7 @@ useWheelSpinTrack(
 	run,
 	() => {
 		window.clearTimeout(timer)
+		visibleBeam.value = null
 		scene.value = undefined
 		burns.value = new Map()
 		beam.value = undefined
@@ -272,6 +291,9 @@ useWheelSpinTrack(
 			class="mosaic__beam"
 			:class="{ 'mosaic__beam--reverse': beam.reverse }"
 			aria-hidden="true"
+			@animationstart="visibleBeam = $event.currentTarget"
+			@animationend="onBeamHidden"
+			@animationcancel="onBeamHidden"
 		></span>
 		<div v-if="!entries.length && !loading" class="mosaic__empty">
 			{{ emptyText }}
