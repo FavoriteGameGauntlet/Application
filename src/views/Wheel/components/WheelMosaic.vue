@@ -5,8 +5,9 @@ import {
 	onMounted,
 	shallowRef,
 	useTemplateRef,
+	watch,
 } from 'vue'
-import { playWheelTick } from '../../../services/wheelSound'
+import { loadWheelLaser, playWheelAudio } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
 
@@ -34,6 +35,7 @@ const size = shallowRef({ width: 0, height: 0 })
 let observer: ResizeObserver | undefined
 
 onMounted(() => {
+	void loadWheelLaser()
 	const el = stage.value
 	if (!el) return
 
@@ -57,6 +59,24 @@ const placeholder = Array.from(
 )
 const centered = computed(
 	() => winner !== undefined || scene.value?.length === 1,
+)
+
+watch(
+	() => beam.value !== undefined && sound.enabled('tick'),
+	async (sweeping, _, onCleanup) => {
+		if (!sweeping) return
+
+		let cancelled = false
+		onCleanup(() => {
+			cancelled = true
+		})
+
+		const audio = await loadWheelLaser()
+		if (cancelled) return
+
+		const source = playWheelAudio(audio, true)
+		onCleanup(() => source?.stop())
+	},
 )
 
 const layout = computed(() => {
@@ -180,7 +200,6 @@ const run = (index: number) => {
 
 		burns.value = nextBurns
 		beam.value = { pass: pass++, reverse }
-		if (sound.enabled('tick')) playWheelTick()
 		timer = window.setTimeout(advance, SWEEP_MS + BURN_MS)
 	}
 

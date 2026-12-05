@@ -1,6 +1,7 @@
 import chargeSound from '../assets/sounds/charging-up.mp3?no-inline'
 import releaseSound from '../assets/sounds/spring-release.mp3?no-inline'
 import tickSound from '../assets/sounds/single-tick.mp3?no-inline'
+import laserSound from '../assets/sounds/laser.mp3?no-inline'
 import awardSound from '../assets/sounds/wheel-award.mp3?no-inline'
 import music from '../assets/sounds/wheel-music.mp3?no-inline'
 import type { WheelFileSound } from './persistentStorage'
@@ -18,6 +19,7 @@ export const wheelFileSounds = Object.keys(defaultFiles) as WheelFileSound[]
 let context: AudioContext | undefined
 let loading: Promise<void> | undefined
 let tick: AudioBuffer | undefined
+let laserLoading: Promise<AudioBuffer | undefined> | undefined
 let chargeSource: AudioBufferSourceNode | undefined
 
 export const decodeWheelAudio = (bytes: ArrayBuffer) =>
@@ -28,6 +30,15 @@ const decodeWheelSound = async (url: string) =>
 
 export const loadDefaultWheelAudio = (kind: WheelFileSound) =>
 	decodeWheelSound(defaultFiles[kind])
+
+export const loadWheelLaser = () => {
+	laserLoading ??= decodeWheelSound(laserSound).catch((error: unknown) => {
+		laserLoading = undefined
+		console.warn('Wheel laser sound failed to load', error)
+		return undefined
+	})
+	return laserLoading
+}
 
 export const preloadWheelSound = () => {
 	loading ??= decodeWheelSound(tickSound)
@@ -58,10 +69,14 @@ const createWheelSource = (audio: AudioContext, buffer: AudioBuffer) => {
 	return source
 }
 
-export const playWheelAudio = (buffer: AudioBuffer | undefined) => {
+export const playWheelAudio = (
+	buffer: AudioBuffer | undefined,
+	loop = false,
+) => {
 	if (!buffer || context?.state !== 'running') return
 
 	const source = createWheelSource(context, buffer)
+	source.loop = loop
 	source.addEventListener('ended', () => source.disconnect(), { once: true })
 	source.start()
 	return source

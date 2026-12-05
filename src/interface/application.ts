@@ -18,7 +18,7 @@ export const accountInterface = {
 						charge: { label: 'Звук заряда' },
 						release: { label: 'Звук запуска' },
 						award: { label: 'Звук результата' },
-						tick: { label: 'Щелчки при прокруте' },
+						tick: { label: 'Звуки движения колеса' },
 					},
 				},
 				about: { label: 'О приложении' },
