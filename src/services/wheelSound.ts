@@ -1,7 +1,7 @@
 import chargeSound from '../assets/sounds/charging-up.mp3?no-inline'
 import releaseSound from '../assets/sounds/spring-release.mp3?no-inline'
 import tickSound from '../assets/sounds/single-tick.mp3?no-inline'
-import laserSound from '../assets/sounds/laser.mp3?no-inline'
+import laserSound from '../assets/sounds/laser.wav?no-inline'
 import awardSound from '../assets/sounds/wheel-award.mp3?no-inline'
 import music from '../assets/sounds/wheel-music.mp3?no-inline'
 import type { WheelFileSound } from './persistentStorage'
