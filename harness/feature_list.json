@@ -811,6 +811,13 @@
 			"priority": 104,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-change-form-layout",
+			"title": "Group manual change actions, show copy uses in the picker and keep errors in their own rows",
+			"priority": 105,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
