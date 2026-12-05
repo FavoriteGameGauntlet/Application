@@ -811,6 +811,13 @@
 			"priority": 104,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-change-form-layout",
+			"title": "Redesign the manual change form with grouped actions and row-level errors",
+			"priority": 105,
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
 		}
 	]
 }

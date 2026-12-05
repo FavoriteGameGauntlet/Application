@@ -7,9 +7,11 @@ import JournalSourceLabel from '../../components/JournalSourceLabel.vue'
 import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiInput from '../../components/ui/UiInput.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPicker from '../../components/ui/UiPicker.vue'
 import UiSelect from '../../components/ui/UiSelect.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
@@ -18,9 +20,21 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { formatMoment } from '../../utils/format'
 import { formatUsesLeft } from '../../utils/formatResource'
+import { plural } from '../../utils/plural'
 import { countItems } from '../../utils/userItems'
 
 type RowType = Row['type']
+type RowError = {
+	field: 'who' | 'action' | 'resource' | 'amount'
+	text: string
+}
+type RowResult = {
+	delta: number
+	was: string
+	now: string
+	complete: boolean
+	error?: RowError
+}
 
 const router = useRouter()
 const manualStore = useManualStore()
@@ -66,13 +80,45 @@ const panelUser = computed({
 	},
 })
 
-const typeOptions = [
-	{ value: 'points', label: 'Очки' },
-	{ value: 'shared-points', label: 'Общие очки' },
-	{ value: 'item', label: 'Предмет' },
-	{ value: 'perk', label: 'Перк' },
-	{ value: 'effect', label: 'Эффект' },
+const actionValue = (type: RowType, act: string) => `${type}:${act}`
+
+const actionGroup = (
+	type: RowType,
+	title: string,
+	actions: [string, string][],
+) => ({
+	title,
+	options: actions.map(([act, label]) => ({
+		value: actionValue(type, act),
+		label,
+		type,
+		act,
+	})),
+})
+
+const actionGroups = [
+	actionGroup('points', 'Очки', [
+		['plus', 'Добавить очки'],
+		['minus', 'Снять очки'],
+	]),
+	actionGroup('shared-points', 'Общие очки', [
+		['plus', 'Добавить общие очки'],
+		['minus', 'Снять общие очки'],
+	]),
+	actionGroup('item', 'Предметы', [
+		['plus', 'Добавить предмет'],
+		['minus', 'Забрать предмет'],
+	]),
+	actionGroup('perk', 'Перки', [
+		['grant', 'Выдать перк'],
+		['revoke', 'Забрать перк'],
+	]),
+	actionGroup('effect', 'Эффекты', [
+		['grant', 'Выдать эффект'],
+		['revoke', 'Забрать эффект'],
+	]),
 ]
+const actions = actionGroups.flatMap((group) => group.options)
 
 const isNumeric = (type: RowType) =>
 	type === 'points' || type === 'shared-points' || type === 'item'
@@ -112,21 +158,11 @@ const resourceOptions = (type: RowType) => {
 	}))
 }
 
-const actionOptions = (type: RowType) =>
-	isNumeric(type)
-		? [
-				{ value: 'plus', label: 'Добавить' },
-				{ value: 'minus', label: type === 'item' ? 'Забрать' : 'Снять' },
-			]
-		: [
-				{ value: 'grant', label: 'Выдать' },
-				{ value: 'revoke', label: 'Забрать' },
-			]
-
 const itemsForRemoval = (row: Row) =>
 	userItems(row).map((item) => ({
 		value: String(item.id),
-		label: `${item.name} №${item.id}`,
+		label: item.name,
+		hint: `${formatUsesLeft(item)} ${plural(item.usesMax, ['применения', 'применений', 'применений'])}`,
 	}))
 
 const held = (row: Row) => {
@@ -145,24 +181,29 @@ const held = (row: Row) => {
 		case 'perk':
 			return resources.perks.some((p) => p.id === id) ? 1 : 0
 		case 'effect':
-			return resources.effects.some((e) => e.id === id) ? 1 : 0
+			return resources.effects.some((e) => e.effectId === id) ? 1 : 0
 	}
 }
 
-/** the new value is outside of the bounds of the point type */
-const outOfBounds = (row: Row, value: number) => {
-	if (row.type !== 'points' && row.type !== 'shared-points') return false
+const pointLimitError = (row: Row, value: number): RowError | undefined => {
+	if (row.type !== 'points' && row.type !== 'shared-points') return
 
 	const type = resourcesStore.pointTypes.find((t) => t.id === Number(row.resId))
 
-	return (
-		!!type &&
-		((type.minimum !== null && value < type.minimum) ||
-			(type.maximum !== null && value > type.maximum))
-	)
+	if (type?.minimum != null && value < type.minimum)
+		return {
+			field: 'amount',
+			text: `После изменения должно остаться не меньше ${type.minimum}.`,
+		}
+
+	if (type?.maximum != null && value > type.maximum)
+		return {
+			field: 'amount',
+			text: `После изменения должно остаться не больше ${type.maximum}.`,
+		}
 }
 
-const calcItemRemoval = (row: Row) => {
+const calcItemRemoval = (row: Row): RowResult => {
 	const items = userItems(row)
 	const copy = items.find((item) => String(item.id) === row.resId)
 	const duplicate =
@@ -171,36 +212,34 @@ const calcItemRemoval = (row: Row) => {
 			(other) =>
 				other !== row && isItemRemoval(other) && other.resId === row.resId,
 		)
-	let error = ''
+	let error: RowError | undefined
 	if (!resourcesStore.canActFor(row.who)) {
-		error = 'Только администратор может забрать чужой предмет в строке %'
+		error = {
+			field: 'who',
+			text: 'Только администратор может забрать чужой предмет.',
+		}
 	} else if (duplicate) {
-		error = 'Копия в строке % уже выбрана в другом изменении'
+		error = {
+			field: 'resource',
+			text: 'Эта копия уже выбрана в другом изменении.',
+		}
 	} else if (row.resId && !copy) {
-		error = 'У участника больше нет копии из строки %'
+		error = { field: 'resource', text: 'У участника больше нет этой копии.' }
 	}
 
 	return {
 		delta: -1,
-		was: copy ? formatUsesLeft(copy) : '—',
-		now: copy ? 'нет' : '—',
-		changed: !!copy,
-		empty: copy ? '' : 'копию предмета в строке %',
+		was: copy ? 'есть' : '',
+		now: 'нет',
+		complete: !!copy,
 		error,
 	}
 }
 
-/**
- * what the row does to the resources of the user; `empty` names the field to
- * fill and `error` says what is wrong (`%` stands for the number of the row)
- */
-const calc = (row: Row) => {
+const calc = (row: Row): RowResult => {
 	if (isItemRemoval(row)) return calcItemRemoval(row)
 
 	const was = held(row)
-	const name =
-		resourceOptions(row.type).find((o) => o.value === row.resId)?.label ?? ''
-
 	if (isNumeric(row.type)) {
 		const amount = Math.abs(parseInt(row.n, 10) || 0)
 		const delta = row.act === 'plus' ? amount : -amount
@@ -208,18 +247,10 @@ const calc = (row: Row) => {
 
 		return {
 			delta,
-			was: String(was),
+			was: row.resId ? String(was) : '',
 			now: String(now),
-			changed: was !== now,
-			empty: !row.resId
-				? 'ресурс в строке %'
-				: amount
-					? ''
-					: 'количество в строке %',
-			error:
-				amount && outOfBounds(row, now)
-					? `Значение в строке % должно быть в границах «${name}»`
-					: '',
+			complete: !!row.resId && amount > 0,
+			error: row.resId && amount ? pointLimitError(row, now) : undefined,
 		}
 	}
 
@@ -227,25 +258,21 @@ const calc = (row: Row) => {
 
 	return {
 		delta: 0,
-		was: was ? 'есть' : 'нет',
+		was: row.resId ? (was ? 'есть' : 'нет') : '',
 		now: grant ? 'есть' : 'нет',
-		changed: !!was !== grant,
-		empty: row.resId ? '' : 'ресурс в строке %',
+		complete: !!row.resId,
 		error:
 			row.resId && !grant && !was
-				? `Ресурс в строке % должен быть у ${row.who}, чтобы его забрать`
-				: '',
+				? { field: 'action', text: 'У участника нет этого ресурса.' }
+				: undefined,
 	}
 }
-
-/** only the row whose error the footer names turns red */
-const firstWrong = computed(() => rows.value.find((row) => calc(row).error))
 
 const views = computed(() =>
 	rows.value.map((row) => {
 		const result = calc(row)
-		const failed = !!result.error && row === firstWrong.value
 		const removesItem = isItemRemoval(row)
+		const copies = removesItem ? itemsForRemoval(row) : []
 
 		return {
 			row,
@@ -253,22 +280,33 @@ const views = computed(() =>
 			isShared: row.type === 'shared-points',
 			removesItem,
 			hasAmount: !removesItem && isNumeric(row.type),
-			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
-			actions: actionOptions(row.type),
-			tone: failed ? 'failed' : result.changed ? 'changed' : 'same',
-			// a take of what the user lacks is wrong in its action, the rest in the amount
-			wrongAct: failed && !isNumeric(row.type),
-			wrongAmount: failed && !removesItem && isNumeric(row.type),
+			resources: removesItem ? [] : resourceOptions(row.type),
+			copyGroups: [
+				{
+					options: copies.length
+						? [{ value: '', label: 'Выбрать' }, ...copies]
+						: [],
+				},
+			],
+			hasCopies: copies.length > 0,
+			action: actionValue(row.type, row.act),
+			errorId: result.error ? `manual-row-${row.id}-error` : undefined,
+			tone: result.error
+				? 'failed'
+				: result.was === result.now
+					? 'same'
+					: 'changed',
 		}
 	}),
 )
 
-const onType = (row: Row, type: string) => {
-	row.type = type as RowType
-	row.resId = resourceOptions(row.type)[0]?.value ?? ''
-	row.act = actionOptions(row.type)[0].value
-	row.n = ''
-}
+const errorAttrs = (
+	view: (typeof views.value)[number],
+	field: RowError['field'],
+) =>
+	view.result.error?.field === field
+		? { invalid: true, 'aria-invalid': true, 'aria-describedby': view.errorId }
+		: {}
 
 const onWho = (row: Row, who: string) => {
 	row.who = who
@@ -276,9 +314,17 @@ const onWho = (row: Row, who: string) => {
 	panelUser.value = who
 }
 
-const onAction = (row: Row, action: string) => {
-	row.act = action
-	if (row.type === 'item') {
+const onAction = (row: Row, value: string) => {
+	const action = actions.find((option) => option.value === value)
+	if (!action) return
+
+	const typeChanged = row.type !== action.type
+	const wasItemRemoval = isItemRemoval(row)
+	row.type = action.type
+	row.act = action.act
+
+	if (typeChanged) row.n = ''
+	if (typeChanged || wasItemRemoval !== isItemRemoval(row)) {
 		row.resId = isItemRemoval(row)
 			? ''
 			: (resourceOptions(row.type)[0]?.value ?? '')
@@ -318,26 +364,14 @@ const toChange = (row: Row): ManualChange => {
 	}
 }
 
-/** the first thing that keeps the form from being applied: a wrong value before an empty field */
-const why = computed(() => {
-	const at = (key: 'error' | 'empty') => {
-		const i = views.value.findIndex((v) => v.result[key])
-
-		return i < 0 ? '' : views.value[i].result[key].replace('%', String(i + 1))
-	}
-	const error = at('error')
-
-	if (error) return { text: error, isError: true }
-	if (!rows.value.length)
-		return { text: 'Добавьте хотя бы одно изменение', isError: false }
-
-	const empty = at('empty')
-
-	return empty ? { text: `Заполните ${empty}`, isError: false } : undefined
-})
+const canApply = computed(
+	() =>
+		views.value.length > 0 &&
+		views.value.every(({ result }) => result.complete && !result.error),
+)
 
 const onApply = () => {
-	if (!why.value) void manualStore.apply(rows.value.map(toChange))
+	if (canApply.value) void manualStore.apply(rows.value.map(toChange))
 }
 
 /** an inventory in the store may be old, so each one is read once per opening */
@@ -468,75 +502,92 @@ watch(
 				<div class="card">
 					<div class="card__label">Изменения</div>
 
-					<div v-for="(view, i) in views" :key="i" class="row">
-						<UiSelect
-							v-if="view.isShared"
-							compact
-							label="Кому"
-							:options="SHARED_WHO"
-							model-value=""
-							disabled
-						/>
-						<UiSelect
-							v-else
-							compact
-							label="Кому"
-							:options="userOptions"
-							:model-value="view.row.who"
-							@update:model-value="onWho(view.row, $event)"
-						/>
-						<UiSelect
-							compact
-							label="Тип"
-							:options="typeOptions"
-							:model-value="view.row.type"
-							@update:model-value="onType(view.row, $event)"
-						/>
-						<UiSelect
-							:key="view.removesItem ? 'copy' : 'resource'"
-							v-model="view.row.resId"
-							compact
-							:label="view.removesItem ? 'Копия' : 'Ресурс'"
-							:placeholder="view.resources.length ? 'Выбрать' : 'Нет вариантов'"
-							:options="view.resources"
-							:invalid="view.removesItem && view.tone === 'failed'"
-						/>
-						<UiSelect
-							:model-value="view.row.act"
-							compact
-							label="Действие"
-							:options="view.actions"
-							:invalid="view.wrongAct"
-							@update:model-value="onAction(view.row, $event)"
-						/>
-						<UiInput
-							v-if="view.hasAmount"
-							v-model="view.row.n"
-							compact
-							label="Сколько"
-							placeholder="0"
-							:invalid="view.wrongAmount"
-						/>
-						<div class="row__result">
-							<div class="row__preview">
-								<span class="row__label">Сейчас → станет</span>
-								<span class="row__values">
+					<div
+						v-for="(view, i) in views"
+						:key="view.row.id"
+						class="row"
+						:class="{ 'row--without-amount': !view.hasAmount }"
+						role="group"
+						:aria-label="`Изменение ${i + 1}`"
+					>
+						<div class="row__who">
+							<UiSelect
+								label="Кому"
+								:options="view.isShared ? SHARED_WHO : userOptions"
+								:model-value="view.isShared ? '' : view.row.who"
+								:disabled="view.isShared"
+								v-bind="errorAttrs(view, 'who')"
+								@update:model-value="onWho(view.row, $event)"
+							/>
+						</div>
+						<div class="row__action">
+							<UiPicker
+								label="Действие"
+								:groups="actionGroups"
+								:model-value="view.action"
+								v-bind="errorAttrs(view, 'action')"
+								@update:model-value="onAction(view.row, $event)"
+							/>
+						</div>
+						<div v-if="view.removesItem" class="row__resource">
+							<UiPicker
+								v-model="view.row.resId"
+								label="Копия"
+								:groups="view.copyGroups"
+								:placeholder="view.hasCopies ? 'Выбрать' : 'Нет копий'"
+								:disabled="!view.hasCopies"
+								show-selected-hint
+								v-bind="errorAttrs(view, 'resource')"
+							/>
+						</div>
+						<div v-else class="row__resource">
+							<UiSelect
+								v-model="view.row.resId"
+								label="Ресурс"
+								:placeholder="
+									view.resources.length ? 'Выбрать' : 'Нет вариантов'
+								"
+								:options="view.resources"
+							/>
+						</div>
+						<div v-if="view.hasAmount" class="row__amount">
+							<UiInput
+								v-model="view.row.n"
+								label="Сколько"
+								placeholder="0"
+								numeric
+								v-bind="errorAttrs(view, 'amount')"
+							/>
+						</div>
+						<div class="row__preview">
+							<span class="row__label">Сейчас → станет</span>
+							<span class="row__values">
+								<template v-if="view.result.was">
 									<span class="row__was">{{ view.result.was }}</span>
-									<span class="row__arrow">→</span>
+									<span class="row__arrow" aria-hidden="true">→</span>
 									<span class="row__now" :class="`row__now--${view.tone}`">
 										{{ view.result.now }}
 									</span>
-								</span>
-							</div>
-							<span class="row__remove">
-								<UiIconButton
-									icon="x"
-									size="sm"
-									label="Убрать изменение"
-									@click="rows.splice(i, 1)"
-								/>
+								</template>
+								<span v-else class="row__was">—</span>
 							</span>
 						</div>
+						<UiIconButton
+							class="row__remove"
+							icon="x"
+							size="sm"
+							:label="`Убрать изменение ${i + 1}`"
+							@click="rows.splice(i, 1)"
+						/>
+						<p
+							v-if="view.result.error"
+							:id="view.errorId"
+							class="row__error"
+							aria-live="polite"
+						>
+							<UiIcon name="alert-triangle" :size="16" />
+							{{ view.result.error.text }}
+						</p>
 					</div>
 
 					<div v-if="!rows.length" class="card__empty">
@@ -547,22 +598,20 @@ watch(
 						<UiButton variant="ghost" size="sm" icon="plus" @click="addRow">
 							Добавить изменение
 						</UiButton>
-						<span
-							class="card__why"
-							:class="{ 'card__why--error': why?.isError }"
-							>{{ why?.text }}</span
-						>
-						<UiButton variant="outline" @click="manualStore.close()"
-							>Отмена</UiButton
-						>
-						<UiButton
-							icon="check"
-							:disabled="!!why || manualStore.applying"
-							@click="onApply"
-							>{{
-								draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
-							}}</UiButton
-						>
+						<div class="card__buttons">
+							<UiButton variant="outline" @click="manualStore.close()">
+								Отмена
+							</UiButton>
+							<UiButton
+								icon="check"
+								:disabled="!canApply || manualStore.applying"
+								@click="onApply"
+							>
+								{{
+									draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
+								}}
+							</UiButton>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -614,6 +663,7 @@ watch(
 }
 
 .card {
+	container-type: inline-size;
 	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
@@ -654,16 +704,16 @@ watch(
 	border-top: 1px solid var(--border-subtle);
 }
 
-.card__why {
-	flex: 1;
-	min-width: 0;
-	font: var(--type-body-sm);
-	color: var(--text-muted);
-	text-align: right;
+.card__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-inline-start: auto;
 }
 
-.card__why--error {
-	color: var(--danger-text);
+.card__actions button {
+	min-height: 44px;
 }
 
 .hero {
@@ -759,22 +809,39 @@ watch(
 
 .row {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(6, minmax(0, 1fr)) 44px;
+	gap: 12px 8px;
 	align-items: end;
 	padding: 12px 16px;
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row__result {
-	display: flex;
-	align-items: flex-end;
-	gap: 8px;
+.row__who,
+.row__preview {
+	grid-column: span 2;
+}
+
+.row__action {
+	grid-column: span 5;
+}
+
+.row__resource {
+	grid-column: span 3;
+}
+
+.row--without-amount .row__resource {
+	grid-column: span 4;
+}
+
+.row__who,
+.row__action,
+.row__resource,
+.row__amount {
+	min-width: 0;
 }
 
 .row__preview {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
 	gap: 6px;
 	min-width: 0;
@@ -789,12 +856,14 @@ watch(
 
 .row__values {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	height: 40px;
+	align-content: center;
+	gap: 0 6px;
+	min-height: 44px;
 	font: var(--type-mono);
 	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 
 .row__was {
@@ -822,8 +891,40 @@ watch(
 }
 
 .row__remove {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+.row__error {
 	display: flex;
-	align-items: center;
-	height: 40px;
+	grid-column: 1 / -1;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 0;
+	font: var(--type-body-sm);
+	color: var(--danger-text);
+}
+
+@container (width < 28rem) {
+	.row {
+		grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+	}
+
+	.row__action {
+		grid-column: span 3;
+	}
+
+	.row__resource,
+	.row--without-amount .row__resource {
+		grid-column: 1 / -1;
+	}
+
+	.row__preview {
+		grid-column: span 3;
+	}
+
+	.row--without-amount .row__preview {
+		grid-column: span 4;
+	}
 }
 </style>
