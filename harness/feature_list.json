@@ -790,6 +790,13 @@
 			"priority": 102,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "mosaic-wheel-format",
+			"title": "Add a mosaic wheel format with elimination and a user setting",
+			"priority": 103,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
