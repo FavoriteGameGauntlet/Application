@@ -75,6 +75,9 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	)
 
 	const activeAnimation = ref(WheelAnimationMode.Play)
+	const animating = computed(
+		() => spinning.value && activeAnimation.value !== WheelAnimationMode.Skip,
+	)
 	const { state: storedAnimationMode, isReady: animationModeReady } =
 		usePersistentRef(StoreKey.WheelAnimation)
 	const animationMode = computed(() => {
@@ -99,6 +102,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		storedCharge.value = enabled
 	}
 	let onLanded: (() => void) | undefined
+	let viewOpen = false
 	/** the groups or the spin of the selected group are on their way: the screen draws no cards until they are here */
 	const loading = ref(false)
 	/** the number of the last `restore`, an older one that comes back late is dropped */
@@ -202,6 +206,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	/** the screen opens empty and draws the groups and the spin of the selected one once, so a shown spin does not blink in */
 	const open = async () => {
+		viewOpen = true
 		loading.value = true
 
 		try {
@@ -258,12 +263,16 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		onLanded = undefined
 	}
 
+	const close = () => {
+		viewOpen = false
+		landed()
+	}
+
 	const roll = (spin: WheelSpinResult) =>
 		new Promise<void>((resolve) => {
-			activeAnimation.value = animationMode.value
 			onLanded = resolve
 			landing.value = spin
-			if (activeAnimation.value === WheelAnimationMode.Skip) landed()
+			if (!animating.value || !viewOpen) landed()
 		})
 
 	const spin = async () => {
@@ -275,6 +284,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		restoreSeq++
 		loading.value = false
 		activeFormat.value = format.value
+		activeAnimation.value = animationMode.value
 		spinning.value = true
 		result.value = null
 
@@ -476,6 +486,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		group,
 		loading,
 		spinning,
+		animating,
 		format,
 		formatReady,
 		setFormat,
@@ -496,6 +507,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		pendingChoices,
 		pendingUse,
 		open,
+		close,
 		setTab,
 		setGroup,
 		discardResult,

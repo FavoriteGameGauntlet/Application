@@ -8,6 +8,7 @@ type Phase = 'idle' | 'spin' | 'hold' | 'settle' | 'result'
 
 const {
 	entries,
+	animating,
 	target,
 	winner,
 	busy = false,
@@ -24,6 +25,7 @@ const CENTER_SCALE = 1.1
 const PITCH = CARD_WIDTH + CARD_GAP
 const BASE_SPIN_MS = 6200
 const BRAKE_START_MS = 2400
+const MIN_BRAKE_MS = 1400
 const EXTRA_BRAKE_CARDS = 4
 const HOLD_MS = 700
 const SETTLE_MS = 750
@@ -49,21 +51,41 @@ const phase = ref<Phase>(winner === undefined ? 'idle' : 'result')
 
 let frame = 0
 
-/** the cards of the spin that is rolling; `land` is the place of the winner, the middle is random */
-let reel: { first: number; land: number; to: number; filler: string[] } | null =
-	null
+type Landing = { land: number; index: number; entries: string[] }
 
-const textAt = (i: number) => {
-	const n = entries.length
+type Reel = {
+	first: number
+	entries: string[]
+	filler: string[]
+	previous: number
+	landing?: Landing
+}
 
-	if (!n) return ''
+let reel: Reel | undefined
 
-	if (!reel || i <= reel.first + REEL_EDGE) return entries[mod(i, n)]
+const textAt = (position: number) => {
+	if (!reel) return entries.length ? entries[mod(position, entries.length)] : ''
 
-	if (i >= reel.land - REEL_EDGE)
-		return entries[mod(reel.to + i - reel.land, n)]
+	const { first, entries: pool, filler, landing } = reel
+	if (position <= first + REEL_EDGE) return pool[mod(position, pool.length)]
 
-	return reel.filler[i - reel.first]
+	if (landing && position >= landing.land - REEL_EDGE) {
+		return landing.entries[
+			mod(landing.index + position - landing.land, landing.entries.length)
+		]
+	}
+
+	const index = position - first - REEL_EDGE - 1
+	while (filler.length <= index) {
+		if (pool.length > 1) {
+			reel.previous =
+				(reel.previous + 1 + Math.floor(Math.random() * (pool.length - 1))) %
+				pool.length
+		}
+		filler.push(pool[reel.previous])
+	}
+
+	return filler[index]
 }
 
 const advance = (position: number) => {
@@ -73,17 +95,11 @@ const advance = (position: number) => {
 	if (crossedGap && sound.enabled('tick')) playWheelTick()
 }
 
-const run = (to: number, durationMs?: number) => {
-	const n = entries.length
+const run = (trackDurationMs?: number) => {
 	const start = pos.value
 	const first = Math.floor(start)
-	// Leave enough room for the whole pointer over the winning card.
-	const edgeStart = 0.34
-	const edgeEnd = 0.42
 	const stopDistance =
-		Math.random() < 0.75
-			? edgeStart + Math.random() * (edgeEnd - edgeStart)
-			: Math.random() * edgeStart
+		Math.random() < 0.75 ? 0.34 + Math.random() * 0.08 : Math.random() * 0.34
 	const stopOffset = Math.random() < 0.5 ? -stopDistance : stopDistance
 	const baseStop = first + REEL_CARDS + stopOffset - EXTRA_BRAKE_CARDS
 	const baseDistance = baseStop - start
@@ -93,64 +109,92 @@ const run = (to: number, durationMs?: number) => {
 	const brakeSpeed = baseSpeed * remainingAtBrake ** 3
 	const defaultBrakeMs =
 		((3 * (baseStop + EXTRA_BRAKE_CARDS - openingEnd)) / brakeSpeed) * 1000
-	const slowMs = durationMs ? durationMs - BRAKE_START_MS : defaultBrakeMs
-	const brakeMs = Math.min(slowMs, defaultBrakeMs)
-	const cruiseMs = slowMs - brakeMs
-	const brakeStart = openingEnd + (brakeSpeed * cruiseMs) / 1000
-	const idealStop = brakeStart + (brakeSpeed * brakeMs) / 3000
-	const land = Math.round(idealStop - stopOffset)
-	const stop = land + stopOffset
-	const brakeDistance = stop - brakeStart
-	// Match the entry speed after rounding the stop to a card.
-	const brakePower = (brakeSpeed * brakeMs) / (1000 * brakeDistance)
-	const stopMs = BRAKE_START_MS + slowMs
-	const holdEndMs = stopMs + HOLD_MS
+	const desiredStopMs = trackDurationMs ?? BRAKE_START_MS + defaultBrakeMs
 	const t0 = performance.now()
 
-	// no two equal cards in a row: they would read as one card that stands still
-	const filler: string[] = []
-	let prev = mod(first, n)
-
-	for (let j = first; j <= land; j++) {
-		prev = n > 1 ? (prev + 1 + Math.floor(Math.random() * (n - 1))) % n : 0
-		filler.push(entries[prev])
+	const movingReel: Reel = {
+		first,
+		entries: entries.slice(),
+		filler: [],
+		previous: mod(first + REEL_EDGE, entries.length),
 	}
-
-	reel = { first, land, to, filler }
+	reel = movingReel
 	phase.value = 'spin'
 
+	const movingPosition = (elapsed: number) => {
+		if (elapsed >= BRAKE_START_MS)
+			return openingEnd + (brakeSpeed * (elapsed - BRAKE_START_MS)) / 1000
+
+		const remaining = 1 - elapsed / BASE_SPIN_MS
+		return baseStop - baseDistance * remaining ** 4
+	}
+
+	const planLanding = (index: number, elapsed: number) => {
+		const readyMs = Math.max(elapsed, BRAKE_START_MS)
+		const readyPosition = movingPosition(readyMs)
+		const brakeMs = Math.min(
+			defaultBrakeMs,
+			Math.max(MIN_BRAKE_MS, desiredStopMs - readyMs),
+		)
+		const distance = (brakeSpeed * brakeMs) / 3000
+
+		// Put the result and its neighbours beyond the cards already visible.
+		const minLand =
+			Math.floor(movingPosition(elapsed)) + VISIBLE_CARDS + REEL_EDGE + 1
+		const msToMinLand =
+			((minLand + stopOffset - readyPosition - distance) * 1000) / brakeSpeed
+		const cruiseMs = Math.max(0, desiredStopMs - readyMs - brakeMs, msToMinLand)
+		const brakeStart = readyPosition + (brakeSpeed * cruiseMs) / 1000
+		const land = Math.round(brakeStart + distance - stopOffset)
+		const stop = land + stopOffset
+		const brakeDistance = stop - brakeStart
+		const brakePower = (brakeSpeed * brakeMs) / (1000 * brakeDistance)
+		const brakeAtMs = readyMs + cruiseMs
+		const stopMs = brakeAtMs + brakeMs
+
+		movingReel.landing = { land, index, entries }
+		return {
+			land,
+			index,
+			stop,
+			brakeMs,
+			brakeStart,
+			brakeDistance,
+			brakePower,
+			brakeAtMs,
+			stopMs,
+		}
+	}
+
+	let landing: ReturnType<typeof planLanding> | undefined
+
 	const step = (now: number) => {
-		const t = now - t0
+		const elapsed = now - t0
+		if (!landing && target !== undefined) landing = planLanding(target, elapsed)
 
-		if (t < BRAKE_START_MS) {
-			const remaining = 1 - t / BASE_SPIN_MS
-
-			advance(baseStop - baseDistance * remaining ** 4)
+		if (!landing || elapsed < landing.brakeAtMs) {
+			advance(movingPosition(elapsed))
+			const remaining = 1 - Math.min(elapsed, BRAKE_START_MS) / BASE_SPIN_MS
 			speed.value = baseSpeed * remaining ** 3
-		} else if (t < BRAKE_START_MS + cruiseMs) {
-			advance(openingEnd + (brakeSpeed * (t - BRAKE_START_MS)) / 1000)
-			speed.value = brakeSpeed
-		} else if (t < stopMs) {
-			const remaining = (stopMs - t) / brakeMs
-
-			advance(stop - brakeDistance * remaining ** brakePower)
-			speed.value = brakeSpeed * remaining ** (brakePower - 1)
-		} else if (t < holdEndMs) {
-			pos.value = stop
+		} else if (elapsed < landing.stopMs) {
+			const remaining = (landing.stopMs - elapsed) / landing.brakeMs
+			advance(
+				landing.stop - landing.brakeDistance * remaining ** landing.brakePower,
+			)
+			speed.value = brakeSpeed * remaining ** (landing.brakePower - 1)
+		} else if (elapsed < landing.stopMs + HOLD_MS) {
+			pos.value = landing.stop
 			speed.value = 0
 			phase.value = 'hold'
-		} else if (t < holdEndMs + SETTLE_MS) {
-			// easeOutBack: the card runs a little past the frame and comes back
-			const q = (t - holdEndMs) / SETTLE_MS
+		} else if (elapsed < landing.stopMs + HOLD_MS + SETTLE_MS) {
+			const q = (elapsed - landing.stopMs - HOLD_MS) / SETTLE_MS
 			const c1 = 1.70158
 			const e = 1 + (c1 + 1) * Math.pow(q - 1, 3) + c1 * Math.pow(q - 1, 2)
-
-			pos.value = stop + (land - stop) * e
+			pos.value = landing.stop + (landing.land - landing.stop) * e
 			phase.value = 'settle'
 		} else {
-			// the cards around the winner are the pool in its own order, so the winner's index is its place
-			reel = null
-			pos.value = to
+			reel = undefined
+			pos.value = landing.index
 			phase.value = 'result'
 			frame = 0
 			emit('landed')
@@ -164,13 +208,15 @@ const run = (to: number, durationMs?: number) => {
 }
 
 useWheelSpinTrack(
-	() => (entries.length ? target : undefined),
+	() => animating && entries.length > 0,
 	run,
 	() => {
 		cancelAnimationFrame(frame)
 		frame = 0
-		reel = null
+		reel = undefined
 		speed.value = 0
+		pos.value = winner ?? 0
+		phase.value = winner === undefined ? 'idle' : 'result'
 	},
 )
 
@@ -262,6 +308,7 @@ const streaks = computed(() => {
 <template>
 	<div
 		class="tape"
+		:aria-busy="loading || animating"
 		:style="{
 			'--card-width': `${CARD_WIDTH}px`,
 			'--center-scale': CENTER_SCALE,

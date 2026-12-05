@@ -17,6 +17,7 @@ const defaultFiles = {
 export const wheelFileSounds = Object.keys(defaultFiles) as WheelFileSound[]
 
 let context: AudioContext | undefined
+let resuming: Promise<void> | undefined
 let loading: Promise<void> | undefined
 let tick: AudioBuffer | undefined
 let laserLoading: Promise<AudioBuffer | undefined> | undefined
@@ -56,7 +57,14 @@ export const enableWheelSound = async () => {
 		context ??= new AudioContext()
 		preloadWheelSound()
 		// Resume within the user gesture that starts the wheel.
-		if (context.state !== 'running') await context.resume()
+		if (context.state !== 'running') {
+			const activation = (resuming ??= context.resume())
+			try {
+				await activation
+			} finally {
+				if (resuming === activation) resuming = undefined
+			}
+		}
 	} catch (error) {
 		console.warn('Wheel audio could not start', error)
 	}
@@ -71,9 +79,10 @@ const createWheelSource = (audio: AudioContext, buffer: AudioBuffer) => {
 
 export const playWheelAudio = (
 	buffer: AudioBuffer | undefined,
-	{ loop = false, offset = 0 } = {},
+	{ loop = false, offset = 0, queueWhileResuming = false } = {},
 ) => {
-	if (!buffer || context?.state !== 'running') return
+	if (!buffer || !context) return
+	if (context.state !== 'running' && !(queueWhileResuming && resuming)) return
 
 	const source = createWheelSource(context, buffer)
 	source.loop = loop

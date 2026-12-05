@@ -34,7 +34,6 @@ import { useCurrentGameStore } from '../../stores/currentGameStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import {
 	useWheelStore,
-	WheelAnimationMode,
 	WheelFormat,
 	type WheelTab,
 } from '../../stores/wheelStore'
@@ -174,16 +173,6 @@ const hoveredCard = computed(
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
 )
-
-const waitingForMosaicResult = computed(() => {
-	if (wheelStore.displayFormat !== WheelFormat.Mosaic) return
-
-	return (
-		wheelStore.spinning &&
-		!wheelStore.landing &&
-		wheelStore.animationMode !== WheelAnimationMode.Skip
-	)
-})
 
 watch(
 	[() => wheelStore.spinning, showResult],
@@ -362,11 +351,10 @@ onMounted(() => {
 	stripObserver.observe(ticketsEl.value)
 })
 
-// The store still needs to finish a spin when the page closes during animation.
 onBeforeUnmount(() => {
 	stripObserver?.disconnect()
 	stopWheelCharge()
-	wheelStore.landed()
+	wheelStore.close()
 })
 </script>
 
@@ -476,8 +464,8 @@ onBeforeUnmount(() => {
 			role="region"
 			:aria-label="pages.wheel.children.display.label"
 			:entries="wheelStore.pool"
+			:animating="wheelStore.animating"
 			:target="wheelStore.landing?.resultIndex"
-			:waiting-for-result="waitingForMosaicResult"
 			:winner="showResult ? wheelStore.shownResult?.resultIndex : undefined"
 			:busy="gameInProgress"
 			:loading="wheelStore.loading || !wheelStore.formatReady"

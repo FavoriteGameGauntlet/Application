@@ -11,8 +11,8 @@ import { loadWheelLaser, playWheelAudio } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
 
-const { entries, target, winner, busy, loading, emptyText, waitingForResult } =
-	defineProps<WheelDisplayProps & { waitingForResult?: boolean }>()
+const { entries, animating, target, winner, busy, loading, emptyText } =
+	defineProps<WheelDisplayProps>()
 const emit = defineEmits<{ landed: [] }>()
 const sound = useWheelSoundStore()
 
@@ -24,6 +24,7 @@ const SWEEP_INTERVAL_MS = SWEEP_MS + BURN_MS
 const REBUILD_MS = 560
 const SETTLE_MS = 700
 const TILE_MOVE_MS = 500
+const MIN_ANIMATION_SCALE = 0.4
 const PADDING = 12
 const tileSizes = [
 	{ maxCount: FINALISTS, width: 280, gap: 24 },
@@ -52,8 +53,13 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 
 const scene = shallowRef<number[]>()
+const spinEntries = shallowRef<string[]>()
 const burns = shallowRef(new Map<number, number>())
-const beam = shallowRef<{ key: string; reverse: boolean }>()
+const beam = shallowRef<{
+	pass: number
+	reverse: boolean
+	durationMs: number
+}>()
 const visibleBeam = shallowRef<EventTarget | null>(null)
 const animationScale = shallowRef(1)
 let laserOffset = 0
@@ -62,7 +68,8 @@ const onBeamHidden = (event: AnimationEvent) => {
 	if (visibleBeam.value === event.currentTarget) visibleBeam.value = null
 }
 
-const pool = computed(() => entries.map((_, index) => index))
+const displayedEntries = computed(() => spinEntries.value ?? entries)
+const pool = computed(() => displayedEntries.value.map((_, index) => index))
 const placeholder = Array.from(
 	{ length: NAMED_STAGE_SIZE },
 	(_, index) => index,
@@ -159,64 +166,101 @@ const stepDuration = (step: Step) => {
 	return step.arrange.length === 1 ? SETTLE_MS : REBUILD_MS
 }
 
-const spinPlan = (index: number, trackDurationMs?: number) => {
-	// Only the visual elimination order is random. The API result stays in every scene.
-	const losers = pool.value.filter((tile) => tile !== index)
-	for (let i = losers.length - 1; i > 0; i--) {
+const shuffle = (indices: number[]) => {
+	for (let i = indices.length - 1; i > 0; i--) {
 		const j = Math.floor(Math.random() * (i + 1))
-		const tile = losers[i]
-		losers[i] = losers[j]
-		losers[j] = tile
+		const tile = indices[i]
+		indices[i] = indices[j]
+		indices[j] = tile
 	}
+	return indices
+}
 
-	const steps: Step[] = []
+const eliminationSteps = (losers: number[], individually = false) => {
+	const passes = losers.length > 150 ? 3 : losers.length > 12 ? 2 : 1
+	const passSize = individually ? 1 : Math.ceil(losers.length / passes)
+	const steps: { eliminate: number[] }[] = []
+	for (let start = 0; start < losers.length; start += passSize) {
+		steps.push({ eliminate: losers.slice(start, start + passSize) })
+	}
+	return steps
+}
+
+const resultSteps = (candidates: number[], index: number, rebuild: boolean) => {
+	// Only the visual elimination order is random. The API result stays in every scene.
+	const losers = shuffle(candidates.filter((tile) => tile !== index))
+	const steps: Step[] = rebuild ? [{ arrange: candidates }] : []
 	let finalSweepStart = 0
-	for (const remaining of [NAMED_STAGE_SIZE, FINALISTS, 1]) {
+	for (const remaining of [FINALISTS, 1]) {
 		const remove = losers.length + 1 - remaining
 		if (remove <= 0) continue
 
 		if (remaining === 1) finalSweepStart = steps.length
-		const passes = remove > 150 ? 3 : remove > 12 ? 2 : 1
-		const passSize = remaining === 1 ? 1 : Math.ceil(remove / passes)
-		const eliminated = losers.splice(0, remove)
-		for (let start = 0; start < remove; start += passSize) {
-			steps.push({ eliminate: eliminated.slice(start, start + passSize) })
+		steps.push(...eliminationSteps(losers.splice(0, remove), remaining === 1), {
+			arrange: [index, ...losers].sort((a, b) => a - b),
+		})
+	}
+
+	return { steps, finalSweepStart }
+}
+
+const plannedDuration = (steps: Step[]) =>
+	steps.reduce((total, step) => total + stepDuration(step), 0)
+
+const sweep = (pass: number, durationMs: number, eliminate?: number[]) => {
+	const reverse = pass % 2 !== 0
+	if (eliminate?.length) {
+		const out = new Set(eliminate)
+		const nextBurns = new Map(burns.value)
+		for (const tile of layout.value) {
+			if (!out.has(tile.index)) continue
+
+			const edge = reverse ? tile.x + tile.width / 2 : tile.x - tile.width / 2
+			const position = edge / size.value.width
+			nextBurns.set(
+				tile.index,
+				(reverse ? 1 - position : position) * durationMs,
+			)
 		}
-
-		steps.push({ arrange: [index, ...losers].sort((a, b) => a - b) })
+		burns.value = nextBurns
 	}
-
-	if (trackDurationMs === undefined) return { steps, scale: 1 }
-
-	const baseDuration = steps.reduce(
-		(total, step) => total + stepDuration(step),
-		REBUILD_MS,
-	)
-	const extraSweeps = Math.max(
-		0,
-		Math.ceil((trackDurationMs - baseDuration) / SWEEP_INTERVAL_MS),
-	)
-	steps.splice(
-		finalSweepStart,
-		0,
-		...Array.from({ length: extraSweeps }, () => ({ eliminate: [] })),
-	)
-
-	return {
-		steps,
-		scale: trackDurationMs / (baseDuration + extraSweeps * SWEEP_INTERVAL_MS),
-	}
+	beam.value = { pass, reverse, durationMs }
 }
 
 let timer: number | undefined
 
-const run = (index: number, trackDurationMs?: number) => {
-	let deadline = performance.now()
+const stopAnimation = () => {
+	window.clearTimeout(timer)
+	timer = undefined
+	visibleBeam.value = null
+	scene.value = undefined
+	spinEntries.value = undefined
+	beam.value = undefined
+	burns.value = new Map()
+	animationScale.value = 1
 	laserOffset = 0
-	scene.value = pool.value
-	const { steps, scale } = spinPlan(index, trackDurationMs)
-	animationScale.value = scale
+}
+
+const run = (trackDurationMs?: number) => {
+	let deadline = performance.now()
+	const trackEnd =
+		trackDurationMs === undefined ? undefined : deadline + trackDurationMs
+	const names = entries.slice()
+	spinEntries.value = names
+	const order = shuffle(pool.value.slice())
+	const candidates = order.slice(0, NAMED_STAGE_SIZE).sort((a, b) => a - b)
+	const opening = eliminationSteps(order.slice(NAMED_STAGE_SIZE))
+	const rebuild = opening.length > 0
+	const naturalDuration =
+		plannedDuration(opening) +
+		plannedDuration(resultSteps(candidates, candidates[0], rebuild).steps)
+	let scale =
+		trackDurationMs === undefined
+			? 1
+			: Math.min(1, trackDurationMs / naturalDuration)
 	let pass = 0
+	let steps: Step[] | undefined
+	animationScale.value = scale
 
 	const schedule = (duration: number) => {
 		deadline += duration * scale
@@ -228,6 +272,53 @@ const run = (index: number, trackDurationMs?: number) => {
 
 	const advance = () => {
 		visibleBeam.value = null
+		const openingStep = opening.shift()
+		if (openingStep) {
+			sweep(pass++, SWEEP_MS * scale, openingStep.eliminate)
+			schedule(SWEEP_INTERVAL_MS)
+			return
+		}
+
+		if (!steps) {
+			if (target === undefined) {
+				deadline = performance.now()
+				sweep(pass++, SWEEP_MS * scale)
+				schedule(SWEEP_INTERVAL_MS)
+				return
+			}
+
+			const resultName = entries[target]
+			const survivor = candidates.find((tile) => names[tile] === resultName)
+			const index = survivor ?? candidates[0]
+			if (survivor === undefined) {
+				// The large pool has no visible names until this first rearrangement.
+				names[index] = resultName
+				spinEntries.value = names.slice()
+			}
+
+			const plan = resultSteps(candidates, index, rebuild)
+			steps = plan.steps
+			deadline = performance.now()
+			if (trackEnd !== undefined) {
+				const remaining = trackEnd - deadline
+				const baseDuration = plannedDuration(steps)
+				const extraSweeps = Math.max(
+					0,
+					Math.ceil((remaining - baseDuration) / SWEEP_INTERVAL_MS),
+				)
+				steps.splice(
+					plan.finalSweepStart,
+					0,
+					...Array.from({ length: extraSweeps }, () => ({ eliminate: [] })),
+				)
+				scale = Math.max(
+					MIN_ANIMATION_SCALE,
+					remaining / (baseDuration + extraSweeps * SWEEP_INTERVAL_MS),
+				)
+				animationScale.value = scale
+			}
+		}
+
 		const step = steps.shift()
 		if (!step) {
 			emit('landed')
@@ -238,67 +329,16 @@ const run = (index: number, trackDurationMs?: number) => {
 			beam.value = undefined
 			burns.value = new Map()
 			scene.value = step.arrange
-			schedule(stepDuration(step))
-			return
+		} else {
+			sweep(pass++, SWEEP_MS * scale, step.eliminate)
 		}
-
-		const reverse = pass % 2 !== 0
-		const out = new Set(step.eliminate)
-		const nextBurns = new Map(burns.value)
-		for (const tile of layout.value) {
-			if (!out.has(tile.index)) continue
-
-			const edge = reverse ? tile.x + tile.width / 2 : tile.x - tile.width / 2
-			const position = edge / size.value.width
-			nextBurns.set(
-				tile.index,
-				(reverse ? 1 - position : position) * SWEEP_MS * scale,
-			)
-		}
-
-		burns.value = nextBurns
-		beam.value = { key: `spin-${pass++}`, reverse }
 		schedule(stepDuration(step))
 	}
 
-	schedule(REBUILD_MS)
+	advance()
 }
 
-watch(
-	() => waitingForResult && entries.length > 1,
-	(waiting, _, onCleanup) => {
-		if (!waiting) return
-
-		laserOffset = 0
-		let pass = 0
-		const sweep = () => {
-			visibleBeam.value = null
-			beam.value = { key: `waiting-${pass}`, reverse: pass++ % 2 !== 0 }
-		}
-
-		sweep()
-		const interval = window.setInterval(sweep, SWEEP_INTERVAL_MS)
-		onCleanup(() => {
-			window.clearInterval(interval)
-			visibleBeam.value = null
-			beam.value = undefined
-		})
-	},
-	{ immediate: true },
-)
-
-useWheelSpinTrack(
-	() => (entries.length > 1 ? target : undefined),
-	run,
-	() => {
-		window.clearTimeout(timer)
-		visibleBeam.value = null
-		scene.value = undefined
-		burns.value = new Map()
-		beam.value = undefined
-		animationScale.value = 1
-	},
-)
+useWheelSpinTrack(() => animating && entries.length > 1, run, stopAnimation)
 
 watch(
 	() => (entries.length === 1 ? target : undefined),
@@ -318,18 +358,13 @@ watch(
 			'mosaic--finalists': layout.length <= FINALISTS,
 			'mosaic--compact': layout.length > 16,
 		}"
-		:aria-busy="loading || waitingForResult || target !== undefined"
+		:aria-busy="loading || animating"
 		:style="{
-			'--sweep-duration': `${SWEEP_MS * animationScale}ms`,
 			'--burn-duration': `${BURN_MS * animationScale}ms`,
 			'--tile-move-duration': `${TILE_MOVE_MS * animationScale}ms`,
 		}"
 	>
-		<div
-			:aria-hidden="
-				!entries.length || target !== undefined || winner !== undefined
-			"
-		>
+		<div :aria-hidden="!entries.length || animating || winner !== undefined">
 			<div
 				v-for="tile in layout"
 				:key="tile.index"
@@ -347,22 +382,25 @@ watch(
 					height: `${tile.height}px`,
 					'--burn-delay': `${burns.get(tile.index) ?? 0}ms`,
 				}"
-				:title="entries[tile.index]"
+				:title="
+					!animating || tile.showName ? displayedEntries[tile.index] : undefined
+				"
 			>
 				<span
-					v-if="entries[tile.index]"
+					v-if="displayedEntries[tile.index]"
 					class="mosaic__name"
 					:class="{ 'mosaic__name--hidden': !tile.showName }"
 				>
-					{{ entries[tile.index] }}
+					{{ displayedEntries[tile.index] }}
 				</span>
 			</div>
 		</div>
 		<span
 			v-if="beam"
-			:key="beam.key"
+			:key="beam.pass"
 			class="mosaic__beam"
 			:class="{ 'mosaic__beam--reverse': beam.reverse }"
+			:style="{ '--sweep-duration': `${beam.durationMs}ms` }"
 			aria-hidden="true"
 			@animationstart="visibleBeam = $event.currentTarget"
 			@animationend="onBeamHidden"
