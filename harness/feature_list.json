@@ -814,10 +814,10 @@
 		},
 		{
 			"id": "manual-change-form-layout",
-			"title": "Group manual change actions, show copy uses in the picker and keep errors in their own rows",
+			"title": "Redesign the manual change form with grouped actions and row-level errors",
 			"priority": 105,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
 		}
 	]
 }

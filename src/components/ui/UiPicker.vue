@@ -16,6 +16,7 @@ type Props = {
 	/** a quiet label for a field inside a titled group */
 	sub?: boolean
 	placeholder?: string
+	showSelectedHint?: boolean
 	/** a search field above the options */
 	search?: boolean
 	/** 36px high, for rows */
@@ -52,19 +53,33 @@ function onClose() {
 	<UiField group :label :hint :sub>
 		<button
 			ref="trigger"
-			v-bind="$attrs"
 			class="ui-picker"
 			:class="[
 				{ 'ui-picker--compact': compact, 'ui-picker--invalid': invalid },
 				tone && `ui-picker--${tone}`,
 			]"
 			type="button"
+			:aria-label="
+				label
+					? [
+							label,
+							chosen?.label ?? placeholder,
+							showSelectedHint && chosen?.hint,
+						]
+							.filter(Boolean)
+							.join('. ')
+					: undefined
+			"
 			aria-haspopup="listbox"
 			:aria-expanded="open"
+			v-bind="$attrs"
 			@click="open = !open"
 		>
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
-				{{ chosen?.label ?? placeholder ?? '' }}
+				<span class="ui-picker__label">{{ chosen?.label ?? placeholder }}</span>
+				<small v-if="showSelectedHint && chosen?.hint" class="ui-picker__hint">
+					{{ chosen.hint }}
+				</small>
 			</span>
 			<UiIcon
 				:name="open ? 'chevron-up' : 'chevron-down'"
@@ -107,6 +122,10 @@ function onClose() {
 	border-color: var(--danger);
 }
 
+.ui-picker:disabled {
+	cursor: not-allowed;
+}
+
 .ui-picker--compact {
 	height: 36px;
 	padding: 0 10px;
@@ -124,9 +143,19 @@ function onClose() {
 .ui-picker__text {
 	flex: 1;
 	min-width: 0;
+}
+
+.ui-picker__label,
+.ui-picker__hint {
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.ui-picker__hint {
+	font: var(--type-caption);
+	color: var(--text-muted);
 }
 
 .ui-picker__text--ph {

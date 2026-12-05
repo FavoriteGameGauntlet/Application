@@ -51,6 +51,7 @@ type FreeDraft = {
 }
 
 export type ManualRow = {
+	id: number
 	who: Login
 	type: Exclude<ManualChange['kind'], 'item-removal'>
 	resId: string
@@ -101,7 +102,9 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		})
 	}
 
+	let nextRowId = 0
 	const newRow = (who: Login): ManualRow => ({
+		id: ++nextRowId,
 		who,
 		type: 'points',
 		resId: String(useResourcesStore().personalTypes[0]?.id ?? ''),
