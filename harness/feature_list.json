@@ -823,8 +823,8 @@
 			"id": "bump-version-0.16.0",
 			"title": "Prepare version 0.16.0 for a stable release",
 			"priority": 106,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
 		}
 	]
 }
