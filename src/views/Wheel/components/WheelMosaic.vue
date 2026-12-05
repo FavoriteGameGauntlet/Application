@@ -32,10 +32,16 @@ const tileSizes = [
 
 const stage = useTemplateRef<HTMLElement>('stage')
 const size = shallowRef({ width: 0, height: 0 })
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reducedMotion = shallowRef(motionPreference.matches)
+const updateMotionPreference = (event: MediaQueryListEvent) => {
+	reducedMotion.value = event.matches
+}
 let observer: ResizeObserver | undefined
 
 onMounted(() => {
 	void loadWheelLaser()
+	motionPreference.addEventListener('change', updateMotionPreference)
 	const el = stage.value
 	if (!el) return
 
@@ -47,20 +53,18 @@ onMounted(() => {
 	observer.observe(el)
 })
 
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+	observer?.disconnect()
+	motionPreference.removeEventListener('change', updateMotionPreference)
+})
 
 const scene = shallowRef<number[]>()
 const burns = shallowRef(new Map<number, number>())
 const beam = shallowRef<{ pass: number; count: number; reverse: boolean }>()
-const visibleBeam = shallowRef<EventTarget | null>(null)
+const visibleBeam = computed(() =>
+	reducedMotion.value ? undefined : beam.value,
+)
 let laserOffset = 0
-
-const onBeamHidden = (event: AnimationEvent) => {
-	if (visibleBeam.value !== event.currentTarget) return
-
-	visibleBeam.value = null
-	beam.value = undefined
-}
 
 const pool = computed(() => entries.map((_, index) => index))
 const placeholder = Array.from(
@@ -72,7 +76,7 @@ const centered = computed(
 )
 
 watch(
-	() => visibleBeam.value !== null && sound.enabled('tick'),
+	() => visibleBeam.value !== undefined && sound.enabled('tick'),
 	async (sweeping, _, onCleanup) => {
 		if (!sweeping) return
 
@@ -151,7 +155,7 @@ const layout = computed(() => {
 	})
 })
 
-type Step = { eliminate: number[][] } | { arrange: number[] }
+type Step = { eliminate: number[][]; final: boolean } | { arrange: number[] }
 
 const spinSteps = (index: number) => {
 	// Only the visual elimination order is random. The API result stays in every scene.
@@ -177,7 +181,7 @@ const spinSteps = (index: number) => {
 		}
 
 		steps.push(
-			{ eliminate: passes },
+			{ eliminate: passes, final: remaining === 1 },
 			{ arrange: [index, ...losers].sort((a, b) => a - b) },
 		)
 	}
@@ -194,7 +198,6 @@ const run = (index: number) => {
 	let pass = 0
 
 	const advance = () => {
-		visibleBeam.value = null
 		const step = steps.shift()
 		if (!step) {
 			emit('landed')
@@ -202,7 +205,6 @@ const run = (index: number) => {
 		}
 
 		if ('arrange' in step) {
-			beam.value = undefined
 			burns.value = new Map()
 			scene.value = step.arrange
 			timer = window.setTimeout(
@@ -231,11 +233,16 @@ const run = (index: number) => {
 			}
 			burns.value = nextBurns
 
-			// Let each pass reverse immediately. Only the last one waits for the remaining burns.
-			timer =
-				index + 1 < passes.length
-					? window.setTimeout(() => sweep(index + 1), SWEEP_MS)
-					: window.setTimeout(advance, SWEEP_MS + BURN_MS)
+			if (index + 1 < passes.length) {
+				timer = window.setTimeout(() => sweep(index + 1), SWEEP_MS)
+				return
+			}
+
+			// Hold the beam at the edge until the next scene can reverse it.
+			timer = window.setTimeout(() => {
+				if (step.final) beam.value = undefined
+				timer = window.setTimeout(advance, BURN_MS)
+			}, SWEEP_MS)
 		}
 
 		sweep(0)
@@ -249,10 +256,9 @@ useWheelSpinTrack(
 	run,
 	() => {
 		window.clearTimeout(timer)
-		visibleBeam.value = null
+		beam.value = undefined
 		scene.value = undefined
 		burns.value = new Map()
-		beam.value = undefined
 	},
 )
 </script>
@@ -306,15 +312,12 @@ useWheelSpinTrack(
 			</div>
 		</div>
 		<span
-			v-if="beam"
-			:key="beam.pass"
+			v-if="visibleBeam"
+			:key="visibleBeam.pass"
 			class="mosaic__beam"
-			:class="{ 'mosaic__beam--reverse': beam.reverse }"
-			:style="{ animationIterationCount: beam.count }"
+			:class="{ 'mosaic__beam--reverse': visibleBeam.reverse }"
+			:style="{ animationIterationCount: visibleBeam.count }"
 			aria-hidden="true"
-			@animationstart="visibleBeam = $event.currentTarget"
-			@animationend="onBeamHidden"
-			@animationcancel="onBeamHidden"
 		></span>
 		<div v-if="!entries.length && !loading" class="mosaic__empty">
 			{{ emptyText }}
@@ -425,6 +428,7 @@ useWheelSpinTrack(
 	inset: 0 auto 0 50%;
 	width: 2px;
 	background: var(--accent);
+	transform: translateX(-50%);
 	content: '';
 }
 
@@ -453,10 +457,10 @@ useWheelSpinTrack(
 
 @keyframes mosaic-sweep {
 	from {
-		left: 0;
+		left: 1px;
 	}
 	to {
-		left: 100%;
+		left: calc(100% - 1px);
 	}
 }
 
@@ -483,10 +487,6 @@ useWheelSpinTrack(
 
 	.mosaic__tile--burn {
 		animation-name: mosaic-fade;
-	}
-
-	.mosaic__beam {
-		display: none;
 	}
 }
 </style>
