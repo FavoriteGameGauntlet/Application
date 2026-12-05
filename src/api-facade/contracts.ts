@@ -578,6 +578,10 @@ export type PerkTrigger = {
 	exchangeId?: number
 	/** read only: the name of `exchangeId`, null for a removed exchange */
 	exchangeName?: string | null
+	/** `item_uses_changed` only: just this item; not set = any */
+	itemId?: number
+	/** read only: the name of `itemId`, null for a removed item */
+	itemName?: string | null
 }
 
 export type EffectEndChange = {

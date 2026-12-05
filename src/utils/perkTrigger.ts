@@ -74,14 +74,19 @@ export const gameEndStateLabels: Record<GameEndState, string> = {
 /** the events whose trigger can be narrowed, and what the narrowing is */
 export const triggerFilterOf = (
 	eventKind: HistoryEventKind,
-): 'point-type' | 'end-state' | 'exchange' | undefined =>
-	eventKind === 'point_changed'
-		? 'point-type'
-		: eventKind === 'game_ended'
-			? 'end-state'
-			: eventKind === 'exchange_used'
-				? 'exchange'
-				: undefined
+	forPerk: boolean,
+): 'point-type' | 'end-state' | 'exchange' | 'item' | undefined => {
+	switch (eventKind) {
+		case 'point_changed':
+			return 'point-type'
+		case 'game_ended':
+			return 'end-state'
+		case 'exchange_used':
+			return 'exchange'
+		case 'item_uses_changed':
+			return forPerk ? 'item' : undefined
+	}
+}
 
 const eventLabel = (eventKind: HistoryEventKind) =>
 	triggerEventGroups
@@ -95,6 +100,8 @@ export const triggerEventText = (trigger: {
 	pointTypeName?: string | null
 	exchangeId?: number
 	exchangeName?: string | null
+	itemId?: number
+	itemName?: string | null
 	gameEndState?: GameEndState
 }) => {
 	const event = eventLabel(trigger.eventKind)
@@ -105,6 +112,10 @@ export const triggerEventText = (trigger: {
 
 	if (trigger.exchangeId !== undefined) {
 		return `${event} (${trigger.exchangeName ?? 'удалённый обмен'})`
+	}
+
+	if (trigger.itemId !== undefined) {
+		return `${event} (${trigger.itemName ?? 'удалённый предмет'})`
 	}
 
 	if (trigger.gameEndState) {

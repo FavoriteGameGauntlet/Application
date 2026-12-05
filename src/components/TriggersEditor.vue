@@ -27,7 +27,7 @@ type Props = {
 	hideAction?: boolean
 }
 
-const { addLabel = 'Строка' } = defineProps<Props>()
+const { addLabel = 'Строка', hideAction } = defineProps<Props>()
 
 const rows = defineModel<TriggerFormRow[]>({ required: true })
 
@@ -64,6 +64,16 @@ const exchangeGroups = computed<OptionGroup[]>(() => [
 	},
 ])
 
+const itemGroups = computed<OptionGroup[]>(() => [
+	{ options: [{ value: ANY, label: 'Любой предмет' }] },
+	{
+		options: store.targets.item.map(({ id, name }) => ({
+			value: String(id),
+			label: name,
+		})),
+	},
+])
+
 const endStateGroups: OptionGroup[] = [
 	{ options: [{ value: ANY, label: 'Любой исход' }] },
 	{
@@ -74,13 +84,17 @@ const endStateGroups: OptionGroup[] = [
 	},
 ]
 
-/** the options of the narrowing of an event that has one */
+const filterOf = (eventKind: HistoryEventKind) =>
+	triggerFilterOf(eventKind, !hideAction)
+
 const filterGroups = (eventKind: HistoryEventKind): OptionGroup[] => {
-	switch (triggerFilterOf(eventKind)) {
+	switch (filterOf(eventKind)) {
 		case 'point-type':
 			return pointTypeGroups.value
 		case 'exchange':
 			return exchangeGroups.value
+		case 'item':
+			return itemGroups.value
 		default:
 			return endStateGroups
 	}
@@ -131,11 +145,16 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 					@update:model-value="setEvent(row, $event)"
 				/>
 				<UiPicker
-					v-if="triggerFilterOf(row.eventKind)"
+					v-if="filterOf(row.eventKind)"
 					compact
-					:search="triggerFilterOf(row.eventKind) !== 'end-state'"
+					:search="filterOf(row.eventKind) !== 'end-state'"
 					:panel-width="240"
 					:groups="filterGroups(row.eventKind)"
+					:placeholder="
+						filterOf(row.eventKind) === 'item'
+							? 'Предмет недоступен'
+							: undefined
+					"
 					:model-value="row.filter || ANY"
 					aria-label="Уточнение"
 					@update:model-value="row.filter = $event === ANY ? '' : $event"

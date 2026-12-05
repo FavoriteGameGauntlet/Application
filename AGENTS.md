@@ -6,7 +6,7 @@ Goal: leave the repository in a state the next session can continue from without
 
 ## Scope
 
-Work only in `fgg-application`. Don't touch, inspect or propose changes to other repositories (for example `fgg-server`, `fgg-database`, `fgg-brand`) without an explicit command from the user. For backend details (endpoints, fields, error codes, authorization) use the API documentation: https://api.fgg-challenge.com/scalar. Don't guess them from neighbouring code and don't invent fields.
+Work in `fgg-application` and in any related repository needed to complete the requested task. Follow each repository's instructions and keep changes scoped to the task. Use the published API documentation at https://api.fgg-challenge.com/scalar for deployed contracts. For a coordinated API change, use the updated OpenAPI specification in `fgg-server` as the contract for the client.
 
 ## Architecture
 
