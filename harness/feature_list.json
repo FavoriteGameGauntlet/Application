@@ -797,6 +797,13 @@
 			"priority": 103,
 			"status": "done",
 			"evidence": "Done 2026-12-05. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-item-removal",
+			"title": "Remove selected item copies and submit each manual change as one history entry",
+			"priority": 104,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
