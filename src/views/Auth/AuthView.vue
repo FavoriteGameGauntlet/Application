@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import type { HttpErrorResponse } from '../../api-facade/http'
 import AppLogo from '../../components/AppLogo.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiCheckbox from '../../components/ui/UiCheckbox.vue'
 import UiInput from '../../components/ui/UiInput.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
@@ -30,6 +31,7 @@ const login = ref('')
 const email = ref('')
 const password = ref('')
 const passwordRepeat = ref('')
+const rememberPassword = ref(false)
 // one eye shows both password fields
 const isPasswordShown = ref(false)
 
@@ -70,6 +72,7 @@ watch(tab, () => {
 })
 
 const onSubmit = async () => {
+	if (authStore.loginState.isLoading) return
 	serverError.value = undefined
 
 	if (!isValid.value) {
@@ -78,12 +81,13 @@ const onSubmit = async () => {
 	}
 
 	const credentials = { login: login.value.trim(), password: password.value }
+	const registering = isRegister.value
 
 	try {
-		if (isRegister.value) {
+		if (registering) {
 			await authStore.signUp({ ...credentials, email: email.value.trim() })
 		} else {
-			await authStore.logIn(credentials)
+			await authStore.logIn(credentials, rememberPassword.value)
 		}
 	} catch (e) {
 		const body = (e as HttpErrorResponse).body
@@ -97,7 +101,7 @@ const onSubmit = async () => {
 
 	await router.push({ name: RouteName.Parties })
 
-	if (isRegister.value) {
+	if (registering) {
 		toastStore.show(
 			'Ты в игре',
 			'Добавь пару игр в список желаемого, чтобы крутить колесо.',
@@ -152,11 +156,22 @@ const onSubmit = async () => {
 						icon="lock"
 						:error="passwordRepeatError"
 					/>
+					<UiCheckbox
+						v-if="!isRegister"
+						v-model="rememberPassword"
+						label="Запомнить пароль"
+						:disabled="authStore.loginState.isLoading"
+					/>
 				</div>
 
 				<span v-if="serverError" class="form__error">{{ serverError }}</span>
 
-				<UiButton type="submit" size="lg" full-width>
+				<UiButton
+					type="submit"
+					size="lg"
+					full-width
+					:disabled="authStore.loginState.isLoading"
+				>
 					{{ isRegister ? 'Создать аккаунт' : 'Войти' }}
 				</UiButton>
 			</form>

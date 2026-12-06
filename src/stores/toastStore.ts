@@ -27,7 +27,7 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 	}
 
 	const error = (e: unknown) => {
-		// the interceptor has already sent the user to the login
+		// Session recovery handles these errors before callers show them.
 		if (isSessionExpired(e)) return
 
 		show(

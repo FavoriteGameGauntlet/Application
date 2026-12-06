@@ -4,7 +4,7 @@
 //! every request opened a new connection and went through the TLS handshake
 //! again. One shared client keeps the connection (HTTP/2) between requests.
 
-use reqwest::{header, redirect, Method, Url};
+use reqwest::{header, redirect, Method, RequestBuilder, Url};
 use reqwest_cookie_store::CookieStoreMutex;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -12,6 +12,7 @@ use std::{
     io::{BufReader, BufWriter},
     path::PathBuf,
     sync::Arc,
+    time::Duration,
 };
 use tauri::{Manager, State};
 
@@ -87,6 +88,42 @@ impl Http {
 
         Ok(())
     }
+
+    pub(crate) async fn sign_in_saved(&self, body: String) -> Result<bool, String> {
+        let request = self
+            .client
+            .post(format!("https://{ALLOWED_HOST}/auth/login"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body)
+            .timeout(Duration::from_secs(30));
+        let response = self.send(request).await?;
+        if (200..300).contains(&response.status) {
+            return Ok(true);
+        }
+        let error = serde_json::from_str::<serde_json::Value>(&response.body).unwrap_or_default();
+        if error["code"] == "WRONG_AUTH_DATA" {
+            return Ok(false);
+        }
+        Err("Could not restore the session".into())
+    }
+
+    async fn send(&self, request: RequestBuilder) -> Result<HttpResponse, String> {
+        let response = request.send().await.map_err(|e| e.to_string())?;
+        let status = response.status();
+
+        // the backend sets the session cookie on login; save it as soon as it arrives
+        if response.headers().contains_key(header::SET_COOKIE) {
+            if let Err(e) = self.save_cookies() {
+                eprintln!("failed to save the cookies: {e}");
+            }
+        }
+
+        Ok(HttpResponse {
+            status: status.as_u16(),
+            status_text: status.canonical_reason().unwrap_or_default().to_string(),
+            body: response.text().await.map_err(|e| e.to_string())?,
+        })
+    }
 }
 
 #[tauri::command]
@@ -102,7 +139,6 @@ pub async fn http_request(
         return Err(format!("url not allowed: {url}"));
     }
     let method = Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
-
     let request = state.client.request(method, url);
     let request = if let Some(image) = image {
         request
@@ -115,20 +151,5 @@ pub async fn http_request(
             None => request,
         }
     };
-
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    let status = response.status();
-
-    // the backend sets the session cookie on login; save it as soon as it arrives
-    if response.headers().contains_key(header::SET_COOKIE) {
-        if let Err(e) = state.save_cookies() {
-            eprintln!("failed to save the cookies: {e}");
-        }
-    }
-
-    Ok(HttpResponse {
-        status: status.as_u16(),
-        status_text: status.canonical_reason().unwrap_or_default().to_string(),
-        body: response.text().await.map_err(|e| e.to_string())?,
-    })
+    state.send(request).await
 }

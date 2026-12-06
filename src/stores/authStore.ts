@@ -1,100 +1,177 @@
+import { invoke } from '@tauri-apps/api/core'
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { api } from '../api-facade/api'
-import type { SignUpData } from '../api-facade/contracts'
-import { usePersistentRef } from '../composables/usePersistentRef'
+import type { Credentials, SignUpData } from '../api-facade/contracts'
+import { isSessionExpired } from '../api-facade/sessionExpired'
 import { StoreName } from '../enums/storeName'
+import { RouteName } from '../router/routeNames'
 import { router } from '../router/router'
 import { persistentStorage, StoreKey } from '../services/persistentStorage'
-import { LoadingStatus, makeLoadingState, withLoading } from '../utils/loadingState'
+import { LoadingStatus, withLoading } from '../utils/loadingState'
+import { useToastStore } from './toastStore'
+
+type Session = {
+	login: string
+	rememberPassword: boolean
+	revision: number
+	recovery?: Promise<boolean>
+}
 
 export const useAuthStore = defineStore(StoreName.Auth, () => {
-	const { state: login, isReady: isLoginReady } = usePersistentRef(
-		StoreKey.Login,
-	)
+	const session = shallowRef<Session>()
+	const login = computed(() => session.value?.login)
+	const isLoggedIn = computed(() => session.value !== undefined)
+	const toast = useToastStore()
+	const ready = Promise.all([
+		persistentStorage.get(StoreKey.Login),
+		persistentStorage.get(StoreKey.RememberPassword),
+	]).then(([login, rememberPassword]) => {
+		if (login !== undefined) {
+			session.value = {
+				login,
+				rememberPassword: rememberPassword === true,
+				revision: 0,
+			}
+		}
+	})
 
 	const getIsLoggedIn = async () => {
-		if (isLoginReady.value) return login.value !== undefined
-		const stored = await persistentStorage.get(StoreKey.Login)
-		return stored !== undefined
+		await ready
+		return isLoggedIn.value
 	}
 
-	const isLoggedIn = computed(() => login.value !== undefined)
-
-	const loginState = makeLoadingState()
-
-	const signUp = async (data: SignUpData) => {
-		if (loginState.isLoading.value) return
-		if (!isLoginReady)
-			throw new Error('Persistent storage is not yet initialized')
-
-		loginState.status.value = LoadingStatus.LOADING
-
-		return api.auth
-			.signUp(data)
-			.then(() => {
-				login.value = data.login
-				return api.auth.logIn(data)
-			})
-			.then(() => {
-				loginState.status.value = LoadingStatus.LOADED
-			})
-			.catch((e) => {
-				loginState.status.value = LoadingStatus.ERROR
-				throw e
-			})
+	const setRememberedCredentials = async (credentials?: Credentials) => {
+		await persistentStorage.delete(StoreKey.RememberPassword)
+		try {
+			if (credentials) {
+				await invoke('save_credentials', credentials)
+				await persistentStorage.set(StoreKey.RememberPassword, true)
+				return true
+			}
+			await invoke('forget_credentials')
+		} catch {
+			toast.show(
+				credentials
+					? 'Пароль не сохранён'
+					: 'Не удалось удалить сохранённый пароль',
+				undefined,
+				'danger',
+			)
+		}
+		return false
 	}
 
-	const logIn = async (data: { login: string; password: string }) => {
-		if (loginState.isLoading.value) return
-		if (!isLoginReady)
-			throw new Error('Persistent storage is not yet initialized')
+	const [authenticate, loginState] = withLoading(
+		async (
+			status,
+			data: Credentials | SignUpData,
+			rememberPassword: boolean,
+		) => {
+			if (status.value === LoadingStatus.LOADING) return
+			status.value = LoadingStatus.LOADING
+			try {
+				await ready
+				if ('email' in data) await api.auth.signUp(data)
+				await api.auth.logIn(data)
+				const remembered = await setRememberedCredentials(
+					rememberPassword ? data : undefined,
+				)
+				await persistentStorage.set(StoreKey.Login, data.login)
+				session.value = {
+					login: data.login,
+					rememberPassword: remembered,
+					revision: 0,
+				}
+				status.value = LoadingStatus.LOADED
+			} catch (error) {
+				status.value = LoadingStatus.ERROR
+				throw error
+			}
+		},
+	)
 
-		loginState.status.value = LoadingStatus.LOADING
+	const logIn = (data: Credentials, rememberPassword: boolean) =>
+		authenticate(data, rememberPassword)
+	const signUp = (data: SignUpData) => authenticate(data, false)
 
-		return api.auth
-			.logIn(data)
-			.then(() => {
-				login.value = data.login
-				loginState.status.value = LoadingStatus.LOADED
+	const expireSession = async (
+		current: Session,
+		rememberForRestart: boolean,
+	) => {
+		if (session.value !== current) return
+		session.value = undefined
+		if (!rememberForRestart) {
+			await persistentStorage.delete(StoreKey.Login)
+			if (current.rememberPassword) await setRememberedCredentials()
+		}
+		await router.push({ name: RouteName.Login })
+	}
+
+	const restoreSession = async (current: Session, revision: number) => {
+		if (session.value !== current) return false
+		if (current.revision !== revision) return true
+		if (!current.rememberPassword) {
+			await expireSession(current, false)
+			return false
+		}
+
+		current.recovery ??= invoke<boolean>('restore_session', {
+			login: current.login,
+		})
+			.then(
+				async (restored) => {
+					if (session.value !== current) return false
+					if (!restored) {
+						await expireSession(current, false)
+						return false
+					}
+					current.revision += 1
+					return true
+				},
+				async () => {
+					await expireSession(current, true)
+					return false
+				},
+			)
+			.finally(() => {
+				current.recovery = undefined
 			})
-			.catch((e) => {
-				loginState.status.value = LoadingStatus.ERROR
-				throw e
-			})
+		return current.recovery
 	}
 
 	const [logOut, logOutState] = withLoading(async (status) => {
 		if (status.value === LoadingStatus.LOADING) return
-		if (!isLoginReady)
-			throw new Error('Persistent storage is not yet initialized')
-
 		status.value = LoadingStatus.LOADING
-
-		return api.auth
-			.logOut()
-			.then(() => {
-				status.value = LoadingStatus.LOADED
+		const current = session.value
+		session.value = undefined
+		try {
+			await persistentStorage.delete(StoreKey.Login)
+			await setRememberedCredentials()
+			// A sign-in already in flight can set a new cookie. End that session too.
+			await current?.recovery
+			await api.auth.logOut().catch((error: unknown) => {
+				if (!isSessionExpired(error)) throw error
 			})
-			.catch((e) => {
-				status.value = LoadingStatus.ERROR
-				throw e
-			})
-			.finally(() => {
-				login.value = undefined
-				router.push('/login')
-			})
+			status.value = LoadingStatus.LOADED
+		} catch (error) {
+			status.value = LoadingStatus.ERROR
+			toast.error(error)
+		} finally {
+			await router.push({ name: RouteName.Login })
+		}
 	})
 
 	return {
+		session,
 		login,
 		getIsLoggedIn,
 		isLoggedIn,
-
 		signUp,
 		logIn,
 		loginState,
-
+		expireSession,
+		restoreSession,
 		logOut,
 		logOutState,
 	}
