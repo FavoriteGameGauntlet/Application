@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "appimage-webkit-254",
+			"title": "Build release AppImages with WebKitGTK 2.54",
+			"priority": 108,
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "remember-password",
 			"title": "Remember credentials and restore expired sessions",
 			"priority": 107,
