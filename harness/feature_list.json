@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "remember-password",
+			"title": "Remember credentials and restore expired sessions",
+			"priority": 107,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "perk-item-use-trigger",
 			"title": "Filter a perk charge trigger by the item used",
 			"priority": 104,
