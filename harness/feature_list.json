@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "appimage-webkit-254",
+			"title": "Build release AppImages with WebKitGTK 2.54",
+			"priority": 108,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "remember-password",
 			"title": "Remember credentials and restore expired sessions",
 			"priority": 107,
