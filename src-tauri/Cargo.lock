@@ -1415,7 +1415,7 @@ dependencies = [
 
 [[package]]
 name = "fgg"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "cookie_store",
  "getrandom 0.4.2",
