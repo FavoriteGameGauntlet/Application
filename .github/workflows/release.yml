@@ -10,9 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Ubuntu 22.04 keeps the AppImage compatible with older glibc versions.
-        platform: [windows-latest, ubuntu-22.04]
+        include:
+          - platform: windows-latest
+            container: null
+          - platform: ubuntu-24.04
+            container: node:24.13.1-trixie
     runs-on: ${{ matrix.platform }}
+    container: ${{ matrix.container }}
     permissions:
       contents: write
     steps:
@@ -21,10 +25,12 @@ jobs:
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config ca-certificates curl file \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+          dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libwebkit2gtk-4.1-0)" ge 2.54
 
       - uses: actions/setup-node@v6
         with:
@@ -47,6 +53,8 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: '${{ github.ref_name }}'
           releaseBody: |
+            Для Linux требуется glibc 2.39 или новее.
+
             Для Windows скачайте установщик `_x64-setup.exe`. Для Linux скачайте `.AppImage`, разрешите запуск файла и откройте его.
           releaseDraft: false
           prerelease: true
