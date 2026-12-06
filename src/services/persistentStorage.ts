@@ -2,6 +2,7 @@ import { load, type Store } from '@tauri-apps/plugin-store'
 
 export enum StoreKey {
 	Login = 'login',
+	RememberPassword = 'rememberPassword',
 	DisplayName = 'displayName',
 	PartyId = 'partyId',
 	Theme = 'theme',
@@ -23,6 +24,7 @@ export type WheelFileSound = Exclude<WheelSoundKind, 'tick'>
 
 export type StoredData = Partial<{
 	[StoreKey.Login]: string
+	[StoreKey.RememberPassword]: boolean
 	[StoreKey.DisplayName]: string
 	/** the party the user works in; every backend address except /auth/* and /parties lives under it */
 	[StoreKey.PartyId]: number
@@ -48,6 +50,7 @@ export type StoredData = Partial<{
 
 const defaults: StoredData = {
 	[StoreKey.Login]: undefined,
+	[StoreKey.RememberPassword]: undefined,
 	[StoreKey.DisplayName]: undefined,
 	[StoreKey.PartyId]: undefined,
 	[StoreKey.Theme]: undefined,

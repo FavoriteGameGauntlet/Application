@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { invoke } from '@tauri-apps/api/core'
 import { API_URL } from '../constants/apiUrl'
-import { unauthorizedInterceptor } from './interceptors/unauthorizedInterceptor'
+import { withSessionRecovery } from './interceptors/unauthorizedInterceptor'
 
 export type HttpErrorResponse = {
 	status: number
@@ -38,9 +38,12 @@ const parseBody = (body: string) => {
 	}
 }
 
-const makeRequest = async <T extends object | string = object | string>(
+type RequestOptions = { method: string; body?: string; image?: ImageBody }
+
+const sendRequest = async <T extends object | string>(
 	url: string,
-	opts: { method: string; body?: string; image?: ImageBody },
+	opts: RequestOptions,
+	logBody: boolean,
 ): Promise<HttpResponse<T>> => {
 	const fullUrl = API_URL + url
 	const method = opts.method
@@ -49,49 +52,52 @@ const makeRequest = async <T extends object | string = object | string>(
 	const requestTimestamp = `${requestTime.hour.toString().padStart(2, '0')}:${requestTime.minute.toString().padStart(2, '0')}:${requestTime.second.toString().padStart(2, '0')}.${requestTime.millisecond.toString().padStart(3, '0')}`
 
 	console.log(`[Request] ${method} ${fullUrl} | ${requestTimestamp}`, {
-		body: opts.body,
+		body: logBody ? opts.body : undefined,
 	})
 
-	try {
-		const response = await invoke<RawResponse>('http_request', {
-			method,
+	const response = await invoke<RawResponse>('http_request', {
+		method,
+		url: fullUrl,
+		body: opts.body,
+		image: opts.image,
+	})
+	const responseBody: T = parseBody(response.body)
+
+	const time = Temporal.Now.zonedDateTimeISO()
+	const timestamp = `${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}:${time.second.toString().padStart(2, '0')}.${time.millisecond.toString().padStart(3, '0')}`
+
+	console.log(
+		`[Response] ${method} ${fullUrl} - ${response.status} | ${timestamp}`,
+		{
+			body: logBody ? responseBody : undefined,
+		},
+	)
+
+	if (response.status < 200 || response.status >= 300) {
+		const e = {
+			status: response.status,
+			statusText: response.statusText,
+			body: responseBody as HttpErrorResponse['body'],
 			url: fullUrl,
-			body: opts.body,
-			image: opts.image,
-		})
-		const responseBody: T = parseBody(response.body)
+			method,
+		} satisfies HttpErrorResponse
 
-		const time = Temporal.Now.zonedDateTimeISO()
-		const timestamp = `${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}:${time.second.toString().padStart(2, '0')}.${time.millisecond.toString().padStart(3, '0')}`
-
-		console.log(
-			`[Response] ${method} ${fullUrl} - ${response.status} | ${timestamp}`,
-			{
-				body: responseBody,
-			},
-		)
-
-		if (response.status < 200 || response.status >= 300) {
-			const e = {
-				status: response.status,
-				statusText: response.statusText,
-				body: responseBody as HttpErrorResponse['body'],
-				url: fullUrl,
-				method,
-			} satisfies HttpErrorResponse
-
-			throw e
-		}
-
-		return {
-			...response,
-			body: responseBody,
-		}
-	} catch (error) {
-		await unauthorizedInterceptor(error as HttpErrorResponse)
-
-		throw error
+		throw e
 	}
+
+	return {
+		...response,
+		body: responseBody,
+	}
+}
+
+const makeRequest = <T extends object | string = object | string>(
+	url: string,
+	opts: RequestOptions,
+) => {
+	const isAuthRequest = url.startsWith('/auth/')
+	const send = () => sendRequest<T>(url, opts, !isAuthRequest)
+	return isAuthRequest ? send() : withSessionRecovery(send)
 }
 
 type HttpRequestOptions = {

@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "remember-password",
+			"title": "Remember credentials and restore expired sessions",
+			"priority": 107,
+			"status": "done",
+			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "perk-item-use-trigger",
 			"title": "Filter a perk charge trigger by the item used",
 			"priority": 104,

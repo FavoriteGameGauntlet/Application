@@ -1,4 +1,5 @@
 mod aspect_ratio;
+mod credentials;
 mod http;
 mod timer_sound;
 mod wheel_sound;
@@ -43,6 +44,9 @@ pub fn run() {
             greet,
             aspect_ratio::set_aspect_ratio,
             http::http_request,
+            credentials::save_credentials,
+            credentials::forget_credentials,
+            credentials::restore_session,
             timer_sound::timer_sound_save,
             timer_sound::timer_sound_read,
             timer_sound::timer_sound_clear,
