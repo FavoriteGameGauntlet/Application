@@ -140,7 +140,7 @@ const sections = computed<FormSection[]>(() => {
 			: triggerEventGroups
 	return [
 		{
-			columns: filter ? 'repeat(2, minmax(0, 1fr))' : undefined,
+			columns: 'repeat(2, minmax(0, 1fr))',
 			fields: [
 				{
 					key: 'eventKind',
@@ -151,22 +151,24 @@ const sections = computed<FormSection[]>(() => {
 					groups,
 					clearOnSelect: 'filter',
 				},
-				...(filter
-					? [
-							{
-								key: 'filter',
-								type: 'select' as const,
-								label: 'Уточнение',
-								placeholder: filter.any,
-								options: [{ value: '', label: filter.any }, ...filter.options],
-								check: ({ filter: value }: FormValues) =>
-									value &&
-									!filter.options.some((option) => option.value === value)
-										? { text: `${filter.missing}. Выбери другое уточнение.` }
-										: undefined,
-							},
-						]
-					: []),
+				{
+					key: 'filter',
+					type: 'select',
+					label: 'Уточнение',
+					disabled: !filter,
+					placeholder:
+						filter?.any ??
+						(eventKind.value ? 'Без уточнения' : 'Сначала выбери событие'),
+					options: filter
+						? [{ value: '', label: filter.any }, ...filter.options]
+						: [],
+					check: ({ filter: value }) =>
+						filter &&
+						value &&
+						!filter.options.some((option) => option.value === value)
+							? { text: `${filter.missing}. Выбери другое уточнение.` }
+							: undefined,
+				},
 			],
 		},
 		{
