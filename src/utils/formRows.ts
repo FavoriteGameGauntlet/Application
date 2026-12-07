@@ -13,7 +13,7 @@ import type {
 	FormRow,
 	TriggerFormRow,
 } from '../components/formDialog'
-import { triggerFilterOf } from './perkTrigger'
+import { triggerFilterOf } from './eventTrigger'
 
 export type Parsed<T> = { value: T[] } | { problem: FormProblem }
 
@@ -89,6 +89,10 @@ const parseRows = <T>(
 	signed: boolean,
 	build: (row: FormRow, targetId: number | undefined, amount: number) => T,
 	needsTarget: (row: FormRow) => boolean = () => true,
+	amountOf: (row: FormRow, signed: boolean) => number | string = (
+		row,
+		signed,
+	) => readAmount(row, signed) ?? amountRule(row, signed),
 ): Parsed<T> => {
 	const value: T[] = []
 
@@ -108,12 +112,12 @@ const parseRows = <T>(
 
 		// a transfer moves copies, so its amount is a plain count
 		const rowSigned = signed && row.kind !== 'user-item-transfer'
-		const amount = readAmount(row, rowSigned)
+		const amount = amountOf(row, rowSigned)
 
-		if (amount === undefined)
+		if (typeof amount === 'string')
 			return {
 				problem: {
-					text: `Количество в строке ${line} ${amountRule(row, rowSigned)}`,
+					text: `Количество в строке ${line} ${amount}`,
 					row: i,
 					cell: 'amount',
 				},
@@ -133,12 +137,32 @@ const isPickedCopies = (
 ): row is FormRow & { kind: 'user-item' | 'user-item-transfer' } =>
 	row.kind === 'user-item' || row.kind === 'user-item-transfer'
 
+const toChange = (
+	row: FormRow,
+	targetId: number | undefined,
+	amount: number,
+): ChangeRow => ({
+	kind: resourceKind(row),
+	targetId: targetId ?? 0,
+	amount,
+})
+
 export const parseChangeRows = (rows: FormRow[]): Parsed<ChangeRow> =>
-	parseRows(rows, true, (row, targetId, amount) => ({
-		kind: resourceKind(row),
-		targetId: targetId ?? 0,
-		amount,
-	}))
+	parseRows(rows, true, toChange)
+
+const rewardAmountOf = ({ kind, amount: input }: FormRow) => {
+	const text = input.trim().replace('−', '-')
+	const amount = Number(text)
+	if (!/^-?\d+$/.test(text) || amount < -2147483648 || amount > 2147483647)
+		return 'должно быть целым числом от −2 147 483 648 до 2 147 483 647'
+	if (kind === 'perk' && Math.abs(amount) !== 1)
+		return 'должно быть равно 1 для перка'
+	if (kind !== 'points' && amount === 0) return 'должно быть больше нуля'
+	return amount === 0 ? 0 : amount
+}
+
+export const parseRewardRows = (rows: FormRow[]): Parsed<ChangeRow> =>
+	parseRows(rows, true, toChange, undefined, rewardAmountOf)
 
 /**
  * The entries of an effect end change: full item entries, but taking a
@@ -195,7 +219,7 @@ export const parseModifiers = (rows: FormRow[]): Parsed<PointModifierRow> =>
 	}))
 
 /** the narrowing of a trigger as the string the filter cell of a row holds; empty = any */
-const filterString = (trigger: {
+export const triggerFilterValue = (trigger: {
 	pointTypeId?: number
 	gameEndState?: GameEndState
 	exchangeId?: number
@@ -209,12 +233,12 @@ const filterString = (trigger: {
 				? String(trigger.itemId)
 				: (trigger.gameEndState ?? '')
 
-const narrowing = (
+export const triggerFilterFromForm = (
 	eventKind: HistoryEventKind,
 	filter: string,
-	forPerk: boolean,
+	includeItem = true,
 ) => {
-	const narrows = triggerFilterOf(eventKind, forPerk)
+	const narrows = triggerFilterOf(eventKind, includeItem)
 
 	return {
 		...(filter && narrows === 'point-type' && { pointTypeId: Number(filter) }),
@@ -230,14 +254,14 @@ export const triggersToForm = (triggers: PerkTrigger[]): TriggerFormRow[] =>
 	triggers.map(({ action, eventKind, ...rest }) => ({
 		action,
 		eventKind,
-		filter: filterString(rest),
+		filter: triggerFilterValue(rest),
 	}))
 
 export const parseTriggers = (rows: TriggerFormRow[]): PerkTrigger[] =>
 	rows.map(({ action, eventKind, filter }) => ({
 		action,
 		eventKind,
-		...narrowing(eventKind, filter, true),
+		...triggerFilterFromForm(eventKind, filter),
 	}))
 
 /** the triggers of an effect end condition as the rows of a `triggers` field */
@@ -247,11 +271,11 @@ export const effectTriggersToForm = (
 	triggers.map(({ eventKind, ...rest }) => ({
 		action: 'add_charge',
 		eventKind,
-		filter: filterString(rest),
+		filter: triggerFilterValue(rest),
 	}))
 
 export const parseEffectTriggers = (rows: TriggerFormRow[]): EffectTrigger[] =>
 	rows.map(({ eventKind, filter }) => ({
 		eventKind,
-		...narrowing(eventKind, filter, false),
+		...triggerFilterFromForm(eventKind, filter, false),
 	}))

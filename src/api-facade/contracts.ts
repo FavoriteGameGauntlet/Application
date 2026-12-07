@@ -91,13 +91,10 @@ export type Season = {
 
 // 2. Current game and timer
 
-export type Reward = { label: string; value: string }[]
-
 export type CurrentGame = {
 	/** the id is the id of the party game, the same for all users */
 	game: { id: number; name: string } | null
 	playedSeconds: Seconds
-	completionReward: Reward
 }
 
 export type Timer = {
@@ -746,26 +743,27 @@ export type WheelCatalogGroup = {
 	entries: WheelCatalogEntry[]
 }
 
-/**
- * One thing a reward grants, the amount keeps the sign. An effect lasts as long
- * as its catalogue entry says, so a reward has no duration of its own: another
- * duration is another effect.
- */
-export type RewardRow = ChangeRow
+/** An optional filter narrows the kind of event that fires the rule. */
+export type RewardTrigger = {
+	eventKind: HistoryEventKind
+	pointTypeId?: number
+	gameEndState?: GameEndState
+	exchangeId?: number
+	itemId?: number
+}
 
-/**
- * What gives a reward: `timer` a timer of a user ends, `timer_created` a timer
- * is created, `game_completed` / `game_cancelled` / `game_rerolled` a user ends
- * their current game in that way.
- */
-export type RewardTrigger =
-	| 'timer'
-	| 'timer_created'
-	| 'game_completed'
-	| 'game_cancelled'
-	| 'game_rerolled'
+export type RewardRuleInput = {
+	trigger: RewardTrigger
+	entries: ChangeRow[]
+}
 
-export type Rewards = Record<RewardTrigger, RewardRow[]>
+export type RewardEntry = ChangeRow & { name: string }
+
+export type RewardRule = {
+	id: number
+	trigger: RewardTrigger
+	entries: RewardEntry[]
+}
 
 /** a setting of the party; the value is text, the backend checks it against `type` and the bounds (422) */
 export type SystemParameter = {
@@ -842,10 +840,7 @@ export type Api = {
 		getSeason: () => Promise<Season>
 	}
 	currentGame: {
-		/**
-		 * Backend: GET {party}/games/users/{login}/current (204 when there is no
-		 * current game), the reward from GET {party}/rewards/game_completed.
-		 */
+		/** Backend: GET {party}/games/users/{login}/current (204 without a game). */
 		get: () => Promise<CurrentGame>
 		/** Backend: POST {party}/games/current/actions {action: 'finish'} */
 		complete: () => Promise<{
@@ -866,8 +861,6 @@ export type Api = {
 	timer: {
 		/** Backend: GET {party}/timer */
 		get: () => Promise<Timer>
-		/** Backend: GET {party}/rewards/timer. It doesn't need a timer, the reward is the party's setting. */
-		reward: () => Promise<Reward>
 		/**
 		 * Backend: POST {party}/timer/start. The timer is created by the
 		 * server when a game starts (wheel.apply), the client doesn't create it.
@@ -1205,6 +1198,14 @@ export type Api = {
 		/** Admins only; revokes this rule's automatic ownership even when revokeWhenFalse is off. */
 		remove: (id: number) => Promise<void>
 	}
+	/** Party members can read the rules. Only admins can change them. */
+	rewards: {
+		list: () => Promise<RewardRule[]>
+		get: (id: number) => Promise<RewardRule>
+		create: (input: RewardRuleInput) => Promise<RewardRule>
+		update: (id: number, input: RewardRuleInput) => Promise<RewardRule>
+		remove: (id: number) => Promise<void>
+	}
 	admin: {
 		// Backend: the catalogs are the create/update/delete/restore addresses of
 		// points/types, items, effects and perks (`/removed` lists the deleted).
@@ -1261,11 +1262,6 @@ export type Api = {
 			 * Backend: PUT {party}/wheel/catalog/groups/{groupId}/spin-cost
 			 */
 			saveSpinCost: (groupId: number, rows: SpinCostRow[]) => Promise<void>
-		}
-		rewards: {
-			get: () => Promise<Rewards>
-			/** a timer or a game gets the reward that is set when it ends */
-			save: (rewards: Rewards) => Promise<void>
 		}
 		members: {
 			list: () => Promise<PartyMember[]>

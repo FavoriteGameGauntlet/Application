@@ -136,7 +136,7 @@ const addRow = () => {
 
 	rows.value.push({
 		kind,
-		targetId: String(firstTarget(kind) ?? ''),
+		targetId: variant === 'reward' ? '' : String(firstTarget(kind) ?? ''),
 		amount: '1',
 		who: 'self',
 	})
@@ -149,7 +149,7 @@ const setResource = (row: FormRow, value: string) => {
 	row.targetId = id
 
 	// a perk or an effect is held once; a taken one keeps its minus
-	if (kind === 'perk' || kind === 'effect') {
+	if (kind === 'perk' || (kind === 'effect' && variant !== 'reward')) {
 		row.amount = isLose(row) ? '-1' : '1'
 	}
 }
@@ -229,6 +229,7 @@ const setAmount = (row: FormRow, event: Event) => {
 				<input
 					class="rows__amount"
 					:class="{ 'rows__amount--invalid': isWrong(i, 'amount') }"
+					:aria-invalid="isWrong(i, 'amount')"
 					inputmode="numeric"
 					:value="hasAction ? absolute(row) : row.amount"
 					aria-label="Количество"
@@ -273,6 +274,10 @@ const setAmount = (row: FormRow, event: Event) => {
 .rows--change,
 .rows--modifier {
 	grid-template-columns: 140px 64px minmax(0, 1fr) 32px;
+}
+
+.rows--reward {
+	grid-template-columns: minmax(110px, 0.6fr) 108px minmax(0, 1fr) 32px;
 }
 
 .rows--cost {

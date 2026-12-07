@@ -12,7 +12,12 @@ const toastStore = useToastStore()
 			:title="toastStore.toast.title"
 			@close="toastStore.close()"
 		>
-			{{ toastStore.toast.text }}
+			<template v-if="Array.isArray(toastStore.toast.text)">
+				<div v-for="(line, index) in toastStore.toast.text" :key="index">
+					{{ line }}
+				</div>
+			</template>
+			<template v-else>{{ toastStore.toast.text }}</template>
 		</UiToast>
 	</div>
 </template>

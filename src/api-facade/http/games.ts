@@ -9,7 +9,6 @@ import type {
 import { type HttpErrorResponse, http } from '../http'
 import { currentLogin, partyPath, toSeconds } from './context'
 import { latestOwnEntry } from './journal'
-import { getReward } from './rewards'
 
 type GameHistoryEntryDto = Omit<
 	GameHistoryEntry,
@@ -70,22 +69,16 @@ export const currentGame: Pick<
 	'get' | 'complete' | 'cancel' | 'reroll'
 > = {
 	get: async () => {
-		const [{ body: game }, completionReward] = await Promise.all([
-			partyPath().then(async (path) =>
-				http.get<{ response: CurrentGameDto | '' }>(
-					`${path}/games/users/${await currentLogin()}/current`,
-				),
-			),
-			getReward('game_completed'),
-		])
+		const { body: game } = await http.get<{ response: CurrentGameDto | '' }>(
+			`${await partyPath()}/games/users/${await currentLogin()}/current`,
+		)
 
 		// 204: the user has no current game, the empty body is parsed as ''
-		if (game === '') return { game: null, playedSeconds: 0, completionReward }
+		if (game === '') return { game: null, playedSeconds: 0 }
 
 		return {
 			game: { id: game.gameId, name: game.name },
 			playedSeconds: toSeconds(game.timeSpent),
-			completionReward,
 		}
 	},
 

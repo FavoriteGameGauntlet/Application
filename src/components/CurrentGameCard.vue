@@ -5,11 +5,12 @@ import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
 import { enableWheelSound } from '../services/wheelSound'
 import { useCurrentGameStore } from '../stores/currentGameStore'
+import { useRewardsStore } from '../stores/rewardsStore'
 import { useTimerSoundStore } from '../stores/timerSoundStore'
 import { useTimerStore } from '../stores/timerStore'
 import { useWheelStore } from '../stores/wheelStore'
 import { formatHours } from '../utils/format'
-import { rewardChanges } from '../utils/formatResource'
+import { rewardChange } from '../utils/formatResource'
 import RewardPopover from './RewardPopover.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
@@ -25,6 +26,7 @@ defineProps<Props>()
 
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
+const rewardsStore = useRewardsStore()
 const timerStore = useTimerStore()
 const timerSoundStore = useTimerSoundStore()
 const wheelStore = useWheelStore()
@@ -97,9 +99,7 @@ const onCancel = () => {
 						v-if="gameInfoOpen"
 						class="popover popover--game"
 						:title="location.children.reward.label"
-						:changes="
-							rewardChanges(currentGameStore.current?.completionReward ?? [])
-						"
+						:changes="rewardsStore.gameCompletion.map(rewardChange)"
 					/>
 				</span>
 
@@ -244,7 +244,7 @@ const onCancel = () => {
 				v-if="timerInfoOpen"
 				class="popover popover--timer"
 				:title="location.children.timer.children.reward.label"
-				:changes="rewardChanges(timerStore.reward)"
+				:changes="rewardsStore.timerEnd.map(rewardChange)"
 			/>
 
 			<div class="timer__spacer"></div>

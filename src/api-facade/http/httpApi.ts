@@ -1,7 +1,6 @@
 import type { Api } from '../contracts'
 import { adminCatalog } from './adminCatalog'
 import { parameters } from './parameters'
-import { adminRewards } from './adminRewards'
 import { adminWheel } from './adminWheel'
 import { auth } from './auth'
 import { conditions } from './conditions'
@@ -15,6 +14,7 @@ import { members } from './members'
 import { adminMembers, parties, session } from './parties'
 import { presence } from './presence'
 import { resources } from './resources'
+import { rewards } from './rewards'
 import { timer } from './timers'
 import { wheel } from './wheel'
 
@@ -37,10 +37,10 @@ export const httpApi: Api = {
 	parameters,
 	conditions,
 	conditionalGrants,
+	rewards,
 	admin: {
 		catalog: adminCatalog,
 		exchanges: adminExchanges,
-		rewards: adminRewards,
 		wheel: adminWheel,
 		members: adminMembers,
 	},

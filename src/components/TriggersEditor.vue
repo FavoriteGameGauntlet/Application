@@ -7,10 +7,10 @@ import type {
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import {
 	gameEndStateLabels,
-	triggerActionLabels,
 	triggerEventGroups,
 	triggerFilterOf,
-} from '../utils/perkTrigger'
+} from '../utils/eventTrigger'
+import { triggerActionLabels } from '../utils/perkTrigger'
 import type { TriggerFormRow } from './formDialog'
 import UiFormSection from './ui/UiFormSection.vue'
 import UiIconButton from './ui/UiIconButton.vue'
@@ -35,6 +35,17 @@ const store = useAdminCatalogStore()
 
 /** the picker keeps a value for «any», the row keeps it empty */
 const ANY = 'any'
+
+// Keep the event choices for perks and effect counters independent of rewards.
+const excludedEvents = new Set([
+	'perk_uses_changed',
+	'perk_charges_changed',
+	'game_time_changed',
+])
+const eventGroups = triggerEventGroups.map((group) => ({
+	...group,
+	options: group.options.filter(({ value }) => !excludedEvents.has(value)),
+}))
 
 const actionGroups: OptionGroup[] = [
 	{
@@ -139,7 +150,7 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 				<UiPicker
 					compact
 					:panel-width="240"
-					:groups="triggerEventGroups"
+					:groups="eventGroups"
 					:model-value="row.eventKind"
 					aria-label="Событие"
 					@update:model-value="setEvent(row, $event)"

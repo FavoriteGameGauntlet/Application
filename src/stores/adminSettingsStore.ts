@@ -1,12 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api-facade/api'
-import type { Login, PartyMember, Rewards } from '../api-facade/contracts'
+import type { Login, PartyMember } from '../api-facade/contracts'
 import type { HttpErrorResponse } from '../api-facade/http'
 import { StoreName } from '../enums/storeName'
-import { useCurrentGameStore } from './currentGameStore'
 import { useMembersStore } from './membersStore'
-import { useTimerStore } from './timerStore'
 import { useToastStore } from './toastStore'
 
 const codeOf = (e: unknown) => (e as Partial<HttpErrorResponse>).body?.code
@@ -14,48 +12,14 @@ const codeOf = (e: unknown) => (e as Partial<HttpErrorResponse>).body?.code
 export const useAdminSettingsStore = defineStore(
 	StoreName.AdminSettings,
 	() => {
-		const rewards = ref<Rewards>({
-			timer: [],
-			timer_created: [],
-			game_completed: [],
-			game_cancelled: [],
-			game_rerolled: [],
-		})
 		const members = ref<PartyMember[]>([])
 		let membersLoadId = 0
-
-		const loadRewards = async () => {
-			rewards.value = await api.admin.rewards.get()
-		}
 
 		const loadMembers = async () => {
 			const id = ++membersLoadId
 			const loaded = await api.admin.members.list()
 
 			if (id === membersLoadId) members.value = loaded
-		}
-
-		const saveRewards = async (
-			value: Rewards,
-			title: string,
-			text?: string,
-			tone: 'success' | 'info' = 'success',
-		) => {
-			const toast = useToastStore()
-
-			try {
-				await api.admin.rewards.save(value)
-				toast.show(title, text, tone)
-
-				// the popovers of the current game and of the timer show these rewards
-				await Promise.all([
-					loadRewards(),
-					useCurrentGameStore().load(),
-					useTimerStore().loadReward(),
-				])
-			} catch (e) {
-				toast.error(e)
-			}
 		}
 
 		/**
@@ -155,11 +119,8 @@ export const useAdminSettingsStore = defineStore(
 		}
 
 		return {
-			rewards,
 			members,
-			loadRewards,
 			loadMembers,
-			saveRewards,
 			addMember,
 			updateMember,
 			changeMemberAvatar,

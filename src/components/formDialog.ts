@@ -2,6 +2,7 @@ import type {
 	HistoryEventKind,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
+import type { OptionGroup } from './ui/UiOptionList.vue'
 
 export type FormField = {
 	key: string
@@ -64,6 +65,9 @@ export type FormField = {
 		/** shown but cannot be picked in `select` or `pick` */
 		disabled?: boolean
 	}[]
+	groups?: OptionGroup[]
+	/** A select whose new choice makes another field's value invalid. */
+	clearOnSelect?: string
 	/** for `pick`: exactly this many are picked; 1 makes it a choice of one. Without it any number from one up */
 	limit?: number
 	/** for `rows`: which resources a row names and what its amount means */
@@ -151,7 +155,12 @@ export type FormTab = {
  * amount is positive. `item-entry`: like `change`, plus a chosen item copy and
  * whom the row acts on. `modifier`: a point type only, the amount keeps the sign.
  */
-export type RowsVariant = 'change' | 'cost' | 'item-entry' | 'modifier'
+export type RowsVariant =
+	| 'change'
+	| 'cost'
+	| 'item-entry'
+	| 'modifier'
+	| 'reward'
 
 /** a row of a `rows` field as the user types it */
 export type FormRow = {

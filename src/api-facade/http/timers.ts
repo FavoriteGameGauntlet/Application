@@ -1,7 +1,6 @@
 import type { Api, Timer } from '../contracts'
 import { http } from '../http'
 import { partyPath, toSeconds } from './context'
-import { getReward } from './rewards'
 
 type TimerDto = {
 	state: Timer['state']
@@ -20,8 +19,6 @@ const toTimer = (dto: TimerDto): Timer => ({
 })
 
 export const timer: Api['timer'] = {
-	reward: () => getReward('timer'),
-
 	get: async () =>
 		toTimer(
 			(await http.get<{ response: TimerDto }>(`${await partyPath()}/timer`))

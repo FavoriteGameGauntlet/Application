@@ -1,276 +1,400 @@
 <script setup lang="ts">
-import { interfacePages as pages } from '../../interface/application'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
-	CatalogEntry,
-	RewardRow,
-	Rewards,
+	CatalogOption,
+	ChangeRow,
+	RewardRule,
+	RewardTrigger,
 } from '../../api-facade/contracts'
-import type { FormProblem, FormRow } from '../../components/formDialog'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormDialog from '../../components/FormDialog.vue'
+import ListHead from '../../components/ListHead.vue'
+import type {
+	FormRow,
+	FormSection,
+	FormValues,
+} from '../../components/formDialog'
+import UiButton from '../../components/ui/UiButton.vue'
+import UiChange from '../../components/ui/UiChange.vue'
+import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import { interfacePages } from '../../interface/application'
+import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
+import { useRewardsStore } from '../../stores/rewardsStore'
+import { useToastStore } from '../../stores/toastStore'
+import {
+	gameEndStateLabels,
+	triggerEventGroups,
+	triggerEventLabel,
+	triggerFilterOf,
+} from '../../utils/eventTrigger'
 import {
 	changeRowsToForm,
-	parseChangeRows,
-	parsedRows,
+	parseRewardRows,
 	problemOf,
+	triggerFilterFromForm,
+	triggerFilterValue,
+	type Parsed,
 } from '../../utils/formRows'
-import UiButton from '../../components/ui/UiButton.vue'
-import UiIconButton from '../../components/ui/UiIconButton.vue'
-import UiInput from '../../components/ui/UiInput.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
-import UiSelect from '../../components/ui/UiSelect.vue'
-import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
-import { useAdminSettingsStore } from '../../stores/adminSettingsStore'
+import { rewardChange } from '../../utils/formatResource'
+import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 
-type Kind = RewardRow['kind']
-type Block = keyof Rewards
+const location = interfacePages['admin-rewards']
+const rewards = useRewardsStore()
+const catalog = useAdminCatalogStore()
+const toast = useToastStore()
+const { status, isLoaded, isError } = makeLoadingState()
+const opening = ref(false)
+const editing = ref<{ rule?: RewardRule }>()
+const removing = ref<RewardRule>()
+const eventKind = ref('')
+let disposed = false
 
-const catalogStore = useAdminCatalogStore()
-const settingsStore = useAdminSettingsStore()
-
-/** the rows as the admin types them */
-const draft = reactive<Record<Block, FormRow[]>>({
-	timer: [],
-	timer_created: [],
-	game_completed: [],
-	game_cancelled: [],
-	game_rerolled: [],
-})
-const targets = ref<Record<Kind, CatalogEntry[]>>({
-	points: [],
-	item: [],
-	perk: [],
-	effect: [],
+onBeforeUnmount(() => {
+	disposed = true
 })
 
-const kindOptions = [
-	{ value: 'points', label: 'Очки' },
-	{ value: 'item', label: 'Предмет' },
-	{ value: 'perk', label: 'Перк' },
-	{ value: 'effect', label: 'Эффект' },
-]
+const optionsOf = (targets: CatalogOption[]) =>
+	targets.map(({ id, name }) => ({ value: String(id), label: name }))
 
-const defaultAmounts: Record<Kind, string> = {
-	points: '10',
-	item: '1',
-	perk: '1',
-	effect: '1',
+const filters = computed(() => ({
+	'point-type': {
+		any: 'Любые очки',
+		missing: 'Тип очков удалён',
+		options: optionsOf(catalog.targets.points),
+	},
+	'end-state': {
+		any: 'Любой исход',
+		missing: 'Исход недоступен',
+		options: Object.entries(gameEndStateLabels).map(([value, label]) => ({
+			value,
+			label,
+		})),
+	},
+	exchange: {
+		any: 'Любой обмен',
+		missing: 'Обмен удалён',
+		options: optionsOf(catalog.exchangeOptions),
+	},
+	item: {
+		any: 'Любой предмет',
+		missing: 'Предмет удалён',
+		options: optionsOf(catalog.targets.item),
+	},
+}))
+
+const filterLabel = (trigger: RewardTrigger) => {
+	const kind = triggerFilterOf(trigger.eventKind)
+	if (!kind) return ''
+	const value = triggerFilterValue(trigger)
+	const { any, missing, options } = filters.value[kind]
+	return value
+		? (options.find((option) => option.value === value)?.label ?? missing)
+		: any
 }
 
-const blocks = computed<{ key: Block; title: string }[]>(() => [
-	{
-		key: 'timer_created',
-		title: pages['admin-rewards'].children.timer_created.label,
-	},
-	{ key: 'timer', title: pages['admin-rewards'].children.timer.label },
-	{
-		key: 'game_completed',
-		title: pages['admin-rewards'].children.game_completed.label,
-	},
-	{
-		key: 'game_cancelled',
-		title: pages['admin-rewards'].children.game_cancelled.label,
-	},
-	{
-		key: 'game_rerolled',
-		title: pages['admin-rewards'].children.game_rerolled.label,
-	},
-])
-
-/** what is wrong in the rows of each block; a block with a problem does not save */
-const problems = computed(
-	() =>
-		Object.fromEntries(
-			blocks.value.map(({ key }) => [
-				key,
-				problemOf(parseChangeRows(draft[key])),
-			]),
-		) as Record<Block, FormProblem | undefined>,
-)
-
-const isWrong = (key: Block, i: number, cell: FormProblem['cell']) =>
-	problems.value[key]?.row === i && problems.value[key]?.cell === cell
-
-const targetOptions = (kind: Kind) =>
-	targets.value[kind].map((t) => ({ value: String(t.id), label: t.name }))
-
-const onKind = (row: FormRow, kind: string) => {
-	row.kind = kind
-	row.targetId = String(targets.value[kind as Kind][0]?.id ?? '')
-	row.amount = defaultAmounts[kind as Kind]
-}
-
-const addRow = (key: Block) =>
-	draft[key].push({
-		kind: 'points',
-		targetId: String(targets.value.points[0]?.id ?? ''),
-		amount: defaultAmounts.points,
-		who: 'self',
-	})
-
-/** a block is saved on its own, the other one keeps what is stored */
-const payload = (key: Block, rows: RewardRow[]): Rewards => ({
-	...settingsStore.rewards,
-	[key]: rows,
-})
-
-const onSave = (block: { key: Block }) => {
-	return settingsStore.saveRewards(
-		payload(block.key, parsedRows(parseChangeRows(draft[block.key]))),
-		'Награды сохранены',
-	)
-}
-
-const onClear = async (block: { key: Block; title: string }) => {
-	draft[block.key] = []
-
-	await settingsStore.saveRewards(
-		payload(block.key, []),
-		'Награда убрана',
-		block.title,
-		'info',
-	)
-}
-
-onMounted(async () => {
-	const [points, items, perks, effects] = await Promise.all([
-		catalogStore.fetchCatalog('point-types'),
-		catalogStore.fetchCatalog('items'),
-		catalogStore.fetchCatalog('perks'),
-		catalogStore.fetchCatalog('effects'),
-		settingsStore.loadRewards(),
-	])
-
-	targets.value = { points, item: items, perk: perks, effect: effects }
-	for (const { key } of blocks.value) {
-		draft[key] = changeRowsToForm(settingsStore.rewards[key])
+const initial = computed<FormValues>(() => {
+	const rule = editing.value?.rule
+	return {
+		eventKind: rule?.trigger.eventKind ?? '',
+		filter: rule ? triggerFilterValue(rule.trigger) : '',
+		entries: changeRowsToForm(rule?.entries ?? []),
 	}
 })
+
+const entriesOf = (values: FormValues): Parsed<ChangeRow> => {
+	const entries = parseRewardRows(
+		(values.entries as FormRow[] | undefined) ?? [],
+	)
+	if ('problem' in entries) return entries
+	const row = entries.value.findIndex(
+		({ kind, targetId }) =>
+			!catalog.targets[kind].some(({ id }) => id === targetId),
+	)
+	return row < 0
+		? entries
+		: {
+				problem: {
+					text: `В строке ${row + 1} нужно выбрать доступный ресурс`,
+					row,
+					cell: 'target',
+				},
+			}
+}
+
+const sections = computed<FormSection[]>(() => {
+	const kind = triggerFilterOf(eventKind.value)
+	const filter = kind ? filters.value[kind] : undefined
+	const savedEvent = editing.value?.rule?.trigger.eventKind
+	const groups =
+		savedEvent &&
+		!triggerEventGroups.some(({ options }) =>
+			options.some(({ value }) => value === savedEvent),
+		)
+			? [
+					...triggerEventGroups,
+					{
+						title: 'Другое',
+						options: [{ value: savedEvent, label: savedEvent }],
+					},
+				]
+			: triggerEventGroups
+	return [
+		{
+			columns: 'repeat(2, minmax(0, 1fr))',
+			fields: [
+				{
+					key: 'eventKind',
+					type: 'select',
+					label: 'Событие',
+					required: 'событие',
+					placeholder: 'Выбрать событие',
+					groups,
+					clearOnSelect: 'filter',
+				},
+				{
+					key: 'filter',
+					type: 'select',
+					label: 'Уточнение',
+					disabled: !filter,
+					placeholder:
+						filter?.any ??
+						(eventKind.value ? 'Без уточнения' : 'Сначала выбери событие'),
+					options: filter
+						? [{ value: '', label: filter.any }, ...filter.options]
+						: [],
+					check: ({ filter: value }) =>
+						filter &&
+						value &&
+						!filter.options.some((option) => option.value === value)
+							? { text: `${filter.missing}. Выбери другое уточнение.` }
+							: undefined,
+				},
+			],
+		},
+		{
+			fields: [
+				{
+					key: 'entries',
+					type: 'rows',
+					variant: 'reward',
+					label: 'Изменения',
+					check: (values) => problemOf(entriesOf(values)),
+				},
+			],
+		},
+	]
+})
+
+const load = async () => {
+	status.value = LoadingStatus.LOADING
+	try {
+		await Promise.all([rewards.load(), catalog.loadTargets()])
+		status.value = LoadingStatus.LOADED
+	} catch (e) {
+		status.value = LoadingStatus.ERROR
+		if (!disposed) toast.error(e)
+	}
+}
+onMounted(load)
+
+const openEditor = async (id?: number) => {
+	if (opening.value || rewards.busy) return
+	opening.value = true
+	try {
+		const rule = id === undefined ? undefined : await rewards.get(id)
+		if (disposed) return
+		eventKind.value = rule?.trigger.eventKind ?? ''
+		editing.value = { rule }
+	} catch (e) {
+		if (!disposed) toast.error(e)
+	} finally {
+		opening.value = false
+	}
+}
+
+const menuOf = (rule: RewardRule): RowMenuItem[] => [
+	{ label: 'Изменить', icon: 'pencil', select: () => openEditor(rule.id) },
+	{
+		label: 'Удалить',
+		icon: 'trash-2',
+		danger: true,
+		select: () => {
+			removing.value = rule
+		},
+	},
+]
+
+const save = async (values: FormValues) => {
+	const entries = entriesOf(values)
+	if ('problem' in entries) return
+	const event = String(values.eventKind)
+	const filter = typeof values.filter === 'string' ? values.filter : ''
+	const trigger = { eventKind: event, ...triggerFilterFromForm(event, filter) }
+	if (
+		await rewards.save(editing.value?.rule?.id, {
+			trigger,
+			entries: entries.value,
+		})
+	)
+		editing.value = undefined
+}
+
+const remove = async () => {
+	if (removing.value && (await rewards.remove(removing.value.id)))
+		removing.value = undefined
+}
 </script>
 
 <template>
-	<div class="rewards">
-		<UiPageTitle :location="pages['admin-rewards']" />
-
-		<div v-for="block in blocks" :key="block.key" class="card">
-			<span class="card__label">{{ block.title }}</span>
-
-			<div v-for="(row, i) in draft[block.key]" :key="i" class="row">
-				<UiSelect
-					:options="kindOptions"
-					:model-value="row.kind"
-					aria-label="Тип"
-					@update:model-value="onKind(row, $event)"
-				/>
-				<UiSelect
-					:options="targetOptions(row.kind as Kind)"
-					:model-value="row.targetId"
-					:invalid="isWrong(block.key, i, 'target')"
-					aria-label="Что"
-					@update:model-value="row.targetId = $event"
-				/>
-				<UiInput
-					v-model="row.amount"
-					inputmode="numeric"
-					:invalid="isWrong(block.key, i, 'amount')"
-					aria-label="Сколько"
-				/>
-				<UiIconButton
-					icon="x"
-					size="sm"
-					label="Убрать строку"
-					@click="draft[block.key].splice(i, 1)"
-				/>
+	<section class="rewards">
+		<ListHead
+			:location
+			:count="isLoaded ? rewards.list.length : undefined"
+			:no-add="!isLoaded"
+			@add="openEditor()"
+		/>
+		<div v-if="isError" class="state" role="alert">
+			<span>Не удалось загрузить правила наград.</span>
+			<UiButton variant="secondary" @click="load">Повторить</UiButton>
+		</div>
+		<div v-else-if="!isLoaded" class="state" role="status">Загрузка…</div>
+		<div v-else class="table" role="table" aria-label="Правила наград">
+			<div class="row row--head" role="row">
+				<span role="columnheader">Событие</span>
+				<span role="columnheader">Уточнение</span>
+				<span role="columnheader">Изменения</span>
 			</div>
-
-			<span v-if="!draft[block.key].length" class="card__empty"
-				>Награды нет.</span
+			<UiRowMenu
+				v-for="rule in rewards.list"
+				:key="rule.id"
+				class="row"
+				role="row"
+				label="Действия с правилом"
+				:items="menuOf(rule)"
+				:disabled="opening || rewards.busy"
 			>
-
-			<div class="card__actions">
-				<UiButton
-					variant="ghost"
-					size="sm"
-					icon="plus"
-					@click="addRow(block.key)"
-				>
-					Добавить строку
-				</UiButton>
-				<UiButton
-					variant="ghost"
-					size="sm"
-					class="card__danger"
-					@click="onClear(block)"
-				>
-					Убрать награду
-				</UiButton>
-				<span class="card__why">{{ problems[block.key]?.text }}</span>
-				<UiButton
-					variant="secondary"
-					icon="check"
-					:disabled="!!problems[block.key]"
-					@click="onSave(block)"
-					>Сохранить</UiButton
-				>
+				<span class="event" role="cell">{{
+					triggerEventLabel(rule.trigger.eventKind)
+				}}</span>
+				<span class="filter" role="cell">{{ filterLabel(rule.trigger) }}</span>
+				<template v-if="rule.entries.length">
+					<div class="changes" role="cell">
+						<UiChange
+							v-for="(change, index) in rule.entries.map(rewardChange)"
+							:key="index"
+							:tone="change.tone"
+							>{{ change.text }}</UiChange
+						>
+					</div>
+				</template>
+				<span v-else class="filter" role="cell">Без изменений</span>
+			</UiRowMenu>
+			<div v-if="!rewards.list.length" class="state" role="status">
+				Правил наград пока нет.
 			</div>
 		</div>
-	</div>
+	</section>
+	<FormDialog
+		:location="location.children.entry"
+		:open="!!editing"
+		:title="editing?.rule ? 'Изменить правило' : undefined"
+		:submit-label="editing?.rule ? 'Сохранить' : 'Создать'"
+		:width="600"
+		:sections
+		:initial
+		:busy="rewards.busy"
+		@change="eventKind = String($event.eventKind ?? '')"
+		@close="editing = undefined"
+		@save="save"
+	/>
+	<ConfirmDialog
+		:location="location.children.remove"
+		:open="!!removing"
+		text="После удаления это правило перестанет срабатывать."
+		:busy="rewards.busy"
+		@close="removing = undefined"
+		@confirm="remove"
+	/>
 </template>
 
 <style scoped>
 .rewards {
-	display: flex;
-	flex-direction: column;
+	display: grid;
 	gap: 16px;
-	max-width: 760px;
 }
 
-.card {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	padding: 16px;
+.table {
+	container-type: inline-size;
+	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-1);
 }
 
-.card__label {
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
+	align-items: center;
+	gap: 16px;
+	min-height: 60px;
+	padding: 14px 60px 14px 16px;
+	border-top: 1px solid var(--border-subtle);
+	overflow-wrap: anywhere;
+}
+
+.row--head {
+	min-height: 0;
+	padding-block: 12px;
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);
+	background: var(--surface-sunken);
+	border: 0;
 }
 
-.card__empty {
+.row:not(.row--head):hover,
+.row.ui-row-menu--open {
+	background: var(--surface-sunken);
+}
+
+.event {
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.filter,
+.state {
 	font: var(--type-body-sm);
-	color: var(--text-subtle);
+	color: var(--text-muted);
 }
 
-.card__actions {
+.changes,
+.state {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.card__why {
-	flex: 1;
+	flex-wrap: wrap;
+	gap: 6px;
 	min-width: 0;
-	font: var(--type-body-sm);
-	color: var(--danger-text);
-	text-align: right;
 }
 
-.card .card__danger {
-	color: var(--danger-text);
+.state {
+	justify-content: center;
+	gap: 12px;
+	padding: 24px 16px;
 }
 
-.row {
-	display: grid;
-	grid-template-columns: 160px minmax(0, 1fr) 120px 32px;
-	gap: 8px;
-	align-items: center;
+@container (max-width: 515px) {
+	.row--head {
+		display: none;
+	}
+	.row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 5px;
+	}
+	.filter:empty {
+		display: none;
+	}
 }
 </style>
