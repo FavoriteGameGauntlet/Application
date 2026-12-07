@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "release-0.17.0",
+			"title": "Prepare version 0.17.0 for a stable release",
+			"priority": 111,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "fix-windows-startup",
 			"title": "Fix the Windows startup crash and verify release imports",
 			"priority": 109,
