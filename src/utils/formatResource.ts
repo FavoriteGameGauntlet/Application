@@ -1,6 +1,6 @@
 import type {
 	PointType,
-	Reward,
+	RewardEntry,
 	ResourceRef,
 	CostRef,
 } from '../api-facade/contracts'
@@ -43,9 +43,11 @@ export const formatCost = (cost: CostRef, pointTypes: PointType[]) => {
 /** one fact of a change as a plate: green adds, red takes */
 export type Change = { text: string; tone: 'plus' | 'minus' | 'neutral' }
 
-/** «+50 золота» is green, «−Щит» is red; the sign is the only thing a reward row says about it */
-export const rewardChanges = (reward: Reward): Change[] =>
-	reward.map((r) => ({
-		text: `${r.value} ${r.label}`,
-		tone: r.value.startsWith('−') ? 'minus' : 'plus',
-	}))
+export const rewardChange = ({ amount, name }: RewardEntry): Change => {
+	const sign = amount < 0 ? '−' : amount > 0 ? '+' : ''
+
+	return {
+		text: `${sign}${Math.abs(amount)} ${name || 'Удалённый ресурс'}`,
+		tone: amount < 0 ? 'minus' : amount > 0 ? 'plus' : 'neutral',
+	}
+}

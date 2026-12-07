@@ -11,8 +11,8 @@ import { useMembersStore } from '../../stores/membersStore'
 import { useMiniModeStore } from '../../stores/miniModeStore'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
+import { useRewardsStore } from '../../stores/rewardsStore'
 import { useSessionStore } from '../../stores/sessionStore'
-import { useTimerStore } from '../../stores/timerStore'
 import { useToastStore } from '../../stores/toastStore'
 import AppSidebar from './components/AppSidebar.vue'
 import AppTopbar from './components/AppTopbar.vue'
@@ -22,8 +22,14 @@ const route = useRoute()
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const manualStore = useManualStore()
+const rewardsStore = useRewardsStore()
+let disposed = false
 
-onBeforeUnmount(() => manualStore.resolveReplacement(false))
+onBeforeUnmount(() => {
+	disposed = true
+	manualStore.resolveReplacement(false)
+	rewardsStore.reset()
+})
 
 usePresence()
 
@@ -40,16 +46,18 @@ onMounted(async () => {
 			await router.replace({ name: RouteName.Home })
 		}
 
+		if (disposed) return
+
 		await Promise.all([
 			useParametersStore().load(),
 			useMembersStore().load(),
 			useResourcesStore().loadPointTypes(),
 			useResourcesStore().loadMine(),
 			useCurrentGameStore().load(),
-			useTimerStore().loadReward(),
+			rewardsStore.load(),
 		])
 	} catch (e) {
-		useToastStore().error(e)
+		if (!disposed) useToastStore().error(e)
 	}
 
 	isReady.value = true

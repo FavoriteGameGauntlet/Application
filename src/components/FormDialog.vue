@@ -405,7 +405,14 @@ watch(
 	},
 )
 
-const groupsOf = (field: FormField) => [{ options: field.options ?? [] }]
+const groupsOf = (field: FormField) =>
+	field.groups ?? [{ options: field.options ?? [] }]
+
+const setSelection = (field: FormField, value: string) => {
+	if (field.clearOnSelect && texts[field.key] !== value)
+		texts[field.clearOnSelect] = ''
+	texts[field.key] = value
+}
 
 /** «1 из 2» at the end of the title of a section whose list takes a set number of picks */
 const countOf = (section: FormSection) => {
@@ -672,7 +679,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 									<UiPicker
 										v-else-if="field.type === 'select'"
-										v-model="texts[field.key]"
+										:model-value="texts[field.key]"
 										:label="field.label"
 										:sub="!!section.columns"
 										:groups="groupsOf(field)"
@@ -680,6 +687,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										:placeholder="field.placeholder"
 										:disabled="field.disabled"
 										:invalid="!!problemOf(field)"
+										@update:model-value="setSelection(field, $event)"
 									/>
 
 									<UiInput

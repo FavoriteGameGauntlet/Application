@@ -6,7 +6,7 @@ import { StoreName } from '../enums/storeName'
 
 export type ToastTone = 'success' | 'info' | 'danger'
 
-type Toast = { title: string; text?: string; tone: ToastTone }
+type Toast = { title: string; text?: string | string[]; tone: ToastTone }
 
 const TOAST_DURATION_MS = 3000
 
@@ -20,7 +20,11 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 		toast.value = null
 	}
 
-	const show = (title: string, text?: string, tone: ToastTone = 'success') => {
+	const show = (
+		title: string,
+		text?: Toast['text'],
+		tone: ToastTone = 'success',
+	) => {
 		clearTimeout(timeout)
 		toast.value = { title, text, tone }
 		timeout = setTimeout(close, TOAST_DURATION_MS)

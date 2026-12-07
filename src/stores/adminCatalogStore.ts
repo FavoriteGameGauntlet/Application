@@ -28,7 +28,7 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 		perk: [],
 		effect: [],
 	})
-	/** the actual exchanges a perk trigger on «Обмен» can name */
+	/** the active exchanges a trigger on «Обмен» can name */
 	const exchangeOptions = ref<CatalogOption[]>([])
 	/** the read in flight, so the editors of one form share it */
 	let targetsRequest: Promise<void> | undefined

@@ -219,11 +219,8 @@ export const interfacePages = {
 		removeGame: { label: 'Удаление игры', title: 'Убрать игру из списка?' },
 	}),
 	[RouteName.AdminRewards]: adminPage('Награды', {
-		timer_created: { label: 'За созданный таймер' },
-		timer: { label: 'За завершённый таймер' },
-		game_completed: { label: 'За завершение игры' },
-		game_cancelled: { label: 'За отмену игры' },
-		game_rerolled: { label: 'За перекрут игры' },
+		entry: { label: 'Правило награды', title: 'Новое правило' },
+		remove: { label: 'Удаление правила награды', title: 'Удалить правило?' },
 	}),
 	[RouteName.AdminConditions]: adminPage('Условия', {
 		entry: { label: 'Условие', title: 'Новое условие' },
