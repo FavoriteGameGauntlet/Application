@@ -45,3 +45,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[patch.crates-io]
+# Stronghold 2.0.1 ships a Windows import library that can bind WaitOnAddress to vertdll.dll.
+stronghold-runtime = { path = "vendor/stronghold-runtime" }
+

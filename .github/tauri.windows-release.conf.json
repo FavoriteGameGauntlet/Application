@@ -1,0 +1,5 @@
+{
+	"build": {
+		"beforeBundleCommand": "node scripts/check-windows-imports.mjs src-tauri/target/release/fgg.exe"
+	}
+}

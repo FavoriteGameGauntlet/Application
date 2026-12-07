@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "fix-windows-startup",
+			"title": "Fix the Windows startup crash and verify release imports",
+			"priority": 109,
+			"status": "done",
+			"evidence": "Done 2026-12-07. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "appimage-webkit-254",
 			"title": "Build release AppImages with WebKitGTK 2.54",
 			"priority": 108,
