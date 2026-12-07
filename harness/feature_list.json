@@ -4,8 +4,8 @@
 			"id": "release-0.17.0",
 			"title": "Prepare version 0.17.0 for a stable release",
 			"priority": 111,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-08. Full record: harness/archive/features-done.json. Publication awaits release PR merge approval."
 		},
 		{
 			"id": "fix-windows-startup",
