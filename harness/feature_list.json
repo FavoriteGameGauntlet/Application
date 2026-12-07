@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "fix-windows-startup",
+			"title": "Fix the Windows startup crash and verify release imports",
+			"priority": 109,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "appimage-webkit-254",
 			"title": "Build release AppImages with WebKitGTK 2.54",
 			"priority": 108,
