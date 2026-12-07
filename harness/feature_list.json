@@ -846,6 +846,13 @@
 			"priority": 106,
 			"status": "done",
 			"evidence": "Done 2026-12-06. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "party-reward-triggers",
+			"title": "Configure party reward rules and show matching rewards on the home screen",
+			"priority": 110,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
