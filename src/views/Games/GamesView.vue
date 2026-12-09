@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import ListHead from '../../components/ListHead.vue'
@@ -51,6 +51,12 @@ const addInitial: FormValues = { name: '' }
 
 const isAdding = ref(false)
 const addError = ref<string>()
+watch(
+	() => sessionStore.isReadOnly,
+	(readOnly) => {
+		if (readOnly) isAdding.value = false
+	},
+)
 /** the name that the backend refused, so a new text takes the message away */
 let refusedName = ''
 
@@ -67,6 +73,7 @@ const addFields = computed<FormField[]>(() => [
 ])
 
 const openAdd = () => {
+	if (sessionStore.isReadOnly) return
 	addError.value = undefined
 	isAdding.value = true
 }
@@ -76,6 +83,7 @@ const onAddChange = (values: FormValues) => {
 }
 
 const onAdd = async (values: FormValues) => {
+	if (sessionStore.isReadOnly) return
 	const name = String(values.name).trim()
 	const result = await wishlistStore.add(user.value, name)
 
@@ -93,7 +101,15 @@ const onAdd = async (values: FormValues) => {
 
 <template>
 	<div class="games">
-		<ListHead :location="page" :count :no-add="!isWishlistTab" @add="openAdd" />
+		<ListHead
+			:location="page"
+			:count
+			:no-add="!isWishlistTab"
+			:add-disabled-reason="
+				sessionStore.isReadOnly ? 'Изменения доступны после старта' : undefined
+			"
+			@add="openAdd"
+		/>
 
 		<UiTabs v-model="tab" :items="tabs" />
 

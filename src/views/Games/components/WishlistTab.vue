@@ -38,6 +38,12 @@ const query = ref('')
 const showRemoved = ref(false)
 
 const editingId = ref<number>()
+watch(
+	() => sessionStore.isReadOnly,
+	(readOnly) => {
+		if (readOnly) editingId.value = undefined
+	},
+)
 const editingName = ref('')
 
 watch(
@@ -72,7 +78,7 @@ const isNameEmpty = computed(() => !editingName.value.trim())
 const saveEdit = async () => {
 	const id = editingId.value
 
-	if (id === undefined || isNameEmpty.value) return
+	if (sessionStore.isReadOnly || id === undefined || isNameEmpty.value) return
 
 	editingId.value = undefined
 	await wishlistStore.rename(id, editingName.value.trim())
@@ -87,7 +93,7 @@ const menuOf = (
 	game: WishlistEntry,
 	removalKind?: RemovedWishlistEntry['removalKind'],
 ): RowMenuItem[] => {
-	if (!mine || removalKind === 'started') return []
+	if (sessionStore.isReadOnly || !mine || removalKind === 'started') return []
 
 	if (removalKind === 'removed') {
 		return [
@@ -111,6 +117,7 @@ const menuOf = (
 }
 
 const menuLabel = (removalKind?: RemovedWishlistEntry['removalKind']) => {
+	if (sessionStore.isReadOnly) return 'Изменения доступны после старта'
 	if (!mine) return 'Менять можно только свой список желаемого'
 	if (removalKind === 'started') return 'Начатую игру не вернуть'
 	return 'Действия с игрой'
@@ -139,6 +146,7 @@ const rows = computed(() => {
 
 const emptyText = computed(() => {
 	if (games.value.length) return 'Ничего не нашлось.'
+	if (sessionStore.isReadOnly) return 'Список желаемого пуст.'
 
 	return mine
 		? 'Список желаемого пуст. Нажми «Добавить».'

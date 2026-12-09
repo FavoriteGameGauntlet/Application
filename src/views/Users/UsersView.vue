@@ -9,7 +9,7 @@ import UiChoiceChips from '../../components/ui/UiChoiceChips.vue'
 import UiInput from '../../components/ui/UiInput.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
+import MemberIdentity from '../../components/MemberIdentity.vue'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -119,29 +119,11 @@ onMounted(() => membersStore.load())
 				@click="openProfile(member)"
 				@keydown.enter="openProfile(member)"
 			>
-				<span class="user" role="cell">
-					<UiUserAvatar
-						:name="membersStore.nameOf(member.user.login)"
-						:color="member.user.color"
-						:src="member.user.avatarUrl"
-						:size="28"
-					/>
-					<span class="user__text">
-						<span class="user__line">
-							<span class="user__name">{{
-								membersStore.nameOf(member.user.login)
-							}}</span>
-							<UiBadge
-								v-if="member.user.login === sessionStore.login"
-								tone="accent"
-								>ты</UiBadge
-							>
-						</span>
-						<span v-if="member.displayName" class="user__login">{{
-							member.user.login
-						}}</span>
-					</span>
-				</span>
+				<MemberIdentity :member role="cell">
+					<UiBadge v-if="member.user.login === sessionStore.login" tone="accent"
+						>ты</UiBadge
+					>
+				</MemberIdentity>
 				<span class="status" role="cell">
 					<UiBadge :tone="userStatusView[member.status].tone" dot>
 						{{ userStatusView[member.status].label }}
@@ -271,43 +253,6 @@ onMounted(() => membersStore.load())
 
 .right {
 	text-align: right;
-}
-
-.user {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-}
-
-.user__text {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	min-width: 0;
-}
-
-.user__line {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.user__name {
-	overflow: hidden;
-	font: 600 15px / 1.35 var(--font-body);
-	color: var(--text-strong);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.user__login {
-	overflow: hidden;
-	font: var(--type-caption);
-	color: var(--text-muted);
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .status {

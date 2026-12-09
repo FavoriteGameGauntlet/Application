@@ -31,9 +31,7 @@ const isReady = ref(false)
 const failed = ref(false)
 const seconds = ref(0)
 const locked = computed(() => session.season?.access.canRead === false)
-const showMembers = computed(
-	() => route.name === RouteName.Users || route.name === RouteName.UserDetail,
-)
+
 let disposed = false
 let checking = false
 let deadline = 0
@@ -61,6 +59,7 @@ const refreshAccess = async () => {
 		if (!season.access.canRead) {
 			isReady.value = false
 			manualStore.resolveReplacement(false)
+			if (miniModeStore.isMini) void miniModeStore.toggle()
 			return
 		}
 
@@ -127,10 +126,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<main v-if="locked && session.season" class="content">
-		<PartyStartBanner :season="session.season" :seconds="seconds" />
-		<RouterView v-if="showMembers" />
-	</main>
+	<div v-if="locked && session.season" class="layout">
+		<div class="main">
+			<AppTopbar />
+			<PartyStartBanner :season="session.season" :seconds="seconds" />
+		</div>
+	</div>
 	<main v-else-if="failed" class="content">
 		<p role="status">Не удалось проверить доступ к партии</p>
 		<UiButton type="button" @click="refreshAccess">Повторить</UiButton>
@@ -164,7 +165,7 @@ onBeforeUnmount(() => {
 				<div class="scroll">
 					<div class="content">
 						<PartyStartBanner
-							v-if="session.season?.access.beforeStart && !session.isAdmin"
+							v-if="session.season && session.isReadOnly"
 							:season="session.season"
 							:seconds="seconds"
 						/>
