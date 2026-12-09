@@ -23,6 +23,7 @@ import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
+import { grantModifierConflict } from '../../utils/condition'
 import ConditionCheck from './components/ConditionCheck.vue'
 
 const store = useConditionalGrantsStore()
@@ -62,12 +63,19 @@ const perkOptions = computed(() =>
 			const grant = store.grantForPerk(perk.id)
 			return !grant || grant.id === editing.value?.grant?.id
 		})
-		.map((perk) => ({
-			value: String(perk.id),
-			label: perk.name,
-			disabled: !!perk.modifiers?.length,
-			hint: perk.modifiers?.length ? 'Есть модификаторы очков' : undefined,
-		})),
+		.map((perk) => {
+			const hint = grantModifierConflict(
+				perk.modifiers,
+				conditions.list,
+				resources.pointTypes,
+			)
+			return {
+				value: String(perk.id),
+				label: perk.name,
+				disabled: !!hint,
+				hint,
+			}
+		}),
 )
 
 const sections = computed<FormSection[]>(() => [
@@ -99,10 +107,7 @@ const sections = computed<FormSection[]>(() => [
 					const option = perkOptions.value.find(
 						(p) => p.value === values.perkId,
 					)
-					if (option?.disabled)
-						return {
-							text: 'Перк для выдачи должен быть без модификаторов очков',
-						}
+					if (option?.hint) return { text: option.hint }
 					if (!option)
 						return { text: 'Нужно выбрать действующий перк без другой выдачи' }
 				},
@@ -131,7 +136,7 @@ const checks: FormCheck[] = [
 		check: () =>
 			perkOptions.value.some((option) => !option.disabled)
 				? undefined
-				: 'Для выдачи нужен перк без модификаторов очков и другой выдачи',
+				: 'Нет доступных перков для выдачи',
 	},
 ]
 

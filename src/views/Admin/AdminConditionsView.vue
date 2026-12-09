@@ -21,7 +21,7 @@ import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useToastStore } from '../../stores/toastStore'
-import { conditionComparisons } from '../../utils/condition'
+import { conditionComparisons, modifiesPoint } from '../../utils/condition'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 import ConditionCheck from './components/ConditionCheck.vue'
 
@@ -49,6 +49,22 @@ const readOptions = async () => {
 	perks.value = list
 }
 
+const pointOptions = computed(() => {
+	const granted = perks.value.filter((perk) => grants.grantForPerk(perk.id))
+	return resources.pointTypes.map((p) => {
+		const perk = granted.find((perk) => modifiesPoint(perk.modifiers, p.id))
+		const conflict = perk
+			? `Очки «${p.name}» меняет перк «${perk.name}» с автоматической выдачей`
+			: undefined
+		return {
+			value: String(p.id),
+			label: p.name,
+			disabled: !!conflict,
+			hint: conflict ?? (p.isShared ? 'Общие очки' : undefined),
+		}
+	})
+})
+
 const sections = computed<FormSection[]>(() => [
 	{
 		fields: [
@@ -73,17 +89,14 @@ const sections = computed<FormSection[]>(() => [
 				type: 'select',
 				required: 'очки',
 				placeholder: 'Выбрать очки',
-				options: resources.pointTypes.map((p) => ({
-					value: String(p.id),
-					label: p.name,
-					hint: p.isShared ? 'Общие очки' : undefined,
-				})),
-				check: (values) =>
-					resources.pointTypes.some((p) => p.id === Number(values.pointTypeId))
-						? undefined
-						: {
-								text: 'Нужно выбрать действующий тип очков',
-							},
+				options: pointOptions.value,
+				check: (values) => {
+					const point = pointOptions.value.find(
+						(p) => p.value === values.pointTypeId,
+					)
+					if (!point) return { text: 'Нужно выбрать действующий тип очков' }
+					if (point.disabled && point.hint) return { text: point.hint }
+				},
 			},
 		],
 	},
@@ -128,8 +141,11 @@ const sections = computed<FormSection[]>(() => [
 const checks: FormCheck[] = [
 	{
 		fields: ['pointTypeId'],
-		check: () =>
-			resources.pointTypes.length ? undefined : 'Сначала создайте тип очков',
+		check: () => {
+			if (!resources.pointTypes.length) return 'Сначала создайте тип очков'
+			if (!pointOptions.value.some((p) => !p.disabled))
+				return 'Нет доступных типов очков для условия'
+		},
 	},
 ]
 

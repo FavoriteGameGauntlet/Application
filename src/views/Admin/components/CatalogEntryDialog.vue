@@ -16,6 +16,9 @@ import type {
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
+import { grantModifierConflict } from '../../../utils/condition'
+import { useConditionsStore } from '../../../stores/conditionsStore'
+import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { catalogEditors } from '../../../interface/application'
 import { applyModeOptions } from '../../../utils/applyMode'
@@ -56,6 +59,8 @@ const { open, kind, entry, shared = false } = defineProps<Props>()
 const emit = defineEmits<{ close: [] }>()
 
 const store = useAdminCatalogStore()
+const conditions = useConditionsStore()
+const resources = useResourcesStore()
 const grants = useConditionalGrantsStore()
 
 const textOf = (values: FormValues, key: string) =>
@@ -622,10 +627,12 @@ const checks = computed<FormCheck[]>(() => {
 				{
 					fields: ['modifiers'],
 					check: (values) =>
-						entry &&
-						grants.grantForPerk(entry.id) &&
-						rowsOf(values, 'modifiers').length
-							? 'Перк с автоматической выдачей должен быть без модификаторов очков'
+						entry && grants.grantForPerk(entry.id)
+							? grantModifierConflict(
+									parsedRows(parseModifiers(rowsOf(values, 'modifiers'))),
+									conditions.list,
+									resources.pointTypes,
+								)
 							: undefined,
 				},
 				{

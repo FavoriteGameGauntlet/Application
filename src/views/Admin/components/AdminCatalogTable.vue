@@ -17,6 +17,8 @@ import UiRowMenu, {
 } from '../../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
+import { useConditionsStore } from '../../../stores/conditionsStore'
+import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { useToastStore } from '../../../stores/toastStore'
 import CatalogEntryDialog from './CatalogEntryDialog.vue'
@@ -36,6 +38,8 @@ const { view } = defineProps<Props>()
 const MAX_TAGS = 3
 
 const store = useAdminCatalogStore()
+const conditions = useConditionsStore()
+const resources = useResourcesStore()
 const grants = useConditionalGrantsStore()
 const toast = useToastStore()
 
@@ -102,7 +106,11 @@ const openEditor = async (entry?: CatalogEntry) => {
 	if (kind.value === 'perks' && entry) {
 		openingEditor.value = true
 		try {
-			await grants.load()
+			await Promise.all([
+				grants.load(),
+				conditions.load(),
+				resources.loadPointTypes(),
+			])
 		} catch (e) {
 			toast.error(e)
 			return
