@@ -192,6 +192,7 @@ export type FormValues = Record<
 export const descriptionField = {
 	key: 'description',
 	label: 'Описание',
+	type: 'area',
 	optional: true,
 	maxLength: 2000,
 } satisfies FormField

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import UiIcon from './UiIcon.vue'
+import UiInput from './UiInput.vue'
 
 export type OptionGroup = {
 	title?: string
@@ -66,15 +66,16 @@ onMounted(async () => {
 
 <template>
 	<div ref="list" class="ui-option-list">
-		<label v-if="showSearch" class="ui-option-list__search">
-			<UiIcon name="search" :size="15" />
-			<input
+		<div v-if="showSearch" class="ui-option-list__search">
+			<UiInput
+				list-search
+				icon="search"
 				v-model="query"
 				placeholder="Найти…"
 				aria-label="Найти"
 				@keydown.enter.prevent="pickFirst"
 			/>
-		</label>
+		</div>
 
 		<div role="listbox" class="ui-option-list__options">
 			<template v-for="(group, i) in found" :key="i">
@@ -114,24 +115,7 @@ onMounted(async () => {
 }
 
 .ui-option-list__search {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	height: 38px;
 	margin-bottom: 4px;
-	padding: 0 10px;
-	color: var(--text-muted);
-	background: var(--surface-sunken);
-	border-radius: var(--radius-sm);
-}
-
-.ui-option-list__search input {
-	flex: 1;
-	min-width: 0;
-	font: var(--type-body-sm);
-	color: var(--text-strong);
-	outline: 0;
-	box-shadow: none;
 }
 
 .ui-option-list__options {
@@ -153,7 +137,7 @@ onMounted(async () => {
 	gap: 10px;
 	padding: 8px 10px;
 	text-align: left;
-	font: 500 15px / 1.3 var(--font-body);
+	font: var(--form-control-font);
 	color: var(--text-strong);
 	border-radius: var(--radius-sm);
 	cursor: pointer;

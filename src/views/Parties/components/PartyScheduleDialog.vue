@@ -304,6 +304,7 @@ const save = async () => {
 	gap: 8px;
 }
 .day {
+	height: var(--form-control-height);
 	border: 1px solid var(--border-default);
 	background: var(--surface-card);
 	color: var(--text-body);

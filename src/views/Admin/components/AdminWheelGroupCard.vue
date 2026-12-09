@@ -116,7 +116,7 @@ watch(() => group.id, cancel)
 <style scoped>
 .rename {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: 4px;
 }
 

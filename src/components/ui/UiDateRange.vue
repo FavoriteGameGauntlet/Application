@@ -208,7 +208,7 @@ const isPreset = (end: (start: Day) => Day) =>
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: 44px;
+	height: var(--form-control-height);
 	padding: 0 14px;
 	text-align: left;
 	font: var(--type-body);

@@ -28,6 +28,7 @@ import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import { useToastStore } from '../stores/toastStore'
 import { isMemberColor } from '../utils/memberColor'
 import type { InterfaceLocation } from '../interface/locations'
+import { descriptionField } from './formDialog'
 import type {
 	FormCheck,
 	FormField,
@@ -646,7 +647,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 											variant="outline"
 											size="lg"
 											label="Добавить изменение"
-											style="--ui-icon-button-d: 44px"
+											style="--ui-icon-button-d: var(--form-control-height)"
 											@click="addTag(field.key)"
 										/>
 									</div>
@@ -672,6 +673,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										v-if="field.type === 'area'"
 										v-model="texts[field.key]"
 										:allow-overflow="field.allowOverflow"
+										:resize-handle="field.key === descriptionField.key"
 										:label="field.label"
 										:placeholder="field.placeholder"
 										:hint="field.hint"
