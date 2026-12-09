@@ -198,7 +198,7 @@ onMounted(load)
 				<div
 					class="table"
 					role="table"
-					aria-label="Мои пати"
+					:aria-label="pages.parties.label"
 					:aria-busy="loading"
 				>
 					<div class="row row--head" role="row">
