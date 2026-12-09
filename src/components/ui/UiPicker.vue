@@ -114,7 +114,7 @@ function onSelect(value: string) {
 	flex-shrink: 0;
 	padding: 0 10px;
 	text-align: left;
-	font: var(--type-body-sm);
+	font: var(--form-control-font);
 	color: var(--text-strong);
 	background: var(--surface-card);
 	border: var(--border-width) solid var(--border-default);

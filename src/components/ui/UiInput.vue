@@ -30,7 +30,7 @@ type Props = {
 	compact?: boolean
 	/** a quiet label for a field inside a titled group */
 	sub?: boolean
-	/** digits in the mono face, with the numeric keyboard */
+	/** tabular digits with the numeric keyboard */
 	numeric?: boolean
 }
 
@@ -135,10 +135,7 @@ onMounted(() => {
 	padding: 0 10px;
 	background: var(--surface-sunken);
 	border: 0;
-}
-
-.ui-input--search input {
-	font: var(--type-body-sm);
+	--input-font: var(--type-body-sm);
 }
 
 .ui-input--dialog,
@@ -150,15 +147,22 @@ onMounted(() => {
 	padding: 0 10px;
 }
 
+.ui-input--numeric {
+	--input-font: 500 15px / 1 var(--font-mono);
+}
+
+.ui-input--dialog {
+	--input-font: var(--form-control-font);
+}
+
 .ui-input--numeric input {
-	font: 500 15px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
 }
 
 input {
 	flex: 1;
 	min-width: 0;
-	font: var(--type-body);
+	font: var(--input-font, var(--type-body));
 	color: var(--text-strong);
 	outline: 0;
 	box-shadow: none;

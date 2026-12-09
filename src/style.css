@@ -7,6 +7,7 @@
 
 :root {
 	--form-control-height: var(--space-10);
+	--form-control-font: var(--fw-medium) 15px / 1.3 var(--font-body);
 	color-scheme: light;
 }
 

@@ -137,7 +137,7 @@ onMounted(async () => {
 	gap: 10px;
 	padding: 8px 10px;
 	text-align: left;
-	font: 500 15px / 1.3 var(--font-body);
+	font: var(--form-control-font);
 	color: var(--text-strong);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
