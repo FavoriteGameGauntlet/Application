@@ -357,7 +357,7 @@ onMounted(load)
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 76px 100px repeat(2, 158px);
+	grid-template-columns: minmax(0, 1fr) 76px repeat(3, 100px);
 	gap: var(--space-4);
 	align-items: center;
 	padding: var(--space-4) var(--space-16) var(--space-4) var(--space-5);
