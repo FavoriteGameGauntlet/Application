@@ -95,12 +95,7 @@ const drawing = computed(() => {
 			{ id: event.id, correction: event.parent?.kind === 'correction', path },
 		]
 	})
-	return {
-		nodes: [...nodes.values()],
-		edges: edges.sort(
-			(a, b) => Number(a.id === selected) - Number(b.id === selected),
-		),
-	}
+	return { nodes: [...nodes.values()], edges }
 })
 </script>
 <template>
@@ -139,9 +134,7 @@ const drawing = computed(() => {
 		<svg class="graph" aria-hidden="true" :width="layout.width">
 			<defs>
 				<marker
-					v-for="active in [false, true]"
-					:key="String(active)"
-					:id="arrow + (active ? 'on' : 'off')"
+					:id="arrow"
 					markerUnits="userSpaceOnUse"
 					markerWidth="8"
 					markerHeight="8"
@@ -152,7 +145,6 @@ const drawing = computed(() => {
 					<path
 						d="m1 1 5 3-5 3"
 						fill="none"
-						:class="{ active }"
 						stroke="currentColor"
 						stroke-width="1.5"
 					/>
@@ -165,9 +157,8 @@ const drawing = computed(() => {
 				fill="none"
 				stroke="currentColor"
 				stroke-width="1.5"
-				:class="{ active: edge.id === selected }"
 				:stroke-dasharray="edge.correction ? '4 3' : undefined"
-				:marker-end="`url(#${arrow}${edge.id === selected ? 'on' : 'off'})`"
+				:marker-end="`url(#${arrow})`"
 			/>
 			<circle
 				v-for="node in drawing.nodes"
@@ -219,12 +210,10 @@ const drawing = computed(() => {
 .step:hover {
 	background: var(--surface-sunken);
 }
-.step[aria-pressed='true'] {
-	border-color: var(--accent);
-	background: var(--accent-soft);
-}
 .step:focus-visible {
+	outline: 2px solid var(--focus-ring);
 	outline-offset: -2px;
+	box-shadow: none;
 }
 .meta,
 .badge {
@@ -266,13 +255,11 @@ time.badge {
 .graph circle {
 	fill: var(--surface-card);
 }
-.graph .active {
-	color: var(--amber-800);
-}
-[data-theme='dark'] .graph .active {
-	color: var(--accent);
-}
 .graph circle.active {
+	color: var(--amber-800);
 	fill: var(--accent);
+}
+[data-theme='dark'] .graph circle.active {
+	color: var(--accent);
 }
 </style>
