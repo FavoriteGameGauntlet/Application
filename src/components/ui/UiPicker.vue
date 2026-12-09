@@ -110,7 +110,7 @@ function onSelect(value: string) {
 	gap: 8px;
 	width: 100%;
 	box-sizing: border-box;
-	height: 40px;
+	height: var(--form-control-height);
 	flex-shrink: 0;
 	padding: 0 10px;
 	text-align: left;

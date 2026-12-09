@@ -5,6 +5,7 @@ import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiFormSection from './ui/UiFormSection.vue'
 import UiIconButton from './ui/UiIconButton.vue'
+import UiInput from './ui/UiInput.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 import UiPicker from './ui/UiPicker.vue'
 
@@ -177,11 +178,12 @@ const setAction = (row: FormRow, action: Action) => {
 }
 
 /** a typed sign is dropped: the sign belongs to the action */
-const setAmount = (row: FormRow, event: Event) => {
-	const input = event.target as HTMLInputElement
-	const digits = input.value.replace(/^[-−+\s]+/, '')
+const stripAmountSign = (event: Event) => {
+	const input = event.currentTarget as HTMLInputElement
+	input.value = input.value.replace(/^[-−+\s]+/, '')
+}
 
-	input.value = digits
+const setAmount = (row: FormRow, digits: string) => {
 	row.amount = (hasAction.value && isLose(row) ? '-' : '') + digits
 }
 </script>
@@ -224,14 +226,15 @@ const setAmount = (row: FormRow, event: Event) => {
 					aria-label="Действие"
 					@update:model-value="setAction(row, $event as Action)"
 				/>
-				<input
-					class="rows__amount"
-					:class="{ 'rows__amount--invalid': isWrong(i, 'amount') }"
+				<UiInput
+					compact
+					numeric
+					:invalid="isWrong(i, 'amount')"
 					:aria-invalid="isWrong(i, 'amount')"
-					inputmode="numeric"
-					:value="hasAction ? absolute(row) : row.amount"
+					:model-value="hasAction ? absolute(row) : row.amount"
 					aria-label="Количество"
-					@input="setAmount(row, $event)"
+					@input.capture="stripAmountSign"
+					@update:model-value="setAmount(row, $event)"
 				/>
 				<span v-if="isPicked(row)" class="rows__picked">Выбирает игрок</span>
 				<UiPicker
@@ -288,37 +291,14 @@ const setAmount = (row: FormRow, event: Event) => {
 
 .rows__picked {
 	min-width: 0;
-	height: 36px;
+	height: var(--form-control-height);
 	padding: 0 10px;
 	overflow: hidden;
-	font: 500 14px / 36px var(--font-body);
+	font: 500 14px / var(--form-control-height) var(--font-body);
 	color: var(--text-muted);
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	background: var(--surface-sunken);
 	border-radius: var(--radius-sm);
-}
-
-.rows__amount {
-	width: 100%;
-	height: 36px;
-	padding: 0 10px;
-	font: 500 14px / 1 var(--font-mono);
-	font-variant-numeric: tabular-nums;
-	color: var(--text-strong);
-	background: var(--surface-card);
-	border: var(--border-width) solid var(--border-default);
-	border-radius: var(--radius-sm);
-	outline: 0;
-}
-
-.rows__amount:focus {
-	border-color: var(--border-strong);
-	box-shadow: var(--shadow-focus);
-}
-
-.rows__amount--invalid,
-.rows__amount--invalid:focus {
-	border-color: var(--danger);
 }
 </style>

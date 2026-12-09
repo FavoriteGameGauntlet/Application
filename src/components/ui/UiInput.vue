@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import {
 	computed,
+	inject,
 	onMounted,
 	useTemplateRef,
 	type InputTypeHTMLAttribute,
 } from 'vue'
 import UiCharacterCount from './UiCharacterCount.vue'
 import { enforceTextLimit } from '../../utils/textInput'
+import { inDialog } from './UiDialog.vue'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -21,6 +23,7 @@ type Props = {
 	/** the value is wrong: the border turns red, the text of the problem is elsewhere */
 	invalid?: boolean
 	icon?: string
+	listSearch?: boolean
 	disabled?: boolean
 	autoFocus?: boolean
 	/** 40px high, for dense forms */
@@ -36,6 +39,8 @@ const { type, autoFocus } = defineProps<Props>()
 const model = defineModel<string>({ default: '' })
 /** a password field shows its text; bind it to share one state between fields */
 const revealed = defineModel<boolean>('revealed', { default: false })
+
+const dialog = inject(inDialog, false)
 
 const isPassword = computed(() => type === 'password')
 const inputType = computed(() =>
@@ -60,9 +65,11 @@ onMounted(() => {
 				'ui-input--disabled': disabled,
 				'ui-input--compact': compact,
 				'ui-input--numeric': numeric,
+				'ui-input--dialog': dialog,
+				'ui-input--search': listSearch,
 			}"
 		>
-			<UiIcon v-if="icon" :name="icon" :size="18" />
+			<UiIcon v-if="icon" :name="icon" :size="listSearch ? 15 : 18" />
 			<input
 				ref="input"
 				v-model="model"
@@ -123,8 +130,23 @@ onMounted(() => {
 	background: var(--surface-sunken);
 }
 
+.ui-input--search {
+	height: 38px;
+	padding: 0 10px;
+	background: var(--surface-sunken);
+	border: 0;
+}
+
+.ui-input--search input {
+	font: var(--type-body-sm);
+}
+
+.ui-input--dialog,
 .ui-input--compact {
-	height: 40px;
+	height: var(--form-control-height);
+}
+
+.ui-input--compact {
 	padding: 0 10px;
 }
 

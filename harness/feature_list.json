@@ -914,8 +914,8 @@
 			"id": "modal-input-height",
 			"title": "Use one height for single-line fields in dialogs",
 			"priority": 119,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
 		}
 	]
 }

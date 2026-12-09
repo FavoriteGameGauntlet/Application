@@ -646,7 +646,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 											variant="outline"
 											size="lg"
 											label="Добавить изменение"
-											style="--ui-icon-button-d: 44px"
+											style="--ui-icon-button-d: var(--form-control-height)"
 											@click="addTag(field.key)"
 										/>
 									</div>

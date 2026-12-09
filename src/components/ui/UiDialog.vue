@@ -1,7 +1,14 @@
+<script lang="ts">
+import type { InjectionKey } from 'vue'
+
+export const inDialog: InjectionKey<boolean> = Symbol('inDialog')
+</script>
+
 <script setup lang="ts">
 import {
 	computed,
 	onBeforeUnmount,
+	provide,
 	useTemplateRef,
 	watch,
 	watchPostEffect,
@@ -34,6 +41,8 @@ const {
 	asForm,
 	subtitle,
 } = defineProps<Props>()
+
+provide(inDialog, true)
 
 const subtitleLines = computed(() =>
 	(typeof subtitle === 'string' ? [subtitle] : (subtitle ?? [])).filter(

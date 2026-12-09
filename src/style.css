@@ -6,6 +6,7 @@
 @import './styles/base.css';
 
 :root {
+	--form-control-height: var(--space-10);
 	color-scheme: light;
 }
 
