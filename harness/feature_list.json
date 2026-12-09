@@ -874,6 +874,13 @@
 			"priority": 113,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "unified-dropdowns",
+			"title": "Use one dropdown size and search rule across the application",
+			"priority": 114,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
