@@ -1,18 +1,20 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref } from 'vue'
 import type {
 	CatalogEntry,
 	CatalogEntryInput,
 	CatalogKind,
 } from '../../../api-facade/contracts'
-import type {
-	FormCheck,
-	FormField,
-	FormRow,
-	FormSection,
-	FormTab,
-	FormValues,
-	TriggerFormRow,
+import {
+	descriptionField,
+	type FormCheck,
+	type FormField,
+	type FormRow,
+	type FormSection,
+	type FormTab,
+	type FormValues,
+	type TriggerFormRow,
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
@@ -131,6 +133,7 @@ const sections = computed<FormSection[]>(() => {
 	const common: FormField[] = [
 		{
 			key: 'name',
+			maxLength: nameMaxLength,
 			label: 'Название',
 			required: 'название',
 			placeholder: {
@@ -141,10 +144,8 @@ const sections = computed<FormSection[]>(() => {
 			}[kind],
 		},
 		{
-			key: 'description',
-			label: 'Описание',
+			...descriptionField,
 			type: 'area',
-			optional: true,
 			placeholder: 'Что это и зачем — так увидят игроки',
 		},
 	]
@@ -159,18 +160,21 @@ const sections = computed<FormSection[]>(() => {
 					fields: [
 						{
 							key: 'unit1',
+							maxLength: nameMaxLength,
 							label: 'Для 1',
 							placeholder: 'билет',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit2',
+							maxLength: nameMaxLength,
 							label: 'Для 2–4',
 							placeholder: 'билета',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit5',
+							maxLength: nameMaxLength,
 							label: 'Для 5 и больше',
 							placeholder: 'билетов',
 							required: 'формы единиц',

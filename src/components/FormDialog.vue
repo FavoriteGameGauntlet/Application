@@ -22,6 +22,7 @@ import UiSpanInput from './ui/UiSpanInput.vue'
 import UiSwitch from './ui/UiSwitch.vue'
 import UiTabs from './ui/UiTabs.vue'
 import UiTag from './ui/UiTag.vue'
+import { characterCount } from '../utils/textInput'
 import UiTextarea from './ui/UiTextarea.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import { useToastStore } from '../stores/toastStore'
@@ -278,10 +279,10 @@ const ownProblem = (
 	if (field.required && !isFilled(field)) return undefined
 	if (
 		field.maxLength !== undefined &&
-		[...String(values[field.key] ?? '')].length > field.maxLength
+		characterCount(String(values[field.key] ?? '')) > field.maxLength
 	)
 		return {
-			text: `${field.label} должен быть не длиннее ${field.maxLength} символов`,
+			text: `Сократите текст в поле «${field.label}» до ${field.maxLength} символов`,
 		}
 	if (field.type === 'color' && !isMemberColor(texts[field.key] ?? ''))
 		return { text: 'Цвет должен быть в формате #rrggbb' }
@@ -670,6 +671,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									<UiTextarea
 										v-if="field.type === 'area'"
 										v-model="texts[field.key]"
+										:allow-overflow="field.allowOverflow"
 										:label="field.label"
 										:placeholder="field.placeholder"
 										:hint="field.hint"
@@ -692,6 +694,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 									<UiInput
 										v-else
+										:max-length="field.maxLength"
 										v-model="texts[field.key]"
 										:label="field.label"
 										:sub="!!section.columns"

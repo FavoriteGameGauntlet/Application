@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import {
@@ -12,10 +13,11 @@ import type {
 	WheelCatalogGroup,
 } from '../../api-facade/contracts'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import type {
-	FormRow,
-	FormSection,
-	FormValues,
+import {
+	descriptionField,
+	type FormRow,
+	type FormSection,
+	type FormValues,
 } from '../../components/formDialog'
 import { applyModeOptions } from '../../utils/applyMode'
 import {
@@ -74,6 +76,7 @@ const sections = computed<FormSection[]>(() => {
 				fields: [
 					{
 						key: 'name',
+						maxLength: nameMaxLength,
 						label: 'Игра',
 						required: 'название',
 						placeholder: 'Hades',
@@ -88,15 +91,14 @@ const sections = computed<FormSection[]>(() => {
 			fields: [
 				{
 					key: 'name',
+					maxLength: nameMaxLength,
 					label: 'Название',
 					required: 'название',
 					placeholder: '+50 золота',
 				},
 				{
-					key: 'description',
-					label: 'Описание',
+					...descriptionField,
 					type: 'area',
-					optional: true,
 					placeholder: 'Что произойдёт — так увидят игроки',
 				},
 			],
@@ -321,6 +323,7 @@ onMounted(() => store.load())
 						<div class="add">
 							<InlineAddRow
 								v-model="newGame"
+								:max-length="nameMaxLength"
 								placeholder="Название игры"
 								label="Название новой игры"
 								@submit="addGame"

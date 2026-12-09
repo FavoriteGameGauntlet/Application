@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
@@ -9,11 +10,12 @@ import type {
 } from '../../api-facade/contracts'
 import ListBar from '../../components/ListBar.vue'
 import ListHead from '../../components/ListHead.vue'
-import type {
-	FormField,
-	FormRow,
-	FormSection,
-	FormValues,
+import {
+	descriptionField,
+	type FormField,
+	type FormRow,
+	type FormSection,
+	type FormValues,
 } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
@@ -59,14 +61,13 @@ const sections = computed<FormSection[]>(() => [
 		fields: [
 			{
 				key: 'name',
+				maxLength: nameMaxLength,
 				label: 'Название',
 				required: 'название',
 				placeholder: 'Набор для рерола',
 			},
 			{
-				key: 'description',
-				label: 'Описание',
-				optional: true,
+				...descriptionField,
 				placeholder: 'Что даёт и когда пригодится',
 			},
 		],

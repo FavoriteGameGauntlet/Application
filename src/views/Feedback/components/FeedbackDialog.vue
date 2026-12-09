@@ -77,6 +77,7 @@ const sections = computed<FormSection[]>(() => {
 					type: 'area',
 					required: 'текст обращения',
 					maxLength: 2000,
+					allowOverflow: true,
 					placeholder:
 						values.value.type === 'wish'
 							? 'Что хотелось бы изменить?'

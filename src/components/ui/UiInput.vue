@@ -5,6 +5,8 @@ import {
 	useTemplateRef,
 	type InputTypeHTMLAttribute,
 } from 'vue'
+import UiCharacterCount from './UiCharacterCount.vue'
+import { enforceTextLimit } from '../../utils/textInput'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -13,6 +15,7 @@ defineOptions({ inheritAttrs: false })
 type Props = {
 	type?: InputTypeHTMLAttribute
 	label?: string
+	maxLength?: number
 	hint?: string
 	error?: string
 	/** the value is wrong: the border turns red, the text of the problem is elsewhere */
@@ -65,6 +68,7 @@ onMounted(() => {
 				v-model="model"
 				v-bind="$attrs"
 				:type="inputType"
+				@input.capture="enforceTextLimit($event, model, maxLength)"
 				:inputmode="numeric ? 'numeric' : undefined"
 				:disabled
 			/>
@@ -82,6 +86,11 @@ onMounted(() => {
 				<UiIcon :name="revealed ? 'eye-off' : 'eye'" :size="18" />
 			</button>
 		</span>
+		<UiCharacterCount
+			v-if="maxLength !== undefined"
+			:text="model"
+			:limit="maxLength"
+		/>
 	</UiField>
 </template>
 

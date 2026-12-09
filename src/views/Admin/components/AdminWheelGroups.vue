@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { ref, watch } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
@@ -73,6 +74,7 @@ watch(() => store.kind, cancel)
 			<div class="add">
 				<UiInput
 					v-model="draft"
+					:max-length="nameMaxLength"
 					compact
 					auto-focus
 					placeholder="Название"

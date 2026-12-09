@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
@@ -73,13 +74,10 @@ const sections = computed<FormSection[]>(() => [
 		fields: [
 			{
 				key: 'name',
+				maxLength: nameMaxLength,
 				label: 'Название',
 				required: 'название',
 				placeholder: 'Хороший старт',
-				check: (values) =>
-					[...String(values.name).trim()].length > 70
-						? { text: 'Название должно быть не длиннее 70 символов' }
-						: undefined,
 			},
 		],
 	},

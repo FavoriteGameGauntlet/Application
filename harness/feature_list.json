@@ -895,6 +895,20 @@
 			"priority": 116,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "align-name-limits",
+			"title": "Show the character count and enforce API limits in name fields",
+			"priority": 117,
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "description-character-limit",
+			"title": "Count and limit editable descriptions to 2000 characters",
+			"priority": 118,
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
 		}
 	]
 }

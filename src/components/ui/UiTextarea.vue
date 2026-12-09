@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { enforceTextLimit } from '../../utils/textInput'
+import UiCharacterCount from './UiCharacterCount.vue'
 import UiField from './UiField.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -9,6 +11,7 @@ type Props = {
 	error?: string
 	invalid?: boolean
 	maxLength?: number
+	allowOverflow?: boolean
 }
 
 defineProps<Props>()
@@ -21,14 +24,19 @@ const model = defineModel<string>({ default: '' })
 		<textarea
 			v-model="model"
 			v-bind="$attrs"
+			@input.capture="
+				!allowOverflow && enforceTextLimit($event, model, maxLength)
+			"
 			class="ui-textarea"
 			:class="{ 'ui-textarea--invalid': invalid }"
 			:aria-invalid="invalid || undefined"
 			rows="3"
 		></textarea>
-		<span v-if="maxLength !== undefined" class="ui-textarea__count">
-			{{ [...model].length }} из {{ maxLength }}
-		</span>
+		<UiCharacterCount
+			v-if="maxLength !== undefined"
+			:text="model"
+			:limit="maxLength"
+		/>
 	</UiField>
 </template>
 
@@ -52,11 +60,5 @@ const model = defineModel<string>({ default: '' })
 
 .ui-textarea--invalid {
 	border-color: var(--danger);
-}
-
-.ui-textarea__count {
-	align-self: flex-end;
-	font: var(--type-caption);
-	color: var(--text-muted);
 }
 </style>
