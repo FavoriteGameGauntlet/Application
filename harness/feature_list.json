@@ -895,6 +895,13 @@
 			"priority": 116,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "align-name-limits",
+			"title": "Limit name entry to the lengths accepted by the API",
+			"priority": 117,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
