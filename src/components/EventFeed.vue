@@ -14,11 +14,10 @@ import {
 	type ResourceCard,
 } from '../composables/useResourceCard'
 import { useMembersStore } from '../stores/membersStore'
-import { useResourcesStore } from '../stores/resourcesStore'
 import { formatMoment } from '../utils/format'
-import { journalSourceCatalogKind } from '../utils/journalSource'
+import { historyResourceKind } from '../utils/historyEvent'
 import CatalogHoverCard from './CatalogHoverCard.vue'
-import JournalSourceLabel from './JournalSourceLabel.vue'
+import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
 type Props = {
@@ -45,7 +44,6 @@ const emit = defineEmits<{
 const MORE_AHEAD = 200
 
 const membersStore = useMembersStore()
-const resourcesStore = useResourcesStore()
 const cardOfResource = useResourceCard()
 
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
@@ -86,41 +84,19 @@ watch(
 	},
 )
 
-type Card = ResourceCard
-
-/** the card of the item, perk or effect an event names */
-const cardOfSource = ({ source }: JournalEntry): Card | undefined => {
-	const kind = journalSourceCatalogKind(source)
-	const found =
-		kind &&
-		source.id !== undefined &&
-		resourcesStore.catalogEntryOf(kind, source.id)
-
-	return found ? { view: kind, entry: found } : undefined
-}
-
-/** the card of the resource a change row moves; events about points name none in their source */
-const cardOfChange = ({
-	resource,
-}: JournalEntry['changes'][number]): Card | undefined =>
-	resource && cardOfResource(resource.kind, resource.id)
-
-/** the card is read on every render, so it shows once the catalogue of its kind arrives */
-const hovered = ref<{ card: () => Card | undefined; anchor: HTMLElement }>()
-
-const hover = (card: () => Card | undefined, event: MouseEvent) => {
-	hovered.value = { card, anchor: event.currentTarget as HTMLElement }
-}
-
-/** back from a change row to the rest of its event */
-const leaveChange = (entry: JournalEntry, event: MouseEvent) => {
-	const row = (event.currentTarget as HTMLElement).closest<HTMLElement>(
-		'.event',
-	)
-
-	hovered.value = row
-		? { card: () => cardOfSource(entry), anchor: row }
+const cardOfSource = (entry: JournalEntry) => {
+	const kind = historyResourceKind(entry.eventKind)
+	return kind && entry.subjectId != null
+		? cardOfResource(kind, entry.subjectId)
 		: undefined
+}
+
+const hovered = ref<{
+	card: () => ResourceCard | undefined
+	anchor: HTMLElement
+}>()
+const hover = (card: () => ResourceCard | undefined, event: MouseEvent) => {
+	hovered.value = { card, anchor: event.currentTarget as HTMLElement }
 }
 
 const hoveredCard = computed(() => hovered.value?.card())
@@ -151,41 +127,18 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 			>
 				<span
 					class="event__dot"
-					:style="{ background: membersStore.colorOf(entry.actor) }"
+					:style="{ background: membersStore.colorOf(entry.actorLogin) }"
 				></span>
 				<div class="event__body">
 					<div class="event__head">
 						<span class="event__who">{{
-							membersStore.nameOf(entry.actor)
+							membersStore.nameOf(entry.actorLogin)
 						}}</span>
 						<span class="event__time">{{
-							formatMoment(entry.at).replace('сегодня ', '')
+							formatMoment(entry.createdDate).replace('сегодня ', '')
 						}}</span>
 					</div>
-					<JournalSourceLabel
-						:source="entry.source"
-						:corrects-entry-id="entry.correctsEntryId"
-					/>
-					<div
-						v-for="(change, i) in entry.changes"
-						:key="i"
-						class="event__change"
-						:class="{ 'event__change--catalog': cardOfChange(change) }"
-						@mouseenter="hover(() => cardOfChange(change), $event)"
-						@mouseleave="leaveChange(entry, $event)"
-					>
-						<span class="event__user">{{
-							change.login && membersStore.nameOf(change.login)
-						}}</span>
-						<span class="event__text"
-							>{{ change.text
-							}}{{
-								change.receiver
-									? ` → ${membersStore.nameOf(change.receiver)}`
-									: ''
-							}}</span
-						>
-					</div>
+					<HistoryEventSummary :entry />
 				</div>
 			</div>
 
@@ -321,35 +274,6 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 .event__time {
 	font: var(--type-caption);
 	white-space: nowrap;
-}
-
-.event__change {
-	display: grid;
-	grid-template-columns: 80px minmax(0, 1fr);
-	gap: 8px;
-	margin: 0 -6px;
-	padding: 0 6px;
-	font: var(--type-body-sm);
-	border-radius: var(--radius-sm);
-}
-
-.event__change--catalog:hover {
-	background: var(--surface-sunken);
-}
-
-.event--catalog:hover .event__change--catalog:hover {
-	background: var(--surface-card);
-}
-
-.event__user {
-	overflow: hidden;
-	color: var(--text-muted);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.event__text {
-	color: var(--text-body);
 }
 
 .skeleton {

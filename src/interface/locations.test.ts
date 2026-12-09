@@ -65,3 +65,22 @@ test('Every page has unambiguous options and shared settings appear once', () =>
 	assert.equal(locationTitle(interfacePages['admin-conditions']), 'Условия')
 	assert.equal(locationTitle(interfacePages.home), 'Главная')
 })
+
+test('History owns the event feed, filters and chain details', () => {
+	const labels = locationOptions(interfacePages.history).map(
+		({ label }) => label,
+	)
+	for (const label of [
+		'Фильтры истории',
+		'Лента событий',
+		'Цепочка событий',
+		'Детали события',
+	]) {
+		assert.ok(labels.includes(label), label)
+	}
+	assert.ok(
+		!locationOptions(interfacePages.resources).some(
+			({ label }) => label === 'История',
+		),
+	)
+})

@@ -1,0 +1,47 @@
+<svg
+	id="history-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	aria-hidden="true"
+>
+	<g
+		stroke="var(--text-subtle, #8A81B6)"
+		stroke-width="2"
+		stroke-linecap="round"
+	>
+		<path d="M18 45H198" />
+		<path d="M78 45C90 45 93 21 108 21H138" />
+	</g>
+	<g
+		fill="var(--surface-page, #F6F4FB)"
+		stroke="var(--text-muted, #635A95)"
+		stroke-width="2"
+	>
+		<polygon
+			points="18.00,39.25 22.98,42.12 22.98,47.88 18.00,50.75 13.02,47.88 13.02,42.12"
+			stroke-linejoin="round"
+		/>
+		<polygon
+			points="78.00,39.25 82.98,42.12 82.98,47.88 78.00,50.75 73.02,47.88 73.02,42.12"
+			stroke-linejoin="round"
+		/>
+		<polygon
+			points="138.00,39.25 142.98,42.12 142.98,47.88 138.00,50.75 133.02,47.88 133.02,42.12"
+			stroke-linejoin="round"
+		/>
+		<polygon
+			points="138.00,15.25 142.98,18.12 142.98,23.88 138.00,26.75 133.02,23.88 133.02,18.12"
+			stroke-linejoin="round"
+		/>
+	</g>
+	<polygon
+		points="198.00,36.50 205.36,40.75 205.36,49.25 198.00,53.50 190.64,49.25 190.64,40.75"
+		stroke-linejoin="round"
+		fill="var(--accent, #FFB000)"
+		stroke="var(--text-strong, #1B1740)"
+		stroke-width="2"
+	/>
+</svg>

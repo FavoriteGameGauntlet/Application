@@ -6,10 +6,8 @@ import type {
 } from '../contracts'
 import { http } from '../http'
 import { type NamedChangeEntryDto, toResourceRef } from './changeEntry'
-import { currentLogin, partyPath } from './context'
-import { latestOwnEntry } from './journal'
+import { partyPath } from './context'
 import { toPaymentBody } from './payment'
-import { resources } from './resources'
 import { fromCostRow, fromGainRow } from './rows'
 
 type ExchangeDto = {
@@ -60,11 +58,6 @@ export const exchanges: Api['exchanges'] = {
 		await http.post(`${await partyPath()}/exchanges/catalog/${id}/use`, {
 			body: { ...use, ...(payment && { payment: toPaymentBody(payment) }) },
 		})
-
-		return {
-			resources: await resources.user(await currentLogin()),
-			journalEntry: await latestOwnEntry(),
-		}
 	},
 }
 

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { resourcePanelInterface } from '../interface/application'
 import { computed, ref, watch } from 'vue'
-import type { ResourceHistoryRow } from '../api-facade/contracts'
+import type { JournalEntry } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useJournalStore } from '../stores/journalStore'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
+import { useToastStore } from '../stores/toastStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { formatMoment, formatRemaining } from '../utils/format'
 import { groupItems } from '../utils/userItems'
-import JournalSourceLabel from './JournalSourceLabel.vue'
+import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiInput from './ui/UiInput.vue'
-import UiSelect from './ui/UiSelect.vue'
+import UiPicker from './ui/UiPicker.vue'
 
 type Category = 'items' | 'points' | 'perks' | 'effects'
 
@@ -32,7 +33,8 @@ const categories = [
 const category = ref<Category>('items')
 const query = ref('')
 const expanded = ref<number>()
-const history = ref<ResourceHistoryRow[]>([])
+const history = ref<JournalEntry[]>([])
+const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
 
 const selected = computed(() => resourcesStore.byUser[user.value])
 
@@ -103,7 +105,32 @@ watch([user, category], () => {
 	query.value = ''
 })
 
-const toggleRow = async (id: number, expandable: boolean) => {
+watch(
+	[expanded, user, () => journalStore.revision],
+	async ([id, login], _, onCleanup) => {
+		let active = true
+		onCleanup(() => {
+			active = false
+		})
+		history.value = []
+		if (id === undefined) return
+		historyState.value = 'loading'
+		try {
+			const rows = await resourcesStore.fetchHistory(login, 'items', id)
+			if (active) {
+				history.value = rows
+				historyState.value = 'ready'
+			}
+		} catch (e) {
+			if (active) {
+				historyState.value = 'failed'
+				useToastStore().error(e)
+			}
+		}
+	},
+)
+
+const toggleRow = (id: number, expandable: boolean) => {
 	if (!expandable) return
 
 	if (expanded.value === id) {
@@ -112,8 +139,6 @@ const toggleRow = async (id: number, expandable: boolean) => {
 	}
 
 	expanded.value = id
-	history.value = []
-	history.value = await resourcesStore.fetchHistory(user.value, 'items', id)
 }
 </script>
 
@@ -122,8 +147,8 @@ const toggleRow = async (id: number, expandable: boolean) => {
 		<span class="label">{{ resourcePanelInterface.label }}</span>
 
 		<div class="panel__selects">
-			<UiSelect v-model="user" :options="userOptions" aria-label="Игрок" />
-			<UiSelect
+			<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
+			<UiPicker
 				v-model="category"
 				:options="categories"
 				aria-label="Тип ресурса"
@@ -156,24 +181,23 @@ const toggleRow = async (id: number, expandable: boolean) => {
 				</div>
 
 				<div v-if="expanded === row.id" class="row__history">
-					<div v-for="(h, i) in history" :key="i" class="history">
-						<JournalSourceLabel
-							:source="h.source"
-							:corrects-entry-id="h.correctsEntryId"
-						/>
+					<div v-for="h in history" :key="h.id" class="history">
+						<HistoryEventSummary :entry="h" />
 						<span class="history__when">
-							<span class="history__delta">{{ h.delta }}</span>
-							<span>{{ formatMoment(h.at) }}</span>
+							<span>{{ formatMoment(h.createdDate) }}</span>
 						</span>
 					</div>
-					<span v-if="!history.length" class="history__empty"
-						>Изменений за неделю нет.</span
-					>
+					<span v-if="!history.length" class="history__empty">{{
+						historyState === 'failed'
+							? 'Не удалось загрузить изменения'
+							: historyState === 'loading'
+								? 'Загрузка изменений…'
+								: 'Изменений нет'
+					}}</span>
 					<RouterLink
 						class="row__link"
 						:to="{
-							name: RouteName.Resources,
-							params: { tab: 'history' },
+							name: RouteName.History,
 							query: { user },
 						}"
 					>
@@ -294,11 +318,6 @@ const toggleRow = async (id: number, expandable: boolean) => {
 	flex-direction: column;
 	align-items: flex-end;
 	gap: 2px;
-}
-
-.history__delta {
-	font: var(--type-mono);
-	color: var(--text-strong);
 }
 
 .history__empty {

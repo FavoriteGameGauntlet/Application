@@ -6,7 +6,7 @@ import type {
 } from '../../../api-facade/contracts'
 import ListBar from '../../../components/ListBar.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
-import UiFilterSelect from '../../../components/ui/UiFilterSelect.vue'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
 	type RowMenuItem,
 } from '../../../components/ui/UiRowMenu.vue'
@@ -135,7 +135,7 @@ const reviewedGame = computed(() =>
 
 <template>
 	<ListBar v-model:query="query">
-		<UiFilterSelect
+		<UiPicker
 			:model-value="state"
 			label="Состояние"
 			:options="stateOptions"

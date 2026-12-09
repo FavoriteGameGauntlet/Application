@@ -8,7 +8,9 @@ import UiPopover from './UiPopover.vue'
 defineOptions({ inheritAttrs: false })
 
 type Props = {
-	groups: OptionGroup[]
+	groups?: OptionGroup[]
+	options?: OptionGroup['options']
+	active?: boolean
 	label?: string
 	hint?: string
 	/** the choice is wrong: the border turns red, the text of the problem is elsewhere */
@@ -17,17 +19,14 @@ type Props = {
 	sub?: boolean
 	placeholder?: string
 	showSelectedHint?: boolean
-	/** a search field above the options */
-	search?: boolean
-	/** 36px high, for rows */
-	compact?: boolean
 	/** colours the chosen text: gaining is green, losing is red */
 	tone?: 'get' | 'lose'
 	/** the list is at least this wide, whatever the width of the button */
 	panelWidth?: number
 }
 
-const { groups } = defineProps<Props>()
+const { groups, options } = defineProps<Props>()
+const optionGroups = computed(() => groups ?? [{ options: options ?? [] }])
 
 const model = defineModel<string>({ default: '' })
 
@@ -35,17 +34,15 @@ const open = ref(false)
 const trigger = useTemplateRef<HTMLElement>('trigger')
 
 const chosen = computed(() =>
-	groups.flatMap((g) => g.options).find((o) => o.value === model.value),
+	optionGroups.value
+		.flatMap((g) => g.options)
+		.find((o) => o.value === model.value),
 )
 
 function onSelect(value: string) {
 	model.value = value
 	open.value = false
 	trigger.value?.focus()
-}
-
-function onClose() {
-	open.value = false
 }
 </script>
 
@@ -55,7 +52,7 @@ function onClose() {
 			ref="trigger"
 			class="ui-picker"
 			:class="[
-				{ 'ui-picker--compact': compact, 'ui-picker--invalid': invalid },
+				{ 'ui-picker--active': active, 'ui-picker--invalid': invalid },
 				tone && `ui-picker--${tone}`,
 			]"
 			type="button"
@@ -71,8 +68,10 @@ function onClose() {
 					: undefined
 			"
 			aria-haspopup="listbox"
+			:aria-invalid="invalid || undefined"
 			:aria-expanded="open"
 			v-bind="$attrs"
+			@keydown.down.prevent="open = true"
 			@click="open = !open"
 		>
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
@@ -83,13 +82,22 @@ function onClose() {
 			</span>
 			<UiIcon
 				:name="open ? 'chevron-up' : 'chevron-down'"
-				:size="compact ? 15 : 18"
+				:size="18"
 				color="var(--text-muted)"
 			/>
 		</button>
 
-		<UiPopover :open :anchor="trigger" :min-width="panelWidth" @close="onClose">
-			<UiOptionList :groups :selected="model" :search @select="onSelect" />
+		<UiPopover
+			:open
+			:anchor="trigger"
+			:min-width="panelWidth"
+			@close="open = false"
+		>
+			<UiOptionList
+				:groups="optionGroups"
+				:selected="model"
+				@select="onSelect"
+			/>
 		</UiPopover>
 	</UiField>
 </template>
@@ -101,10 +109,12 @@ function onClose() {
 	justify-content: space-between;
 	gap: 8px;
 	width: 100%;
-	height: 44px;
-	padding: 0 14px;
+	box-sizing: border-box;
+	height: 40px;
+	flex-shrink: 0;
+	padding: 0 10px;
 	text-align: left;
-	font: var(--type-body);
+	font: var(--type-body-sm);
 	color: var(--text-strong);
 	background: var(--surface-card);
 	border: var(--border-width) solid var(--border-default);
@@ -123,13 +133,12 @@ function onClose() {
 }
 
 .ui-picker:disabled {
+	opacity: 0.45;
 	cursor: not-allowed;
 }
 
-.ui-picker--compact {
-	height: 36px;
-	padding: 0 10px;
-	font: 400 15px / 1.45 var(--font-body);
+.ui-picker--active {
+	border-color: var(--accent);
 }
 
 .ui-picker--get {

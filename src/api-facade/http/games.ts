@@ -8,7 +8,6 @@ import type {
 } from '../contracts'
 import { type HttpErrorResponse, http } from '../http'
 import { currentLogin, partyPath, toSeconds } from './context'
-import { latestOwnEntry } from './journal'
 
 type GameHistoryEntryDto = Omit<
 	GameHistoryEntry,
@@ -83,20 +82,9 @@ export const currentGame: Pick<
 	},
 
 	complete: async () => {
-		const login = await currentLogin()
-
 		await http.post(`${await partyPath()}/games/current/actions`, {
 			body: { action: 'finish' },
 		})
-
-		const journalEntry = await latestOwnEntry()
-
-		return {
-			granted: journalEntry.changes.flatMap((c) =>
-				c.login === login && c.resource ? [c.resource] : [],
-			),
-			journalEntry,
-		}
 	},
 
 	cancel: async () => {

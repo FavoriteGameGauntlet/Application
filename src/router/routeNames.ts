@@ -9,6 +9,7 @@ export const enum RouteName {
 	Users = 'users',
 	UserDetail = 'user-detail',
 	Resources = 'resources',
+	History = 'history',
 	Exchanges = 'exchanges',
 	Catalog = 'catalog',
 	Manual = 'manual',

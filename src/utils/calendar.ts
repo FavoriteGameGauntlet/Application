@@ -153,3 +153,15 @@ export const daysBetween = ({ start, end }: Period) =>
 	Temporal.PlainDate.from(start).until(Temporal.PlainDate.from(end), {
 		largestUnit: 'days',
 	}).days
+
+export const formatHistoryDay = (day: Day) =>
+	Temporal.PlainDate.from(day).toLocaleString('ru-RU', {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	})
+
+export const formatHistoryMoment = (iso: ISODate) => {
+	const [year, month, day] = dayOf(iso).split('-')
+	return `${day}.${month}.${year} ${timeOf(iso)}`
+}

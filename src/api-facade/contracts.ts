@@ -306,14 +306,6 @@ export type ResourceSummary = { login: Login; count: number }
 /** an item, a perk or an effect that can be given or taken by hand */
 export type CatalogOption = { id: number; name: string }
 
-export type ResourceHistoryRow = {
-	at: ISODate
-	source: JournalSource
-	/** set on an entry that corrects another one, see `JournalEntry` */
-	correctsEntryId?: number
-	delta: string
-}
-
 // 6. Journal
 
 /**
@@ -335,22 +327,19 @@ export type JournalSource = {
 
 export type JournalEntry = {
 	id: number
-	at: ISODate
-	actor: Login
-	source: JournalSource
-	/** set on an entry that corrects another one, the corrected entry stays as it was */
-	correctsEntryId?: number
-	/** empty for a game that was started, cancelled or rerolled */
-	changes: {
-		/** null for the shared points of the party */
-		login: Login | null
-		text: string
-		resource?: ResourceRef
-		/** effect removal: offer a manual change to this holder */
-		isManualChange?: boolean
-		/** who got the item of a transfer; the screen shows their name after the text */
-		receiver?: Login
-	}[]
+	createdDate: ISODate
+	eventKind: HistoryEventKind
+	actorLogin: Login
+	affectedLogin?: Login
+	receiverLogin?: Login
+	subjectId?: number
+	subjectName?: string
+	wheelGroupId?: number
+	parent?: { kind: 'cause' | 'correction'; eventId?: number }
+	endState?: GameEndState
+	desiredChangeValue?: number
+	actualChangeValue?: number
+	finalValue?: number
 }
 
 export type JournalQuery = {
@@ -850,10 +839,7 @@ export type Api = {
 		/** Backend: GET {party}/games/users/{login}/current (204 without a game). */
 		get: () => Promise<CurrentGame>
 		/** Backend: POST {party}/games/current/actions {action: 'finish'} */
-		complete: () => Promise<{
-			granted: ResourceRef[]
-			journalEntry: JournalEntry
-		}>
+		complete: () => Promise<void>
 		/** Backend: POST {party}/games/current/actions {action: 'cancel'} */
 		cancel: () => Promise<void>
 		/**
@@ -970,8 +956,8 @@ export type Api = {
 		 */
 		discard: (groupId: number) => Promise<void>
 		/**
-		 * The cost of a spin of changes is charged here, in one history record
-		 * with the changes of the result (409 NOT_ENOUGH_POINTS). A game that the
+		 * The spin cost and the resulting changes belong to the same history chain.
+		 * An unaffordable cost returns 409 NOT_ENOUGH_POINTS. A game that the
 		 * user has already picked can fall but can't be applied (409
 		 * GAME_ALREADY_PICKED).
 		 *
@@ -996,13 +982,7 @@ export type Api = {
 		 * {party}/wheel/catalog/groups/{groupId}/rows
 		 */
 		catalog: (kind: WheelCatalogGroup['kind']) => Promise<WheelCatalogGroup[]>
-		apply: (
-			groupId: number,
-			use?: WheelApply,
-		) => Promise<{
-			currentGame?: CurrentGame
-			journalEntry?: JournalEntry
-		}>
+		apply: (groupId: number, use?: WheelApply) => Promise<void>
 	}
 	resources: {
 		/**
@@ -1061,15 +1041,9 @@ export type Api = {
 		 * backend (`useCount` of the catalogue renamed to `usesMax`, and added to
 		 * the copy).
 		 */
-		useItem: (
-			userItemId: number,
-			use?: ItemUse,
-		) => Promise<{ journalEntry: JournalEntry }>
+		useItem: (userItemId: number, use?: ItemUse) => Promise<void>
 		/** Backend: POST {party}/perks/{login}/{perkId}/use, 204 */
-		usePerk: (
-			perkId: number,
-			use?: ItemUse,
-		) => Promise<{ journalEntry: JournalEntry }>
+		usePerk: (perkId: number, use?: ItemUse) => Promise<void>
 		/** Backend: DELETE {party}/effects/{login}/{userEffectId}, 204 */
 		endEffect: (login: Login, userEffectId: number) => Promise<void>
 		/**
@@ -1099,19 +1073,12 @@ export type Api = {
 			kind: ResourceKind,
 			id: number,
 			limit?: number,
-		) => Promise<ResourceHistoryRow[]>
+		) => Promise<JournalEntry[]>
 	}
 	journal: {
-		/**
-		 * Backend: GET {party}/history, one endpoint for all entities.
-		 * The items are the root events (`source.eventKind` says what happened,
-		 * game events included) with their changes nested; limit and cursor count
-		 * the roots. Ids come with names (`source.id` + `source.name`,
-		 * `resource.id` + `resource.name`). The types of points with
-		 * `isPublic = false` are left out of the answer for everyone but the
-		 * admins. `from` and `to` are moments of time.
-		 */
 		list: (query: JournalQuery) => Promise<JournalPage>
+		get: (id: number) => Promise<JournalEntry>
+		chain: (id: number) => Promise<JournalEntry[]>
 	}
 	members: {
 		/** Backend: GET {party}/members, including former members. */
@@ -1128,13 +1095,7 @@ export type Api = {
 		 * user making the exchange gains. A payment that does not cover the items,
 		 * perks and effects of the chosen cost exactly answers 409 INVALID_PAYMENT.
 		 */
-		execute: (
-			id: number,
-			use?: ExchangeUse,
-		) => Promise<{
-			resources: UserResources
-			journalEntry: JournalEntry
-		}>
+		execute: (id: number, use?: ExchangeUse) => Promise<void>
 	}
 	manual: {
 		/**

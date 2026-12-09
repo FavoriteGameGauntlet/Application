@@ -83,7 +83,9 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const loadCatalog = async (kind: ResourceKind) => {
-		catalogs.value[kind] = await api.resources.catalog(kind)
+		const entries = await api.resources.catalog(kind)
+		catalogs.value[kind] = entries
+		return entries
 	}
 
 	const loadCatalogEntries = async (kind: ResourceKind) => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 
 export type OptionGroup = {
@@ -16,15 +16,19 @@ export type OptionGroup = {
 type Props = {
 	groups: OptionGroup[]
 	selected?: string
-	/** a search field above the options */
-	search?: boolean
 }
 
-const { groups, search } = defineProps<Props>()
+const { groups } = defineProps<Props>()
 
 const emit = defineEmits<{ select: [value: string] }>()
 
+const showSearch = computed(
+	() => groups.reduce((count, group) => count + group.options.length, 0) > 5,
+)
 const query = ref('')
+watch(showSearch, (visible) => {
+	if (!visible) query.value = ''
+})
 const list = useTemplateRef<HTMLElement>('list')
 
 const found = computed(() => {
@@ -50,19 +54,19 @@ function pickFirst() {
 // the focus goes into the panel so that the keyboard works at once
 onMounted(async () => {
 	await nextTick()
-	list.value
-		?.querySelector<HTMLElement>(
-			search
-				? 'input'
-				: '[role="option"][aria-selected="true"]:enabled, [role="option"]:enabled',
-		)
-		?.focus()
+	const target = showSearch.value
+		? list.value?.querySelector('input')
+		: (list.value?.querySelector<HTMLButtonElement>(
+				'[role="option"][aria-selected="true"]:enabled',
+			) ??
+			list.value?.querySelector<HTMLButtonElement>('[role="option"]:enabled'))
+	target?.focus()
 })
 </script>
 
 <template>
 	<div ref="list" class="ui-option-list">
-		<label v-if="search" class="ui-option-list__search">
+		<label v-if="showSearch" class="ui-option-list__search">
 			<UiIcon name="search" :size="15" />
 			<input
 				v-model="query"

@@ -141,14 +141,12 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 			<template v-for="(row, i) in rows" :key="i">
 				<UiPicker
 					v-if="!hideAction"
-					compact
 					:groups="actionGroups"
 					:model-value="row.action"
 					aria-label="Действие"
 					@update:model-value="row.action = $event as PerkTriggerAction"
 				/>
 				<UiPicker
-					compact
 					:panel-width="240"
 					:groups="eventGroups"
 					:model-value="row.eventKind"
@@ -157,8 +155,6 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 				/>
 				<UiPicker
 					v-if="filterOf(row.eventKind)"
-					compact
-					:search="filterOf(row.eventKind) !== 'end-state'"
 					:panel-width="240"
 					:groups="filterGroups(row.eventKind)"
 					:placeholder="

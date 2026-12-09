@@ -22,8 +22,7 @@ const { entries, pending, ended, more } = useJournalPages(() => ({
 		:title="playerInterface.events.label"
 		link-label="Вся история"
 		:link-to="{
-			name: RouteName.Resources,
-			params: { tab: 'history' },
+			name: RouteName.History,
 			query: { user: login },
 		}"
 		:entries
