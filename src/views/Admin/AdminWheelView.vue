@@ -98,7 +98,6 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					...descriptionField,
-					type: 'area',
 					placeholder: 'Что произойдёт — так увидят игроки',
 				},
 			],

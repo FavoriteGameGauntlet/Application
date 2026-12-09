@@ -912,7 +912,7 @@
 		},
 		{
 			"id": "modal-input-height",
-			"title": "Align dialog field heights and match input text to picker options",
+			"title": "Align dialog inputs with pickers and make descriptions vertically resizable",
 			"priority": 119,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
