@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { HttpErrorResponse } from '../api-facade/http'
 import { isSessionExpired } from '../api-facade/sessionExpired'
+import { useSessionStore } from './sessionStore'
 import { StoreName } from '../enums/storeName'
 
 export type ToastTone = 'success' | 'info' | 'danger'
@@ -34,6 +35,11 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 		// Session recovery handles these errors before callers show them.
 		if (isSessionExpired(e)) return
 		const code = (e as Partial<HttpErrorResponse>).body?.code
+		if (code === 'PARTY_PAUSED') {
+			useSessionStore().invalidateAccess()
+			show('Партия окончена', 'Только просмотр', 'info')
+			return
+		}
 		if (code === 'PARTY_READ_BEFORE_START_DISABLED') {
 			show(
 				'Партия ещё не началась',

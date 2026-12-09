@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { partyInterface } from '../../interface/application'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api-facade/api'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -15,6 +15,9 @@ import { useParametersStore } from '../../stores/parametersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useRewardsStore } from '../../stores/rewardsStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { useWheelStore } from '../../stores/wheelStore'
+import { useTimerStore } from '../../stores/timerStore'
+import { useTimerSoundStore } from '../../stores/timerSoundStore'
 import { useToastStore } from '../../stores/toastStore'
 import AppSidebar from './components/AppSidebar.vue'
 import AppTopbar from './components/AppTopbar.vue'
@@ -35,13 +38,23 @@ const locked = computed(() => session.season?.access.canRead === false)
 let disposed = false
 let checking = false
 let deadline = 0
-let nextCheck = 0
+let recheck: ReturnType<typeof setTimeout> | undefined
+let requested = false
+let reloadGame = false
+const scheduleCheck = (delay: number) => {
+	clearTimeout(recheck)
+	recheck = setTimeout(refreshAccess, delay)
+}
 let ticker: ReturnType<typeof setInterval> | undefined
 
 usePresence()
 
 const refreshAccess = async () => {
-	if (checking || disposed) return
+	if (disposed) return
+	if (checking) {
+		requested = true
+		return
+	}
 	checking = true
 
 	try {
@@ -52,8 +65,25 @@ const refreshAccess = async () => {
 		deadline =
 			now + Date.parse(season.startsAt) - Date.parse(season.access.serverTime)
 		seconds.value = Math.max(0, Math.ceil((deadline - now) / 1000))
-		nextCheck = now + Math.min(30000, Math.max(2000, deadline - now))
-		session.season = season
+		const boundary = season.access.beforeStart ? season.startsAt : season.endsAt
+		const until = boundary
+			? Date.parse(boundary) - Date.parse(season.access.serverTime)
+			: 0
+		scheduleCheck(until > 0 ? Math.min(30000, Math.max(100, until)) : 30000)
+		if (
+			session.season &&
+			session.season.access.paused !== season.access.paused
+		) {
+			useTimerStore().clear()
+			useTimerSoundStore().stop()
+			reloadGame = true
+		}
+		if (season.access.paused && !session.season?.access.paused) {
+			manualStore.resolveReplacement(false)
+			useWheelStore().cancelPayment()
+			useWheelStore().cancelUse()
+		}
+		session.setSeason(season)
 		failed.value = false
 
 		if (!season.access.canRead) {
@@ -63,7 +93,17 @@ const refreshAccess = async () => {
 			return
 		}
 
-		if (isReady.value) return
+		if (isReady.value) {
+			if (reloadGame) {
+				await Promise.all([
+					useCurrentGameStore().load(),
+					useResourcesStore().loadMine(),
+					useMembersStore().load(),
+				])
+				reloadGame = false
+			}
+			return
+		}
 
 		const me = await api.session.getMe()
 		if (disposed) return
@@ -83,24 +123,35 @@ const refreshAccess = async () => {
 			rewardsStore.load(),
 		])
 		if (!disposed) isReady.value = true
+		reloadGame = false
 	} catch (e) {
 		if (disposed) return
-		nextCheck = Date.now() + 5000
+		scheduleCheck(5000)
 		if (!isReady.value && !locked.value) {
 			failed.value = true
 			useToastStore().error(e)
 		}
 	} finally {
 		checking = false
+		if (requested && !disposed) {
+			requested = false
+			void refreshAccess()
+		}
 	}
 }
 
 const resume = () => {
-	if (document.visibilityState === 'visible') void refreshAccess()
+	if (document.visibilityState === 'visible') {
+		reloadGame = isReady.value
+		void refreshAccess()
+	}
 }
 
+watch(() => session.accessRevision, refreshAccess)
+
 onMounted(() => {
-	session.season = undefined
+	useTimerStore().clear()
+	session.setSeason(undefined)
 	session.me = undefined
 	useParametersStore().parameters = []
 	useMembersStore().clear()
@@ -111,13 +162,13 @@ onMounted(() => {
 		if (!session.season?.access.beforeStart || document.hidden) return
 		const now = Date.now()
 		seconds.value = Math.max(0, Math.ceil((deadline - now) / 1000))
-		if (now >= nextCheck) void refreshAccess()
 	}, 1000)
 })
 
 onBeforeUnmount(() => {
 	disposed = true
 	clearInterval(ticker)
+	clearTimeout(recheck)
 	document.removeEventListener('visibilitychange', resume)
 	window.removeEventListener('focus', resume)
 	manualStore.resolveReplacement(false)
@@ -169,7 +220,13 @@ onBeforeUnmount(() => {
 							:season="session.season"
 							:seconds="seconds"
 						/>
-						<RouterView />
+						<RouterView
+							:key="
+								session.isReadOnly && route.name !== RouteName.AdminParameters
+									? 'read'
+									: 'write'
+							"
+						/>
 					</div>
 				</div>
 			</div>

@@ -13,7 +13,6 @@ import type {
 	UserItem,
 } from '../contracts'
 import { http } from '../http'
-import { Temporal } from '@js-temporal/polyfill'
 import {
 	type NamedItemEntryDto,
 	type NamedPointModifierDto,
@@ -67,8 +66,7 @@ type UserEffectDto = {
 	name: string
 	description: string
 	/** ISO 8601 duration, left out for a copy that lasts until it is ended */
-	duration?: string
-	startedDate: string
+	remainingTime?: string
 	source: JournalSource
 }
 
@@ -122,11 +120,8 @@ const toUserEffect = (dto: UserEffectDto): Effect => ({
 	name: dto.name,
 	description: dto.description,
 	source: dto.source,
-	expiresAt: dto.duration
-		? (Temporal.Instant.from(dto.startedDate)
-				.add({ seconds: toSeconds(dto.duration) })
-				.toString() as ISODate)
-		: null,
+	remainingTime:
+		dto.remainingTime === undefined ? null : toSeconds(dto.remainingTime),
 })
 
 const refKind = {

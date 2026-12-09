@@ -88,7 +88,9 @@ export type Season = {
 	id: number
 	name: string
 	startsAt: ISODate
+	endsAt: ISODate | null
 	access: {
+		paused: boolean
 		serverTime: ISODate
 		beforeStart: boolean
 		canRead: boolean
@@ -268,7 +270,7 @@ export type Effect = {
 	/** what granted the effect; the screen words it with `journalSourceParts` */
 	source: JournalSource
 	/** null = no expiry */
-	expiresAt: ISODate | null
+	remainingTime: Seconds | null
 }
 
 export type UserResources = {
@@ -462,7 +464,7 @@ export type PartyInput = {
 	name: string
 	startsAt: ISODate
 	/** later than `startsAt` */
-	endsAt: ISODate
+	endsAt: ISODate | null
 }
 
 /** a party is the same thing as a season */
@@ -473,7 +475,7 @@ export type Party = {
 	/** when the party was created */
 	createdAt: ISODate
 	startsAt: ISODate
-	endsAt: ISODate
+	endsAt: ISODate | null
 	status: 'active' | 'finished'
 	/** the role of the current user in this party */
 	role: PartyRole
@@ -833,7 +835,7 @@ export type Api = {
 		 * (StoreKey.Login), isAdmin and the color from the member list.
 		 */
 		getMe: () => Promise<Me>
-		getSeason: () => Promise<Season>
+		getSeason: (partyId?: number) => Promise<Season>
 	}
 	currentGame: {
 		/** Backend: GET {party}/games/users/{login}/current (204 without a game). */

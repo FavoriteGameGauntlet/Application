@@ -1,3 +1,4 @@
+import { formatSpan } from '../utils/format'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
@@ -68,8 +69,27 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		sharedPoints.value = await api.resources.sharedPoints()
 	}
 
+	const sampledAt = ref<Record<Login, number>>({})
+	const effectTimeLeft = (login: Login, effect: Effect) => {
+		if (effect.remainingTime === null) return undefined
+		const elapsed = Math.max(
+			0,
+			useSessionStore().gameTime - sampledAt.value[login],
+		)
+		return formatSpan(effect.remainingTime - elapsed / 1000)
+	}
+
+	const latestRead = new Map<Login, symbol>()
 	const loadUser = async (login: Login) => {
-		byUser.value[login] = await api.resources.user(login)
+		const request = Symbol()
+		latestRead.set(login, request)
+		const session = useSessionStore()
+		const party = session.season?.id
+		const resources = await api.resources.user(login)
+		if (session.season?.id !== party || latestRead.get(login) !== request)
+			return
+		sampledAt.value[login] = session.gameTimeAt(Date.now())
+		byUser.value[login] = resources
 	}
 
 	const loadMine = () => loadUser(useSessionStore().login)
@@ -209,7 +229,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 			// Completion changes arrive through the event bus after the removal response.
 			await new Promise((resolve) => setTimeout(resolve, 1500))
-			if (session.me === me && session.season === season) await refresh()
+			if (session.me === me && session.season?.id === season?.id)
+				await refresh()
 		} catch (e) {
 			useToastStore().error(e)
 		} finally {
@@ -281,6 +302,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		catalogEntries,
 		loadPointTypes,
 		loadSharedPoints,
+		effectTimeLeft,
 		loadUser,
 		loadMine,
 		loadStandings,

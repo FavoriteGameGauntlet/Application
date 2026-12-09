@@ -102,6 +102,13 @@ export const endOfDayIso = (day: Day): ISODate =>
 		.toInstant()
 		.toString()
 
+export const shortDate = (day: Day) =>
+	Temporal.PlainDate.from(day).toLocaleString('ru-RU', {
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric',
+	})
+
 /** «1 ноября» */
 export const formatDay = (day: Day) =>
 	Temporal.PlainDate.from(day).toLocaleString('ru-RU', {

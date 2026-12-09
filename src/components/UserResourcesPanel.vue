@@ -8,7 +8,7 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
 import { useSessionStore } from '../stores/sessionStore'
-import { formatMoment, formatRemaining } from '../utils/format'
+import { formatMoment } from '../utils/format'
 import { groupItems } from '../utils/userItems'
 import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiInput from './ui/UiInput.vue'
@@ -84,7 +84,7 @@ const rows = computed(() => {
 				id: effect.id,
 				name: effect.name,
 				note: '',
-				value: effect.expiresAt ? formatRemaining(effect.expiresAt) : '',
+				value: resourcesStore.effectTimeLeft(user.value, effect) ?? '',
 				expandable: false,
 			})),
 	}

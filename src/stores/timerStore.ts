@@ -18,9 +18,9 @@ const DEFAULT_GOAL = 7200
 export const useTimerStore = defineStore(StoreName.Timer, () => {
 	const timer = ref<Timer>()
 
-	const now = ref(Date.now())
+	const session = useSessionStore()
 	/** when the timer came from the server */
-	const receivedAt = ref(Date.now())
+	const receivedAt = ref(session.gameTimeAt(Date.now()))
 
 	const goal = computed(() => timer.value?.duration ?? DEFAULT_GOAL)
 
@@ -29,14 +29,20 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 		if (!timer.value) return goal.value
 		if (timer.value.state !== 'running') return timer.value.remainingTime
 
-		const passed = Math.floor((now.value - receivedAt.value) / 1000)
+		const passed = Math.max(
+			0,
+			Math.floor((session.gameTime - receivedAt.value) / 1000),
+		)
 
 		return Math.max(0, timer.value.remainingTime - passed)
 	})
 
 	/** a timer that has run out is over, even before the server tells so */
 	const isRunning = computed(
-		() => timer.value?.state === 'running' && remaining.value > 0,
+		() =>
+			!session.season?.access.paused &&
+			timer.value?.state === 'running' &&
+			remaining.value > 0,
 	)
 
 	const elapsed = computed(() => goal.value - remaining.value)
@@ -53,14 +59,19 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 
 	const set = (value: Timer) => {
 		timer.value = value
-		receivedAt.value = now.value = Date.now()
+		session.tick()
+		receivedAt.value = session.gameTime
 	}
 
 	/** the server deletes the timer with its game, so «no timer» is an answer, not a failure */
+	let requestId = 0
 	const load = async () => {
+		const id = ++requestId
 		try {
-			set(await api.timer.get())
+			const result = await api.timer.get()
+			if (id === requestId) set(result)
 		} catch (e) {
+			if (id !== requestId) return
 			if (
 				(e as Partial<HttpErrorResponse>).body?.code !==
 				'CURRENT_TIMER_NOT_FOUND'
@@ -73,6 +84,7 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 
 	/** the server has a timer only for a current game, so without a game there is nothing to ask for */
 	const clear = () => {
+		requestId++
 		timer.value = undefined
 	}
 
@@ -98,10 +110,11 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 	let syncing = false
 
 	const syncFinished = async () => {
-		if (syncing) return
+		if (syncing || session.season?.access.paused) return
 		syncing = true
 
 		for (let attempt = 0; attempt < 10; attempt++) {
+			if (session.season?.access.paused) break
 			try {
 				await load()
 			} catch {
@@ -128,28 +141,36 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 
 	const scheduleEnd = () => {
 		clearTimeout(endTimeout)
-		if (timer.value?.state !== 'running') return
+		if (timer.value?.state !== 'running' || session.season?.access.paused)
+			return
 
-		const endsAt = receivedAt.value + timer.value.remainingTime * 1000
+		const delay =
+			receivedAt.value +
+			timer.value.remainingTime * 1000 -
+			session.gameTimeAt(Date.now())
 
 		endTimeout = setTimeout(
 			() => {
-				now.value = Date.now()
+				session.tick()
 			},
-			Math.max(0, endsAt - Date.now()),
+			Math.max(0, delay),
 		)
 	}
 
 	const init = () => {
 		setInterval(() => {
-			now.value = Date.now()
+			session.tick()
 		}, 1000)
 
-		watch(timer, scheduleEnd)
+		watch([timer, () => session.season?.access.paused], scheduleEnd)
 
 		// the server finishes the timer within a second after the end and starts the next one
 		watch(
-			() => timer.value?.state === 'running' && remaining.value === 0,
+			() =>
+				!!session.season &&
+				!session.waitingForEndCheck &&
+				timer.value?.state === 'running' &&
+				remaining.value === 0,
 			(ended) => {
 				if (!ended) return
 

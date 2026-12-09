@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../stores/sessionStore'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
 	CatalogOption,
@@ -37,6 +38,8 @@ import {
 } from '../../utils/formRows'
 import { rewardChange } from '../../utils/formatResource'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
+
+const sessionStore = useSessionStore()
 
 const location = interfacePages['admin-rewards']
 const rewards = useRewardsStore()
@@ -248,6 +251,7 @@ const remove = async () => {
 <template>
 	<section class="rewards">
 		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location
 			:count="isLoaded ? rewards.list.length : undefined"
 			:no-add="!isLoaded"
@@ -271,7 +275,7 @@ const remove = async () => {
 				role="row"
 				label="Действия с правилом"
 				:items="menuOf(rule)"
-				:disabled="opening || rewards.busy"
+				:disabled="sessionStore.isReadOnly || opening || rewards.busy"
 			>
 				<span class="event" role="cell">{{
 					triggerEventLabel(rule.trigger.eventKind)

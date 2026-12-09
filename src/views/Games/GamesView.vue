@@ -105,9 +105,7 @@ const onAdd = async (values: FormValues) => {
 			:location="page"
 			:count
 			:no-add="!isWishlistTab"
-			:add-disabled-reason="
-				sessionStore.isReadOnly ? 'Изменения доступны после старта' : undefined
-			"
+			:add-disabled-reason="sessionStore.readOnlyReason"
 			@add="openAdd"
 		/>
 

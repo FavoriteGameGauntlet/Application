@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../../stores/sessionStore'
 import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '../../../api-facade/contracts'
 import {
@@ -32,6 +33,8 @@ type Props = {
 	/** the page of the catalogue: its own route picks it */
 	view: CatalogView
 }
+
+const sessionStore = useSessionStore()
 
 const { view } = defineProps<Props>()
 
@@ -158,7 +161,12 @@ watch(
 
 <template>
 	<div class="catalog">
-		<ListHead :location :count @add="openEditor()" />
+		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
+			:location
+			:count
+			@add="openEditor()"
+		/>
 		<ListBar v-model:query="query">
 			<UiSwitch v-model="store.showDeleted" label="Показать удалённые" />
 		</ListBar>
@@ -180,6 +188,7 @@ watch(
 			</div>
 
 			<UiRowMenu
+				:disabled="sessionStore.isReadOnly"
 				v-for="row in rows"
 				:key="row.entry.id"
 				class="row"

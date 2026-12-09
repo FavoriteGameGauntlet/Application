@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -25,6 +26,8 @@ import { useToastStore } from '../../stores/toastStore'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 import { grantModifierConflict } from '../../utils/condition'
 import ConditionCheck from './components/ConditionCheck.vue'
+
+const sessionStore = useSessionStore()
 
 const store = useConditionalGrantsStore()
 const conditions = useConditionsStore()
@@ -228,6 +231,7 @@ const removalText = computed(() =>
 <template>
 	<div class="grants">
 		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location="pages['admin-conditional-grants']"
 			:count="loading.isLoaded.value ? store.list.length : undefined"
 			@add="openEditor()"
@@ -260,7 +264,7 @@ const removalText = computed(() =>
 				role="row"
 				label="Действия с выдачей"
 				:items="menuOf(grant)"
-				:disabled="store.busy || opening"
+				:disabled="sessionStore.isReadOnly || store.busy || opening"
 			>
 				<span class="name" role="cell">{{ perkName(grant.perkId) }}</span>
 				<div class="condition" role="cell">

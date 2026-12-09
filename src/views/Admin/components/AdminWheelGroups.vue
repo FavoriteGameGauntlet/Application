@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../../stores/sessionStore'
 import { ref, watch } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
 import WheelGroupList from '../../../components/WheelGroupList.vue'
@@ -7,6 +8,8 @@ import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import { interfacePages as pages } from '../../../interface/application'
+
+const sessionStore = useSessionStore()
 
 const { selectedId } = defineProps<{ selectedId?: number }>()
 
@@ -55,7 +58,13 @@ watch(() => store.kind, cancel)
 		@select="emit('select', $event)"
 	>
 		<template #action>
-			<UiButton variant="outline" size="sm" icon="plus" @click="startAdding">
+			<UiButton
+				:disabled="sessionStore.isReadOnly"
+				variant="outline"
+				size="sm"
+				icon="plus"
+				@click="startAdding"
+			>
 				Группа
 			</UiButton>
 		</template>

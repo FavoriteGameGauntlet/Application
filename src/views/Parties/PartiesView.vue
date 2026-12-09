@@ -1,37 +1,24 @@
 <script setup lang="ts">
 import { interfacePages as pages } from '../../interface/application'
-import { Temporal } from '@js-temporal/polyfill'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Party } from '../../api-facade/contracts'
 import AppLogo from '../../components/AppLogo.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import type { FormField, FormValues } from '../../components/formDialog'
-import FormDialog from '../../components/FormDialog.vue'
+import PartyScheduleDialog from './components/PartyScheduleDialog.vue'
 import TopbarControls from '../../components/TopbarControls.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
-import { useAuthStore } from '../../stores/authStore'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
-import {
-	PERIOD_PRESETS,
-	dayOf,
-	endOfDayIso,
-	joinPeriod,
-	splitPeriod,
-	startOfDayIso,
-	today,
-} from '../../utils/calendar'
+import { dayOf, timeOf, shortDate } from '../../utils/calendar'
 import { formatDate, formatPeriod } from '../../utils/format'
-import { nextMemberColor } from '../../utils/memberColor'
 import { plural } from '../../utils/plural'
 
 const router = useRouter()
-const authStore = useAuthStore()
 const partiesStore = usePartiesStore()
 const toastStore = useToastStore()
 const removing = ref<Party>()
@@ -72,6 +59,8 @@ const isUpcoming = (party: Party) => Date.parse(party.startsAt) > Date.now()
 const meta = (party: Party) => {
 	const members = `${party.membersCount} ${plural(party.membersCount, ['участник', 'участника', 'участников'])}`
 
+	if (!party.endsAt) return [members, 'Без окончания']
+
 	if (party.status === 'active' && !isUpcoming(party))
 		return [members, `до ${formatDate(party.endsAt)}`]
 
@@ -94,18 +83,29 @@ const items = computed(() =>
 		party,
 		meta: meta(party),
 		state: stateOf(party),
-		start: dateOf(party.startsAt),
-		end: dateOf(party.endsAt),
+		start: shortDate(dayOf(party.startsAt)),
+		end: party.endsAt ? shortDate(dayOf(party.endsAt)) : undefined,
 		menu: menuOf(party),
 	})),
 )
 
-const dateOf = (iso: string) =>
-	Temporal.PlainDate.from(dayOf(iso)).toLocaleString('ru-RU', {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric',
-	})
+async function confirmDestructive(party: Party, action: 'reset' | 'remove') {
+	try {
+		const access = await partiesStore.access(party.id)
+		if (!access.canWrite) {
+			toastStore.show(
+				access.paused ? 'Партия окончена' : 'Партия ещё не началась',
+				'Только просмотр',
+				'info',
+			)
+			return
+		}
+		if (action === 'reset') clearing.value = party
+		else removing.value = party
+	} catch (e) {
+		toastStore.error(e)
+	}
+}
 
 function menuOf(party: Party): RowMenuItem[] {
 	return [
@@ -127,17 +127,13 @@ function menuOf(party: Party): RowMenuItem[] {
 						label: 'Очистить пати',
 						icon: 'rotate-ccw',
 						danger: true,
-						select: () => {
-							clearing.value = party
-						},
+						select: () => confirmDestructive(party, 'reset'),
 					},
 					{
 						label: 'Удалить пати',
 						icon: 'trash-2',
 						danger: true,
-						select: () => {
-							removing.value = party
-						},
+						select: () => confirmDestructive(party, 'remove'),
 					},
 				]
 			: []),
@@ -146,73 +142,6 @@ function menuOf(party: Party): RowMenuItem[] {
 
 /** the party that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
 const editing = ref<{ party?: Party }>()
-
-const fields = computed<FormField[]>(() => [
-	{
-		key: 'name',
-		label: 'Название',
-		required: 'название',
-		placeholder: 'Осенний сезон',
-	},
-	{
-		key: 'period',
-		label: 'Даты',
-		type: 'dates',
-	},
-	// the creator joins the new party as a member; an existing party keeps its members' colors
-	...(editing.value?.party
-		? []
-		: [
-				{
-					key: 'color',
-					type: 'color' as const,
-					label: 'Твой цвет',
-					name: authStore.login,
-				},
-			]),
-])
-
-const initial = computed<FormValues>(() => {
-	const party = editing.value?.party
-
-	return {
-		name: party?.name ?? '',
-		// a new party starts today and lasts a month
-		period: joinPeriod(
-			party
-				? { start: dayOf(party.startsAt), end: dayOf(party.endsAt) }
-				: { start: today(), end: PERIOD_PRESETS[0].end(today()) },
-		),
-		color: nextMemberColor([]),
-	}
-})
-
-const onSave = async (values: FormValues) => {
-	const name = String(values.name).trim()
-	const period = splitPeriod(String(values.period))
-
-	// the field keeps the end of the period from coming before its start
-	if (!period) return
-
-	const startsAt = startOfDayIso(period.start)
-	const endsAt = endOfDayIso(period.end)
-
-	const party = editing.value?.party
-	const creatorColor = String(values.color ?? '')
-
-	try {
-		if (party) {
-			await partiesStore.update(party.id, { name, startsAt, endsAt })
-		} else {
-			await partiesStore.create({ name, startsAt, endsAt, creatorColor })
-		}
-
-		toastStore.show(party ? 'Сохранено' : 'Пати создана', name)
-		editing.value = undefined
-	} catch (e) {
-		toastStore.error(e)
-	}
-}
 
 const onOpen = async (party: Party, facts: string[]) => {
 	if (blocked.value) return
@@ -321,8 +250,15 @@ onMounted(load)
 							<span class="number" role="cell">{{
 								item.party.membersCount
 							}}</span>
-							<span class="date" role="cell">{{ item.start }}</span>
-							<span class="date" role="cell">{{ item.end }}</span>
+							<span class="date" role="cell"
+								>{{ item.start }}<br />{{ timeOf(item.party.startsAt) }}</span
+							>
+							<span class="date" role="cell"
+								>{{ item.end ?? 'Без окончания'
+								}}<template v-if="item.party.endsAt"
+									><br />{{ timeOf(item.party.endsAt) }}</template
+								></span
+							>
 						</UiRowMenu>
 						<div v-if="!items.length" class="empty" role="status">
 							У вас пока нет пати
@@ -355,20 +291,10 @@ onMounted(load)
 			@confirm="onClear"
 		/>
 
-		<FormDialog
-			:location="
-				editing?.party
-					? pages.parties.children.edit
-					: pages.parties.children.create
-			"
-			:open="editing !== undefined"
-			:title="editing?.party ? `Изменить «${editing.party.name}»` : undefined"
-			:submit-label="editing?.party ? 'Сохранить' : 'Создать'"
-			:width="480"
-			:sections="[{ fields }]"
-			:initial
+		<PartyScheduleDialog
+			v-if="editing"
+			:party="editing.party"
 			@close="editing = undefined"
-			@save="onSave"
 		/>
 	</div>
 </template>

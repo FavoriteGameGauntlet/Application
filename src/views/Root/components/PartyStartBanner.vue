@@ -3,13 +3,16 @@ import { computed } from 'vue'
 import type { Season } from '../../../api-facade/contracts'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import { partyInterface } from '../../../interface/application'
-import { dayOf, formatDay, timeOf } from '../../../utils/calendar'
+import { dayOf, formatDay, shortDate, timeOf } from '../../../utils/calendar'
 import PartyCountdown from './PartyCountdown.vue'
 import PartyWaitingRoster from './PartyWaitingRoster.vue'
 
 const { season, seconds } = defineProps<{ season: Season; seconds: number }>()
 const title = partyInterface.children.startBanner.label
 const startDate = computed(() => formatDay(dayOf(season.startsAt)))
+const boundary = computed(() =>
+	season.access.paused ? season.endsAt : season.startsAt,
+)
 const startTime = computed(() => timeOf(season.startsAt))
 </script>
 
@@ -32,11 +35,21 @@ const startTime = computed(() => timeOf(season.startsAt))
 	<section v-else class="preview-strip" :aria-label="title">
 		<div class="preview-strip__label">
 			<UiBadge tone="navy">Только просмотр</UiBadge>
-			<time :datetime="season.startsAt">{{ startDate }} в {{ startTime }}</time>
+			<span>{{ season.access.paused ? 'Дата окончания' : 'Дата начала' }}</span>
+			<time v-if="boundary" :datetime="boundary"
+				>{{ shortDate(dayOf(boundary)) }} в {{ timeOf(boundary) }}</time
+			>
 		</div>
 		<div class="preview-strip__time">
-			<span>До старта</span>
-			<PartyCountdown class="preview-strip__clock" :seconds compact />
+			<span>{{
+				season.access.paused ? 'Партия окончена' : 'начнется через'
+			}}</span>
+			<PartyCountdown
+				v-if="!season.access.paused"
+				class="preview-strip__clock"
+				:seconds
+				compact
+			/>
 		</div>
 	</section>
 </template>

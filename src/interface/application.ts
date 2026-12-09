@@ -33,7 +33,7 @@ export const partyInterface = {
 		account: accountInterface,
 		miniTimer: { label: 'Мини-режим' },
 		startBanner: {
-			label: 'Старт партии',
+			label: 'Доступ к партии',
 			children: { roster: { label: 'Участники' } },
 		},
 		replaceManual: {

@@ -4,7 +4,6 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useResourcesStore } from '../stores/resourcesStore'
-import { formatRemaining } from '../utils/format'
 import { groupItems } from '../utils/userItems'
 import CatalogHoverCard from './CatalogHoverCard.vue'
 import type { CatalogView } from './catalogTable'
@@ -135,7 +134,7 @@ const hoveredEntry = computed(
 				>
 					<span class="row__name">{{ effect.name }}</span>
 					<UiBadge>{{
-						effect.expiresAt ? formatRemaining(effect.expiresAt) : '∞'
+						resourcesStore.effectTimeLeft(resources!.user.login, effect) ?? '∞'
 					}}</UiBadge>
 				</div>
 			</UiScrollArea>

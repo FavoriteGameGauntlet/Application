@@ -20,8 +20,14 @@ const REWARD_DELAY_MS = 1500
 export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 	const current = ref<CurrentGame>()
 
+	let requestId = 0
 	const load = async () => {
-		current.value = await api.currentGame.get()
+		const id = ++requestId
+		const session = useSessionStore()
+		const party = session.season?.id
+		const result = await api.currentGame.get()
+		if (id !== requestId || session.season?.id !== party) return
+		current.value = result
 
 		// the timer belongs to the game: it is read after the game is known, and only when there is one
 		if (current.value.game) await useTimerStore().load()

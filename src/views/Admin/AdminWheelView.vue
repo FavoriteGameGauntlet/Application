@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import {
 	locationTitle,
@@ -43,6 +44,8 @@ type Confirm = {
 	text: string
 	run: () => void
 }
+
+const sessionStore = useSessionStore()
 
 const store = useAdminWheelStore()
 
@@ -292,18 +295,29 @@ onMounted(() => store.load())
 					v-if="!group.system"
 					v-model:query="query"
 					:group
-					:menu-of="(entry) => menuOf(group!, entry)"
+					:menu-of="
+						sessionStore.isReadOnly
+							? undefined
+							: (entry) => menuOf(group!, entry)
+					"
 					:empty-text="
-						isChanges
-							? 'В группе нет пунктов. Нажми «Пункт».'
-							: 'В списке нет игр. Впиши название ниже.'
+						sessionStore.isReadOnly
+							? 'В группе нет пунктов.'
+							: isChanges
+								? 'В группе нет пунктов. Нажми «Пункт».'
+								: 'В списке нет игр. Впиши название ниже.'
 					"
 				>
 					<template v-if="isChanges" #action>
-						<UiButton icon="plus" @click="dialog = {}">Пункт</UiButton>
+						<UiButton
+							:disabled="sessionStore.isReadOnly"
+							icon="plus"
+							@click="dialog = {}"
+							>Пункт</UiButton
+						>
 					</template>
 
-					<template v-if="!isChanges" #add>
+					<template v-if="!isChanges && !sessionStore.isReadOnly" #add>
 						<div class="add">
 							<InlineAddRow
 								v-model="newGame"

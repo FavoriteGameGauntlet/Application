@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -29,6 +30,8 @@ import {
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
+
+const sessionStore = useSessionStore()
 
 const store = useAdminCatalogStore()
 const resourcesStore = useResourcesStore()
@@ -215,7 +218,12 @@ watch(
 
 <template>
 	<div class="exchanges">
-		<ListHead :location="pages['admin-exchanges']" :count @add="editing = {}" />
+		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
+			:location="pages['admin-exchanges']"
+			:count
+			@add="editing = {}"
+		/>
 		<ListBar v-model:query="query">
 			<UiSwitch v-model="store.showDeleted" label="Показать удалённые" />
 		</ListBar>
@@ -227,6 +235,7 @@ watch(
 			</div>
 
 			<UiRowMenu
+				:disabled="sessionStore.isReadOnly"
 				v-for="row in rows"
 				:key="row.exchange.id"
 				class="row"
