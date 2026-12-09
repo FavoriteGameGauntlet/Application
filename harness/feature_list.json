@@ -881,6 +881,13 @@
 			"priority": 114,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "conditional-grant-point-conflicts",
+			"title": "Allow automatic perks to modify point types unused by party conditions",
+			"priority": 115,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
