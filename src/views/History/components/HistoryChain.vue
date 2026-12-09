@@ -138,15 +138,14 @@ const openParent = async () => {
 				>
 			</dl>
 			<UiButton
-				v-if="entry.parent"
 				full-width
 				variant="outline"
-				:icon="entry.parent.eventId == null ? 'lock' : 'arrow-left'"
 				type="button"
-				:disabled="entry.parent.eventId == null"
+				:disabled="entry.parent?.eventId == null"
 				@click="openParent"
 			>
-				<template v-if="entry.parent.eventId != null">
+				<span v-if="!entry.parent">Нет причины</span>
+				<template v-else-if="entry.parent.eventId != null">
 					<span>{{ linkLabel }}</span>
 					<strong
 						class="relation__event"

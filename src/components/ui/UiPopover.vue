@@ -1,5 +1,19 @@
+<script lang="ts">
+import type { InjectionKey } from 'vue'
+
+type ContainsTarget = (target: Node) => boolean
+const childPanels: InjectionKey<Set<ContainsTarget>> = Symbol('childPanels')
+</script>
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import {
+	inject,
+	nextTick,
+	onBeforeUnmount,
+	provide,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 
 type Props = {
 	open: boolean
@@ -26,6 +40,9 @@ const {
 const emit = defineEmits<{ close: [] }>()
 
 const panel = useTemplateRef<HTMLElement>('panel')
+const siblings = inject(childPanels, null)
+const children = new Set<ContainsTarget>()
+provide(childPanels, children)
 
 const style = ref<Record<string, string>>({})
 
@@ -94,20 +111,24 @@ function place() {
 				}
 }
 
+// Teleported child panels are outside this panel's DOM subtree.
+function contains(target: Node): boolean {
+	if (panel.value?.contains(target) || anchor?.contains(target)) return true
+	for (const child of children) if (child(target)) return true
+	return false
+}
+
 function onPointerDown(event: PointerEvent) {
-	const target = event.target as Node
-
-	if (panel.value?.contains(target) || anchor?.contains(target)) return
-
-	emit('close')
+	if (!contains(event.target as Node)) emit('close')
 }
 
 /** Escape closes the panel only, not the dialog under it, so it is caught first */
 function onKeydown(event: KeyboardEvent) {
-	if (event.key !== 'Escape') return
+	if (event.key !== 'Escape' || children.size) return
 
 	event.stopPropagation()
 	emit('close')
+	if (siblings) anchor?.focus()
 }
 
 function onScroll(event: Event) {
@@ -134,6 +155,7 @@ function onPanelKeydown(event: KeyboardEvent) {
 }
 
 function listen() {
+	siblings?.add(contains)
 	document.addEventListener('pointerdown', onPointerDown, true)
 	document.addEventListener('keydown', onKeydown, true)
 	addEventListener('resize', place)
@@ -141,6 +163,7 @@ function listen() {
 }
 
 function unlisten() {
+	siblings?.delete(contains)
 	document.removeEventListener('pointerdown', onPointerDown, true)
 	document.removeEventListener('keydown', onKeydown, true)
 	removeEventListener('resize', place)

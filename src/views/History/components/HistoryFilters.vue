@@ -8,8 +8,8 @@ import type {
 	ResourceRef,
 } from '../../../api-facade/contracts'
 import UiButton from '../../../components/ui/UiButton.vue'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
-import UiSelect from '../../../components/ui/UiSelect.vue'
 import { interfacePages } from '../../../interface/application'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -34,6 +34,9 @@ const empty = {
 const filters = reactive({ ...empty, user: user ?? '' })
 const open = ref(false)
 const anchor = useTemplateRef<HTMLElement>('anchor')
+function withAll(label: string, options: { value: string; label: string }[]) {
+	return [{ options: [{ value: '', label }, ...options] }]
+}
 const resourceOptions = [
 	{ value: 'points', label: 'Очки' },
 	{ value: 'item', label: 'Предметы' },
@@ -55,7 +58,9 @@ async function toggleExtra() {
 	open.value = !open.value
 	if (open.value) {
 		await nextTick()
-		extra.value?.querySelector('select')?.focus()
+		extra.value
+			?.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')
+			?.focus()
 	}
 }
 const extra = useTemplateRef<HTMLElement>('extra')
@@ -122,18 +127,18 @@ watch(
 		class="filters"
 		:aria-label="interfacePages.history.children.filters.label"
 	>
-		<UiSelect
+		<UiPicker
 			v-model="filters.user"
 			label="Игрок"
-			placeholder="Все игроки"
-			:options="users"
+			:groups="withAll('Все игроки', users)"
+			search
 			compact
 		/>
-		<UiSelect
+		<UiPicker
 			v-model="filters.event"
 			label="Вид события"
-			placeholder="Все события"
-			:options="historyKindOptions"
+			:groups="withAll('Все события', historyKindOptions)"
+			search
 			compact
 		/>
 		<span ref="anchor">
@@ -145,6 +150,13 @@ watch(
 				>Ещё фильтры <span v-if="extraCount">{{ extraCount }}</span></UiButton
 			>
 		</span>
+		<UiButton
+			variant="ghost"
+			icon="rotate-ccw"
+			:disabled="!changed"
+			@click="Object.assign(filters, empty)"
+			>Сбросить</UiButton
+		>
 		<UiPopover :open :anchor :min-width="340" @close="open = false">
 			<div
 				ref="extra"
@@ -152,18 +164,18 @@ watch(
 				@keydown.up.stop
 				@keydown.down.stop
 			>
-				<UiSelect
+				<UiPicker
 					v-model="filters.resource"
 					label="Ресурс"
-					placeholder="Все ресурсы"
-					:options="resourceOptions"
+					:groups="withAll('Все ресурсы', resourceOptions)"
+					search
 					compact
 				/>
-				<UiSelect
+				<UiPicker
 					v-model="filters.id"
 					label="Название ресурса"
-					placeholder="Все названия"
-					:options="names"
+					:groups="withAll('Все названия', names)"
+					search
 					:disabled="!filters.resource"
 					compact
 				/>
@@ -171,12 +183,6 @@ watch(
 					v-model:from="filters.from"
 					v-model:to="filters.to"
 				/>
-				<UiButton
-					variant="ghost"
-					:disabled="!changed"
-					@click="Object.assign(filters, empty)"
-					>Сбросить</UiButton
-				>
 			</div>
 		</UiPopover>
 	</section>
@@ -184,7 +190,7 @@ watch(
 <style scoped>
 .filters {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto auto;
 	align-items: end;
 	gap: var(--space-3);
 	padding: var(--space-4);
@@ -197,7 +203,7 @@ watch(
 	gap: var(--space-4);
 	padding: var(--space-3);
 }
-@container (max-width: 520px) {
+@container (max-width: 680px) {
 	.filters {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
