@@ -35,9 +35,11 @@ const startTime = computed(() => timeOf(season.startsAt))
 	<section v-else class="preview-strip" :aria-label="title">
 		<div class="preview-strip__label">
 			<UiBadge tone="navy">Только просмотр</UiBadge>
-			<span>{{ season.access.paused ? 'Дата окончания' : 'Дата начала' }}</span>
-			<time v-if="boundary" :datetime="boundary"
-				>{{ shortDate(dayOf(boundary)) }} в {{ timeOf(boundary) }}</time
+			<span v-if="boundary"
+				>{{ season.access.paused ? 'Дата окончания' : 'Дата начала' }}:
+				<time :datetime="boundary"
+					>{{ shortDate(dayOf(boundary)) }} в {{ timeOf(boundary) }}</time
+				></span
 			>
 		</div>
 		<div class="preview-strip__time">
