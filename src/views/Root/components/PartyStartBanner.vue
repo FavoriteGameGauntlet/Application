@@ -4,15 +4,13 @@ import type { Season } from '../../../api-facade/contracts'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import { partyInterface } from '../../../interface/application'
 import { dayOf, formatDay, timeOf } from '../../../utils/calendar'
-import { formatClock } from '../../../utils/format'
+import PartyCountdown from './PartyCountdown.vue'
 import PartyWaitingRoster from './PartyWaitingRoster.vue'
 
 const { season, seconds } = defineProps<{ season: Season; seconds: number }>()
 const title = partyInterface.children.startBanner.label
 const startDate = computed(() => formatDay(dayOf(season.startsAt)))
 const startTime = computed(() => timeOf(season.startsAt))
-const days = computed(() => Math.floor(seconds / 86400))
-const time = computed(() => formatClock(seconds % 86400))
 </script>
 
 <template>
@@ -24,10 +22,7 @@ const time = computed(() => formatClock(seconds % 86400))
 		<div class="waiting__content">
 			<h1 id="waiting-title">{{ season.name }}</h1>
 			<p class="waiting__label">До старта</p>
-			<div class="waiting__clock" role="timer" aria-label="До старта">
-				<span v-if="days" class="days">{{ days }} д.</span>
-				<span>{{ time }}</span>
-			</div>
+			<PartyCountdown class="waiting__clock" :seconds />
 			<time class="waiting__date" :datetime="season.startsAt"
 				>{{ startDate }} в {{ startTime }}</time
 			>
@@ -41,9 +36,7 @@ const time = computed(() => formatClock(seconds % 86400))
 		</div>
 		<div class="preview-strip__time">
 			<span>До старта</span>
-			<strong role="timer" aria-label="До старта"
-				><span v-if="days">{{ days }} д. </span>{{ time }}</strong
-			>
+			<PartyCountdown class="preview-strip__clock" :seconds />
 		</div>
 	</section>
 </template>
@@ -88,17 +81,10 @@ const time = computed(() => formatClock(seconds % 86400))
 }
 
 .waiting__clock {
-	display: flex;
-	align-items: baseline;
-	gap: 12px;
 	font: 700 clamp(38px, min(10vw, 12vh), var(--fs-72)) / var(--lh-tight)
 		var(--font-mono);
 	color: var(--accent);
 	font-variant-numeric: tabular-nums;
-}
-
-.days {
-	font: var(--type-h3);
 }
 
 .waiting__date {
@@ -134,7 +120,7 @@ const time = computed(() => formatClock(seconds % 86400))
 	color: var(--text-muted);
 }
 
-.preview-strip__time strong {
+.preview-strip__clock {
 	font: 600 28px / 1.1 var(--font-mono);
 	color: var(--text-strong);
 	font-variant-numeric: tabular-nums;
