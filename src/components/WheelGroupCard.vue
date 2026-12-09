@@ -29,6 +29,7 @@ const costPills = computed(() =>
 
 			<UiSwitch
 				v-if="!group.system"
+				:class="{ 'card__switch--editing': $slots.name }"
 				:model-value="group.noRepeat"
 				:disabled="!editable"
 				label="Не повторять применённое"
@@ -83,6 +84,12 @@ const costPills = computed(() =>
 
 .card__spacer {
 	flex: 1;
+}
+
+.card__head > .card__switch--editing {
+	align-self: flex-start;
+	align-items: center;
+	min-height: var(--form-control-height);
 }
 
 .cost {
