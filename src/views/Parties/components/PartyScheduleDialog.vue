@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { Temporal } from '@js-temporal/polyfill'
 import type { Party } from '../../../api-facade/contracts'
@@ -166,7 +167,7 @@ const save = async () => {
 				v-model="name"
 				label="Название"
 				placeholder="Осенний сезон"
-				maxlength="255"
+				:max-length="nameMaxLength"
 				auto-focus
 				compact
 			/>

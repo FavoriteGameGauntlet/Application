@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
 import type {
 	RemovedWishlistEntry,
@@ -187,6 +188,7 @@ const emptyText = computed(() => {
 			<span v-if="editingId === game.id" class="edit" role="cell">
 				<UiInput
 					v-model="editingName"
+					:max-length="nameMaxLength"
 					compact
 					auto-focus
 					:invalid="isNameEmpty"

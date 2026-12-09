@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref } from 'vue'
 import type {
 	CatalogEntry,
@@ -131,6 +132,7 @@ const sections = computed<FormSection[]>(() => {
 	const common: FormField[] = [
 		{
 			key: 'name',
+			maxLength: nameMaxLength,
 			label: 'Название',
 			required: 'название',
 			placeholder: {
@@ -159,18 +161,21 @@ const sections = computed<FormSection[]>(() => {
 					fields: [
 						{
 							key: 'unit1',
+							maxLength: nameMaxLength,
 							label: 'Для 1',
 							placeholder: 'билет',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit2',
+							maxLength: nameMaxLength,
 							label: 'Для 2–4',
 							placeholder: 'билета',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit5',
+							maxLength: nameMaxLength,
 							label: 'Для 5 и больше',
 							placeholder: 'билетов',
 							required: 'формы единиц',

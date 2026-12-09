@@ -5,6 +5,7 @@ import UiInput from './ui/UiInput.vue'
 
 type Props = {
 	placeholder: string
+	maxLength?: number
 	/** the name of the field for a screen reader, the field has no visible label */
 	label: string
 	error?: string
@@ -40,6 +41,7 @@ const submit = () => {
 				v-model="model"
 				compact
 				:icon
+				:max-length
 				:placeholder
 				:aria-label="label"
 				:aria-invalid="!!error"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
@@ -59,6 +60,7 @@ const sections = computed<FormSection[]>(() => [
 		fields: [
 			{
 				key: 'name',
+				maxLength: nameMaxLength,
 				label: 'Название',
 				required: 'название',
 				placeholder: 'Набор для рерола',

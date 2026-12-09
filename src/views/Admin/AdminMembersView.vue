@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { memberDisplayNameMaxLength } from '../../constants/nameLimits'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Login, PartyMember } from '../../api-facade/contracts'
@@ -120,6 +121,7 @@ const colorField: FormField = {
 const fields = computed<FormField[]>(() => [
 	{
 		key: 'displayName',
+		maxLength: memberDisplayNameMaxLength,
 		label: 'Имя в пати',
 		placeholder: editing.value?.login,
 	},

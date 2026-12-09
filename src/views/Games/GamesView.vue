@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
@@ -65,6 +66,7 @@ const addOwner = computed(() => (mine.value ? '' : ` ${user.value}`))
 const addFields = computed<FormField[]>(() => [
 	{
 		key: 'name',
+		maxLength: nameMaxLength,
 		label: 'Название',
 		placeholder: 'Название игры',
 		required: 'название',

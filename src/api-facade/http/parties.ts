@@ -133,8 +133,7 @@ export const adminMembers: Api['admin']['members'] = {
 
 	update: async (login, { displayName, isAdmin, color }) => {
 		await http.patch(`${await partyPath()}/members/${login}`, {
-			// an empty string removes the display name
-			body: { displayName: displayName ?? '', isAdmin, color },
+			body: { displayName, isAdmin, color },
 		})
 
 		const member = (await getAllMembers()).find((m) => m.login === login)

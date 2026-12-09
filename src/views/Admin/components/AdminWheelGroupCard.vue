@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../../constants/nameLimits'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { interfacePages as pages } from '../../../interface/application'
 import { ref, watch } from 'vue'
@@ -66,6 +67,7 @@ watch(() => group.id, cancel)
 				<div class="rename__input">
 					<UiInput
 						v-model="draft"
+						:max-length="nameMaxLength"
 						compact
 						auto-focus
 						:aria-label="

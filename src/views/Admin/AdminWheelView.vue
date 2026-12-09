@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameMaxLength } from '../../constants/nameLimits'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import {
@@ -74,6 +75,7 @@ const sections = computed<FormSection[]>(() => {
 				fields: [
 					{
 						key: 'name',
+						maxLength: nameMaxLength,
 						label: 'Игра',
 						required: 'название',
 						placeholder: 'Hades',
@@ -88,6 +90,7 @@ const sections = computed<FormSection[]>(() => {
 			fields: [
 				{
 					key: 'name',
+					maxLength: nameMaxLength,
 					label: 'Название',
 					required: 'название',
 					placeholder: '+50 золота',
@@ -321,6 +324,7 @@ onMounted(() => store.load())
 						<div class="add">
 							<InlineAddRow
 								v-model="newGame"
+								:max-length="nameMaxLength"
 								placeholder="Название игры"
 								label="Название новой игры"
 								@submit="addGame"
