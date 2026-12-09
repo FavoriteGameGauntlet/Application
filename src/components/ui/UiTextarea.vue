@@ -73,6 +73,14 @@ function updateCursor(event: PointerEvent) {
 	border-radius: var(--radius-sm);
 }
 
+.ui-textarea--handle {
+	box-sizing: content-box;
+	width: auto;
+	min-height: 2lh;
+	max-height: 10lh;
+	overflow-y: auto;
+}
+
 .ui-textarea--handle::-webkit-resizer {
 	width: 16px;
 	height: 16px;
