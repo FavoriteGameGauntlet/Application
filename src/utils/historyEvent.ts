@@ -1,5 +1,5 @@
 import type { JournalEntry, ResourceRef } from '../api-facade/contracts'
-import { gameEndStateLabels } from './eventTrigger'
+import { gameEndStateLabels, triggerEventGroups } from './eventTrigger'
 
 const labels = new Map([
 	['game_started', 'Начало игры'],
@@ -25,9 +25,18 @@ const labels = new Map([
 	['wheel_row_applied', 'Результат колеса'],
 ])
 
-export const historyKindOptions = Array.from(labels, ([value, label]) => ({
-	value,
-	label,
+const groupByKind = new Map(
+	triggerEventGroups.flatMap(({ title, options }) =>
+		options.map(({ value }) => [value, title] as const),
+	),
+)
+
+const kindOptions = Array.from(labels, ([value, label]) => ({ value, label }))
+export const historyKindGroups = triggerEventGroups.map(({ title }) => ({
+	title,
+	options: kindOptions.filter(
+		({ value }) => (groupByKind.get(value) ?? 'Другое') === title,
+	),
 }))
 
 export const historyEventTitle = (entry: JournalEntry) =>

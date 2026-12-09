@@ -15,7 +15,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { startOfDayIso } from '../../../utils/calendar'
-import { historyKindOptions } from '../../../utils/historyEvent'
+import { historyKindGroups } from '../../../utils/historyEvent'
 import HistoryPeriodFilter from './HistoryPeriodFilter.vue'
 
 const { user } = defineProps<{ user?: string }>()
@@ -37,6 +37,10 @@ const anchor = useTemplateRef<HTMLElement>('anchor')
 function withAll(label: string, options: { value: string; label: string }[]) {
 	return [{ value: '', label }, ...options]
 }
+const eventGroups = [
+	{ options: [{ value: '', label: 'Все события' }] },
+	...historyKindGroups,
+]
 const resourceOptions = [
 	{ value: 'points', label: 'Очки' },
 	{ value: 'item', label: 'Предметы' },
@@ -135,7 +139,7 @@ watch(
 		<UiPicker
 			v-model="filters.event"
 			label="Вид события"
-			:options="withAll('Все события', historyKindOptions)"
+			:groups="eventGroups"
 		/>
 		<span ref="anchor">
 			<UiButton
