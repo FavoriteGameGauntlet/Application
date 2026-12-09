@@ -1,5 +1,5 @@
 import { persistentStorage, StoreKey } from '../../services/persistentStorage'
-import type { Api, Party, PartyInput, PartyMember } from '../contracts'
+import type { Api, Party, PartyInput, PartyMember, Season } from '../contracts'
 import { http } from '../http'
 import {
 	currentLogin,
@@ -30,13 +30,21 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 	},
 
 	getSeason: async () => {
-		const { id, name } = (
-			await http.get<{ response: { id: number; name: string } }>(
-				await partyPath(),
-			)
-		).body
+		const { body } = await http.get<{
+			response: {
+				id: number
+				name: string
+				startDate: string
+				access: Season['access']
+			}
+		}>(await partyPath())
 
-		return { id, name }
+		return {
+			id: body.id,
+			name: body.name,
+			startsAt: body.startDate,
+			access: body.access,
+		}
 	},
 }
 

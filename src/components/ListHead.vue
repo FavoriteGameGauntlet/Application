@@ -10,6 +10,7 @@ type Props = {
 	count?: number
 	/** a list whose entries are not added on this screen has no «Добавить» */
 	noAdd?: boolean
+	addDisabledReason?: string
 }
 
 const { noAdd } = defineProps<Props>()
@@ -22,7 +23,14 @@ const emit = defineEmits<{ add: [] }>()
 		<UiPageTitle :location />
 		<UiCountBadge v-if="count !== undefined" :value="count" />
 		<div class="list-head__spacer"></div>
-		<UiButton v-if="!noAdd" icon="plus" @click="emit('add')">Добавить</UiButton>
+		<UiButton
+			v-if="!noAdd"
+			icon="plus"
+			:disabled="!!addDisabledReason"
+			:title="addDisabledReason"
+			@click="emit('add')"
+			>Добавить</UiButton
+		>
 	</div>
 </template>
 

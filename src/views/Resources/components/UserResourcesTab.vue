@@ -247,7 +247,7 @@ const emptyText = computed(
 						class="card__use"
 						variant="outline"
 						size="sm"
-						:disabled="item.usesLeft === 0"
+						:disabled="sessionStore.isReadOnly || item.usesLeft === 0"
 						@click="openItem(item)"
 					>
 						Использовать
@@ -290,7 +290,7 @@ const emptyText = computed(
 						class="card__use"
 						variant="outline"
 						size="sm"
-						:disabled="!perk.usesLeft"
+						:disabled="sessionStore.isReadOnly || !perk.usesLeft"
 						@click="usePerk(perk)"
 					>
 						Использовать
@@ -330,7 +330,9 @@ const emptyText = computed(
 								class="card__use"
 								variant="outline"
 								size="sm"
-								:disabled="resourcesStore.applyingEndChange"
+								:disabled="
+									sessionStore.isReadOnly || resourcesStore.applyingEndChange
+								"
 								@click="openApply(change)"
 							>
 								Применить
@@ -355,7 +357,9 @@ const emptyText = computed(
 								icon="x"
 								size="sm"
 								label="Завершить эффект"
-								:disabled="resourcesStore.endingEffect"
+								:disabled="
+									sessionStore.isReadOnly || resourcesStore.endingEffect
+								"
 								@click="
 									ending = {
 										login: selected,
@@ -394,13 +398,13 @@ const emptyText = computed(
 					? resourceInterface.perks.children.use
 					: resourceInterface.effects.children.changes
 		"
-		:subject="using?.subject"
+		:subject="sessionStore.isReadOnly ? undefined : using?.subject"
 		@close="using = undefined"
 		@confirm="onConfirmUse"
 	/>
 	<ConfirmDialog
 		:location="resourceInterface.effects.children.end"
-		:open="!!ending"
+		:open="!sessionStore.isReadOnly && !!ending"
 		:text="
 			ending
 				? `Завершить эффект «${ending.effect.name}» у игрока ${ending.name}? Применятся настроенные последствия завершения.`

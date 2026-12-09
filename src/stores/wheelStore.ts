@@ -222,6 +222,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	/** «Сбросить»: the result goes from the screen and from the server */
 	const discardResult = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const discarded = result.value
 
 		if (!discarded) return
@@ -276,6 +278,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		})
 
 	const spin = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const source = group.value
 
 		if (spinning.value || !source || !pool.value.length) return
@@ -311,6 +315,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	/** opens the games tab and spins it, used after the current game is rerolled */
 	const spinGames = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		tab.value = 'games'
 		result.value = null
 
@@ -336,6 +342,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	/** the user picks the entries, players and copies of the item as for an item use, then what to give when the cost can be paid with different copies */
 	const apply = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const applied = result.value
 		const toast = useToastStore()
 		const login = useSessionStore().login
@@ -419,6 +427,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	}
 
 	const applySpin = async (applied: WheelSpinResult, payment?: Payment) => {
+		if (useSessionStore().isReadOnly) return
+
 		const group = resultGroup.value?.name ?? ''
 		const toast = useToastStore()
 

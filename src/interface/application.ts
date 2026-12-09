@@ -32,6 +32,10 @@ export const partyInterface = {
 	children: {
 		account: accountInterface,
 		miniTimer: { label: 'Мини-режим' },
+		startBanner: {
+			label: 'Старт партии',
+			children: { roster: { label: 'Участники' } },
+		},
 		replaceManual: {
 			label: 'Замена черновика',
 			title: 'Заменить ручное изменение?',

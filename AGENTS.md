@@ -64,11 +64,13 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 ### Design work
 
-When the user asks for a design (a screen, a form, a table, a layout), don't guess the layout in code and don't iterate on it in the repository.
+When the user asks for a screen, form, table, or layout, do not implement it until the user explicitly approves the mockup.
 
-1. Make a mockup first, as a Claude Artifact of type "Design" (preferred) or a separate file outside the source tree. Hand it to a separate agent so the main context stays small. Use the colors, fonts, components and icons from the [Favorite Game Gauntlet DesignSystem repository](https://github.com/FavoriteGameGauntlet/DesignSystem). Give the agent the neighbouring screens as a reference for what the screen contains, and realistic data, including the awkward cases (long text, empty values, errors).
-2. Look at the rendered mockup yourself before showing it. Do not run the app or a dev server for this: the user may have `npm run tauri dev` open on port 1420. Never stop or kill a process you did not start.
-3. Give the user the link and ask them to look. Write code only after they answer.
+1. Walk through the task as the player and, when settings are involved, as the admin. Identify where each person starts, what they need to understand first, what they can do in each state, and how they get back.
+2. Start from the closest relevant screen and reuse the app's navigation, controls, forms, and tables. Keep only the parts that serve the task. Use the app's type styles for headings, body text, labels, and numbers. Compare sizes, line heights, spacing, and hierarchy with the rendered reference. Use the [Favorite Game Gauntlet DesignSystem](https://github.com/FavoriteGameGauntlet/DesignSystem) for brand assets and tokens. Agree on any new component or departure from the established style before implementing it.
+3. Build an interactive mockup outside the source tree. Use a Claude Design Artifact or a separate preview; a private Site is fine when available. Give the separate design agent the role, states, neighboring screens, and realistic data, including long names, empty states, and errors. Walk through the rendered mockup yourself before sharing it: check navigation, forms, unavailable actions, and scrolling. Do not run the app or its dev server for design review: the user may have `npm run tauri dev` open on port 1420. Never stop a process you did not start.
+4. Share a working preview, not just a screenshot, and ask for approval. Until approval, do not edit client code or open, update, or merge the client PR for the design. Backend approval, positive feedback, and requests for revisions are not design approval. Design approval is not deployment approval.
+5. When the user flags a problem, address what they saw. Say what was wrong, what changed, and what you verified. Do not answer feedback about the design with an explanation of how you delivered it.
 
 ## Working rules
 

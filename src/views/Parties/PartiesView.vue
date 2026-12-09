@@ -19,7 +19,6 @@ import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
 import {
 	PERIOD_PRESETS,
-	compareDays,
 	dayOf,
 	endOfDayIso,
 	joinPeriod,
@@ -68,9 +67,7 @@ const onRemove = async () => {
 	}
 }
 
-/** a party status is only `active` or `finished`, so a party that has not started yet is told by its start day */
-const isUpcoming = (party: Party) =>
-	compareDays(dayOf(party.startsAt), today()) > 0
+const isUpcoming = (party: Party) => Date.parse(party.startsAt) > Date.now()
 
 const meta = (party: Party) => {
 	const members = `${party.membersCount} ${plural(party.membersCount, ['участник', 'участника', 'участников'])}`

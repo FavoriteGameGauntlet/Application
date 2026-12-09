@@ -31,6 +31,7 @@ const sessionStore = useSessionStore()
 		<div class="topbar__spacer"></div>
 
 		<UiIconButton
+			v-if="sessionStore.season?.access.canRead !== false"
 			icon="minimize-2"
 			:label="partyInterface.children.miniTimer.label"
 			@click="miniModeStore.toggle()"

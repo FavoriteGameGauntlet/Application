@@ -10,6 +10,7 @@ import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { useCompletedStore } from '../../../stores/completedStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useParametersStore } from '../../../stores/parametersStore'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { formatDuration, formatPeriod } from '../../../utils/format'
 import { interfacePages as pages } from '../../../interface/application'
 
@@ -31,11 +32,20 @@ const membersStore = useMembersStore()
 const parametersStore = useParametersStore()
 
 const editing = ref(false)
+const sessionStore = useSessionStore()
+const canEdit = computed(() => own && !sessionStore.isReadOnly)
+
+watch(canEdit, (allowed) => {
+	if (!allowed && editing.value) {
+		editing.value = false
+		if (!game?.rating) emit('close')
+	}
+})
 
 watch(
 	() => game,
 	() => {
-		editing.value = !!game && !!startEditing
+		editing.value = !!game && !!startEditing && !!canEdit.value
 	},
 )
 
@@ -87,7 +97,7 @@ const cancelEdit = () => {
 const onSave = async (values: FormValues) => {
 	const target = game
 
-	if (!target) return
+	if (!target || !canEdit.value) return
 
 	emit('close')
 	await completedStore.saveReview(target, {
@@ -139,7 +149,7 @@ onMounted(() => parametersStore.load())
 			</p>
 		</div>
 
-		<template v-if="own" #footer>
+		<template v-if="canEdit" #footer>
 			<UiButton variant="outline" icon="pencil" @click="editing = true"
 				>Изменить</UiButton
 			>

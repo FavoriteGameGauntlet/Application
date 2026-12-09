@@ -6,6 +6,7 @@ import { RouteName } from '../router/routeNames'
 import { enableWheelSound } from '../services/wheelSound'
 import { useCurrentGameStore } from '../stores/currentGameStore'
 import { useRewardsStore } from '../stores/rewardsStore'
+import { useSessionStore } from '../stores/sessionStore'
 import { useTimerSoundStore } from '../stores/timerSoundStore'
 import { useTimerStore } from '../stores/timerStore'
 import { useWheelStore } from '../stores/wheelStore'
@@ -28,6 +29,7 @@ const router = useRouter()
 const currentGameStore = useCurrentGameStore()
 const rewardsStore = useRewardsStore()
 const timerStore = useTimerStore()
+const sessionStore = useSessionStore()
 const timerSoundStore = useTimerSoundStore()
 const wheelStore = useWheelStore()
 
@@ -116,6 +118,7 @@ const onCancel = () => {
 					class="split__main"
 					variant="outline"
 					icon="check"
+					:disabled="sessionStore.isReadOnly"
 					@click="onComplete"
 				>
 					Завершить
@@ -127,10 +130,11 @@ const onCancel = () => {
 					:icon="menuOpen ? 'chevron-up' : 'chevron-down'"
 					aria-label="Другие действия"
 					:aria-expanded="menuOpen"
+					:disabled="sessionStore.isReadOnly"
 					@click="menuOpen = !menuOpen"
 				/>
 
-				<div v-if="menuOpen" class="menu">
+				<div v-if="menuOpen && !sessionStore.isReadOnly" class="menu">
 					<div class="menu__item" @click="onReroll">
 						<div class="menu__title">Перекрутить</div>
 						<div class="menu__hint">новая случайная игра</div>
@@ -147,6 +151,7 @@ const onCancel = () => {
 				class="current-game__wheel"
 				variant="outline"
 				icon="refresh-cw"
+				:disabled="sessionStore.isReadOnly"
 				@click="goToWheelGames"
 			>
 				Прокрутить
@@ -252,7 +257,7 @@ const onCancel = () => {
 			<UiButton
 				class="timer__toggle"
 				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="!game"
+				:disabled="sessionStore.isReadOnly || !game"
 				:title="game ? undefined : 'Нет текущей игры'"
 				@click="timerStore.toggle()"
 			>

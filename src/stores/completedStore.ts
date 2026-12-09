@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api-facade/api'
-import type { GameHistoryEntry, GameReview, Login } from '../api-facade/contracts'
+import type {
+	GameHistoryEntry,
+	GameReview,
+	Login,
+} from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
@@ -16,6 +20,8 @@ export const useCompletedStore = defineStore(StoreName.Completed, () => {
 	const loadMine = () => load(useSessionStore().login)
 
 	const saveReview = async (game: GameHistoryEntry, review: GameReview) => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		try {

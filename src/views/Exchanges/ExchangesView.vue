@@ -191,7 +191,7 @@ const onConfirm = async () => {
 
 	confirming.value = undefined
 
-	if (!exchange) return
+	if (!exchange || sessionStore.isReadOnly) return
 
 	const given = applied(
 		exchange.sourceEntries,
@@ -260,7 +260,7 @@ onMounted(() => exchangesStore.load())
 						<UiButton
 							variant="secondary"
 							icon="arrow-left-right"
-							:disabled="!card.exchange.available"
+							:disabled="sessionStore.isReadOnly || !card.exchange.available"
 							@click="open(card.exchange)"
 						>
 							Обменять
@@ -386,13 +386,17 @@ onMounted(() => exchangesStore.load())
 			<UiButton variant="ghost" @click="confirming = undefined"
 				>Отмена</UiButton
 			>
-			<UiButton :disabled="!canConfirm" @click="onConfirm">Обменять</UiButton>
+			<UiButton
+				:disabled="sessionStore.isReadOnly || !canConfirm"
+				@click="onConfirm"
+				>Обменять</UiButton
+			>
 		</template>
 	</UiDialog>
 
 	<PaymentDialog
 		subject="Обмен"
-		:choices="paying?.choices ?? null"
+		:choices="sessionStore.isReadOnly ? null : (paying?.choices ?? null)"
 		@close="paying = undefined"
 		@confirm="onPay"
 	/>

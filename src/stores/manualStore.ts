@@ -79,10 +79,11 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 	let replacementAnswer: ((accepted: boolean) => void) | undefined
 	const canAccess = computed(
 		() =>
-			useSessionStore().isAdmin ||
-			useParametersStore().parameters.some(
-				(p) => p.code === 'GrantsAdminOnly' && p.value === 'false',
-			),
+			!useSessionStore().isReadOnly &&
+			(useSessionStore().isAdmin ||
+				useParametersStore().parameters.some(
+					(p) => p.code === 'GrantsAdminOnly' && p.value === 'false',
+				)),
 	)
 
 	const resolveReplacement = (accepted: boolean) => {

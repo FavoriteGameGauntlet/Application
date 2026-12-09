@@ -11,12 +11,16 @@ import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
+import { useSessionStore } from '../../stores/sessionStore'
 import { formatHours } from '../../utils/format'
 import { userStatusView } from '../../utils/userStatus'
 
 const route = useRoute()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
+const canRead = computed(
+	() => useSessionStore().season?.access.canRead === true,
+)
 
 const login = computed(() => route.params.login as string)
 const color = computed(() => membersStore.colorOf(login.value))
@@ -68,7 +72,7 @@ watch(
 
 		const [loaded] = await Promise.all([
 			membersStore.get(currentLogin),
-			resourcesStore.loadUser(currentLogin),
+			canRead.value ? resourcesStore.loadUser(currentLogin) : undefined,
 		])
 
 		if (current) member.value = loaded
@@ -165,9 +169,9 @@ const stats = computed(() => [
 		</div>
 
 		<div class="grid">
-			<ResourceTiles :resources="resourcesStore.byUser[login]" />
+			<ResourceTiles v-if="canRead" :resources="resourcesStore.byUser[login]" />
 
-			<PlayerEvents :login />
+			<PlayerEvents v-if="canRead" :login />
 		</div>
 	</div>
 </template>

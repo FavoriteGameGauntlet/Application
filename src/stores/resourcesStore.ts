@@ -123,6 +123,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		api.resources.history(login, kind, id, 4)
 
 	const useItem = async (item: UserItem, use?: ItemUse) => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		try {
@@ -152,6 +154,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const usePerk = async (perk: Perk, use?: ItemUse) => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		try {
@@ -181,7 +185,12 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const endEffect = async (login: Login, effect: Effect) => {
-		if (endingEffect.value || !canEndEffect(login)) return
+		if (
+			useSessionStore().isReadOnly ||
+			endingEffect.value ||
+			!canEndEffect(login)
+		)
+			return
 
 		endingEffect.value = true
 		const session = useSessionStore()
@@ -211,7 +220,12 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		change: PendingEffectEndChange,
 		use?: ItemUse,
 	) => {
-		if (applyingEndChange.value || !canApplyEndChange(login)) return
+		if (
+			useSessionStore().isReadOnly ||
+			applyingEndChange.value ||
+			!canApplyEndChange(login)
+		)
+			return
 
 		const manual = useManualStore()
 		const toast = useToastStore()

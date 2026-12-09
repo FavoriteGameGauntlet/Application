@@ -6,12 +6,14 @@ import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import { useCurrentGameStore } from '../../../stores/currentGameStore'
 import { MINI_SIZE, useMiniModeStore } from '../../../stores/miniModeStore'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { useTimerSoundStore } from '../../../stores/timerSoundStore'
 import { useTimerStore } from '../../../stores/timerStore'
 
 const currentGameStore = useCurrentGameStore()
 const miniModeStore = useMiniModeStore()
 const timerStore = useTimerStore()
+const sessionStore = useSessionStore()
 const timerSoundStore = useTimerSoundStore()
 
 const root = useTemplateRef('root')
@@ -118,7 +120,7 @@ const ring = computed(
 				v-if="!timerSoundStore.ringing"
 				full-width
 				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="!hasGame"
+				:disabled="sessionStore.isReadOnly || !hasGame"
 				:title="hasGame ? undefined : 'Нет текущей игры'"
 				@click="timerStore.toggle()"
 			>

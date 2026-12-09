@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api } from '../api-facade/api'
 import type { Me, Season } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 
@@ -11,15 +10,9 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 	const login = computed(() => me.value?.login ?? '')
 	const isAdmin = computed(() => me.value?.isAdmin ?? false)
 
-	const load = async () => {
-		const [loadedMe, loadedSeason] = await Promise.all([
-			api.session.getMe(),
-			api.session.getSeason(),
-		])
-
-		me.value = loadedMe
-		season.value = loadedSeason
-	}
-
-	return { me, season, login, isAdmin, load }
+	const isReadOnly = computed(
+		() =>
+			season.value?.access.canRead === true && !season.value.access.canWrite,
+	)
+	return { me, season, login, isAdmin, isReadOnly }
 })

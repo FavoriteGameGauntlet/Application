@@ -70,6 +70,8 @@ watch(
 )
 
 const spin = () => {
+	if (sessionStore.isReadOnly) return
+
 	void enableWheelSound().then(async () => {
 		playWheelAudio(await wheelSound.playback('release'))
 	})
@@ -77,6 +79,8 @@ const spin = () => {
 }
 
 const startCharge = (elapsedMs: number) => {
+	if (sessionStore.isReadOnly) return
+
 	void enableWheelSound()
 	wheelSound.playCharge(elapsedMs)
 }
@@ -485,6 +489,7 @@ onBeforeUnmount(() => {
 				icon="refresh-cw"
 				variant="primary"
 				:disabled="
+					sessionStore.isReadOnly ||
 					!wheelStore.formatReady ||
 					!wheelStore.chargeSettingReady ||
 					(wheelStore.chargeEnabled &&
@@ -526,11 +531,16 @@ onBeforeUnmount(() => {
 						<UiButton
 							variant="outline"
 							class="result__action"
+							:disabled="sessionStore.isReadOnly"
 							@click="wheelStore.discardResult()"
 						>
 							Сбросить
 						</UiButton>
-						<UiButton class="result__action" @click="onResultAction">
+						<UiButton
+							class="result__action"
+							:disabled="sessionStore.isReadOnly && !resultClosed"
+							@click="onResultAction"
+						>
 							{{
 								resultClosed
 									? 'Показать'
@@ -592,14 +602,14 @@ onBeforeUnmount(() => {
 
 	<UseDialog
 		:location="pages.wheel.children.result"
-		:subject="wheelStore.pendingUse"
+		:subject="sessionStore.isReadOnly ? undefined : wheelStore.pendingUse"
 		@close="wheelStore.cancelUse()"
 		@confirm="wheelStore.confirmUse($event)"
 	/>
 
 	<PaymentDialog
 		subject="Прокрут"
-		:choices="wheelStore.pendingChoices"
+		:choices="sessionStore.isReadOnly ? null : wheelStore.pendingChoices"
 		@close="wheelStore.cancelPayment()"
 		@confirm="wheelStore.confirmPayment($event)"
 	/>

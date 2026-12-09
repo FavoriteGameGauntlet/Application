@@ -11,6 +11,7 @@ import UiRowMenu, {
 	type RowMenuItem,
 } from '../../../components/ui/UiRowMenu.vue'
 import { useCompletedStore } from '../../../stores/completedStore'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { daysBetween, dayOf, formatShortDay } from '../../../utils/calendar'
 import { formatDuration } from '../../../utils/format'
 import { plural } from '../../../utils/plural'
@@ -28,6 +29,7 @@ type StateFilter = GameEndState | 'all'
 const { user, mine } = defineProps<Props>()
 
 const completedStore = useCompletedStore()
+const sessionStore = useSessionStore()
 
 const statuses = {
 	completed: { label: 'Пройдена', tone: 'success' },
@@ -100,7 +102,7 @@ const menuOf = (game: GameHistoryEntry): RowMenuItem[] => {
 		]
 	}
 
-	return mine
+	return mine && !sessionStore.isReadOnly
 		? [
 				{
 					label: 'Оценить',
