@@ -26,7 +26,7 @@ const time = computed(() => formatClock(seconds % day))
 			<span class="countdown__unit">{{ plural(days, units) }}</span>
 		</span>
 		<span
-			v-if="compact || seconds !== day"
+			v-if="!days || (!compact && seconds !== day)"
 			:class="{ countdown__rest: days > 0 }"
 			>{{ time }}</span
 		>
