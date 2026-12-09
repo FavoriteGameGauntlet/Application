@@ -118,11 +118,15 @@ const colorField: FormField = {
 	label: 'Цвет',
 }
 
+const displayNameField = {
+	key: 'displayName',
+	label: 'Отображаемое имя',
+	maxLength: memberDisplayNameMaxLength,
+} satisfies FormField
+
 const fields = computed<FormField[]>(() => [
 	{
-		key: 'displayName',
-		maxLength: memberDisplayNameMaxLength,
-		label: 'Имя в пати',
+		...displayNameField,
 		placeholder: editing.value?.login,
 	},
 	{
@@ -309,7 +313,7 @@ onMounted(() => store.loadMembers())
 		<div class="table" role="table" aria-label="Участники пати">
 			<div class="row row--head" role="row">
 				<span role="columnheader">Участник</span>
-				<span role="columnheader">Имя в пати</span>
+				<span role="columnheader">{{ displayNameField.label }}</span>
 				<span role="columnheader">В пати</span>
 				<span role="columnheader">Роль</span>
 			</div>
