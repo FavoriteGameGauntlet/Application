@@ -87,6 +87,13 @@ export type Me = UserRef & { isAdmin: boolean }
 export type Season = {
 	id: number
 	name: string
+	startsAt: ISODate
+	access: {
+		serverTime: ISODate
+		beforeStart: boolean
+		canRead: boolean
+		canWrite: boolean
+	}
 }
 
 // 2. Current game and timer

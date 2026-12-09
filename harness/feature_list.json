@@ -860,6 +860,13 @@
 			"priority": 110,
 			"status": "done",
 			"evidence": "Done 2026-12-08. Full record: harness/archive/features-done.json"
+		},
+		{
+		  "id": "party-access-before-start",
+		  "title": "Gate player access before the party starts",
+		  "priority": 112,
+		  "status": "in_progress",
+		  "evidence": ""
 		}
 	]
 }

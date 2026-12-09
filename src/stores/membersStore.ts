@@ -24,6 +24,11 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 		all.value.find((member) => member.user.login === login)?.displayName ??
 		login
 
+	const clear = () => {
+		loadId++
+		all.value = []
+	}
+
 	const load = async () => {
 		const id = ++loadId
 		const members = await api.members.list()
@@ -33,5 +38,5 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 
 	const get = (login: Login) => api.members.get(login)
 
-	return { list, users, colorOf, avatarOf, nameOf, load, get }
+	return { list, users, colorOf, avatarOf, nameOf, clear, load, get }
 })

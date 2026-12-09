@@ -33,6 +33,23 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 	const error = (e: unknown) => {
 		// Session recovery handles these errors before callers show them.
 		if (isSessionExpired(e)) return
+		const code = (e as Partial<HttpErrorResponse>).body?.code
+		if (code === 'PARTY_READ_BEFORE_START_DISABLED') {
+			show(
+				'Партия ещё не началась',
+				'Просмотр станет доступен после старта.',
+				'info',
+			)
+			return
+		}
+		if (code === 'PARTY_WRITE_BEFORE_START_DISABLED') {
+			show(
+				'Партия ещё не началась',
+				'Изменения станут доступны после старта.',
+				'info',
+			)
+			return
+		}
 
 		show(
 			'Ошибка',
