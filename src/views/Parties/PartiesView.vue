@@ -203,9 +203,8 @@ onMounted(load)
 				>
 					<div class="row row--head" role="row">
 						<span role="columnheader">Название</span>
-						<span role="columnheader">Состояние</span>
 						<span role="columnheader">Роль</span>
-						<span class="number" role="columnheader">Участников</span>
+						<span role="columnheader">Состояние</span>
 						<span role="columnheader">Начало</span>
 						<span role="columnheader">Окончание</span>
 					</div>
@@ -238,27 +237,26 @@ onMounted(load)
 								</button>
 							</span>
 							<span role="cell"
-								><UiBadge :tone="item.state.tone">{{
-									item.state.label
-								}}</UiBadge></span
-							>
-							<span role="cell"
 								><UiBadge tone="navy">{{
 									item.party.role === 'admin' ? 'админ' : 'игрок'
 								}}</UiBadge></span
 							>
-							<span class="number" role="cell">{{
-								item.party.membersCount
-							}}</span>
-							<span class="date" role="cell"
-								>{{ item.start }}<br />{{ timeOf(item.party.startsAt) }}</span
+							<span role="cell"
+								><UiBadge :tone="item.state.tone">{{
+									item.state.label
+								}}</UiBadge></span
 							>
-							<span class="date" role="cell"
-								>{{ item.end ?? 'Без окончания'
-								}}<template v-if="item.party.endsAt"
-									><br />{{ timeOf(item.party.endsAt) }}</template
-								></span
-							>
+							<span class="date" role="cell">
+								<time :datetime="item.party.startsAt"
+									>{{ item.start }}<br />{{ timeOf(item.party.startsAt) }}</time
+								>
+							</span>
+							<span class="date" role="cell">
+								<time v-if="item.party.endsAt" :datetime="item.party.endsAt"
+									>{{ item.end }}<br />{{ timeOf(item.party.endsAt) }}</time
+								>
+								<span v-else aria-label="Без окончания" role="img">—</span>
+							</span>
 						</UiRowMenu>
 						<div v-if="!items.length" class="empty" role="status">
 							У вас пока нет пати
@@ -359,7 +357,7 @@ onMounted(load)
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 100px 76px 100px 100px 100px;
+	grid-template-columns: minmax(0, 1fr) 76px 100px repeat(2, 158px);
 	gap: var(--space-4);
 	align-items: center;
 	padding: var(--space-4) var(--space-16) var(--space-4) var(--space-5);
@@ -404,11 +402,6 @@ onMounted(load)
 
 .name__button:disabled {
 	cursor: not-allowed;
-}
-
-.number {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
 }
 
 .date {
