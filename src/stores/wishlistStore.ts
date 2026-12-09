@@ -34,6 +34,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 		login: Login,
 		name: string,
 	): Promise<'added' | 'exists' | 'picked' | 'failed'> => {
+		if (useSessionStore().isReadOnly) return 'failed'
+
 		const toast = useToastStore()
 		const owner =
 			login === useSessionStore().login
@@ -58,6 +60,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const rename = async (id: number, name: string) => {
+		if (useSessionStore().isReadOnly) return
+
 		try {
 			const game = await api.wishlist.rename(id, name)
 
@@ -70,6 +74,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const remove = async (game: WishlistEntry) => {
+		if (useSessionStore().isReadOnly) return
+
 		try {
 			await api.wishlist.remove(game.id)
 
@@ -92,6 +98,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const restore = async (game: WishlistEntry) => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		try {

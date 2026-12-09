@@ -10,6 +10,7 @@ import { useJournalStore } from './journalStore'
 import { useMembersStore } from './membersStore'
 import { useResourcesStore } from './resourcesStore'
 import { useTimerSoundStore } from './timerSoundStore'
+import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 const DEFAULT_GOAL = 7200
@@ -76,6 +77,8 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 	}
 
 	const toggle = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		if (!useCurrentGameStore().current?.game) {

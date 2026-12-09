@@ -6,6 +6,7 @@ import { StoreName } from '../enums/storeName'
 import { formatResource } from '../utils/formatResource'
 import { useJournalStore } from './journalStore'
 import { useResourcesStore } from './resourcesStore'
+import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
@@ -16,6 +17,8 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 	}
 
 	const execute = async (exchange: ExchangeOffer, use?: ExchangeUse) => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 		const resources = useResourcesStore()
 

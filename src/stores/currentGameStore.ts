@@ -10,6 +10,7 @@ import { useMembersStore } from './membersStore'
 import { useResourcesStore } from './resourcesStore'
 import { useRewardsStore } from './rewardsStore'
 import { useTimerStore } from './timerStore'
+import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 import { useWheelStore } from './wheelStore'
 
@@ -48,6 +49,8 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 	}
 
 	const complete = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 		const name = current.value?.game?.name
 		// the reward comes after the answer, so the toast names what the party has set
@@ -69,6 +72,8 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 	}
 
 	const cancel = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 		const name = current.value?.game?.name
 
@@ -84,6 +89,8 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 
 	/** cancels the game with the status «rerolled», then a new game is spun */
 	const reroll = async () => {
+		if (useSessionStore().isReadOnly) return
+
 		const toast = useToastStore()
 
 		try {
