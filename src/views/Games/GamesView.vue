@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import ListHead from '../../components/ListHead.vue'
-import UiFilterSelect from '../../components/ui/UiFilterSelect.vue'
+import UiPicker from '../../components/ui/UiPicker.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { useCompletedStore } from '../../stores/completedStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -115,7 +115,7 @@ const onAdd = async (values: FormValues) => {
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<div class="player">
-				<UiFilterSelect v-model="user" label="Игрок" :options="users" />
+				<UiPicker v-model="user" label="Игрок" :options="users" />
 			</div>
 		</component>
 	</div>

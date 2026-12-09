@@ -35,7 +35,7 @@ const filters = reactive({ ...empty, user: user ?? '' })
 const open = ref(false)
 const anchor = useTemplateRef<HTMLElement>('anchor')
 function withAll(label: string, options: { value: string; label: string }[]) {
-	return [{ options: [{ value: '', label }, ...options] }]
+	return [{ value: '', label }, ...options]
 }
 const resourceOptions = [
 	{ value: 'points', label: 'Очки' },
@@ -130,16 +130,12 @@ watch(
 		<UiPicker
 			v-model="filters.user"
 			label="Игрок"
-			:groups="withAll('Все игроки', users)"
-			search
-			compact
+			:options="withAll('Все игроки', users)"
 		/>
 		<UiPicker
 			v-model="filters.event"
 			label="Вид события"
-			:groups="withAll('Все события', historyKindOptions)"
-			search
-			compact
+			:options="withAll('Все события', historyKindOptions)"
 		/>
 		<span ref="anchor">
 			<UiButton
@@ -167,17 +163,13 @@ watch(
 				<UiPicker
 					v-model="filters.resource"
 					label="Ресурс"
-					:groups="withAll('Все ресурсы', resourceOptions)"
-					search
-					compact
+					:options="withAll('Все ресурсы', resourceOptions)"
 				/>
 				<UiPicker
 					v-model="filters.id"
 					label="Название ресурса"
-					:groups="withAll('Все названия', names)"
-					search
+					:options="withAll('Все названия', names)"
 					:disabled="!filters.resource"
-					compact
 				/>
 				<HistoryPeriodFilter
 					v-model:from="filters.from"

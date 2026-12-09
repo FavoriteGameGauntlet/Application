@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
-import UiAddLink from './UiAddLink.vue'
+import { computed } from 'vue'
 import UiIcon from './UiIcon.vue'
-import UiOptionList from './UiOptionList.vue'
-import UiPopover from './UiPopover.vue'
+import UiPicker from './UiPicker.vue'
 
 type Props = {
 	options: { value: string; label: string; hint?: string }[]
-	/** the text of the "+" link that adds one more */
 	addLabel: string
 	label?: string
 }
@@ -16,23 +13,15 @@ const { options } = defineProps<Props>()
 
 const model = defineModel<string[]>({ default: () => [] })
 
-const open = ref(false)
-const anchor = useTemplateRef<HTMLElement>('anchor')
-
 const chosen = computed(() =>
 	model.value.map(
 		(v) => options.find((o) => o.value === v) ?? { value: v, label: v },
 	),
 )
 
-const rest = computed(() => [
-	{ options: options.filter((o) => !model.value.includes(o.value)) },
-])
-
-function onSelect(value: string) {
-	model.value = [...model.value, value]
-	open.value = false
-}
+const remaining = computed(() =>
+	options.filter((o) => !model.value.includes(o.value)),
+)
 </script>
 
 <template>
@@ -49,17 +38,15 @@ function onSelect(value: string) {
 			</button>
 		</span>
 
-		<span
-			v-if="rest[0].options.length"
-			ref="anchor"
-			:class="{ 'ui-pick-chips__add--beside': chosen.length }"
-		>
-			<UiAddLink @click="open = !open">{{ addLabel }}</UiAddLink>
-		</span>
-
-		<UiPopover :open :anchor :min-width="260" @close="open = false">
-			<UiOptionList :groups="rest" @select="onSelect" />
-		</UiPopover>
+		<UiPicker
+			v-if="remaining.length"
+			:options="remaining"
+			:placeholder="addLabel"
+			:aria-label="addLabel"
+			:panel-width="260"
+			model-value=""
+			@update:model-value="model = [...model, $event]"
+		/>
 	</div>
 </template>
 
@@ -96,10 +83,5 @@ function onSelect(value: string) {
 
 .ui-pick-chips__x:hover {
 	color: var(--text-strong);
-}
-
-/* next to the chips the link does not hang out to the left */
-.ui-pick-chips__add--beside :deep(.ui-add-link) {
-	margin-left: 0;
 }
 </style>

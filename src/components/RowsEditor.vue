@@ -211,7 +211,6 @@ const setAmount = (row: FormRow, event: Event) => {
 			<template v-for="(row, i) in rows" :key="i">
 				<UiPicker
 					v-if="variant === 'item-entry'"
-					compact
 					:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
 					:model-value="row.who"
 					aria-label="Кто"
@@ -219,7 +218,6 @@ const setAmount = (row: FormRow, event: Event) => {
 				/>
 				<UiPicker
 					v-if="hasAction"
-					compact
 					:groups="actionGroups"
 					:tone="toneOf(row)"
 					:model-value="actionOf(row)"
@@ -238,8 +236,6 @@ const setAmount = (row: FormRow, event: Event) => {
 				<span v-if="isPicked(row)" class="rows__picked">Выбирает игрок</span>
 				<UiPicker
 					v-else
-					compact
-					search
 					:panel-width="260"
 					:groups="resourceGroups"
 					:model-value="resourceOf(row)"

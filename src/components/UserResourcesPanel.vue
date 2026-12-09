@@ -12,7 +12,7 @@ import { formatMoment, formatRemaining } from '../utils/format'
 import { groupItems } from '../utils/userItems'
 import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiInput from './ui/UiInput.vue'
-import UiSelect from './ui/UiSelect.vue'
+import UiPicker from './ui/UiPicker.vue'
 
 type Category = 'items' | 'points' | 'perks' | 'effects'
 
@@ -147,8 +147,8 @@ const toggleRow = (id: number, expandable: boolean) => {
 		<span class="label">{{ resourcePanelInterface.label }}</span>
 
 		<div class="panel__selects">
-			<UiSelect v-model="user" :options="userOptions" aria-label="Игрок" />
-			<UiSelect
+			<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
+			<UiPicker
 				v-model="category"
 				:options="categories"
 				aria-label="Тип ресурса"

@@ -128,7 +128,7 @@ function onKeydown(event: KeyboardEvent) {
 
 	event.stopPropagation()
 	emit('close')
-	if (siblings) anchor?.focus()
+	if (siblings || anchor?.matches('button')) anchor?.focus()
 }
 
 function onScroll(event: Event) {
@@ -144,7 +144,9 @@ function onPanelKeydown(event: KeyboardEvent) {
 
 	if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
-	const items = [...(panel.value?.querySelectorAll('input, button') ?? [])]
+	const items = [
+		...(panel.value?.querySelectorAll('input:enabled, button:enabled') ?? []),
+	]
 	const index = items.indexOf(document.activeElement as Element)
 	const next = index + (event.key === 'ArrowDown' ? 1 : -1)
 

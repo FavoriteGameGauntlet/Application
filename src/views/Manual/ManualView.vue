@@ -11,7 +11,6 @@ import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiInput from '../../components/ui/UiInput.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
-import UiSelect from '../../components/ui/UiSelect.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -482,7 +481,7 @@ watch(
 						:aria-label="`Изменение ${i + 1}`"
 					>
 						<div class="row__who">
-							<UiSelect
+							<UiPicker
 								label="Кому"
 								:options="view.isShared ? SHARED_WHO : userOptions"
 								:model-value="view.isShared ? '' : view.row.who"
@@ -512,13 +511,17 @@ watch(
 							/>
 						</div>
 						<div v-else class="row__resource">
-							<UiSelect
+							<UiPicker
 								v-model="view.row.resId"
 								label="Ресурс"
 								:placeholder="
 									view.resources.length ? 'Выбрать' : 'Нет вариантов'
 								"
-								:options="view.resources"
+								:options="
+									view.resources.length
+										? [{ value: '', label: 'Выбрать' }, ...view.resources]
+										: []
+								"
 							/>
 						</div>
 						<div v-if="view.hasAmount" class="row__amount">

@@ -17,7 +17,7 @@ import {
 import SoundFileSettings from './SoundFileSettings.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiSegmented from './ui/UiSegmented.vue'
-import UiSelect from './ui/UiSelect.vue'
+import UiPicker from './ui/UiPicker.vue'
 import UiSwitch from './ui/UiSwitch.vue'
 import UiTabs from './ui/UiTabs.vue'
 
@@ -122,7 +122,7 @@ const onClose = () => {
 				</div>
 				<div class="settings__picker">
 					<label :for="`${dialogId}-section`">Раздел</label>
-					<UiSelect :id="`${dialogId}-section`" v-model="tab" :options="tabs" />
+					<UiPicker :id="`${dialogId}-section`" v-model="tab" :options="tabs" />
 				</div>
 
 				<section
@@ -150,8 +150,7 @@ const onClose = () => {
 						<div class="settings__row">
 							Масштаб интерфейса
 							<div class="settings__control">
-								<UiSelect
-									compact
+								<UiPicker
 									aria-label="Масштаб интерфейса"
 									:options="scaleOptions"
 									:model-value="String(scaleStore.scale)"
@@ -187,8 +186,7 @@ const onClose = () => {
 						<div class="settings__row">
 							Остановка звука
 							<div class="settings__control settings__control--wide">
-								<UiSelect
-									compact
+								<UiPicker
 									aria-label="Остановка звука"
 									:disabled="!sound.enabled"
 									:options="stopOptions"
@@ -246,8 +244,7 @@ const onClose = () => {
 						<div class="settings__row">
 							{{ formatLabel }}
 							<div class="settings__control settings__control--wide">
-								<UiSelect
-									compact
+								<UiPicker
 									:aria-label="formatLabel"
 									:disabled="!wheel.formatReady"
 									:options="formatOptions"
@@ -259,8 +256,7 @@ const onClose = () => {
 						<div class="settings__row">
 							Анимация прокрута
 							<div class="settings__control settings__control--wide">
-								<UiSelect
-									compact
+								<UiPicker
 									aria-label="Анимация прокрута"
 									:disabled="!wheel.animationModeReady"
 									:options="animationOptions"
