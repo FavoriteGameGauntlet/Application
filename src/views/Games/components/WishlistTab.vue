@@ -117,7 +117,7 @@ const menuOf = (
 }
 
 const menuLabel = (removalKind?: RemovedWishlistEntry['removalKind']) => {
-	if (sessionStore.isReadOnly) return 'Изменения доступны после старта'
+	if (sessionStore.readOnlyReason) return sessionStore.readOnlyReason
 	if (!mine) return 'Менять можно только свой список желаемого'
 	if (removalKind === 'started') return 'Начатую игру не вернуть'
 	return 'Действия с игрой'

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { SystemParameter } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
+import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 export const useParametersStore = defineStore(StoreName.Parameters, () => {
@@ -25,6 +26,7 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 
 		try {
 			await request()
+			useSessionStore().invalidateAccess()
 			toastStore.show(toast.title, parameter.name, toast.tone)
 			await load()
 			return true

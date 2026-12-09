@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../../stores/sessionStore'
 import type { CatalogEntry } from '../../../api-facade/contracts'
 import CatalogEntryCard from '../../../components/CatalogEntryCard.vue'
 import type { CatalogView } from '../../../components/catalogTable'
@@ -10,6 +11,8 @@ type Props = {
 	view: CatalogView
 	entry: CatalogEntry
 }
+
+const sessionStore = useSessionStore()
 
 const { view, entry } = defineProps<Props>()
 
@@ -24,7 +27,7 @@ const emit = defineEmits<{
 <template>
 	<aside class="drawer" :aria-label="catalogCardInterface.label">
 		<div class="drawer__bar">
-			<template v-if="!entry.deleted">
+			<template v-if="!entry.deleted && !sessionStore.isReadOnly">
 				<UiButton
 					variant="outline"
 					size="sm"
@@ -40,7 +43,7 @@ const emit = defineEmits<{
 				/>
 			</template>
 			<UiButton
-				v-else
+				v-else-if="!sessionStore.isReadOnly"
 				variant="outline"
 				size="sm"
 				icon="rotate-ccw"

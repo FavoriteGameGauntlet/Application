@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../../stores/sessionStore'
 import { interfacePages as pages } from '../../../interface/application'
 import { ref, watch } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
@@ -7,6 +8,8 @@ import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import AdminSpinCost from './AdminSpinCost.vue'
+
+const sessionStore = useSessionStore()
 
 const { group } = defineProps<{ group: WheelCatalogGroup }>()
 
@@ -53,7 +56,11 @@ watch(() => group.id, cancel)
 </script>
 
 <template>
-	<WheelGroupCard :group editable @no-repeat="store.setNoRepeat(group, $event)">
+	<WheelGroupCard
+		:group
+		:editable="!sessionStore.isReadOnly"
+		@no-repeat="store.setNoRepeat(group, $event)"
+	>
 		<template v-if="isRenaming" #name>
 			<div class="rename">
 				<div class="rename__input">
@@ -77,7 +84,10 @@ watch(() => group.id, cancel)
 			</div>
 		</template>
 
-		<template v-if="!group.system && !isRenaming" #actions>
+		<template
+			v-if="!group.system && !isRenaming && !sessionStore.isReadOnly"
+			#actions
+		>
 			<UiIconButton
 				icon="pencil"
 				label="Переименовать группу"
@@ -90,7 +100,7 @@ watch(() => group.id, cancel)
 			/>
 		</template>
 
-		<template #cost-action>
+		<template v-if="!sessionStore.isReadOnly" #cost-action>
 			<AdminSpinCost :key="group.id" :group />
 		</template>
 

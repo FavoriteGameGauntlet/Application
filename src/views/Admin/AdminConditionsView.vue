@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -24,6 +25,8 @@ import { useToastStore } from '../../stores/toastStore'
 import { conditionComparisons, modifiesPoint } from '../../utils/condition'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 import ConditionCheck from './components/ConditionCheck.vue'
+
+const sessionStore = useSessionStore()
 
 const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
@@ -256,6 +259,7 @@ const removalText = computed(() => {
 <template>
 	<div class="conditions">
 		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location="pages['admin-conditions']"
 			:count="loading.isLoaded.value ? store.list.length : undefined"
 			@add="openEditor()"
@@ -288,7 +292,7 @@ const removalText = computed(() => {
 				role="row"
 				label="Действия с условием"
 				:items="menuOf(condition)"
-				:disabled="store.busy || opening"
+				:disabled="sessionStore.isReadOnly || store.busy || opening"
 			>
 				<span class="name" role="cell">{{ condition.name }}</span>
 				<ConditionCheck :condition role="cell" />

@@ -888,6 +888,13 @@
 			"priority": 115,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "party-completion-pause",
+			"title": "Support scheduled party pauses and open-ended schedules with local start and end times",
+			"priority": 116,
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
 		}
 	]
 }

@@ -33,7 +33,7 @@ export const partyInterface = {
 		account: accountInterface,
 		miniTimer: { label: 'Мини-режим' },
 		startBanner: {
-			label: 'Старт партии',
+			label: 'Доступ к партии',
 			children: { roster: { label: 'Участники' } },
 		},
 		replaceManual: {
@@ -249,7 +249,7 @@ export const interfacePages = {
 	[RouteName.AdminParameters]: adminPage('Системные параметры', {
 		entry: { label: 'Системный параметр' },
 	}),
-	[RouteName.Parties]: accountPage('Мои пати', {
+	[RouteName.Parties]: accountPage('Партии', {
 		create: { label: 'Создание пати', title: 'Новая пати' },
 		edit: { label: 'Изменение пати' },
 		clear: { label: 'Очистка пати' },

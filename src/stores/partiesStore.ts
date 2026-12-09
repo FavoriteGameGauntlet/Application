@@ -84,6 +84,8 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		list.value = await api.parties.list()
 	}
 
+	const access = async (id: number) => (await api.session.getSeason(id)).access
+
 	const select = (party: Party) => api.parties.select(party.id)
 
 	const isSelected = () => api.parties.isSelected()
@@ -98,5 +100,16 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		await load()
 	}
 
-	return { list, busy, load, select, isSelected, create, update, remove, reset }
+	return {
+		list,
+		busy,
+		load,
+		access,
+		select,
+		isSelected,
+		create,
+		update,
+		remove,
+		reset,
+	}
 })

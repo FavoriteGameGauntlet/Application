@@ -6,13 +6,71 @@ import { StoreName } from '../enums/storeName'
 export const useSessionStore = defineStore(StoreName.Session, () => {
 	const me = ref<Me>()
 	const season = ref<Season>()
-
 	const login = computed(() => me.value?.login ?? '')
 	const isAdmin = computed(() => me.value?.isAdmin ?? false)
-
 	const isReadOnly = computed(
 		() =>
 			season.value?.access.canRead === true && !season.value.access.canWrite,
 	)
-	return { me, season, login, isAdmin, isReadOnly }
+	const readOnlyReason = computed(() =>
+		!isReadOnly.value
+			? undefined
+			: season.value?.access.paused
+				? 'Партия окончена'
+				: 'Изменения доступны после старта',
+	)
+
+	const now = ref(Date.now())
+	const tick = () => {
+		now.value = Date.now()
+	}
+	const origin = ref(0)
+	const gameOrigin = ref(0)
+	const stopAt = ref(Infinity)
+	const gameTimeAt = (time: number) =>
+		gameOrigin.value + Math.max(0, Math.min(time, stopAt.value) - origin.value)
+	const gameTime = computed(() => gameTimeAt(now.value))
+	const waitingForEndCheck = computed(() => now.value >= stopAt.value)
+	const setSeason = (value: Season | undefined) => {
+		tick()
+		const t = now.value
+		const continued =
+			season.value &&
+			value?.id === season.value.id &&
+			!season.value.access.paused &&
+			!value.access.paused
+		gameOrigin.value = continued
+			? gameOrigin.value + Math.max(0, t - origin.value)
+			: gameTimeAt(t)
+		origin.value = t
+		season.value = value
+		const untilEnd = value?.endsAt
+			? Date.parse(value.endsAt) - Date.parse(value.access.serverTime)
+			: 0
+		// Hold the clock at the scheduled end until the server confirms whether gameplay continues.
+		stopAt.value = value?.access.paused
+			? t
+			: untilEnd > 0
+				? t + untilEnd
+				: Infinity
+	}
+	const accessRevision = ref(0)
+	const invalidateAccess = () => {
+		accessRevision.value++
+	}
+	return {
+		me,
+		season,
+		setSeason,
+		login,
+		isAdmin,
+		isReadOnly,
+		readOnlyReason,
+		tick,
+		gameTime,
+		gameTimeAt,
+		waitingForEndCheck,
+		accessRevision,
+		invalidateAccess,
+	}
 })

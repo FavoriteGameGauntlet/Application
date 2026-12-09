@@ -291,7 +291,11 @@ onMounted(() => store.loadMembers())
 
 <template>
 	<div class="members">
-		<ListHead :location="pages['admin-members']" @add="openAdd" />
+		<ListHead
+			:add-disabled-reason="sessionStore.readOnlyReason"
+			:location="pages['admin-members']"
+			@add="openAdd"
+		/>
 		<ListBar v-model:query="query">
 			<UiChoiceChips
 				v-model="filter"
@@ -309,6 +313,7 @@ onMounted(() => store.loadMembers())
 			</div>
 
 			<UiRowMenu
+				:disabled="sessionStore.isReadOnly"
 				v-for="member in rows"
 				:key="member.login"
 				class="row"

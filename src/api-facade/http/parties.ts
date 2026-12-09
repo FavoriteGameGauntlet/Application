@@ -29,20 +29,22 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 		return { ...userRefOf(members, login), isAdmin: me.isAdmin }
 	},
 
-	getSeason: async () => {
+	getSeason: async (partyId) => {
 		const { body } = await http.get<{
 			response: {
 				id: number
 				name: string
 				startDate: string
+				endDate: string | null
 				access: Season['access']
 			}
-		}>(await partyPath())
+		}>(partyId === undefined ? await partyPath() : `/parties/${partyId}`)
 
 		return {
 			id: body.id,
 			name: body.name,
 			startsAt: body.startDate,
+			endsAt: body.endDate,
 			access: body.access,
 		}
 	},
@@ -54,7 +56,7 @@ type PartyDto = Pick<
 > & {
 	createdDate: string
 	startDate: string
-	endDate: string
+	endDate: string | null
 }
 
 const toParty = (

@@ -10,10 +10,11 @@ type Props = {
 	count?: number
 	/** a list whose entries are not added on this screen has no «Добавить» */
 	noAdd?: boolean
+	addLabel?: string
 	addDisabledReason?: string
 }
 
-const { noAdd } = defineProps<Props>()
+const { noAdd, addLabel = 'Добавить' } = defineProps<Props>()
 
 const emit = defineEmits<{ add: [] }>()
 </script>
@@ -29,7 +30,7 @@ const emit = defineEmits<{ add: [] }>()
 			:disabled="!!addDisabledReason"
 			:title="addDisabledReason"
 			@click="emit('add')"
-			>Добавить</UiButton
+			>{{ addLabel }}</UiButton
 		>
 	</div>
 </template>

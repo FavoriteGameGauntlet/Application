@@ -21,7 +21,7 @@ import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
-import { formatMoment, formatRemaining } from '../../../utils/format'
+import { formatMoment } from '../../../utils/format'
 import { needsUseForm } from '../../../utils/itemUse'
 import UseDialog, { type UseSubject } from '../../../components/UseDialog.vue'
 
@@ -373,9 +373,9 @@ const emptyText = computed(
 						<JournalSourceLabel class="card__source" :source="effect.source" />
 
 						<div class="card__footer">
-							<span v-if="effect.expiresAt" class="term">
+							<span v-if="effect.remainingTime !== null" class="term">
 								<UiIcon name="clock" :size="14" />
-								осталось {{ formatRemaining(effect.expiresAt) }}
+								осталось {{ resourcesStore.effectTimeLeft(selected, effect) }}
 							</span>
 							<span v-else class="term">
 								<UiIcon name="infinity" :size="14" />
