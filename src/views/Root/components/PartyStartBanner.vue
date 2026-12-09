@@ -50,13 +50,12 @@ const time = computed(() => formatClock(seconds % 86400))
 
 <style scoped>
 .waiting {
-	display: grid;
+	display: flex;
 	flex: 1;
 	min-height: 0;
-	overflow: auto;
-	justify-items: center;
-	align-items: start;
-	padding: clamp(24px, calc(36vh - 180px), 156px) 24px 24px;
+	overflow: hidden;
+	justify-content: center;
+	padding: clamp(12px, calc(36vh - 180px), 156px) 24px 16px;
 }
 
 .waiting__content {
@@ -65,6 +64,10 @@ const time = computed(() => formatClock(seconds % 86400))
 	align-items: center;
 	width: min(100%, 440px);
 	text-align: center;
+}
+
+.waiting__content > :not(:last-child) {
+	flex-shrink: 0;
 }
 
 .waiting h1 {
@@ -88,7 +91,8 @@ const time = computed(() => formatClock(seconds % 86400))
 	display: flex;
 	align-items: baseline;
 	gap: 12px;
-	font: 700 clamp(38px, 10vw, var(--fs-72)) / var(--lh-tight) var(--font-mono);
+	font: 700 clamp(38px, min(10vw, 12vh), var(--fs-72)) / var(--lh-tight)
+		var(--font-mono);
 	color: var(--accent);
 	font-variant-numeric: tabular-nums;
 }
