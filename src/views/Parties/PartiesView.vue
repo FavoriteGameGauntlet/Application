@@ -9,7 +9,7 @@ import PartyScheduleDialog from './components/PartyScheduleDialog.vue'
 import TopbarControls from '../../components/TopbarControls.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import ListHead from '../../components/ListHead.vue'
 import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { usePartiesStore } from '../../stores/partiesStore'
@@ -184,16 +184,14 @@ onMounted(load)
 
 		<div class="scroll">
 			<div class="content">
-				<div class="head">
-					<UiPageTitle :location="pages.parties" />
-					<UiButton
-						variant="outline"
-						icon="plus"
-						:disabled="blocked"
-						@click="editing = {}"
-						>Новая пати</UiButton
-					>
-				</div>
+				<ListHead
+					:location="pages.parties"
+					add-label="Создать"
+					:add-disabled-reason="
+						blocked ? 'Дождитесь завершения операции' : undefined
+					"
+					@add="editing = {}"
+				/>
 
 				<div
 					class="table"
@@ -317,13 +315,6 @@ onMounted(load)
 	padding: 0 24px;
 	background: var(--surface-card);
 	border-bottom: 1px solid var(--border-subtle);
-}
-
-.head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
 }
 
 .topbar__spacer {
