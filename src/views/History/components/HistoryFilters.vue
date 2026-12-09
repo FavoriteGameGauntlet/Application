@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { Temporal } from '@js-temporal/polyfill'
-import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	reactive,
+	ref,
+	useId,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import type {
 	CatalogOption,
 	JournalQuery,
 	ResourceKind,
 	ResourceRef,
 } from '../../../api-facade/contracts'
-import UiButton from '../../../components/ui/UiButton.vue'
+import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
 import { interfacePages } from '../../../interface/application'
@@ -33,7 +41,9 @@ const empty = {
 }
 const filters = reactive({ ...empty, user: user ?? '' })
 const open = ref(false)
-const anchor = useTemplateRef<HTMLElement>('anchor')
+const anchor = ref<HTMLButtonElement | null>(null)
+const extraLabelId = useId()
+const resetLabelId = useId()
 function withAll(label: string, options: { value: string; label: string }[]) {
 	return [{ value: '', label }, ...options]
 }
@@ -58,7 +68,8 @@ const names = computed(() =>
 		({ id, name }) => ({ value: String(id), label: name }),
 	),
 )
-async function toggleExtra() {
+async function toggleExtra(event: MouseEvent) {
+	anchor.value = event.currentTarget as HTMLButtonElement
 	open.value = !open.value
 	if (open.value) {
 		await nextTick()
@@ -74,10 +85,8 @@ const users = computed(() =>
 		label: members.nameOf(login),
 	})),
 )
-const extraCount = computed(
-	() =>
-		[filters.resource, filters.id, filters.from, filters.to].filter(Boolean)
-			.length,
+const hasExtraFilters = computed(() =>
+	Boolean(filters.resource || filters.id || filters.from || filters.to),
 )
 const changed = computed(() => Object.values(filters).some(Boolean))
 watch(
@@ -141,22 +150,39 @@ watch(
 			label="Вид события"
 			:groups="eventGroups"
 		/>
-		<span ref="anchor">
-			<UiButton
-				icon="sliders-horizontal"
-				variant="outline"
-				:aria-expanded="open"
-				@click="toggleExtra"
-				>Ещё фильтры <span v-if="extraCount">{{ extraCount }}</span></UiButton
-			>
-		</span>
-		<UiButton
-			variant="ghost"
-			icon="rotate-ccw"
-			:disabled="!changed"
-			@click="Object.assign(filters, empty)"
-			>Сбросить</UiButton
-		>
+		<div class="filters__actions">
+			<span class="filters__action">
+				<UiIconButton
+					type="button"
+					icon="sliders-horizontal"
+					variant="outline"
+					:class="{ filters__applied: hasExtraFilters }"
+					:aria-labelledby="extraLabelId"
+					:aria-description="
+						hasExtraFilters
+							? 'Есть применённые дополнительные фильтры'
+							: undefined
+					"
+					:aria-expanded="open"
+					@click="toggleExtra"
+				/>
+				<span :id="extraLabelId" class="filters__tooltip" aria-hidden="true"
+					>Дополнительные фильтры</span
+				>
+			</span>
+			<span class="filters__action">
+				<UiIconButton
+					type="button"
+					icon="rotate-ccw"
+					:aria-labelledby="resetLabelId"
+					:disabled="!changed"
+					@click="Object.assign(filters, empty)"
+				/>
+				<span :id="resetLabelId" class="filters__tooltip" aria-hidden="true"
+					>Сбросить фильтры</span
+				>
+			</span>
+		</div>
 		<UiPopover :open :anchor :min-width="340" @close="open = false">
 			<div
 				ref="extra"
@@ -186,13 +212,43 @@ watch(
 <style scoped>
 .filters {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto auto;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
 	align-items: end;
 	gap: var(--space-3);
 	padding: var(--space-4);
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
+}
+.filters__actions {
+	display: flex;
+	gap: var(--space-2);
+	justify-content: flex-end;
+}
+.filters__action {
+	position: relative;
+	display: inline-flex;
+}
+.filters__applied {
+	border-color: var(--accent);
+}
+.filters__tooltip {
+	display: none;
+	position: absolute;
+	z-index: 1;
+	inset-inline-end: 0;
+	bottom: calc(100% + var(--space-1));
+	padding: var(--space-1) var(--space-2);
+	color: var(--text-on-floating);
+	background: var(--surface-floating);
+	border-radius: var(--radius-sm);
+	font: var(--type-caption);
+	white-space: nowrap;
+	pointer-events: none;
+}
+.filters__action:hover .filters__tooltip,
+.filters__action:has(:focus-visible) .filters__tooltip {
+	display: block;
 }
 .filters__extra {
 	display: grid;
@@ -202,6 +258,9 @@ watch(
 @container (max-width: 680px) {
 	.filters {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.filters__actions {
+		grid-column: 1 / -1;
 	}
 }
 </style>

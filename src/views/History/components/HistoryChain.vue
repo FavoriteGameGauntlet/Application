@@ -138,6 +138,7 @@ const openParent = async () => {
 				>
 			</dl>
 			<UiButton
+				class="relation"
 				full-width
 				variant="outline"
 				type="button"
@@ -146,13 +147,11 @@ const openParent = async () => {
 			>
 				<span v-if="!entry.parent">Нет причины</span>
 				<template v-else-if="entry.parent.eventId != null">
-					<span>{{ linkLabel }}</span>
-					<strong
+					<span class="relation__label">{{ linkLabel }}</span>
+					<span
 						class="relation__event"
 						:title="parent && historyEventTitle(parent)"
-						>{{
-							parent ? historyEventTitle(parent) : 'Открыть событие'
-						}}</strong
+						>{{ parent ? historyEventTitle(parent) : 'Открыть событие' }}</span
 					>
 				</template>
 				<span v-else class="relation__hidden">{{
@@ -228,6 +227,14 @@ dd {
 	margin: 0;
 	text-align: right;
 	overflow-wrap: anywhere;
+}
+.details .relation {
+	font: var(--type-body-sm);
+	text-transform: none;
+	letter-spacing: normal;
+}
+.relation__label {
+	color: var(--text-muted);
 }
 .relation__hidden {
 	white-space: normal;

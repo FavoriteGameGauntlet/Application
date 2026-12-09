@@ -103,7 +103,7 @@ const days = computed(() => {
 				<header class="feed__title">
 					<h2>{{ location.children.feed.label }}</h2>
 					<UiBadge v-if="entries.length || (!pending && !failed)"
-						>Загружено {{ entries.length }}</UiBadge
+						>Количество: {{ entries.length }}</UiBadge
 					>
 				</header>
 				<div class="feed__columns" aria-hidden="true">
