@@ -12,6 +12,7 @@ type Props = {
 	invalid?: boolean
 	maxLength?: number
 	allowOverflow?: boolean
+	resizeHandle?: boolean
 }
 
 defineProps<Props>()
@@ -21,17 +22,22 @@ const model = defineModel<string>({ default: '' })
 
 <template>
 	<UiField :label :hint :error :invalid>
-		<textarea
-			v-model="model"
-			v-bind="$attrs"
-			@input.capture="
-				!allowOverflow && enforceTextLimit($event, model, maxLength)
-			"
-			class="ui-textarea"
-			:class="{ 'ui-textarea--invalid': invalid }"
-			:aria-invalid="invalid || undefined"
-			rows="3"
-		></textarea>
+		<span
+			class="ui-textarea-frame"
+			:class="{ 'ui-textarea-frame--resizable': resizeHandle }"
+		>
+			<textarea
+				v-model="model"
+				v-bind="$attrs"
+				@input.capture="
+					!allowOverflow && enforceTextLimit($event, model, maxLength)
+				"
+				class="ui-textarea"
+				:class="{ 'ui-textarea--invalid': invalid }"
+				:aria-invalid="invalid || undefined"
+				rows="3"
+			></textarea>
+		</span>
 		<UiCharacterCount
 			v-if="maxLength !== undefined"
 			:text="model"
@@ -41,6 +47,28 @@ const model = defineModel<string>({ default: '' })
 </template>
 
 <style scoped>
+.ui-textarea-frame {
+	display: contents;
+}
+
+.ui-textarea-frame--resizable {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr);
+	overflow: hidden;
+	border-radius: var(--radius-sm);
+	resize: vertical;
+	cursor: ns-resize;
+}
+
+.ui-textarea-frame--resizable:focus-within {
+	box-shadow: var(--shadow-focus);
+}
+
+.ui-textarea-frame--resizable .ui-textarea {
+	min-height: 0;
+	resize: none;
+}
+
 .ui-textarea {
 	width: 100%;
 	padding: 10px 14px;
