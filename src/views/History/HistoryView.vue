@@ -29,7 +29,7 @@ const selected = ref<JournalEntry>()
 const feed = useTemplateRef<InstanceType<typeof UiScrollArea>>('feed')
 let trigger: HTMLButtonElement | null = null
 let chooseFirst = true
-function filter(value: JournalQuery | null) {
+function filter(value: JournalQuery) {
 	query.value = value
 	selected.value = undefined
 	trigger = null
@@ -72,7 +72,7 @@ const days = computed(() => {
 <template>
 	<div class="history">
 		<header class="history__title">
-			<h1><UiPageTitle :location>История пати</UiPageTitle></h1>
+			<h1><UiPageTitle :location /></h1>
 			<svg
 				class="history__motif"
 				width="216"
@@ -107,7 +107,7 @@ const days = computed(() => {
 					>
 				</header>
 				<div class="feed__columns" aria-hidden="true">
-					<span>Время</span><span>Игрок</span><span>Событие</span>
+					<span>Время</span><span>Инициатор</span><span>Событие</span>
 				</div>
 				<UiScrollArea ref="feed" class="feed__scroll" :aria-busy="!!pending">
 					<template v-for="group in days" :key="group.day">
@@ -153,16 +153,10 @@ const days = computed(() => {
 							></template
 						>
 						<template v-else-if="pending">Загрузка событий…</template>
-						<UiButton
-							v-else-if="cursor"
-							variant="outline"
-							size="sm"
-							@click="more"
+						<UiButton v-else-if="cursor" variant="outline" @click="more"
 							>Показать ещё</UiButton
 						>
-						<template v-else>{{
-							query ? 'Событий по этим фильтрам нет' : 'Проверьте даты периода'
-						}}</template>
+						<template v-else-if="query">Событий по этим фильтрам нет</template>
 					</div>
 				</UiScrollArea>
 			</section>

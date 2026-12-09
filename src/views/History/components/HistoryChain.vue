@@ -137,34 +137,35 @@ const openParent = async () => {
 					<dd>{{ fact.value }}</dd></template
 				>
 			</dl>
-			<button
+			<UiButton
 				v-if="entry.parent"
-				class="relation"
+				full-width
+				variant="outline"
+				:icon="entry.parent.eventId == null ? 'lock' : 'arrow-left'"
 				type="button"
 				:disabled="entry.parent.eventId == null"
 				@click="openParent"
 			>
-				<UiIcon
-					:name="entry.parent.eventId == null ? 'lock' : 'rotate-ccw'"
-					:size="16"
-				/>
 				<template v-if="entry.parent.eventId != null">
 					<span>{{ linkLabel }}</span>
-					<strong>{{
-						parent ? historyEventTitle(parent) : 'Открыть событие'
-					}}</strong>
+					<strong
+						class="relation__event"
+						:title="parent && historyEventTitle(parent)"
+						>{{
+							parent ? historyEventTitle(parent) : 'Открыть событие'
+						}}</strong
+					>
 				</template>
-				<template v-else>{{
+				<span v-else class="relation__hidden">{{
 					entry.parent.kind === 'correction'
 						? 'Исправляемое событие скрыто'
 						: 'Причина скрыта'
-				}}</template>
-			</button>
+				}}</span>
+			</UiButton>
 			<UiButton
 				v-if="manual.canAccess"
 				full-width
 				variant="outline"
-				size="sm"
 				icon="pencil"
 				@click="manual.startFix(entry)"
 				>Исправить</UiButton
@@ -211,6 +212,7 @@ h3 {
 	font: var(--type-body-sm);
 }
 .details {
+	grid-template-columns: minmax(0, 1fr);
 	border-top: 1px solid var(--border-subtle);
 }
 dl {
@@ -228,25 +230,11 @@ dd {
 	text-align: right;
 	overflow-wrap: anywhere;
 }
-.relation {
-	width: 100%;
-	justify-content: center;
-	align-items: center;
-	min-height: 36px;
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-	border: 0;
-	padding: var(--space-2);
-	background: var(--surface-sunken);
-	color: var(--text-body);
-	cursor: pointer;
-	font: inherit;
-	border-radius: var(--radius-sm);
+.relation__hidden {
+	white-space: normal;
 }
-.relation:disabled {
-	color: var(--text-muted);
-	background: var(--surface-page);
-	cursor: not-allowed;
+.relation__event {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 </style>

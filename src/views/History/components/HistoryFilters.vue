@@ -8,7 +8,6 @@ import type {
 	ResourceRef,
 } from '../../../api-facade/contracts'
 import UiButton from '../../../components/ui/UiButton.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
 import UiSelect from '../../../components/ui/UiSelect.vue'
 import { interfacePages } from '../../../interface/application'
@@ -17,9 +16,10 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { startOfDayIso } from '../../../utils/calendar'
 import { historyKindOptions } from '../../../utils/historyEvent'
+import HistoryPeriodFilter from './HistoryPeriodFilter.vue'
 
 const { user } = defineProps<{ user?: string }>()
-const emit = defineEmits<{ change: [query: JournalQuery | null] }>()
+const emit = defineEmits<{ change: [query: JournalQuery] }>()
 const members = useMembersStore()
 const resources = useResourcesStore()
 const toast = useToastStore()
@@ -55,7 +55,7 @@ async function toggleExtra() {
 	open.value = !open.value
 	if (open.value) {
 		await nextTick()
-		extra.value?.querySelector<HTMLElement>('select:enabled, input')?.focus()
+		extra.value?.querySelector('select')?.focus()
 	}
 }
 const extra = useTemplateRef<HTMLElement>('extra')
@@ -65,7 +65,11 @@ const users = computed(() =>
 		label: members.nameOf(login),
 	})),
 )
-const invalidDates = computed(() => !!filters.to && filters.from > filters.to)
+const extraCount = computed(
+	() =>
+		[filters.resource, filters.id, filters.from, filters.to].filter(Boolean)
+			.length,
+)
 const changed = computed(() => Object.values(filters).some(Boolean))
 watch(
 	() => user,
@@ -93,25 +97,22 @@ watch(
 	{ flush: 'sync' },
 )
 watch(
-	(): JournalQuery | null =>
-		invalidDates.value
-			? null
-			: {
-					user: filters.user || undefined,
-					resource: filters.resource
-						? {
-								kind: filters.resource,
-								id: filters.id ? Number(filters.id) : undefined,
-							}
-						: undefined,
-					sourceEventKinds: filters.event ? [filters.event] : undefined,
-					from: filters.from ? startOfDayIso(filters.from) : undefined,
-					to: filters.to
-						? startOfDayIso(
-								Temporal.PlainDate.from(filters.to).add({ days: 1 }).toString(),
-							)
-						: undefined,
-				},
+	(): JournalQuery => ({
+		user: filters.user || undefined,
+		resource: filters.resource
+			? {
+					kind: filters.resource,
+					id: filters.id ? Number(filters.id) : undefined,
+				}
+			: undefined,
+		sourceEventKinds: filters.event ? [filters.event] : undefined,
+		from: filters.from ? startOfDayIso(filters.from) : undefined,
+		to: filters.to
+			? startOfDayIso(
+					Temporal.PlainDate.from(filters.to).add({ days: 1 }).toString(),
+				)
+			: undefined,
+	}),
 	(query) => emit('change', query),
 	{ immediate: true },
 )
@@ -129,13 +130,6 @@ watch(
 			compact
 		/>
 		<UiSelect
-			v-model="filters.resource"
-			label="Ресурс"
-			placeholder="Все ресурсы"
-			:options="resourceOptions"
-			compact
-		/>
-		<UiSelect
 			v-model="filters.event"
 			label="Вид события"
 			placeholder="Все события"
@@ -148,18 +142,9 @@ watch(
 				variant="outline"
 				:aria-expanded="open"
 				@click="toggleExtra"
-				>Ещё фильтры
-				<span v-if="filters.id || filters.from || filters.to">{{
-					[filters.id, filters.from, filters.to].filter(Boolean).length
-				}}</span></UiButton
+				>Ещё фильтры <span v-if="extraCount">{{ extraCount }}</span></UiButton
 			>
 		</span>
-		<UiButton
-			variant="ghost"
-			:disabled="!changed"
-			@click="Object.assign(filters, empty)"
-			>Сбросить</UiButton
-		>
 		<UiPopover :open :anchor :min-width="340" @close="open = false">
 			<div
 				ref="extra"
@@ -168,6 +153,13 @@ watch(
 				@keydown.down.stop
 			>
 				<UiSelect
+					v-model="filters.resource"
+					label="Ресурс"
+					placeholder="Все ресурсы"
+					:options="resourceOptions"
+					compact
+				/>
+				<UiSelect
 					v-model="filters.id"
 					label="Название ресурса"
 					placeholder="Все названия"
@@ -175,25 +167,15 @@ watch(
 					:disabled="!filters.resource"
 					compact
 				/>
-				<div class="filters__dates">
-					<UiInput
-						v-model="filters.from"
-						type="date"
-						label="С даты"
-						:max="filters.to || undefined"
-						compact
-					/>
-					<UiInput
-						v-model="filters.to"
-						type="date"
-						label="По дату"
-						:min="filters.from || undefined"
-						:invalid="invalidDates"
-						compact
-					/>
-				</div>
-				<span v-if="invalidDates" role="alert"
-					>Конец периода раньше начала</span
+				<HistoryPeriodFilter
+					v-model:from="filters.from"
+					v-model:to="filters.to"
+				/>
+				<UiButton
+					variant="ghost"
+					:disabled="!changed"
+					@click="Object.assign(filters, empty)"
+					>Сбросить</UiButton
 				>
 			</div>
 		</UiPopover>
@@ -202,9 +184,7 @@ watch(
 <style scoped>
 .filters {
 	display: grid;
-	grid-template-columns:
-		minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr)
-		auto auto;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
 	align-items: end;
 	gap: var(--space-3);
 	padding: var(--space-4);
@@ -217,18 +197,9 @@ watch(
 	gap: var(--space-4);
 	padding: var(--space-3);
 }
-.filters__dates {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: var(--space-3);
-}
-[role='alert'] {
-	color: var(--danger-text);
-	font: var(--type-body-sm);
-}
-@container (max-width: 760px) {
+@container (max-width: 520px) {
 	.filters {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 </style>
