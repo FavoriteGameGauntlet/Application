@@ -153,3 +153,10 @@ export const daysBetween = ({ start, end }: Period) =>
 	Temporal.PlainDate.from(start).until(Temporal.PlainDate.from(end), {
 		largestUnit: 'days',
 	}).days
+
+export const formatHistoryDay = (day: Day) =>
+	Temporal.PlainDate.from(day).toLocaleString('ru-RU', {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	})

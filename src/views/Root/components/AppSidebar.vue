@@ -35,6 +35,7 @@ const items: NavItem[] = [
 		alsoActiveOn: [RouteName.UserDetail],
 	},
 	{ icon: 'coins', name: RouteName.Resources },
+	{ icon: 'clock', name: RouteName.History },
 	{ icon: 'arrow-left-right', name: RouteName.Exchanges },
 	{ icon: 'book-open', name: RouteName.Catalog },
 ]

@@ -61,7 +61,6 @@ export const resourceInterface = {
 			changes: { label: 'Изменения завершения эффекта' },
 		},
 	},
-	history: { label: 'История' },
 }
 
 export const currentGameInterface = {
@@ -170,6 +169,14 @@ export const interfacePages = {
 		avatar: { label: 'Просмотр аватара' },
 	}),
 	[RouteName.Resources]: partyPage('Ресурсы', resourceInterface),
+	[RouteName.History]: partyPage('История', {
+		filters: { label: 'Фильтры истории' },
+		feed: { label: 'Лента событий' },
+		chain: {
+			label: 'Цепочка событий',
+			children: { details: { label: 'Детали события' } },
+		},
+	}),
 	[RouteName.Exchanges]: partyPage('Обмены', {
 		exchange: { label: 'Обмен', title: 'Обменять?' },
 		payment: paymentInterface,

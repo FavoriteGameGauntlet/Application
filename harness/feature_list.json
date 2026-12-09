@@ -862,18 +862,18 @@
 			"evidence": "Done 2026-12-08. Full record: harness/archive/features-done.json"
 		},
 		{
-		  "id": "party-access-before-start",
-		  "title": "Gate player access before the party starts",
-		  "priority": 112,
-		  "status": "done",
-		  "evidence": "Done 2026-12-09. Full record: harness/archive/features-done.json"
+			"id": "party-access-before-start",
+			"title": "Gate player access before the party starts",
+			"priority": 112,
+			"status": "done",
+			"evidence": "Done 2026-12-09. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "party-history-events",
 			"title": "Browse individual party events and their causal chains",
 			"priority": 113,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-09. Full record: harness/archive/features-done.json"
 		}
 	]
 }

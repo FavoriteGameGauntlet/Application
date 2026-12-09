@@ -16,7 +16,6 @@ import {
 	toResourceRef,
 } from './changeEntry'
 import { currentLogin, getPointTypes, partyPath } from './context'
-import { latestOwnEntry } from './journal'
 import { toItemEntryRow, toUseEntries } from './rows'
 
 type RolledWheelRowDto = {
@@ -254,7 +253,5 @@ export const wheel: Api['wheel'] = {
 				},
 			},
 		)
-
-		return { journalEntry: await latestOwnEntry() }
 	},
 }

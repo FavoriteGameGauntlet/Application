@@ -9,6 +9,7 @@ export const useTabs = () => {
 		RouteName.Wheel,
 		[RouteName.Users, RouteName.UserDetail],
 		RouteName.Resources,
+		RouteName.History,
 		RouteName.Exchanges,
 		RouteName.Catalog,
 	] as const

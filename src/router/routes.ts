@@ -16,6 +16,7 @@ import CatalogView from '../views/Catalog/CatalogView.vue'
 import ExchangesView from '../views/Exchanges/ExchangesView.vue'
 import FeedbackView from '../views/Feedback/FeedbackView.vue'
 import GamesView from '../views/Games/GamesView.vue'
+import HistoryView from '../views/History/HistoryView.vue'
 import HomeView from '../views/Home/HomeView.vue'
 import ManualView from '../views/Manual/ManualView.vue'
 import PartiesView from '../views/Parties/PartiesView.vue'
@@ -77,6 +78,11 @@ const definitions: RouteRecordRaw[] = [
 				name: RouteName.Resources,
 			},
 
+			{
+				path: 'history',
+				component: HistoryView,
+				name: RouteName.History,
+			},
 			{
 				path: 'exchanges',
 				component: ExchangesView,

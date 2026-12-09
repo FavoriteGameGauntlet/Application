@@ -29,7 +29,7 @@ import {
 	toSeconds,
 	userRefOf,
 } from './context'
-import { journal, latestOwnEntry } from './journal'
+import { journal } from './journal'
 import { toUseEntries } from './rows'
 
 type PointValueDto = { pointType: PointType; value: number }
@@ -230,8 +230,6 @@ export const resources: Api['resources'] = {
 			`${await partyPath()}/items/${await currentLogin()}/${userItemId}/use`,
 			{ body: use },
 		)
-
-		return { journalEntry: await latestOwnEntry() }
 	},
 
 	usePerk: async (perkId, use) => {
@@ -239,8 +237,6 @@ export const resources: Api['resources'] = {
 			`${await partyPath()}/perks/${await currentLogin()}/${perkId}/use`,
 			{ body: use },
 		)
-
-		return { journalEntry: await latestOwnEntry() }
 	},
 
 	endEffect: async (login, userEffectId) => {
@@ -283,20 +279,6 @@ export const resources: Api['resources'] = {
 			resource: { kind: refKind[kind], id },
 			limit,
 		})
-
 		return items
-			.flatMap((entry) =>
-				entry.changes
-					.filter((c) => c.login === login)
-					.map((c) => ({
-						at: entry.at,
-						source: entry.source,
-						...(entry.correctsEntryId !== undefined && {
-							correctsEntryId: entry.correctsEntryId,
-						}),
-						delta: c.text.match(/^[+−-]\d+/)?.[0] ?? c.text,
-					})),
-			)
-			.slice(0, limit)
 	},
 }

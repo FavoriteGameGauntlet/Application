@@ -14,5 +14,11 @@ export const useJournalStore = defineStore(StoreName.Journal, () => {
 
 	const fetch = (query: JournalQuery) => api.journal.list(query)
 
-	return { revision, bump, fetch }
+	return {
+		revision,
+		bump,
+		fetch,
+		get: api.journal.get,
+		chain: api.journal.chain,
+	}
 })

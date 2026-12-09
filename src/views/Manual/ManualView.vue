@@ -3,9 +3,8 @@ import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
-import JournalSourceLabel from '../../components/JournalSourceLabel.vue'
+import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
-import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
@@ -47,7 +46,6 @@ const draft = computed(() => manualStore.draft)
 const parentLabel = computed(() => {
 	switch (draft.value?.kind) {
 		case 'fix':
-		case 'effect-end':
 			return 'История'
 		case 'free':
 			return 'Главная'
@@ -65,9 +63,7 @@ const currentLabel = computed(() => {
 
 	if (current?.kind === 'fix') return 'Исправление'
 
-	return current?.kind === 'wheel' ||
-		current?.kind === 'use' ||
-		current?.kind === 'effect-end'
+	return current?.kind === 'wheel' || current?.kind === 'use'
 		? current.name
 		: 'Ручное изменение'
 })
@@ -429,51 +425,26 @@ watch(
 
 		<div class="layout">
 			<div class="main">
-				<div
-					v-if="draft.kind === 'fix' || draft.kind === 'effect-end'"
-					class="card card--quiet"
-				>
-					<div class="card__label">
-						{{
-							draft.kind === 'fix'
-								? 'Исходная запись'
-								: `Завершён эффект: ${draft.name}`
-						}}
-					</div>
+				<div v-if="draft.kind === 'fix'" class="card card--quiet">
+					<div class="card__label">Исходная запись</div>
 					<div class="entry entry--head">
 						<span>Когда</span>
-						<span>Кто и через что</span>
-						<span>Изменения</span>
+						<span>Инициатор</span>
+						<span>Событие</span>
 					</div>
 					<div class="entry">
-						<span class="entry__time">{{ formatMoment(draft.entry.at) }}</span>
+						<span class="entry__time">{{
+							formatMoment(draft.entry.createdDate)
+						}}</span>
 						<span class="entry__who">
 							<span class="entry__actor-row">
 								<span class="entry__actor">{{
-									membersStore.nameOf(draft.entry.actor)
+									membersStore.nameOf(draft.entry.actorLogin)
 								}}</span>
 							</span>
-							<JournalSourceLabel
-								:source="draft.entry.source"
-								:corrects-entry-id="draft.entry.correctsEntryId"
-							/>
 						</span>
 						<span class="entry__changes">
-							<UiBadge
-								v-for="(change, i) in draft.entry.changes"
-								:key="i"
-								:tone="
-									change.login === sessionStore.login ? 'accent' : 'neutral'
-								"
-							>
-								{{ change.login ? `${membersStore.nameOf(change.login)}: ` : ''
-								}}{{ change.text
-								}}{{
-									change.receiver
-										? ` → ${membersStore.nameOf(change.receiver)}`
-										: ''
-								}}
-							</UiBadge>
+							<HistoryEventSummary :entry="draft.entry" />
 						</span>
 					</div>
 				</div>

@@ -5,11 +5,11 @@ import { useJournalStore } from '../stores/journalStore'
 import { useToastStore } from '../stores/toastStore'
 import { periodStart } from '../utils/calendar'
 
-type PageFilters = Omit<JournalQuery, 'cursor' | 'from'> & {
+type PageFilters = Omit<JournalQuery, 'cursor'> & {
 	period?: Temporal.DurationLike
 }
 
-export const useJournalPages = (getFilters: () => PageFilters) => {
+export const useJournalPages = (getFilters: () => PageFilters | null) => {
 	const journalStore = useJournalStore()
 	const toast = useToastStore()
 	const filters = computed(getFilters)
@@ -61,6 +61,11 @@ export const useJournalPages = (getFilters: () => PageFilters) => {
 			cursor.value = undefined
 			if (current !== previous) entries.value = []
 
+			if (!current) {
+				pending.value = undefined
+				failed.value = false
+				return
+			}
 			const { period, ...selection } = current
 			// The period stays fixed while the pages of this query are read.
 			query = period ? { ...selection, from: periodStart(period) } : selection
