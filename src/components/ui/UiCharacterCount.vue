@@ -6,7 +6,7 @@ defineProps<{ text: string; limit: number }>()
 
 <template>
 	<span class="ui-character-count"
-		>{{ characterCount(text) }} из {{ limit }}</span
+		>{{ characterCount(text) }} / {{ limit }}</span
 	>
 </template>
 
