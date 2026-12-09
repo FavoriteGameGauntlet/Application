@@ -74,18 +74,26 @@ watchPostEffect((onCleanup) => {
 
 const drawing = computed(() => {
 	const { rows, left } = layout.value
-	const nodes = new Map<number, { id: number; x: number; y: number }>()
+	const nodes = new Map<
+		number,
+		{ id: number; x: number; y: number; radius: number }
+	>()
 	for (const { event, lane } of rows) {
 		const y = centers.value.get(event.id)
 		if (y !== undefined)
-			nodes.set(event.id, { id: event.id, x: left + lane * spacing, y })
+			nodes.set(event.id, {
+				id: event.id,
+				x: left + lane * spacing,
+				y,
+				radius: event.id === selected ? 6.5 : 5,
+			})
 	}
 	const edges = rows.flatMap(({ event }) => {
 		const parentId = event.parent?.eventId
 		const from = parentId != null ? nodes.get(parentId) : undefined
 		const to = nodes.get(event.id)
 		if (!from || !to) return []
-		const end = to.y - 7
+		const end = to.y - to.radius - 2
 		const turn = Math.min(20, (end - from.y) / 2)
 		const path =
 			from.x === to.x
@@ -160,12 +168,13 @@ const drawing = computed(() => {
 				:stroke-dasharray="edge.correction ? '4 3' : undefined"
 				:marker-end="`url(#${arrow})`"
 			/>
-			<circle
+			<polygon
 				v-for="node in drawing.nodes"
 				:key="node.id"
-				:cx="node.x"
-				:cy="node.y"
-				:r="node.id === selected ? 5 : 3.75"
+				points="0,-1 0.866,-0.5 0.866,0.5 0,1 -0.866,0.5 -0.866,-0.5"
+				:transform="`translate(${node.x} ${node.y}) scale(${node.radius})`"
+				vector-effect="non-scaling-stroke"
+				stroke-linejoin="round"
 				:class="{ active: node.id === selected }"
 				stroke="currentColor"
 				stroke-width="1.5"
@@ -252,14 +261,14 @@ time.badge {
 	color: var(--text-muted);
 	pointer-events: none;
 }
-.graph circle {
+.graph polygon {
 	fill: var(--surface-card);
 }
-.graph circle.active {
+.graph polygon.active {
 	color: var(--amber-800);
 	fill: var(--accent);
 }
-[data-theme='dark'] .graph circle.active {
+[data-theme='dark'] .graph polygon.active {
 	color: var(--accent);
 }
 </style>

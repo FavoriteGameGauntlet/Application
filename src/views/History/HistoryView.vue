@@ -15,6 +15,7 @@ import { useMembersStore } from '../../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../../utils/calendar'
 import HistoryChain from './components/HistoryChain.vue'
 import HistoryFilters from './components/HistoryFilters.vue'
+import historyHeaderUrl from './history-header.svg?no-inline'
 
 const location = interfacePages.history
 const members = useMembersStore()
@@ -81,20 +82,7 @@ const days = computed(() => {
 				fill="none"
 				aria-hidden="true"
 			>
-				<g stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-					<path
-						d="M2 42h35l24-24h52l22 22h52M18 51h23l24-24h42l38 38h32M68 58h25l22-22h32l24-24h24"
-					/>
-					<path
-						d="m27 43 7-7 7 7-7 7zM100 18l7-7 7 7-7 7zM164 13l7-7 7 7-7 7z"
-						fill="var(--surface-page)"
-					/>
-				</g>
-				<g stroke="var(--accent)" stroke-width="2">
-					<path d="M62 27h45l13 13h66" />
-					<path d="m180 40 7-7 7 7-7 7z" fill="var(--accent)" />
-					<path d="m56 27 6-6 6 6-6 6z" fill="var(--surface-page)" />
-				</g>
+				<use :href="`${historyHeaderUrl}#history-header`" />
 			</svg>
 		</header>
 		<HistoryFilters :user @change="filter" />
@@ -190,9 +178,11 @@ h3 {
 	gap: var(--space-4);
 }
 .history__motif {
-	color: var(--border-default);
+	display: block;
+	width: clamp(128px, 24%, 216px);
+	height: auto;
+	max-width: 42%;
 	flex-shrink: 1;
-	max-width: 24%;
 }
 .history__panels {
 	flex: 1;
