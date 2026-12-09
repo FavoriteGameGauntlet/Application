@@ -898,7 +898,7 @@
 		},
 		{
 			"id": "align-name-limits",
-			"title": "Limit name entry to the lengths accepted by the API",
+			"title": "Show the character count and enforce API limits in name fields",
 			"priority": 117,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"

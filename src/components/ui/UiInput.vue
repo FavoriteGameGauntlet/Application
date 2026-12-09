@@ -16,7 +16,6 @@ type Props = {
 	type?: InputTypeHTMLAttribute
 	label?: string
 	maxLength?: number
-	showCount?: boolean
 	hint?: string
 	error?: string
 	/** the value is wrong: the border turns red, the text of the problem is elsewhere */
@@ -88,7 +87,7 @@ onMounted(() => {
 			</button>
 		</span>
 		<UiCharacterCount
-			v-if="showCount && maxLength !== undefined"
+			v-if="maxLength !== undefined"
 			:text="model"
 			:limit="maxLength"
 		/>

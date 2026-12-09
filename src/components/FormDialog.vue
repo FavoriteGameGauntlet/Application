@@ -695,7 +695,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									<UiInput
 										v-else
 										:max-length="field.maxLength"
-										:show-count="field.showCount"
 										v-model="texts[field.key]"
 										:label="field.label"
 										:sub="!!section.columns"

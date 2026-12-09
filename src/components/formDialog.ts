@@ -39,7 +39,6 @@ export type FormField = {
 	placeholder?: string
 	/** Maximum code points for a line or text area. */
 	maxLength?: number
-	showCount?: boolean
 	/** Keep an overlong draft editable and report the limit on submit. */
 	allowOverflow?: boolean
 	hint?: string
@@ -195,5 +194,4 @@ export const descriptionField = {
 	label: 'Описание',
 	optional: true,
 	maxLength: 2000,
-	showCount: true,
 } satisfies FormField
