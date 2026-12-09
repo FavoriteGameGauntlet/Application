@@ -36,7 +36,7 @@ const startTime = computed(() => timeOf(season.startsAt))
 		</div>
 		<div class="preview-strip__time">
 			<span>До старта</span>
-			<PartyCountdown class="preview-strip__clock" :seconds />
+			<PartyCountdown class="preview-strip__clock" :seconds compact />
 		</div>
 	</section>
 </template>
@@ -121,7 +121,7 @@ const startTime = computed(() => timeOf(season.startsAt))
 }
 
 .preview-strip__clock {
-	font: 600 28px / 1.1 var(--font-mono);
+	font: 600 var(--fs-18) / var(--lh-snug) var(--font-display);
 	color: var(--text-strong);
 	font-variant-numeric: tabular-nums;
 }
