@@ -39,6 +39,9 @@ export type FormField = {
 	placeholder?: string
 	/** Maximum code points for a line or text area. */
 	maxLength?: number
+	showCount?: boolean
+	/** Keep an overlong draft editable and report the limit on submit. */
+	allowOverflow?: boolean
 	hint?: string
 	/** the `hint` names why the form cannot be filled yet, so it is red */
 	invalid?: boolean
@@ -186,3 +189,11 @@ export type FormValues = Record<
 	string,
 	string | string[] | boolean | FormRow[] | TriggerFormRow[]
 >
+
+export const descriptionField = {
+	key: 'description',
+	label: 'Описание',
+	optional: true,
+	maxLength: 2000,
+	showCount: true,
+} satisfies FormField

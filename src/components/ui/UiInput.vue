@@ -5,7 +5,8 @@ import {
 	useTemplateRef,
 	type InputTypeHTMLAttribute,
 } from 'vue'
-import { limitTextInput } from '../../utils/textInput'
+import UiCharacterCount from './UiCharacterCount.vue'
+import { enforceTextLimit } from '../../utils/textInput'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -15,6 +16,7 @@ type Props = {
 	type?: InputTypeHTMLAttribute
 	label?: string
 	maxLength?: number
+	showCount?: boolean
 	hint?: string
 	error?: string
 	/** the value is wrong: the border turns red, the text of the problem is elsewhere */
@@ -30,7 +32,7 @@ type Props = {
 	numeric?: boolean
 }
 
-const { type, autoFocus, maxLength } = defineProps<Props>()
+const { type, autoFocus } = defineProps<Props>()
 
 const model = defineModel<string>({ default: '' })
 /** a password field shows its text; bind it to share one state between fields */
@@ -42,20 +44,6 @@ const inputType = computed(() =>
 )
 
 const input = useTemplateRef('input')
-
-// Normalize the edit before v-model reads it, including the final IME commit.
-const onInput = (event: Event) => {
-	if (maxLength === undefined || (event as InputEvent).isComposing) return
-	const el = event.currentTarget as HTMLInputElement
-	const edit = limitTextInput(
-		el.value,
-		el.selectionStart ?? el.value.length,
-		maxLength,
-	)
-	if (!edit) return
-	el.value = edit.value
-	el.setSelectionRange(edit.caret, edit.caret)
-}
 
 onMounted(() => {
 	if (autoFocus) {
@@ -81,7 +69,7 @@ onMounted(() => {
 				v-model="model"
 				v-bind="$attrs"
 				:type="inputType"
-				@input.capture="onInput"
+				@input.capture="enforceTextLimit($event, model, maxLength)"
 				:inputmode="numeric ? 'numeric' : undefined"
 				:disabled
 			/>
@@ -99,6 +87,11 @@ onMounted(() => {
 				<UiIcon :name="revealed ? 'eye-off' : 'eye'" :size="18" />
 			</button>
 		</span>
+		<UiCharacterCount
+			v-if="showCount && maxLength !== undefined"
+			:text="model"
+			:limit="maxLength"
+		/>
 	</UiField>
 </template>
 

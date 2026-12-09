@@ -13,10 +13,11 @@ import type {
 	WheelCatalogGroup,
 } from '../../api-facade/contracts'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import type {
-	FormRow,
-	FormSection,
-	FormValues,
+import {
+	descriptionField,
+	type FormRow,
+	type FormSection,
+	type FormValues,
 } from '../../components/formDialog'
 import { applyModeOptions } from '../../utils/applyMode'
 import {
@@ -96,10 +97,8 @@ const sections = computed<FormSection[]>(() => {
 					placeholder: '+50 золота',
 				},
 				{
-					key: 'description',
-					label: 'Описание',
+					...descriptionField,
 					type: 'area',
-					optional: true,
 					placeholder: 'Что произойдёт — так увидят игроки',
 				},
 			],

@@ -6,14 +6,15 @@ import type {
 	CatalogEntryInput,
 	CatalogKind,
 } from '../../../api-facade/contracts'
-import type {
-	FormCheck,
-	FormField,
-	FormRow,
-	FormSection,
-	FormTab,
-	FormValues,
-	TriggerFormRow,
+import {
+	descriptionField,
+	type FormCheck,
+	type FormField,
+	type FormRow,
+	type FormSection,
+	type FormTab,
+	type FormValues,
+	type TriggerFormRow,
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
@@ -143,10 +144,8 @@ const sections = computed<FormSection[]>(() => {
 			}[kind],
 		},
 		{
-			key: 'description',
-			label: 'Описание',
+			...descriptionField,
 			type: 'area',
-			optional: true,
 			placeholder: 'Что это и зачем — так увидят игроки',
 		},
 	]
