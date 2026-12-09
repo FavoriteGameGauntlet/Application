@@ -230,7 +230,19 @@ watch(
 	display: inline-flex;
 }
 .filters__applied {
-	border-color: var(--accent);
+	position: relative;
+}
+.filters__applied::after {
+	content: '';
+	position: absolute;
+	inset-block-start: var(--space-1);
+	inset-inline-end: var(--space-1);
+	width: var(--space-2);
+	height: var(--space-2);
+	border: 1px solid var(--text-strong);
+	border-radius: 50%;
+	background: var(--accent);
+	pointer-events: none;
 }
 .filters__tooltip {
 	display: none;

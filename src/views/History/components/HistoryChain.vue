@@ -138,7 +138,6 @@ const openParent = async () => {
 				>
 			</dl>
 			<UiButton
-				class="relation"
 				full-width
 				variant="outline"
 				type="button"
@@ -227,11 +226,6 @@ dd {
 	margin: 0;
 	text-align: right;
 	overflow-wrap: anywhere;
-}
-.details .relation {
-	font: var(--type-body-sm);
-	text-transform: none;
-	letter-spacing: normal;
 }
 .relation__label {
 	color: var(--text-muted);
