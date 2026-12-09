@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { JournalEntry } from '../../../api-facade/contracts'
-import HistoryEventSummary from '../../../components/HistoryEventSummary.vue'
+import HistoryChainList from './HistoryChainList.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
@@ -10,7 +10,7 @@ import { useJournalStore } from '../../../stores/journalStore'
 import { useManualStore } from '../../../stores/manualStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useToastStore } from '../../../stores/toastStore'
-import { dayOf, formatHistoryDay, timeOf } from '../../../utils/calendar'
+import { formatHistoryMoment } from '../../../utils/calendar'
 import { historyDetails, historyEventTitle } from '../../../utils/historyEvent'
 
 const { entry } = defineProps<{ entry: JournalEntry }>()
@@ -98,10 +98,7 @@ const openParent = async () => {
 		@keydown.esc.stop="emit('close')"
 	>
 		<header class="chain__head">
-			<div>
-				<h2>{{ location.label }}</h2>
-				<span>{{ formatHistoryDay(dayOf(entry.createdDate)) }}</span>
-			</div>
+			<h2>{{ location.label }}</h2>
 			<button
 				class="close"
 				type="button"
@@ -120,33 +117,20 @@ const openParent = async () => {
 				>Повторить</UiButton
 			>
 		</div>
-		<ol v-else class="chain__list">
-			<li v-for="event in chain" :key="event.id">
-				<button
-					type="button"
-					class="step"
-					:aria-pressed="event.id === entry.id"
-					@click="emit('select', event)"
-				>
-					<span class="step__meta"
-						><time :datetime="event.createdDate">{{
-							timeOf(event.createdDate)
-						}}</time
-						><span>{{ members.nameOf(event.actorLogin) }}</span></span
-					>
-					<HistoryEventSummary :entry="event" />
-				</button>
-			</li>
-		</ol>
+		<HistoryChainList
+			v-else
+			:events="chain"
+			:selected="entry.id"
+			@select="emit('select', $event)"
+		/>
 		<section class="details">
 			<h3>{{ location.children.details.label }}</h3>
 			<dl>
 				<dt>Время</dt>
 				<dd>
-					<time :datetime="entry.createdDate"
-						>{{ formatHistoryDay(dayOf(entry.createdDate)) }}
-						{{ timeOf(entry.createdDate) }}</time
-					>
+					<time :datetime="entry.createdDate">{{
+						formatHistoryMoment(entry.createdDate)
+					}}</time>
 				</dd>
 				<template v-for="fact in details" :key="fact.label"
 					><dt>{{ fact.label }}</dt>
@@ -154,25 +138,31 @@ const openParent = async () => {
 				>
 			</dl>
 			<button
-				v-if="entry.parent?.eventId != null"
+				v-if="entry.parent"
 				class="relation"
 				type="button"
+				:disabled="entry.parent.eventId == null"
 				@click="openParent"
 			>
-				{{ linkLabel }}
-				<strong>{{
-					parent ? historyEventTitle(parent) : 'Открыть событие'
-				}}</strong>
-			</button>
-			<span v-else-if="entry.parent" class="private"
-				><UiIcon name="lock" :size="15" />{{
+				<UiIcon
+					:name="entry.parent.eventId == null ? 'lock' : 'rotate-ccw'"
+					:size="16"
+				/>
+				<template v-if="entry.parent.eventId != null">
+					<span>{{ linkLabel }}</span>
+					<strong>{{
+						parent ? historyEventTitle(parent) : 'Открыть событие'
+					}}</strong>
+				</template>
+				<template v-else>{{
 					entry.parent.kind === 'correction'
 						? 'Исправляемое событие скрыто'
 						: 'Причина скрыта'
-				}}</span
-			>
+				}}</template>
+			</button>
 			<UiButton
 				v-if="manual.canAccess"
+				full-width
 				variant="outline"
 				size="sm"
 				icon="pencil"
@@ -202,12 +192,6 @@ h3 {
 	font: var(--type-h4);
 	color: var(--text-strong);
 }
-.chain__head span,
-.step__meta,
-.private {
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
 .close {
 	background: none;
 	color: var(--text-muted);
@@ -215,55 +199,8 @@ h3 {
 	cursor: pointer;
 	padding: var(--space-2);
 }
-.chain__list {
-	list-style: none;
-	margin: var(--space-4);
-	padding: 0 0 0 var(--space-4);
-	border-left: 2px solid var(--border-default);
-}
-.step {
-	position: relative;
-	display: grid;
-	gap: var(--space-1);
-	width: 100%;
-	padding: var(--space-3);
-	text-align: left;
-	background: transparent;
-	color: var(--text-body);
-	border: 1px solid transparent;
-	border-radius: var(--radius-sm);
-	cursor: pointer;
-}
-.step::before {
-	content: '';
-	position: absolute;
-	border: 2px solid var(--border-default);
-	border-radius: 50%;
-	width: 8px;
-	height: 8px;
-	left: calc(-1 * var(--space-4) - 7px);
-	top: 50%;
-	background: var(--surface-card);
-	transform: translateY(-50%);
-}
-.step:hover,
 .close:hover {
 	background: var(--surface-sunken);
-}
-.step[aria-pressed='true'] {
-	border-color: var(--accent);
-	background: var(--surface-sunken);
-}
-.step[aria-pressed='true']::before {
-	background: var(--accent);
-	border-color: var(--accent);
-}
-.step__meta,
-.private {
-	display: flex;
-	gap: var(--space-2);
-	align-items: center;
-	overflow-wrap: anywhere;
 }
 .details,
 .chain__status {
@@ -292,15 +229,24 @@ dd {
 	overflow-wrap: anywhere;
 }
 .relation {
+	width: 100%;
+	justify-content: center;
+	align-items: center;
+	min-height: 36px;
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
 	border: 0;
 	padding: var(--space-2);
 	background: var(--surface-sunken);
-	color: var(--info-text);
+	color: var(--text-body);
 	cursor: pointer;
 	font: inherit;
 	border-radius: var(--radius-sm);
+}
+.relation:disabled {
+	color: var(--text-muted);
+	background: var(--surface-page);
+	cursor: not-allowed;
 }
 </style>

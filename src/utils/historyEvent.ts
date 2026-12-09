@@ -44,6 +44,9 @@ export const historyResourceKind = (
 	if (kind.startsWith('effect_')) return 'effect'
 }
 
+export const otherParticipant = (entry: JournalEntry) =>
+	entry.affectedLogin !== entry.actorLogin ? entry.affectedLogin : undefined
+
 export const historyValue = (entry: JournalEntry, value: number) =>
 	entry.eventKind === 'point_changed' && value > 0
 		? `+${value}`
@@ -82,5 +85,5 @@ export const historyDetails = (
 					? historyValue(entry, entry.actualChangeValue)
 					: undefined,
 		},
-		{ label: 'Баланс после', value: entry.finalValue },
+		{ label: 'Итоговый баланс', value: entry.finalValue },
 	].filter((fact) => fact.value != null && fact.value !== '')

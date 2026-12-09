@@ -72,10 +72,7 @@ const days = computed(() => {
 <template>
 	<div class="history">
 		<header class="history__title">
-			<div>
-				<h1><UiPageTitle :location>История пати</UiPageTitle></h1>
-				<p>Действия игроков, награды и изменения ресурсов</p>
-			</div>
+			<h1><UiPageTitle :location>История пати</UiPageTitle></h1>
 			<svg
 				class="history__motif"
 				width="216"
@@ -189,8 +186,7 @@ const days = computed(() => {
 }
 h1,
 h2,
-h3,
-p {
+h3 {
 	margin: 0;
 }
 .history__title {
@@ -203,11 +199,6 @@ p {
 	color: var(--border-default);
 	flex-shrink: 1;
 	max-width: 24%;
-}
-.history__title p {
-	margin-top: var(--space-1);
-	font: var(--type-body-sm);
-	color: var(--text-muted);
 }
 .history__panels {
 	flex: 1;

@@ -1,10 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { JournalEntry } from '../api-facade/contracts'
 import { useMembersStore } from '../stores/membersStore'
-import { historyEventTitle, historyValue } from '../utils/historyEvent'
+import {
+	historyEventTitle,
+	historyValue,
+	otherParticipant,
+} from '../utils/historyEvent'
 import UiBadge from './ui/UiBadge.vue'
 
-defineProps<{ entry: JournalEntry }>()
+const { entry, showAffected = true } = defineProps<{
+	entry: JournalEntry
+	showAffected?: boolean
+}>()
+const participant = computed(() => otherParticipant(entry))
 const members = useMembersStore()
 </script>
 
@@ -30,12 +39,8 @@ const members = useMembersStore()
 		<span v-if="entry.receiverLogin" class="summary__fact"
 			>Получатель {{ members.nameOf(entry.receiverLogin) }}</span
 		>
-		<span
-			v-else-if="
-				entry.affectedLogin && entry.affectedLogin !== entry.actorLogin
-			"
-			class="summary__fact"
-			>Участник {{ members.nameOf(entry.affectedLogin) }}</span
+		<span v-else-if="showAffected && participant" class="summary__fact"
+			>Участник {{ members.nameOf(participant) }}</span
 		>
 	</span>
 </template>

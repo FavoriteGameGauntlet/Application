@@ -160,3 +160,8 @@ export const formatHistoryDay = (day: Day) =>
 		month: 'long',
 		year: 'numeric',
 	})
+
+export const formatHistoryMoment = (iso: ISODate) => {
+	const [year, month, day] = dayOf(iso).split('-')
+	return `${day}.${month}.${year} ${timeOf(iso)}`
+}
