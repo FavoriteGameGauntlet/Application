@@ -4,16 +4,12 @@ import AppLogo from '../../../components/AppLogo.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
-import { useCurrentGameStore } from '../../../stores/currentGameStore'
 import { MINI_SIZE, useMiniModeStore } from '../../../stores/miniModeStore'
-import { useSessionStore } from '../../../stores/sessionStore'
 import { useTimerSoundStore } from '../../../stores/timerSoundStore'
 import { useTimerStore } from '../../../stores/timerStore'
 
-const currentGameStore = useCurrentGameStore()
 const miniModeStore = useMiniModeStore()
 const timerStore = useTimerStore()
-const sessionStore = useSessionStore()
 const timerSoundStore = useTimerSoundStore()
 
 const root = useTemplateRef('root')
@@ -34,8 +30,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => observer?.disconnect())
-
-const hasGame = computed(() => !!currentGameStore.current?.game)
 
 /** the ring has pathLength of 100, so the dash is just the percent */
 const ring = computed(
@@ -120,8 +114,8 @@ const ring = computed(
 				v-if="!timerSoundStore.ringing"
 				full-width
 				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="sessionStore.isReadOnly || !hasGame"
-				:title="hasGame ? undefined : 'Нет текущей игры'"
+				:disabled="!!timerStore.toggleReason"
+				:title="timerStore.toggleReason"
 				@click="timerStore.toggle()"
 			>
 				{{ timerStore.isRunning ? 'Пауза' : 'Старт' }}

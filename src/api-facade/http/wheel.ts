@@ -56,7 +56,7 @@ const GROUP_KINDS = {
 /** the backend names only the item that fell, the tape around it is the pool of the group */
 const toSpinResult = (
 	source: WheelSpinResult['source'],
-	{ name, description, isManualChange }: RolledWheelRowDto,
+	{ name, description, isManualChange, rolledDate }: RolledWheelRowDto,
 	pool: string[],
 ): WheelSpinResult => {
 	const index = pool.indexOf(name)
@@ -65,6 +65,7 @@ const toSpinResult = (
 
 	return {
 		source,
+		rolledDate,
 		entries,
 		resultIndex: index === -1 ? pool.length : index,
 		result: {

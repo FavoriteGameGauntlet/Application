@@ -20,7 +20,7 @@ import {
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -168,28 +168,29 @@ const count = computed(
 	() => store.exchanges.filter((exchange) => !exchange.deleted).length,
 )
 
-const menuOf = (exchange: AdminExchange): RowMenuItem[] =>
-	exchange.deleted
-		? [
-				{
-					label: 'Вернуть',
-					icon: 'rotate-ccw',
-					select: () => store.setExchangeDeleted(exchange, false),
-				},
-			]
-		: [
-				{
-					label: 'Изменить',
-					icon: 'pencil',
-					select: () => (editing.value = { exchange }),
-				},
-				{
-					label: 'Удалить',
-					icon: 'trash-2',
-					danger: true,
-					select: () => store.setExchangeDeleted(exchange, true),
-				},
-			]
+const menuOf = (exchange: AdminExchange): RowMenuItems => [
+	{
+		label: 'Изменить',
+		icon: 'pencil',
+		disabledReason: exchange.deleted ? 'Обмен удалён' : undefined,
+		select: () => (editing.value = { exchange }),
+	},
+	{
+		label: 'Вернуть',
+		icon: 'rotate-ccw',
+		disabledReason: exchange.deleted
+			? undefined
+			: 'Восстановление не требуется',
+		select: () => store.setExchangeDeleted(exchange, false),
+	},
+	{
+		label: 'Удалить',
+		icon: 'trash-2',
+		danger: true,
+		disabledReason: exchange.deleted ? 'Обмен удалён' : undefined,
+		select: () => store.setExchangeDeleted(exchange, true),
+	},
+]
 
 const onSave = async (values: FormValues) => {
 	const name = String(values.name).trim()
@@ -236,7 +237,7 @@ watch(
 			</div>
 
 			<UiRowMenu
-				:disabled="sessionStore.isReadOnly"
+				:disabled-reason="sessionStore.readOnlyReason"
 				v-for="row in rows"
 				:key="row.exchange.id"
 				class="row"

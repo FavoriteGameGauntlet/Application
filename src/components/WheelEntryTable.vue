@@ -13,12 +13,13 @@ import { itemEntryTone } from './catalogTable'
 import CatalogHoverCard from './CatalogHoverCard.vue'
 import UiCountBadge from './ui/UiCountBadge.vue'
 import UiInput from './ui/UiInput.vue'
-import UiRowMenu, { type RowMenuItem } from './ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from './ui/UiRowMenu.vue'
 
 /** without `menuOf` the rows have no menu, as the player catalogue shows them */
-const { group, menuOf, emptyText } = defineProps<{
+const { group, menuOf, menuDisabledReason, emptyText } = defineProps<{
 	group: WheelCatalogGroup
-	menuOf?: (entry: WheelCatalogEntry) => RowMenuItem[]
+	menuDisabledReason?: string
+	menuOf?: (entry: WheelCatalogEntry) => RowMenuItems
 	/** shown when the group has no items */
 	emptyText: string
 }>()
@@ -106,6 +107,7 @@ const hoveredCard = computed(
 					? {
 							label: isChanges ? 'Действия с пунктом' : 'Действия с игрой',
 							items: menuOf(entry),
+							disabledReason: menuDisabledReason,
 						}
 					: {}
 			"

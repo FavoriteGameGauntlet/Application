@@ -1,3 +1,5 @@
+import { wishlistEntryActions } from '../utils/wishlist'
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
@@ -15,11 +17,42 @@ import { useToastStore } from './toastStore'
 export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	const lists = ref<Record<Login, WishlistEntry[]>>({})
 
-	/** the entries that left the current user's wishlist; only the `removed` ones can be restored */
-	const removed = ref<RemovedWishlistEntry[]>([])
-
-	const mine = computed(() => lists.value[useSessionStore().login] ?? [])
-
+	const removed = ref<Record<Login, RemovedWishlistEntry[]>>({})
+	const session = useSessionStore(),
+		parameters = useParametersStore()
+	const mine = computed(() => lists.value[session.login] ?? [])
+	const full = (login: Login) => {
+		const max = parameters.number('WishlistMaximumGames')
+		return max !== undefined && (lists.value[login]?.length ?? 0) >= max
+	}
+	const addReason = (login: Login) =>
+		session.readOnlyReason ??
+		(full(login)
+			? 'Достигнут лимит игр в списке'
+			: login !== session.login &&
+				  !session.isAdmin &&
+				  !parameters.isOn('WishlistAddForOthersAllowed')
+				? 'Добавление в чужой список запрещено'
+				: undefined)
+	const actionsFor = (login: Login) =>
+		wishlistEntryActions({
+			ownList: login === session.login,
+			admin: session.isAdmin,
+			readOnly: session.isReadOnly,
+			renameAllowed: parameters.isOn('WishlistEditAllowed'),
+			removeAllowed: parameters.isOn('WishlistRemoveAllowed'),
+		})
+	const restoreReason = (login: Login, game: RemovedWishlistEntry) => {
+		if (session.readOnlyReason) return session.readOnlyReason
+		if (full(login)) return 'Достигнут лимит игр в списке'
+		const current = useMembersStore().list.find(
+			(member) => member.user.login === login,
+		)?.currentGame
+		if (current?.trim().toLowerCase() === game.name.trim().toLowerCase())
+			return 'Это текущая игра участника'
+		if (game.removalKind === 'started' && !parameters.isOn('GameRepeatAllowed'))
+			return 'Повторные игры запрещены в этой партии'
+	}
 	const load = async (login: Login) => {
 		lists.value[login] = await api.wishlist.list(login)
 	}
@@ -34,7 +67,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 		login: Login,
 		name: string,
 	): Promise<'added' | 'exists' | 'picked' | 'failed'> => {
-		if (useSessionStore().isReadOnly) return 'failed'
+		if (addReason(login)) return 'failed'
 
 		const toast = useToastStore()
 		const owner =
@@ -59,59 +92,69 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 		}
 	}
 
-	const rename = async (id: number, name: string) => {
-		if (useSessionStore().isReadOnly) return
+	const rename = async (login: Login, id: number, name: string) => {
+		if (!actionsFor(login).rename) return false
 
 		try {
-			const game = await api.wishlist.rename(id, name)
+			const game = await api.wishlist.rename(login, id, name)
 
-			lists.value[useSessionStore().login] = mine.value.map((g) =>
+			lists.value[login] = lists.value[login].map((g) =>
 				g.id === id ? game : g,
 			)
+			return true
 		} catch (e) {
+			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_EDIT_DISABLED')
+				session.invalidateAccess()
 			useToastStore().error(e)
+			return false
 		}
 	}
 
-	const remove = async (game: WishlistEntry) => {
-		if (useSessionStore().isReadOnly) return
+	const remove = async (login: Login, game: WishlistEntry) => {
+		if (!actionsFor(login).remove) return
 
 		try {
-			await api.wishlist.remove(game.id)
+			await api.wishlist.remove(login, game.id)
 
-			lists.value[useSessionStore().login] = mine.value.filter(
-				(g) => g.id !== game.id,
-			)
-			removed.value = [...removed.value, { ...game, removalKind: 'removed' }]
+			lists.value[login] = lists.value[login].filter((g) => g.id !== game.id)
+			removed.value[login] = [
+				...(removed.value[login] ?? []),
+				{ ...game, removalKind: 'removed' },
+			]
 			useToastStore().show(
 				'Игра убрана из списка желаемого и с колеса',
 				game.name,
 				'info',
 			)
 		} catch (e) {
+			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_REMOVE_DISABLED')
+				session.invalidateAccess()
 			useToastStore().error(e)
 		}
 	}
 
-	const loadRemoved = async () => {
-		removed.value = await api.wishlist.listRemoved()
+	const loadRemoved = async (login: Login) => {
+		removed.value[login] = await api.wishlist.listRemoved(login)
 	}
 
-	const restore = async (game: WishlistEntry) => {
-		if (useSessionStore().isReadOnly) return
+	const restore = async (login: Login, game: RemovedWishlistEntry) => {
+		if (restoreReason(login, game)) return
 
 		const toast = useToastStore()
 
 		try {
-			await api.wishlist.restore(game.id)
+			await api.wishlist.restore(login, game.id)
 			toast.show('Игра вернулась в список желаемого', game.name)
-			await Promise.all([loadMine(), loadRemoved()])
+			await Promise.all([load(login), loadRemoved(login)])
 		} catch (e) {
 			toast.error(e)
 		}
 	}
 
 	return {
+		addReason,
+		actionsFor,
+		restoreReason,
 		lists,
 		mine,
 		removed,

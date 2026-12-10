@@ -75,7 +75,7 @@ const addFields = computed<FormField[]>(() => [
 ])
 
 const openAdd = () => {
-	if (sessionStore.isReadOnly) return
+	if (wishlistStore.addReason(user.value)) return
 	addError.value = undefined
 	isAdding.value = true
 }
@@ -85,7 +85,7 @@ const onAddChange = (values: FormValues) => {
 }
 
 const onAdd = async (values: FormValues) => {
-	if (sessionStore.isReadOnly) return
+	if (wishlistStore.addReason(user.value)) return
 	const name = String(values.name).trim()
 	const result = await wishlistStore.add(user.value, name)
 
@@ -107,7 +107,7 @@ const onAdd = async (values: FormValues) => {
 			:location="page"
 			:count
 			:no-add="!isWishlistTab"
-			:add-disabled-reason="sessionStore.readOnlyReason"
+			:add-disabled-reason="wishlistStore.addReason(user)"
 			@add="openAdd"
 		/>
 
@@ -115,7 +115,12 @@ const onAdd = async (values: FormValues) => {
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<div class="player">
-				<UiPicker v-model="user" label="Игрок" :options="users" />
+				<UiPicker
+					v-model="user"
+					label="Игрок"
+					:options="users"
+					:title="membersStore.nameOf(user)"
+				/>
 			</div>
 		</component>
 	</div>
@@ -141,6 +146,7 @@ const onAdd = async (values: FormValues) => {
 }
 
 .player {
+	width: min(100%, 320px);
 	margin-left: auto;
 }
 </style>

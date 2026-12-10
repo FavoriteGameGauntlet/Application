@@ -18,7 +18,7 @@ import type {
 } from '../../components/formDialog'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiChange from '../../components/ui/UiChange.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import {
@@ -234,7 +234,7 @@ const openEditor = async (id?: number) => {
 	}
 }
 
-const menuOf = (rule: RewardRule): RowMenuItem[] => [
+const menuOf = (rule: RewardRule): RowMenuItems => [
 	{ label: 'Изменить', icon: 'pencil', select: () => openEditor(rule.id) },
 	{
 		label: 'Удалить',
@@ -294,7 +294,10 @@ const remove = async () => {
 				role="row"
 				label="Действия с правилом"
 				:items="menuOf(rule)"
-				:disabled="sessionStore.isReadOnly || opening || rewards.busy"
+				:disabled-reason="
+					sessionStore.readOnlyReason ??
+					(opening || rewards.busy ? 'Выполняется запрос' : undefined)
+				"
 			>
 				<span class="event" role="cell">{{
 					triggerEventLabel(rule.trigger.eventKind)

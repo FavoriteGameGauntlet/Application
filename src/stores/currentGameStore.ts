@@ -1,5 +1,6 @@
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { CurrentGame } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
@@ -13,6 +14,7 @@ import { useTimerStore } from './timerStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 import { useWheelStore } from './wheelStore'
+import { useWishlistStore } from './wishlistStore'
 
 /** the backend grants the party's reward for the end of a game a moment after it answers */
 const REWARD_DELAY_MS = 1500
@@ -54,8 +56,35 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		}, REWARD_DELAY_MS)
 	}
 
+	const playedSeconds = computed(
+		(): number =>
+			(current.value?.playedSeconds ?? 0) +
+			(useTimerStore().timer ? useTimerStore().elapsed : 0),
+	)
+	const finishReason = computed(() => {
+		const min = useParametersStore().number('GameMinimumTimeToFinishSeconds')
+		return (
+			useSessionStore().readOnlyReason ??
+			(min !== undefined && playedSeconds.value < min
+				? `Для завершения нужно сыграть не меньше ${min} с`
+				: undefined)
+		)
+	})
+	const canCancel = computed(
+		() =>
+			!useSessionStore().isReadOnly &&
+			useParametersStore().isOn('GameCancelAllowed'),
+	)
+	const rerolling = ref(false)
+	const rerollReason = computed(
+		(): string | undefined =>
+			useSessionStore().readOnlyReason ??
+			(!useParametersStore().isOn('GameRerollAllowed')
+				? 'Перевыбор игры запрещён в этой партии'
+				: useWheelStore().wishlistSpinReason),
+	)
 	const complete = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (finishReason.value) return
 
 		const toast = useToastStore()
 		const name = current.value?.game?.name
@@ -78,7 +107,7 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 	}
 
 	const cancel = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (!canCancel.value) return
 
 		const toast = useToastStore()
 		const name = current.value?.game?.name
@@ -95,19 +124,51 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 
 	/** cancels the game with the status «rerolled», then a new game is spun */
 	const reroll = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (rerolling.value || rerollReason.value) return
+		rerolling.value = true
 
 		const toast = useToastStore()
 
 		try {
+			// Reroll ends the current game before the replacement spin.
+			const gameId = current.value?.game?.id
+			const partyId = useSessionStore().season?.id
+			if (gameId === undefined || partyId === undefined) return
+			await Promise.all([
+				useWishlistStore().loadMine(),
+				useParametersStore().load(),
+			])
+			if (
+				useSessionStore().season?.id !== partyId ||
+				current.value?.game?.id !== gameId ||
+				rerollReason.value
+			) {
+				if (rerollReason.value)
+					toast.show('Перевыбор недоступен', rerollReason.value, 'info')
+				return
+			}
 			await api.currentGame.reroll()
 			await reloadDependants()
 			refreshAfterReward()
 			await useWheelStore().spinGames()
 		} catch (e) {
 			toast.error(e)
+		} finally {
+			rerolling.value = false
 		}
 	}
 
-	return { current, load, reloadDependants, complete, cancel, reroll }
+	return {
+		playedSeconds,
+		finishReason,
+		canCancel,
+		rerollReason,
+		rerolling,
+		current,
+		load,
+		reloadDependants,
+		complete,
+		cancel,
+		reroll,
+	}
 })

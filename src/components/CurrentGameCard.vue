@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import { useWishlistStore } from '../stores/wishlistStore'
+import { useToastStore } from '../stores/toastStore'
 import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
 import { enableWheelSound } from '../services/wheelSound'
@@ -39,6 +41,23 @@ const gameInfoOpen = ref(false)
 const timerInfoOpen = ref(false)
 const menuOpen = ref(false)
 
+const wishlistReady = ref(false)
+const toggleMenu = async () => {
+	menuOpen.value = !menuOpen.value
+	if (!menuOpen.value) return
+	wishlistReady.value = false
+	try {
+		await useWishlistStore().loadMine()
+		wishlistReady.value = true
+	} catch (e) {
+		useToastStore().error(e)
+	}
+}
+const rerollReason = computed(() =>
+	wishlistReady.value
+		? currentGameStore.rerollReason
+		: 'Нужен список желаемого',
+)
 useClickOutside(card, () => {
 	menuOpen.value = false
 })
@@ -94,7 +113,7 @@ const onCancel = () => {
 
 					<UiBadge v-if="game">
 						Сыграно:
-						{{ formatHours(currentGameStore.current?.playedSeconds ?? 0) }}
+						{{ formatHours(currentGameStore.playedSeconds) }}
 					</UiBadge>
 
 					<RewardPopover
@@ -118,7 +137,8 @@ const onCancel = () => {
 					class="split__main"
 					variant="outline"
 					icon="check"
-					:disabled="sessionStore.isReadOnly"
+					:disabled="!!currentGameStore.finishReason"
+					:title="currentGameStore.finishReason"
 					@click="onComplete"
 				>
 					Завершить
@@ -130,19 +150,32 @@ const onCancel = () => {
 					:icon="menuOpen ? 'chevron-up' : 'chevron-down'"
 					aria-label="Другие действия"
 					:aria-expanded="menuOpen"
-					:disabled="sessionStore.isReadOnly"
-					@click="menuOpen = !menuOpen"
+					:disabled="sessionStore.isReadOnly || currentGameStore.rerolling"
+					@click="toggleMenu"
 				/>
 
 				<div v-if="menuOpen && !sessionStore.isReadOnly" class="menu">
-					<div class="menu__item" @click="onReroll">
+					<button
+						type="button"
+						class="menu__item"
+						:disabled="!!rerollReason || currentGameStore.rerolling"
+						:title="rerollReason"
+						@click="onReroll"
+					>
 						<div class="menu__title">Перекрутить</div>
-						<div class="menu__hint">новая случайная игра</div>
-					</div>
-					<div class="menu__item" @click="onCancel">
+						<div class="menu__hint">
+							{{ rerollReason ?? 'новая случайная игра' }}
+						</div>
+					</button>
+					<button
+						type="button"
+						class="menu__item"
+						:disabled="!currentGameStore.canCancel"
+						@click="onCancel"
+					>
 						<div class="menu__title">Отменить игру</div>
 						<div class="menu__hint">без новой игры</div>
-					</div>
+					</button>
 				</div>
 			</div>
 
@@ -257,8 +290,8 @@ const onCancel = () => {
 			<UiButton
 				class="timer__toggle"
 				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="sessionStore.isReadOnly || !game"
-				:title="game ? undefined : 'Нет текущей игры'"
+				:disabled="!!timerStore.toggleReason"
+				:title="timerStore.toggleReason"
 				@click="timerStore.toggle()"
 			>
 				{{ timerStore.isRunning ? 'Пауза' : 'Старт' }}
@@ -423,7 +456,14 @@ const onCancel = () => {
 	cursor: pointer;
 }
 
-.menu__item:hover {
+.menu__item {
+	text-align: left;
+}
+.menu__item:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.menu__item:hover:enabled {
 	background: var(--surface-sunken);
 }
 

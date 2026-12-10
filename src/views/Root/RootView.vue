@@ -84,6 +84,10 @@ const refreshAccess = async () => {
 			useWheelStore().cancelUse()
 		}
 		session.setSeason(season)
+		if (route.matched.some((r) => r.meta.admin) && !session.isAdmin) {
+			await router.replace({ name: RouteName.Home })
+			if (disposed) return
+		}
 		failed.value = false
 
 		if (!season.access.canRead) {
@@ -96,11 +100,14 @@ const refreshAccess = async () => {
 		if (isReady.value) {
 			if (reloadGame) {
 				await Promise.all([
+					useParametersStore().load(),
 					useCurrentGameStore().load(),
 					useResourcesStore().loadMine(),
 					useMembersStore().load(),
 				])
 				reloadGame = false
+			} else {
+				await useParametersStore().load()
 			}
 			return
 		}
@@ -108,10 +115,6 @@ const refreshAccess = async () => {
 		const me = await api.session.getMe()
 		if (disposed) return
 		session.me = me
-
-		if (route.matched.some((r) => r.meta.admin) && !me.isAdmin) {
-			await router.replace({ name: RouteName.Home })
-		}
 
 		if (disposed) return
 		await Promise.all([
@@ -153,7 +156,7 @@ onMounted(() => {
 	useTimerStore().clear()
 	session.setSeason(undefined)
 	session.me = undefined
-	useParametersStore().parameters = []
+	useParametersStore().clear()
 	useMembersStore().clear()
 	void refreshAccess()
 	document.addEventListener('visibilitychange', resume)
@@ -213,7 +216,12 @@ onBeforeUnmount(() => {
 			<div class="main">
 				<AppTopbar />
 
-				<div class="scroll">
+				<div
+					class="scroll"
+					:class="{
+						'scroll--parameters': route.name === RouteName.AdminParameters,
+					}"
+				>
 					<div class="content">
 						<PartyStartBanner
 							v-if="session.season && session.isReadOnly"
@@ -263,5 +271,15 @@ onBeforeUnmount(() => {
 	max-width: var(--container-max);
 	margin: 0 auto;
 	padding: 24px 32px;
+}
+.scroll--parameters {
+	overflow: hidden;
+}
+.scroll--parameters > .content {
+	height: 100%;
+	min-height: 0;
+}
+.scroll--parameters > .content > :first-child:not(:last-child) {
+	flex: none;
 }
 </style>

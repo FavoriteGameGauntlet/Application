@@ -10,7 +10,7 @@ import ListBar from '../../../components/ListBar.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
-	type RowMenuItem,
+	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
@@ -24,7 +24,7 @@ import { interfacePages as pages } from '../../../interface/application'
 type Props = {
 	/** whose wishlist is shown */
 	user: string
-	/** the current user's list: rename, delete and the removed games */
+	/** the current user owns this list */
 	mine?: boolean
 }
 
@@ -38,11 +38,12 @@ const wishlistStore = useWishlistStore()
 const query = ref('')
 const showRemoved = ref(false)
 
+const actions = computed(() => wishlistStore.actionsFor(user))
 const editingId = ref<number>()
 watch(
-	() => sessionStore.isReadOnly,
-	(readOnly) => {
-		if (readOnly) editingId.value = undefined
+	() => actions.value.rename,
+	(allowed) => {
+		if (!allowed) editingId.value = undefined
 	},
 )
 const editingName = ref('')
@@ -50,8 +51,10 @@ const editingName = ref('')
 watch(
 	() => user,
 	() => {
+		editingId.value = undefined
+		showRemoved.value = false
 		query.value = ''
-		wishlistStore.load(user)
+		wishlistStore.load(user).catch((e) => toastStore.error(e))
 	},
 	{ immediate: true },
 )
@@ -60,7 +63,7 @@ watch(showRemoved, async (shown) => {
 	if (!shown) return
 
 	try {
-		await wishlistStore.loadRemoved()
+		await wishlistStore.loadRemoved(user)
 	} catch (e) {
 		toastStore.error(e)
 	}
@@ -76,13 +79,30 @@ const startEdit = (game: WishlistEntry) => {
 /** an empty name is not saved: the field turns red and the button says why */
 const isNameEmpty = computed(() => !editingName.value.trim())
 
+const saving = ref(false)
 const saveEdit = async () => {
 	const id = editingId.value
 
-	if (sessionStore.isReadOnly || id === undefined || isNameEmpty.value) return
+	if (
+		saving.value ||
+		!actions.value.rename ||
+		id === undefined ||
+		isNameEmpty.value
+	)
+		return
 
-	editingId.value = undefined
-	await wishlistStore.rename(id, editingName.value.trim())
+	const owner = user
+	saving.value = true
+	try {
+		if (
+			(await wishlistStore.rename(owner, id, editingName.value.trim())) &&
+			user === owner &&
+			editingId.value === id
+		)
+			editingId.value = undefined
+	} finally {
+		saving.value = false
+	}
 }
 
 const onEditKeydown = (event: KeyboardEvent) => {
@@ -93,35 +113,46 @@ const onEditKeydown = (event: KeyboardEvent) => {
 const menuOf = (
 	game: WishlistEntry,
 	removalKind?: RemovedWishlistEntry['removalKind'],
-): RowMenuItem[] => {
-	if (sessionStore.isReadOnly || !mine || removalKind === 'started') return []
-
-	if (removalKind === 'removed') {
-		return [
-			{
-				label: 'Вернуть',
-				icon: 'rotate-ccw',
-				select: () => wishlistStore.restore(game),
-			},
-		]
-	}
-
+): RowMenuItems => {
+	const removed = removalKind ? { ...game, removalKind } : undefined
+	const absentReason = removed ? 'Игры нет в списке желаемого' : undefined
 	return [
-		{ label: 'Переименовать', icon: 'pencil', select: () => startEdit(game) },
+		{
+			label: 'Переименовать',
+			icon: 'pencil',
+			disabledReason:
+				absentReason ??
+				(actions.value.rename
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						(user === sessionStore.login
+							? 'Переименование игр запрещено в этой партии'
+							: 'Переименовать игру в чужом списке может только администратор'))),
+			select: () => startEdit(game),
+		},
+		{
+			label: 'Вернуть',
+			icon: 'rotate-ccw',
+			disabledReason: removed
+				? wishlistStore.restoreReason(user, removed)
+				: 'Игра уже в списке',
+			select: () => {
+				if (removed) void wishlistStore.restore(user, removed)
+			},
+		},
 		{
 			label: 'Удалить',
 			icon: 'trash-2',
 			danger: true,
-			select: () => wishlistStore.remove(game),
+			disabledReason:
+				absentReason ??
+				(actions.value.remove
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						'Удаление игр запрещено в этой партии')),
+			select: () => wishlistStore.remove(user, game),
 		},
 	]
-}
-
-const menuLabel = (removalKind?: RemovedWishlistEntry['removalKind']) => {
-	if (sessionStore.readOnlyReason) return sessionStore.readOnlyReason
-	if (!mine) return 'Менять можно только свой список желаемого'
-	if (removalKind === 'started') return 'Начатую игру не вернуть'
-	return 'Действия с игрой'
 }
 
 const rows = computed(() => {
@@ -132,8 +163,8 @@ const rows = computed(() => {
 		...games.value
 			.filter(matches)
 			.map((game) => ({ game, removalKind: undefined })),
-		...(mine && showRemoved.value
-			? wishlistStore.removed
+		...(showRemoved.value
+			? (wishlistStore.removed[user] ?? [])
 					.filter(matches)
 					.map((game) => ({ game, removalKind: game.removalKind }))
 			: []),
@@ -141,13 +172,12 @@ const rows = computed(() => {
 		game,
 		removalKind,
 		menu: menuOf(game, removalKind),
-		menuLabel: menuLabel(removalKind),
 	}))
 })
 
 const emptyText = computed(() => {
 	if (games.value.length) return 'Ничего не нашлось.'
-	if (sessionStore.isReadOnly) return 'Список желаемого пуст.'
+	if (wishlistStore.addReason(user)) return 'Список желаемого пуст.'
 
 	return mine
 		? 'Список желаемого пуст. Нажми «Добавить».'
@@ -157,7 +187,7 @@ const emptyText = computed(() => {
 
 <template>
 	<ListBar v-model:query="query">
-		<UiSwitch v-if="mine" v-model="showRemoved" label="Показать удалённые" />
+		<UiSwitch v-model="showRemoved" label="Показать удалённые" />
 		<!-- the player whose list is shown -->
 		<slot />
 	</ListBar>
@@ -169,9 +199,8 @@ const emptyText = computed(() => {
 			<span role="columnheader">Кто добавил</span>
 		</div>
 
-		<component
-			:is="editingId === game.id ? 'div' : UiRowMenu"
-			v-for="{ game, removalKind, menu, menuLabel: label } in rows"
+		<UiRowMenu
+			v-for="{ game, removalKind, menu } in rows"
 			:key="game.id"
 			class="row row--body"
 			:class="{
@@ -179,10 +208,10 @@ const emptyText = computed(() => {
 				'row--dead': removalKind,
 			}"
 			role="row"
-			v-bind="
-				editingId === game.id
-					? {}
-					: { items: menu, label, disabled: !menu.length }
+			:items="menu"
+			label="Действия с игрой"
+			:disabled-reason="
+				editingId === game.id ? 'Завершите редактирование' : undefined
 			"
 		>
 			<span v-if="editingId === game.id" class="edit" role="cell">
@@ -191,6 +220,7 @@ const emptyText = computed(() => {
 					:max-length="nameMaxLength"
 					compact
 					auto-focus
+					:disabled="saving"
 					:invalid="isNameEmpty"
 					:aria-label="pages.games.children.wishlist.children.rename.label"
 					@keydown="onEditKeydown"
@@ -199,13 +229,14 @@ const emptyText = computed(() => {
 					icon="check"
 					size="sm"
 					:label="isNameEmpty ? 'Заполните название' : 'Сохранить'"
-					:disabled="isNameEmpty"
+					:disabled="saving || isNameEmpty"
 					@click="saveEdit"
 				/>
 				<UiIconButton
 					icon="x"
 					size="sm"
 					label="Отмена"
+					:disabled="saving"
 					@click="editingId = undefined"
 				/>
 			</span>
@@ -235,7 +266,7 @@ const emptyText = computed(() => {
 				</template>
 				<span v-else class="none">—</span>
 			</span>
-		</component>
+		</UiRowMenu>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
 	</div>
@@ -250,10 +281,9 @@ const emptyText = computed(() => {
 	box-shadow: var(--shadow-1);
 }
 
-/* the right 60px stay free for the «⋯» of the row */
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 130px 200px;
+	grid-template-columns: minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px);
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;

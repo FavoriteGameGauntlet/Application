@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { interfacePages as pages } from '../../interface/application'
+import UiButton from '../../components/ui/UiButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import { usePartiesStore } from '../../stores/partiesStore'
+import { useAdminSettingsStore } from '../../stores/adminSettingsStore'
+import { useToastStore } from '../../stores/toastStore'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Member, UserStatus } from '../../api-facade/contracts'
@@ -22,6 +27,26 @@ const router = useRouter()
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 
+const parties = usePartiesStore()
+const leaveText = ref<string>()
+async function askLeave() {
+	if (!parties.canLeave) return
+	try {
+		const note = await useAdminSettingsStore().departureNote(sessionStore.login)
+		leaveText.value = [
+			`Ты выйдешь из партии «${sessionStore.season?.name}».`,
+			note,
+		]
+			.filter(Boolean)
+			.join(' ')
+	} catch (e) {
+		useToastStore().error(e)
+	}
+}
+async function leave() {
+	if (await parties.leave()) await router.replace({ name: RouteName.Parties })
+	leaveText.value = undefined
+}
 const query = ref('')
 const status = ref<StatusFilter>('all')
 
@@ -76,6 +101,14 @@ onMounted(() => membersStore.load())
 		<div class="head">
 			<UiPageTitle :location="pages.users" />
 			<UiCountBadge :value="members.length" />
+			<UiButton
+				class="leave"
+				variant="outline"
+				icon="log-out"
+				:disabled="!parties.canLeave || parties.busy"
+				@click="askLeave"
+				>Выйти из партии</UiButton
+			>
 		</div>
 
 		<div class="bar">
@@ -152,9 +185,19 @@ onMounted(() => membersStore.load())
 			</div>
 		</div>
 	</div>
+	<ConfirmDialog
+		:location="pages.users.children.leave"
+		:open="leaveText !== undefined"
+		:text="leaveText ?? ''"
+		ok-label="Выйти"
+		@close="leaveText = undefined"
+		@confirm="leave"
+	/>
 </template>
-
 <style scoped>
+.leave {
+	margin-left: auto;
+}
 .users {
 	display: flex;
 	flex-direction: column;

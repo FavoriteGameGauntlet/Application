@@ -11,9 +11,11 @@ import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiChoiceChips from '../../components/ui/UiChoiceChips.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
-import { useParametersStore } from '../../stores/parametersStore'
+import { usePartiesStore } from '../../stores/partiesStore'
+import { useRouter } from 'vue-router'
+import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
 import { useAdminSettingsStore } from '../../stores/adminSettingsStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -27,7 +29,7 @@ type Filter = 'all' | 'admins' | 'players' | 'left'
 const store = useAdminSettingsStore()
 const sessionStore = useSessionStore()
 const membersStore = useMembersStore()
-const parametersStore = useParametersStore()
+const router = useRouter()
 const toastStore = useToastStore()
 
 const editingLogin = ref<Login>()
@@ -86,31 +88,30 @@ const rows = computed(() => {
 		.sort((a, b) => Number(!!a.leftDate) - Number(!!b.leftDate))
 })
 
-const menuOf = (member: PartyMember): RowMenuItem[] =>
-	member.leftDate
-		? [
-				{
-					label: 'Вернуть в пати',
-					icon: 'rotate-ccw',
-					select: () => store.restoreMember(member),
-				},
-			]
-		: [
-				{
-					label: 'Изменить',
-					icon: 'pencil',
-					select: () => {
-						avatarError.value = undefined
-						editingLogin.value = member.login
-					},
-				},
-				{
-					label: 'Удалить из пати',
-					icon: 'trash-2',
-					danger: true,
-					select: () => startRemove(member),
-				},
-			]
+const menuOf = (member: PartyMember): RowMenuItems => [
+	{
+		label: 'Изменить',
+		icon: 'pencil',
+		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
+		select: () => {
+			avatarError.value = undefined
+			editingLogin.value = member.login
+		},
+	},
+	{
+		label: 'Вернуть в пати',
+		icon: 'rotate-ccw',
+		disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
+		select: () => store.restoreMember(member),
+	},
+	{
+		label: 'Удалить из пати',
+		icon: 'trash-2',
+		danger: true,
+		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
+		select: () => startRemove(member),
+	},
+]
 
 const colorField: FormField = {
 	key: 'color',
@@ -250,32 +251,9 @@ const removeText = ref('')
 const REMOVE_TEXT =
 	'Игрок пропадёт из участников. Его записи в журнале останутся.'
 
-/** the backend makes the earliest joined member an admin when the last one leaves, unless the party turned it off */
-const successionText = async (member: PartyMember) => {
-	const others = current.value.filter((m) => m.login !== member.login)
-
-	if (!member.isAdmin || !others.length || others.some((m) => m.isAdmin)) {
-		return undefined
-	}
-
-	await parametersStore.load()
-
-	const succession = parametersStore.parameters.find(
-		(p) => p.code === 'AdminSuccessionEnabled',
-	)
-
-	if (succession?.value === 'false') return 'В пати не останется админа.'
-
-	const heir = others.reduce((first, m) =>
-		Date.parse(m.joinedDate) < Date.parse(first.joinedDate) ? m : first,
-	)
-
-	return `Админом станет ${membersStore.nameOf(heir.login)}.`
-}
-
 const startRemove = async (member: PartyMember) => {
 	try {
-		const succession = await successionText(member)
+		const succession = await store.departureNote(member.login)
 
 		removeText.value = succession ? `${REMOVE_TEXT} ${succession}` : REMOVE_TEXT
 		removing.value = member
@@ -284,12 +262,15 @@ const startRemove = async (member: PartyMember) => {
 	}
 }
 
-const onRemove = () => {
+const onRemove = async () => {
 	const member = removing.value
 
 	removing.value = undefined
 
-	if (member) store.removeMember(member)
+	if (member?.login === sessionStore.login) {
+		if (await usePartiesStore().leave())
+			await router.replace({ name: RouteName.Parties })
+	} else if (member) await store.removeMember(member)
 }
 
 onMounted(() => store.loadMembers())
@@ -298,7 +279,7 @@ onMounted(() => store.loadMembers())
 <template>
 	<div class="members">
 		<ListHead
-			:add-disabled-reason="sessionStore.readOnlyReason"
+			:add-disabled-reason="store.addReason"
 			:location="pages['admin-members']"
 			@add="openAdd"
 		/>
@@ -319,7 +300,7 @@ onMounted(() => store.loadMembers())
 			</div>
 
 			<UiRowMenu
-				:disabled="sessionStore.isReadOnly"
+				:disabled-reason="sessionStore.readOnlyReason"
 				v-for="member in rows"
 				:key="member.login"
 				class="row"

@@ -36,6 +36,7 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 				name: string
 				startDate: string
 				endDate: string | null
+				role: Season['role']
 				access: Season['access']
 			}
 		}>(partyId === undefined ? await partyPath() : `/parties/${partyId}`)
@@ -45,6 +46,7 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 			name: body.name,
 			startsAt: body.startDate,
 			endsAt: body.endDate,
+			role: body.role,
 			access: body.access,
 		}
 	},
@@ -77,6 +79,13 @@ const toPartyBody = ({ name, startsAt, endsAt }: PartyInput) => ({
 })
 
 export const parties: Api['parties'] = {
+	leave: async (id) => {
+		await http.delete(
+			`/parties/${id}/members/${encodeURIComponent(await currentLogin())}`,
+		)
+		if ((await persistentStorage.get(StoreKey.PartyId)) === id)
+			await persistentStorage.delete(StoreKey.PartyId)
+	},
 	remove: async (id) => {
 		await http.delete(`/parties/${id}`)
 		if ((await persistentStorage.get(StoreKey.PartyId)) === id)

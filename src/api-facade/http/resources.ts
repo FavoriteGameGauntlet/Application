@@ -21,7 +21,6 @@ import {
 } from './changeEntry'
 import { type CatalogDto, countHolders, toCatalogEntry } from './catalogEntries'
 import {
-	currentLogin,
 	getMembers,
 	getPointTypes,
 	partyPath,
@@ -220,18 +219,19 @@ export const resources: Api['resources'] = {
 		}))
 	},
 
-	useItem: async (userItemId, use) => {
-		await http.post(
-			`${await partyPath()}/items/${await currentLogin()}/${userItemId}/use`,
-			{ body: use },
-		)
+	discardItem: async (login, id) => {
+		await http.delete(`${await partyPath()}/items/${login}/${id}`)
+	},
+	useItem: async (login, userItemId, use) => {
+		await http.post(`${await partyPath()}/items/${login}/${userItemId}/use`, {
+			body: use,
+		})
 	},
 
-	usePerk: async (perkId, use) => {
-		await http.post(
-			`${await partyPath()}/perks/${await currentLogin()}/${perkId}/use`,
-			{ body: use },
-		)
+	usePerk: async (login, perkId, use) => {
+		await http.post(`${await partyPath()}/perks/${login}/${perkId}/use`, {
+			body: use,
+		})
 	},
 
 	endEffect: async (login, userEffectId) => {

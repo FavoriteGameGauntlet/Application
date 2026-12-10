@@ -38,11 +38,13 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 	)
 	assert.ok(resources.includes('Использование предмета'))
 	assert.ok(resources.includes('Применение перка'))
+	assert.ok(resources.includes('Сброс предмета'))
 	assert.ok(resources.includes('Завершение эффекта'))
 	assert.ok(resources.includes('Изменения завершения эффекта'))
 	for (const page of [interfacePages.catalog, interfacePages['user-detail']]) {
 		const labels = locationOptions(page).map((option) => option.label)
 		assert.ok(!labels.includes('Использование предмета'))
+		assert.ok(!labels.includes('Сброс предмета'))
 		assert.ok(!labels.includes('Таймер'))
 	}
 })
@@ -81,6 +83,23 @@ test('History owns the event feed, filters and chain details', () => {
 	assert.ok(
 		!locationOptions(interfacePages.resources).some(
 			({ label }) => label === 'История',
+		),
+	)
+})
+
+test('Party parameters and membership actions have feedback locations', () => {
+	const labels = locationOptions(interfacePages['admin-parameters']).map(
+		({ label }) => label,
+	)
+	for (const label of [
+		'Системный параметр',
+		'Фильтры параметров',
+		'Параметры партии',
+	])
+		assert.ok(labels.includes(label), label)
+	assert.ok(
+		locationOptions(interfacePages.users).some(
+			({ label }) => label === 'Выход из партии',
 		),
 	)
 })

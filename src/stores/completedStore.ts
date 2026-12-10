@@ -1,3 +1,4 @@
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api-facade/api'
@@ -13,8 +14,12 @@ import { useToastStore } from './toastStore'
 export const useCompletedStore = defineStore(StoreName.Completed, () => {
 	const lists = ref<Record<Login, GameHistoryEntry[]>>({})
 
+	const canReadReviews = (login: Login) =>
+		login === useSessionStore().login ||
+		useSessionStore().isAdmin ||
+		useParametersStore().isOn('GameReviewsVisibleToMembers')
 	const load = async (login: Login) => {
-		lists.value[login] = await api.completed.list(login)
+		lists.value[login] = await api.completed.list(login, canReadReviews(login))
 	}
 
 	const loadMine = () => load(useSessionStore().login)
@@ -33,5 +38,5 @@ export const useCompletedStore = defineStore(StoreName.Completed, () => {
 		}
 	}
 
-	return { lists, load, loadMine, saveReview }
+	return { canReadReviews, lists, load, loadMine, saveReview }
 })
