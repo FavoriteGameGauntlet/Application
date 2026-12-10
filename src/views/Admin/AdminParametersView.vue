@@ -77,12 +77,14 @@ function menuOf(p: SystemParameter): RowMenuItem[] {
 	const items: RowMenuItem[] = []
 	if (p.type === 'int')
 		items.push({ label: 'Изменить', icon: 'pencil', select: () => edit(p) })
-	if (!p.isDefault)
-		items.push({
-			label: 'Вернуть по умолчанию',
-			icon: 'rotate-ccw',
-			select: () => change(p, null, true),
-		})
+	items.push({
+		label: 'Вернуть по умолчанию',
+		icon: 'rotate-ccw',
+		disabledReason: p.isDefault
+			? 'Уже используется значение по умолчанию'
+			: undefined,
+		select: () => change(p, null, true),
+	})
 	return items
 }
 async function close(code: string) {
@@ -158,7 +160,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 							<span role="rowheader" aria-colspan="2">{{ g.name }}</span>
 						</div>
 						<component
-							:is="menu.length && editing !== p.code ? UiRowMenu : 'div'"
+							:is="editing !== p.code ? UiRowMenu : 'div'"
 							v-for="{ p, menu } in g.rows"
 							:id="'parameter-' + p.code"
 							:key="p.code"
@@ -166,7 +168,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 							:class="{ editing: editing === p.code }"
 							role="row"
 							v-bind="
-								menu.length && editing !== p.code
+								editing !== p.code
 									? {
 											label: 'Действия с параметром: ' + p.name,
 											disabled: busy,
