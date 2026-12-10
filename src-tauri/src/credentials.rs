@@ -1,4 +1,5 @@
 use crate::http::Http;
+use hex::FromHex;
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::PathBuf};
@@ -22,8 +23,30 @@ fn credential_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn key_entry(app: &AppHandle) -> Result<Entry, String> {
-    Entry::new(&app.config().identifier, "stronghold-key")
+    Entry::new(&app.config().identifier, "stronghold-key-hex")
         .map_err(|_| "System credential storage is unavailable".into())
+}
+
+fn read_key(entry: &Entry) -> Result<Option<[u8; 32]>, String> {
+    match entry.get_password() {
+        Ok(text) => <[u8; 32]>::from_hex(text)
+            .map(Some)
+            .map_err(|_| "Invalid Stronghold key".into()),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("Could not read the Stronghold key".into()),
+    }
+}
+
+fn get_or_create_key(entry: &Entry) -> Result<[u8; 32], String> {
+    if let Some(key) = read_key(entry)? {
+        return Ok(key);
+    }
+    let mut key = [0; 32];
+    getrandom::fill(&mut key).map_err(|_| "Could not generate the Stronghold key")?;
+    entry
+        .set_password(&hex::encode(key))
+        .map_err(|_| "Could not save the Stronghold key")?;
+    Ok(key)
 }
 
 fn read_credentials(app: &AppHandle) -> Result<Option<Credentials>, String> {
@@ -34,10 +57,10 @@ fn read_credentials(app: &AppHandle) -> Result<Option<Credentials>, String> {
     {
         return Ok(None);
     }
-    let key = key_entry(app)?
-        .get_secret()
-        .map_err(|_| "Could not read the Stronghold key")?;
-    let stronghold = Stronghold::new(&path, key).map_err(|_| "Could not open Stronghold")?;
+    let Some(key) = read_key(&key_entry(app)?)? else {
+        return Ok(None);
+    };
+    let stronghold = Stronghold::new(&path, key.into()).map_err(|_| "Could not open Stronghold")?;
     let client = stronghold
         .load_client(CLIENT)
         .map_err(|_| "Could not load the Stronghold client")?;
@@ -60,25 +83,13 @@ pub async fn save_credentials(
         let dir = credential_dir(&app)?;
         fs::create_dir_all(&dir).map_err(|_| "Could not create the credential directory")?;
 
-        let entry = key_entry(&app)?;
-        let key = match entry.get_secret() {
-            Ok(key) => key,
-            Err(keyring::Error::NoEntry) => {
-                let mut key = vec![0; 32];
-                getrandom::fill(&mut key).map_err(|_| "Could not generate the Stronghold key")?;
-                entry
-                    .set_secret(&key)
-                    .map_err(|_| "Could not save the Stronghold key")?;
-                key
-            }
-            Err(_) => return Err("Could not read the Stronghold key".into()),
-        };
+        let key = get_or_create_key(&key_entry(&app)?)?;
 
         let temporary =
             tempfile::tempdir_in(&dir).map_err(|_| "Could not stage the credential snapshot")?;
         let staged_path = temporary.path().join(SNAPSHOT);
         let stronghold =
-            Stronghold::new(&staged_path, key).map_err(|_| "Could not open Stronghold")?;
+            Stronghold::new(&staged_path, key.into()).map_err(|_| "Could not open Stronghold")?;
         let client = stronghold
             .create_client(CLIENT)
             .map_err(|_| "Could not create the Stronghold client")?;
@@ -120,4 +131,30 @@ pub async fn restore_session(
 
     let body = serde_json::to_string(&credentials).map_err(|_| "Could not encode credentials")?;
     http.sign_in_saved(body).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use keyring::mock::MockCredential;
+
+    #[test]
+    fn saves_and_reuses_a_hex_key() {
+        let entry = Entry::new_with_credential(Box::new(MockCredential::default()));
+        assert_eq!(read_key(&entry).unwrap(), None);
+        let key = get_or_create_key(&entry).unwrap();
+        assert_eq!(entry.get_password().unwrap(), hex::encode(key));
+        assert_eq!(read_key(&entry).unwrap(), Some(key));
+        assert_eq!(get_or_create_key(&entry).unwrap(), key);
+    }
+
+    #[test]
+    fn does_not_overwrite_an_invalid_key() {
+        let entry = Entry::new_with_credential(Box::new(MockCredential::default()));
+        for text in ["00".repeat(31), "gg".repeat(32)] {
+            entry.set_password(&text).unwrap();
+            assert!(get_or_create_key(&entry).is_err());
+            assert_eq!(entry.get_password().unwrap(), text);
+        }
+    }
 }
