@@ -10,7 +10,7 @@ import UiSwitch from '../../components/ui/UiSwitch.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
-import UiRowMenu from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
@@ -45,7 +45,10 @@ const groups = computed(() => {
 		if (rows) rows.push(p)
 		else result.set(p.group, [p])
 	}
-	return Array.from(result, ([name, rows]) => ({ name, rows }))
+	return Array.from(result, ([name, rows]) => ({
+		name,
+		rows: rows.map((p) => ({ p, menu: menuOf(p) })),
+	}))
 })
 const count = computed(() =>
 	groups.value.reduce((sum, g) => sum + g.rows.length, 0),
@@ -70,10 +73,25 @@ function edit(p: SystemParameter) {
 	editing.value = p.code
 	draft.value = p.value ?? ''
 }
+function menuOf(p: SystemParameter): RowMenuItem[] {
+	const items: RowMenuItem[] = []
+	if (p.type === 'int')
+		items.push({ label: 'Изменить', icon: 'pencil', select: () => edit(p) })
+	if (!p.isDefault)
+		items.push({
+			label: 'Вернуть по умолчанию',
+			icon: 'rotate-ccw',
+			select: () => change(p, null, true),
+		})
+	return items
+}
 async function close(code: string) {
 	editing.value = undefined
 	await nextTick()
-	document.getElementById('edit-' + code)?.focus({ preventScroll: true })
+	document
+		.getElementById('parameter-' + code)
+		?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
+		?.focus({ preventScroll: true })
 }
 const problem = computed(() => {
 	const p = store.parameters.find((p) => p.code === editing.value)
@@ -140,24 +158,19 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 							<span role="rowheader" aria-colspan="2">{{ g.name }}</span>
 						</div>
 						<component
-							:is="!p.isDefault && editing !== p.code ? UiRowMenu : 'div'"
-							v-for="p in g.rows"
+							:is="menu.length && editing !== p.code ? UiRowMenu : 'div'"
+							v-for="{ p, menu } in g.rows"
+							:id="'parameter-' + p.code"
 							:key="p.code"
 							class="row"
 							:class="{ editing: editing === p.code }"
 							role="row"
 							v-bind="
-								!p.isDefault && editing !== p.code
+								menu.length && editing !== p.code
 									? {
-											label: 'Действия с параметром',
+											label: 'Действия с параметром: ' + p.name,
 											disabled: busy,
-											items: [
-												{
-													label: 'Вернуть по умолчанию',
-													icon: 'rotate-ccw',
-													select: () => change(p, null, true),
-												},
-											],
+											items: menu,
 										}
 									: {}
 							"
@@ -190,16 +203,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 									@save="submit(p)"
 									@cancel="close(p.code)"
 								/>
-								<div v-else class="read">
-									<span>{{ show(p, p.value) }}</span
-									><UiIconButton
-										:id="'edit-' + p.code"
-										icon="pencil"
-										:label="'Изменить: ' + p.name"
-										:disabled="busy"
-										@click="edit(p)"
-									/>
-								</div>
+								<span v-else>{{ show(p, p.value) }}</span>
 								<small v-if="!p.isDefault && editing !== p.code"
 									>По умолчанию: {{ show(p, p.defaultValue) }}</small
 								>
@@ -287,18 +291,12 @@ h2 {
 .group {
 	padding: 8px 16px;
 }
-.name,
-.read {
+.name {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-}
-.name {
 	font: 600 15px/1.45 var(--font-body);
 	flex-wrap: wrap;
-}
-.read {
-	justify-content: space-between;
 }
 .description,
 .empty {
