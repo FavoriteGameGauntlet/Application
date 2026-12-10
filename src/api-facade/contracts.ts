@@ -126,7 +126,7 @@ export type WishlistEntry = {
 
 /**
  * Why an entry left the wishlist: `removed` by a member, it can be restored;
- * `started` because its game was started, which can't be undone.
+ * `started` when its game was started. Restoring it then requires repeat play.
  */
 export type RemovedWishlistEntry = WishlistEntry & {
 	removalKind: 'removed' | 'started'
@@ -135,7 +135,7 @@ export type RemovedWishlistEntry = WishlistEntry & {
 export type GameEndState = 'completed' | 'cancelled' | 'rerolled'
 
 export type GameHistoryEntry = {
-	/** the id of the party game; a user can pick a game only once, so it is the key of the row */
+	/** the id of the party game, shared by repeated plays */
 	gameId: number
 	name: string
 	startedDate: ISODate
@@ -186,6 +186,7 @@ export type WheelGroup = {
 export type WheelSource = { groupId: number; kind: WheelGroup['kind'] }
 
 export type WheelSpinResult = {
+	rolledDate: ISODate
 	source: WheelSource
 	/** the items of the tape, built by the client: the backend names only the item that fell */
 	entries: string[]
@@ -769,13 +770,15 @@ export type SystemParameter = {
 	code: string
 	/** the title shown to the admin */
 	name: string
+	group: string
+	allowsNull: boolean
 	description: string
 	type: 'int' | 'bool'
 	/** only for `int`; null when the bound is absent */
 	minValue: number | null
 	maxValue: number | null
-	value: string
-	defaultValue: string
+	value: string | null
+	defaultValue: string | null
 	/** the party has no value of its own */
 	isDefault: boolean
 }
@@ -867,40 +870,11 @@ export type Api = {
 	wishlist: {
 		/** Backend: GET {party}/games/users/{login}/wishlist */
 		list: (login: Login) => Promise<WishlistEntry[]>
-		/**
-		 * also used to add a game to another user's wishlist; 409
-		 * WISHLIST_GAME_ALREADY_EXISTS, 409 GAME_ALREADY_PICKED when that user has already picked the game (it is
-		 * current or in the history with any status): a game can't be picked twice
-		 *
-		 * Backend: POST {party}/games/users/{login}/wishlist
-		 */
 		add: (login: Login, name: string) => Promise<WishlistEntry>
-		/**
-		 * Backend: PATCH {party}/games/users/{login}/wishlist/{id} with {name};
-		 * the login is the current user's.
-		 */
-		rename: (id: number, name: string) => Promise<WishlistEntry>
-		/**
-		 * Only hides the entry, its name stays taken.
-		 *
-		 * Backend: DELETE {party}/games/users/{login}/wishlist/{id}, the login is the current user's
-		 */
-		remove: (id: number) => Promise<void>
-		/**
-		 * Every entry that left the wishlist: those hidden by `remove` and those
-		 * whose game was started (see `removalKind`).
-		 *
-		 * Backend: GET {party}/games/users/{login}/wishlist/removed, the login is the current user's
-		 */
-		listRemoved: () => Promise<RemovedWishlistEntry[]>
-		/**
-		 * Puts an entry with the `removalKind` `removed` back with its name, date
-		 * and author; 404 WISHLIST_GAME_NOT_FOUND without such an entry, 409
-		 * GAME_ALREADY_PICKED when its game was started or taken since the removal.
-		 *
-		 * Backend: POST {party}/games/users/{login}/wishlist/{id}/restore, the login is the current user's
-		 */
-		restore: (id: number) => Promise<WishlistEntry>
+		rename: (login: Login, id: number, name: string) => Promise<WishlistEntry>
+		remove: (login: Login, id: number) => Promise<void>
+		listRemoved: (login: Login) => Promise<RemovedWishlistEntry[]>
+		restore: (login: Login, id: number) => Promise<WishlistEntry>
 	}
 	completed: {
 		/**
@@ -908,7 +882,7 @@ export type Api = {
 		 * The rating and the review of the user come from
 		 * GET {party}/games/{gameId}/reviews/{login} (404 = not rated).
 		 */
-		list: (login: Login) => Promise<GameHistoryEntry[]>
+		list: (login: Login, withReviews: boolean) => Promise<GameHistoryEntry[]>
 		/**
 		 * Backend: PUT {party}/games/{gameId}/review for the current user with
 		 * {rating, reviewComment}, the answer is empty so the history is read
@@ -1033,19 +1007,10 @@ export type Api = {
 		 * GET {party}/effects/catalog with the full entries (the perk has no kind)
 		 */
 		catalogEntries: (kind: ResourceKind) => Promise<CatalogEntry[]>
-		/**
-		 * An item has no target: it works on the current user, and when
-		 * something else is needed the manual change form is opened
-		 * (POST {party}/grants).
-		 *
-		 * Backend: POST {party}/items/{login}/{userItemId}/use. The id is the id
-		 * of the copy; a copy with no uses left is gone. `usesMax` comes from the
-		 * backend (`useCount` of the catalogue renamed to `usesMax`, and added to
-		 * the copy).
-		 */
-		useItem: (userItemId: number, use?: ItemUse) => Promise<void>
+		discardItem: (login: Login, userItemId: number) => Promise<void>
+		useItem: (login: Login, userItemId: number, use?: ItemUse) => Promise<void>
 		/** Backend: POST {party}/perks/{login}/{perkId}/use, 204 */
-		usePerk: (perkId: number, use?: ItemUse) => Promise<void>
+		usePerk: (login: Login, perkId: number, use?: ItemUse) => Promise<void>
 		/** Backend: DELETE {party}/effects/{login}/{userEffectId}, 204 */
 		endEffect: (login: Login, userEffectId: number) => Promise<void>
 		/**
@@ -1116,6 +1081,7 @@ export type Api = {
 		ping: () => Promise<void>
 	}
 	parties: {
+		leave: (id: number) => Promise<void>
 		/** DELETE /parties/{id}; permanently removes the party and its data, admins only. */
 		remove: (id: number) => Promise<void>
 		/** POST /parties/{id}/reset; clears all progress and history, keeps catalogues and members. */
@@ -1139,7 +1105,7 @@ export type Api = {
 	parameters: {
 		list: () => Promise<SystemParameter[]>
 		/** `code` is `SystemParameter.code`; 422 SYSTEM_PARAMETER_INVALID_VALUE */
-		save: (code: string, value: string) => Promise<void>
+		save: (code: string, value: string | null) => Promise<void>
 		/** the party goes back to the default value */
 		reset: (code: string) => Promise<void>
 	}

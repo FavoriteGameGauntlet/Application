@@ -1,6 +1,7 @@
 <script setup lang="ts">
 type Props = {
 	label?: string
+	controlLabel?: string
 	disabled?: boolean
 }
 
@@ -17,6 +18,7 @@ const model = defineModel<boolean>({ default: false })
 			type="button"
 			role="switch"
 			:aria-checked="model"
+			:aria-label="controlLabel"
 			:disabled
 			@click="model = !model"
 		>

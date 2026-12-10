@@ -6,7 +6,7 @@ import { ref, watch } from 'vue'
 import type { WheelCatalogGroup } from '../../../api-facade/contracts'
 import WheelGroupCard from '../../../components/WheelGroupCard.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
+import UiInlineEdit from '../../../components/ui/UiInlineEdit.vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import AdminSpinCost from './AdminSpinCost.vue'
 
@@ -44,15 +44,6 @@ const save = async () => {
 	if (await store.renameGroup(group, name)) cancel()
 }
 
-const onKey = (e: KeyboardEvent) => {
-	if (e.key === 'Enter') {
-		e.preventDefault()
-		save()
-	} else if (e.key === 'Escape') {
-		cancel()
-	}
-}
-
 watch(() => group.id, cancel)
 </script>
 
@@ -63,27 +54,14 @@ watch(() => group.id, cancel)
 		@no-repeat="store.setNoRepeat(group, $event)"
 	>
 		<template v-if="isRenaming" #name>
-			<div class="rename">
-				<div class="rename__input">
-					<UiInput
-						v-model="draft"
-						:max-length="nameMaxLength"
-						compact
-						auto-focus
-						:aria-label="
-							pages['admin-wheel'].children.groups.children.rename.title
-						"
-						@keydown="onKey"
-					/>
-				</div>
-				<UiIconButton
-					icon="check"
-					label="Сохранить"
-					:disabled="!draft.trim()"
-					@click="save"
-				/>
-				<UiIconButton icon="x" label="Отменить" @click="cancel" />
-			</div>
+			<UiInlineEdit
+				v-model="draft"
+				:label="pages['admin-wheel'].children.groups.children.rename.title"
+				:invalid="!draft.trim()"
+				:max-length="nameMaxLength"
+				@save="save"
+				@cancel="cancel"
+			/>
 		</template>
 
 		<template
@@ -114,16 +92,6 @@ watch(() => group.id, cancel)
 </template>
 
 <style scoped>
-.rename {
-	display: flex;
-	align-items: flex-start;
-	gap: 4px;
-}
-
-.rename__input {
-	width: 260px;
-}
-
 .text {
 	margin: 0;
 	padding-top: 14px;

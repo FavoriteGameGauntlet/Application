@@ -1,5 +1,6 @@
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { CurrentGame } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
@@ -54,8 +55,32 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		}, REWARD_DELAY_MS)
 	}
 
+	const playedSeconds = computed(
+		(): number =>
+			(current.value?.playedSeconds ?? 0) +
+			(useTimerStore().timer ? useTimerStore().elapsed : 0),
+	)
+	const finishReason = computed(() => {
+		const min = useParametersStore().number('GameMinimumTimeToFinishSeconds')
+		return (
+			useSessionStore().readOnlyReason ??
+			(min !== undefined && playedSeconds.value < min
+				? `Для завершения нужно сыграть не меньше ${min} с`
+				: undefined)
+		)
+	})
+	const canCancel = computed(
+		() =>
+			!useSessionStore().isReadOnly &&
+			useParametersStore().isOn('GameCancelAllowed'),
+	)
+	const canReroll = computed(
+		() =>
+			!useSessionStore().isReadOnly &&
+			useParametersStore().isOn('GameRerollAllowed'),
+	)
 	const complete = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (finishReason.value) return
 
 		const toast = useToastStore()
 		const name = current.value?.game?.name
@@ -78,7 +103,7 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 	}
 
 	const cancel = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (!canCancel.value) return
 
 		const toast = useToastStore()
 		const name = current.value?.game?.name
@@ -95,7 +120,7 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 
 	/** cancels the game with the status «rerolled», then a new game is spun */
 	const reroll = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (!canReroll.value) return
 
 		const toast = useToastStore()
 
@@ -109,5 +134,16 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		}
 	}
 
-	return { current, load, reloadDependants, complete, cancel, reroll }
+	return {
+		playedSeconds,
+		finishReason,
+		canCancel,
+		canReroll,
+		current,
+		load,
+		reloadDependants,
+		complete,
+		cancel,
+		reroll,
+	}
 })

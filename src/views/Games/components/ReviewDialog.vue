@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { GameHistoryEntry } from '../../../api-facade/contracts'
 import FormDialog from '../../../components/FormDialog.vue'
 import type { FormSection, FormValues } from '../../../components/formDialog'
@@ -107,7 +107,6 @@ const onSave = async (values: FormValues) => {
 }
 
 // an admin may have changed who sees the reviews since the last read
-onMounted(() => parametersStore.load())
 </script>
 
 <template>

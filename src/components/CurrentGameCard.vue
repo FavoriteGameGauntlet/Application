@@ -94,7 +94,7 @@ const onCancel = () => {
 
 					<UiBadge v-if="game">
 						Сыграно:
-						{{ formatHours(currentGameStore.current?.playedSeconds ?? 0) }}
+						{{ formatHours(currentGameStore.playedSeconds) }}
 					</UiBadge>
 
 					<RewardPopover
@@ -118,7 +118,8 @@ const onCancel = () => {
 					class="split__main"
 					variant="outline"
 					icon="check"
-					:disabled="sessionStore.isReadOnly"
+					:disabled="!!currentGameStore.finishReason"
+					:title="currentGameStore.finishReason"
 					@click="onComplete"
 				>
 					Завершить
@@ -130,19 +131,29 @@ const onCancel = () => {
 					:icon="menuOpen ? 'chevron-up' : 'chevron-down'"
 					aria-label="Другие действия"
 					:aria-expanded="menuOpen"
-					:disabled="sessionStore.isReadOnly"
+					:disabled="!currentGameStore.canReroll && !currentGameStore.canCancel"
 					@click="menuOpen = !menuOpen"
 				/>
 
 				<div v-if="menuOpen && !sessionStore.isReadOnly" class="menu">
-					<div class="menu__item" @click="onReroll">
+					<button
+						type="button"
+						class="menu__item"
+						:disabled="!currentGameStore.canReroll"
+						@click="onReroll"
+					>
 						<div class="menu__title">Перекрутить</div>
 						<div class="menu__hint">новая случайная игра</div>
-					</div>
-					<div class="menu__item" @click="onCancel">
+					</button>
+					<button
+						type="button"
+						class="menu__item"
+						:disabled="!currentGameStore.canCancel"
+						@click="onCancel"
+					>
 						<div class="menu__title">Отменить игру</div>
 						<div class="menu__hint">без новой игры</div>
-					</div>
+					</button>
 				</div>
 			</div>
 
@@ -257,8 +268,8 @@ const onCancel = () => {
 			<UiButton
 				class="timer__toggle"
 				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="sessionStore.isReadOnly || !game"
-				:title="game ? undefined : 'Нет текущей игры'"
+				:disabled="!!timerStore.toggleReason"
+				:title="timerStore.toggleReason"
 				@click="timerStore.toggle()"
 			>
 				{{ timerStore.isRunning ? 'Пауза' : 'Старт' }}
@@ -423,7 +434,14 @@ const onCancel = () => {
 	cursor: pointer;
 }
 
-.menu__item:hover {
+.menu__item {
+	text-align: left;
+}
+.menu__item:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.menu__item:hover:enabled {
 	background: var(--surface-sunken);
 }
 

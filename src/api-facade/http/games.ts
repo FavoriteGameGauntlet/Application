@@ -28,13 +28,20 @@ const getReview = async (gameId: number, login: Login) => {
 		).body
 	} catch (e) {
 		// the user has not rated the game
-		if ((e as HttpErrorResponse).status === 404) return null
+		if (
+			(e as HttpErrorResponse).status === 404 ||
+			(e as HttpErrorResponse).body?.code === 'GAME_REVIEWS_HIDDEN'
+		)
+			return null
 
 		throw e
 	}
 }
 
-const listHistory = async (login: Login): Promise<GameHistoryEntry[]> => {
+const listHistory = async (
+	login: Login,
+	withReviews: boolean,
+): Promise<GameHistoryEntry[]> => {
 	const entries = (
 		await http.get<{ response: GameHistoryEntryDto[] }>(
 			`${await partyPath()}/games/users/${login}/history`,
@@ -43,7 +50,7 @@ const listHistory = async (login: Login): Promise<GameHistoryEntry[]> => {
 
 	return Promise.all(
 		entries.map(async (e) => {
-			const review = await getReview(e.gameId, login)
+			const review = withReviews ? await getReview(e.gameId, login) : null
 
 			return {
 				...e,
@@ -116,31 +123,31 @@ export const wishlist: Api['wishlist'] = {
 			)
 		).body,
 
-	rename: async (id, name) =>
+	rename: async (login, id, name) =>
 		(
 			await http.patch<{ response: WishlistEntry }>(
-				`${await partyPath()}/games/users/${await currentLogin()}/wishlist/${id}`,
+				`${await partyPath()}/games/users/${login}/wishlist/${id}`,
 				{ body: { name } },
 			)
 		).body,
 
-	remove: async (id) => {
+	remove: async (login, id) => {
 		await http.delete(
-			`${await partyPath()}/games/users/${await currentLogin()}/wishlist/${id}`,
+			`${await partyPath()}/games/users/${login}/wishlist/${id}`,
 		)
 	},
 
-	listRemoved: async () =>
+	listRemoved: async (login) =>
 		(
 			await http.get<{ response: RemovedWishlistEntry[] }>(
-				`${await partyPath()}/games/users/${await currentLogin()}/wishlist/removed`,
+				`${await partyPath()}/games/users/${login}/wishlist/removed`,
 			)
 		).body,
 
-	restore: async (id) =>
+	restore: async (login, id) =>
 		(
 			await http.post<{ response: WishlistEntry }>(
-				`${await partyPath()}/games/users/${await currentLogin()}/wishlist/${id}/restore`,
+				`${await partyPath()}/games/users/${login}/wishlist/${id}/restore`,
 			)
 		).body,
 }
@@ -153,7 +160,7 @@ export const completed: Api['completed'] = {
 			body: review,
 		})
 
-		const game = (await listHistory(await currentLogin())).find(
+		const game = (await listHistory(await currentLogin(), true)).find(
 			(g) => g.gameId === gameId,
 		)
 

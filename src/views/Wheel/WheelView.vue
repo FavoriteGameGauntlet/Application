@@ -496,13 +496,14 @@ onBeforeUnmount(() => {
 						wheelSound.chargeDurationMs === undefined) ||
 					wheelStore.spinning ||
 					wheelStore.loading ||
+					!!wheelStore.spinReason ||
 					!wheelStore.pool.length ||
 					gameInProgress
 				"
 			>
 				<span class="spin__label">
 					<span :class="{ 'spin__label--hidden': wheelStore.spinning }">{{
-						spinLabel
+						wheelStore.spinReason ?? spinLabel
 					}}</span>
 					<span :class="{ 'spin__label--hidden': !wheelStore.spinning }">
 						Крутится…

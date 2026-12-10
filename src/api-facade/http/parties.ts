@@ -77,6 +77,13 @@ const toPartyBody = ({ name, startsAt, endsAt }: PartyInput) => ({
 })
 
 export const parties: Api['parties'] = {
+	leave: async (id) => {
+		await http.delete(
+			`/parties/${id}/members/${encodeURIComponent(await currentLogin())}`,
+		)
+		if ((await persistentStorage.get(StoreKey.PartyId)) === id)
+			await persistentStorage.delete(StoreKey.PartyId)
+	},
 	remove: async (id) => {
 		await http.delete(`/parties/${id}`)
 		if ((await persistentStorage.get(StoreKey.PartyId)) === id)

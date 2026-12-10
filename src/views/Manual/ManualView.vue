@@ -231,14 +231,42 @@ const calcItemRemoval = (row: Row): RowResult => {
 	}
 }
 
+const itemPreviews = computed(() => {
+	const totals = new Map<Login, number>()
+	const byType = new Map<Login, Map<number, number>>()
+	const previews = new Map<Row['id'], { was: number; now: number }>()
+	for (const row of rows.value) {
+		if (row.type !== 'item' || !row.resId) continue
+		const items = userItems(row)
+		const total = totals.get(row.who) ?? items.length
+		const counts = byType.get(row.who) ?? new Map<number, number>()
+		byType.set(row.who, counts)
+		const removing = isItemRemoval(row)
+		const id = removing
+			? items.find((item) => item.id === Number(row.resId))?.itemId
+			: Number(row.resId)
+		if (id === undefined || (removing && calcItemRemoval(row).error)) continue
+		const was = counts.get(id) ?? countItems(items, id)
+		const amount = Math.abs(parseInt(row.n, 10) || 0)
+		const room = resourcesStore.itemSlotsLeft(row.who, total)
+		const delta = removing ? -1 : Math.min(amount, room ?? amount)
+		totals.set(row.who, total + delta)
+		counts.set(id, was + delta)
+		previews.set(row.id, { was, now: was + delta })
+	}
+	return previews
+})
+
 const calc = (row: Row): RowResult => {
 	if (isItemRemoval(row)) return calcItemRemoval(row)
 
-	const was = held(row)
+	const preview =
+		row.type === 'item' ? itemPreviews.value.get(row.id) : undefined
+	const was = preview?.was ?? held(row)
 	if (isNumeric(row.type)) {
 		const amount = Math.abs(parseInt(row.n, 10) || 0)
 		const delta = row.act === 'plus' ? amount : -amount
-		const now = was + delta
+		const now = preview?.now ?? was + delta
 
 		return {
 			delta,

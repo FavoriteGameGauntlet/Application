@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { useParametersStore } from './parametersStore'
+import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type {
 	Party,
@@ -37,7 +38,7 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		resources.pendingEndChanges = {}
 		useCompletedStore().lists = {}
 		useWishlistStore().lists = {}
-		useWishlistStore().removed = []
+		useWishlistStore().removed = {}
 		const wheel = useWheelStore()
 		wheel.result = null
 		wheel.landing = null
@@ -45,6 +46,29 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		wheel.pendingUse = undefined
 	}
 
+	const canLeave = computed(
+		() =>
+			!!useSessionStore().season &&
+			!useSessionStore().isReadOnly &&
+			(useSessionStore().isAdmin ||
+				useParametersStore().isOn('MemberLeaveAllowed')),
+	)
+	const leave = async () => {
+		const season = useSessionStore().season
+		if (!season || !canLeave.value || busy.value) return false
+		busy.value = true
+		try {
+			await api.parties.leave(season.id)
+			clearProgress()
+			list.value = list.value.filter((p) => p.id !== season.id)
+			return true
+		} catch (e) {
+			useToastStore().error(e)
+			return false
+		} finally {
+			busy.value = false
+		}
+	}
 	const remove = async (party: Party) => {
 		if (busy.value || party.role !== 'admin') return false
 		busy.value = true
@@ -101,6 +125,8 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 	}
 
 	return {
+		canLeave,
+		leave,
 		list,
 		busy,
 		load,

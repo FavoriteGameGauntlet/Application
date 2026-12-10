@@ -53,7 +53,12 @@ const state = ref<StateFilter>('all')
 
 const reviewing = ref<{ game: GameHistoryEntry; editing: boolean }>()
 
-const games = computed(() => completedStore.lists[user] ?? [])
+const games = computed(() => {
+	const entries = completedStore.lists[user] ?? []
+	return completedStore.canReadReviews(user)
+		? entries
+		: entries.map((g) => ({ ...g, rating: null, reviewComment: null }))
+})
 
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
@@ -122,14 +127,18 @@ const lines = computed(() =>
 )
 
 watch(
-	() => user,
+	() => [user, completedStore.canReadReviews(user)],
 	() => completedStore.load(user),
 	{ immediate: true },
 )
 
 // the dialog shows the actual game even after it is saved
 const reviewedGame = computed(() =>
-	games.value.find((g) => g.gameId === reviewing.value?.game.gameId),
+	games.value.find(
+		(g) =>
+			g.gameId === reviewing.value?.game.gameId &&
+			g.startedDate === reviewing.value?.game.startedDate,
+	),
 )
 </script>
 
@@ -161,14 +170,14 @@ const reviewedGame = computed(() =>
 		<component
 			:is="menu.length ? UiRowMenu : 'div'"
 			v-for="{ game, period: days, menu } in lines"
-			:key="game.gameId"
+			:key="game.gameId + '/' + game.startedDate"
 			class="row row--body"
 			role="row"
 			v-bind="menu.length ? { items: menu, label: 'Действия с игрой' } : {}"
 		>
 			<span class="cell" role="cell">
 				<span class="name">{{ game.name }}</span>
-				<span class="sub">{{
+				<span v-if="completedStore.canReadReviews(user)" class="sub">{{
 					game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
 				}}</span>
 			</span>
@@ -214,7 +223,7 @@ const reviewedGame = computed(() =>
 	</div>
 
 	<ReviewDialog
-		:game="reviewedGame"
+		:game="completedStore.canReadReviews(user) ? reviewedGame : undefined"
 		:login="user"
 		:own="mine"
 		:start-editing="reviewing?.editing"

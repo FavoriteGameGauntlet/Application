@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { useParametersStore } from './parametersStore'
+import { useSessionStore } from './sessionStore'
+import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { Login, PartyMember } from '../api-facade/contracts'
 import type { HttpErrorResponse } from '../api-facade/http'
@@ -15,6 +17,36 @@ export const useAdminSettingsStore = defineStore(
 		const members = ref<PartyMember[]>([])
 		let membersLoadId = 0
 
+		const addReason = computed(() => {
+			const limit = useParametersStore().number('PartyMaximumMembers')
+			return (
+				useSessionStore().readOnlyReason ??
+				(limit !== undefined &&
+				members.value.filter((m) => !m.leftDate).length >= limit
+					? 'Достигнут лимит участников партии'
+					: undefined)
+			)
+		})
+		const departureNote = async (login: Login) => {
+			if (!useSessionStore().isAdmin) return ''
+			await Promise.all([loadMembers(), useParametersStore().load()])
+			const active = members.value.filter((m) => !m.leftDate)
+			const others = active.filter((m) => m.login !== login)
+			if (
+				!active.find((m) => m.login === login)?.isAdmin ||
+				others.some((m) => m.isAdmin)
+			)
+				return ''
+			if (
+				!others.length ||
+				!useParametersStore().isOn('AdminSuccessionEnabled')
+			)
+				return 'В пати не останется администратора.'
+			const next = others.reduce((a, b) =>
+				Date.parse(a.joinedDate) <= Date.parse(b.joinedDate) ? a : b,
+			)
+			return `Админом станет ${useMembersStore().nameOf(next.login)}.`
+		}
 		const loadMembers = async () => {
 			const id = ++membersLoadId
 			const loaded = await api.admin.members.list()
@@ -30,6 +62,7 @@ export const useAdminSettingsStore = defineStore(
 			login: Login,
 			color: string,
 		): Promise<'added' | 'not-found' | 'already-member' | 'failed'> => {
+			if (addReason.value) return 'failed'
 			const toast = useToastStore()
 
 			try {
@@ -104,6 +137,7 @@ export const useAdminSettingsStore = defineStore(
 		}
 
 		const restoreMember = async (member: PartyMember) => {
+			if (addReason.value) return
 			const toast = useToastStore()
 
 			try {
@@ -119,6 +153,8 @@ export const useAdminSettingsStore = defineStore(
 		}
 
 		return {
+			addReason,
+			departureNote,
 			members,
 			loadMembers,
 			addMember,

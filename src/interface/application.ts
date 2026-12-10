@@ -48,7 +48,10 @@ export const resourceInterface = {
 	shared: { label: 'Общие очки' },
 	items: {
 		label: 'Предметы',
-		children: { use: { label: 'Использование предмета' } },
+		children: {
+			use: { label: 'Использование предмета' },
+			discard: { label: 'Сброс предмета', title: 'Сбросить предмет?' },
+		},
 	},
 	perks: {
 		label: 'Перки',
@@ -162,7 +165,9 @@ export const interfacePages = {
 		cost: spinCostInterface,
 		payment: paymentInterface,
 	}),
-	[RouteName.Users]: partyPage('Участники', {}),
+	[RouteName.Users]: partyPage('Участники', {
+		leave: { label: 'Выход из партии', title: 'Выйти из партии?' },
+	}),
 	[RouteName.UserDetail]: partyPage('Профиль участника', {
 		...playerInterface,
 		currentGame: { label: currentGameInterface.label },
@@ -247,7 +252,9 @@ export const interfacePages = {
 		remove: { label: 'Удаление участника' },
 	}),
 	[RouteName.AdminParameters]: adminPage('Системные параметры', {
-		entry: { label: 'Системный параметр' },
+		filters: { label: 'Фильтры параметров' },
+		list: { label: 'Параметры партии' },
+		entry: { label: 'Системный параметр', title: 'Параметр' },
 	}),
 	[RouteName.Parties]: accountPage('Партии', {
 		create: { label: 'Создание пати', title: 'Новая пати' },

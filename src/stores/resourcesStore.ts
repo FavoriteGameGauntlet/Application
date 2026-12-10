@@ -57,8 +57,23 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const canEndEffect = (login: Login) =>
-		useParametersStore().isOn('EffectEndByHandEnabled') && canActFor(login)
+		useParametersStore().isOn('EffectManualEndAllowed') && canActFor(login)
 
+	const canDiscard = (login: Login) =>
+		!useSessionStore().isReadOnly &&
+		canActFor(login) &&
+		useParametersStore().isOn('ItemDiscardAllowed')
+	const discardItem = async (login: Login, item: UserItem) => {
+		if (!canDiscard(login)) return
+		try {
+			await api.resources.discardItem(login, item.id)
+			useJournalStore().bump()
+			await loadUser(login)
+			useToastStore().show('Предмет сброшен', item.name)
+		} catch (e) {
+			useToastStore().error(e)
+		}
+	}
 	const canApplyEndChange = (login: Login) => canActFor(login)
 
 	const loadPointTypes = async () => {
@@ -90,6 +105,16 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			return
 		sampledAt.value[login] = session.gameTimeAt(Date.now())
 		byUser.value[login] = resources
+	}
+
+	const itemSlotsLeft = (
+		login: Login,
+		held = byUser.value[login]?.items.length,
+	) => {
+		const maximum = useParametersStore().number('ItemMaximumHeld')
+		return maximum === undefined || held === undefined
+			? undefined
+			: Math.max(0, maximum - held)
 	}
 
 	const loadMine = () => loadUser(useSessionStore().login)
@@ -144,8 +169,19 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	const fetchHistory = (login: Login, kind: ResourceKind, id: number) =>
 		api.resources.history(login, kind, id, 4)
 
-	const useItem = async (item: UserItem, use?: ItemUse) => {
-		if (useSessionStore().isReadOnly) return
+	const refreshUse = (holder: Login, use?: ItemUse) =>
+		Promise.all(
+			[
+				...new Set([
+					holder,
+					useSessionStore().login,
+					...(use?.targetLogins ?? []),
+				]),
+			].map(loadUser),
+		)
+
+	const useItem = async (login: Login, item: UserItem, use?: ItemUse) => {
+		if (useSessionStore().isReadOnly || !canActFor(login)) return
 
 		const toast = useToastStore()
 
@@ -157,8 +193,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			)
 				return
 
-			await api.resources.useItem(item.id, use)
-			await loadMine()
+			await api.resources.useItem(login, item.id, use)
+			await refreshUse(login, use)
 			useJournalStore().bump()
 
 			if (item.isManualChange) {
@@ -175,8 +211,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		}
 	}
 
-	const usePerk = async (perk: Perk, use?: ItemUse) => {
-		if (useSessionStore().isReadOnly) return
+	const usePerk = async (login: Login, perk: Perk, use?: ItemUse) => {
+		if (useSessionStore().isReadOnly || !canActFor(login)) return
 
 		const toast = useToastStore()
 
@@ -188,8 +224,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			)
 				return
 
-			await api.resources.usePerk(perk.id, use)
-			await loadMine()
+			await api.resources.usePerk(login, perk.id, use)
+			await refreshUse(login, use)
 			useJournalStore().bump()
 
 			if (perk.abilityIsManualChange) {
@@ -304,6 +340,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		loadSharedPoints,
 		effectTimeLeft,
 		loadUser,
+		itemSlotsLeft,
 		loadMine,
 		loadStandings,
 		loadSummary,
@@ -311,6 +348,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		loadCatalogEntries,
 		catalogEntryOf,
 		fetchHistory,
+		canDiscard,
+		discardItem,
 		useItem,
 		usePerk,
 		canActFor,

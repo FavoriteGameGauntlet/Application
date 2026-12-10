@@ -501,8 +501,8 @@
 			"id": "ux-bool-parameters",
 			"title": "Bad UX 11 of 12: system parameters. A boolean parameter opens a window with one «Да» switch; the switch belongs in the table row.",
 			"priority": 46,
-			"status": "todo",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "ux-unsaved-close",
@@ -935,8 +935,8 @@
 			"id": "system-parameters",
 			"title": "Apply party system parameters across the client and edit grouped settings inline",
 			"priority": 121,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
 		}
 	]
 }

@@ -1,3 +1,4 @@
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
@@ -151,6 +152,42 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			: (group.value?.entries.map((e) => e.name) ?? [])
 	})
 
+	const lastSpinAt = ref<Record<string, number>>({})
+	const session = useSessionStore(),
+		parameters = useParametersStore()
+	const scope = computed(() =>
+		JSON.stringify([session.season?.id, session.login]),
+	)
+	function rememberSpin(key: string, spin: WheelSpinResult) {
+		lastSpinAt.value[key] = Math.max(
+			lastSpinAt.value[key] ?? 0,
+			Date.parse(spin.rolledDate),
+		)
+	}
+	const spinReason = computed(() => {
+		const g = group.value
+		if (!g) return undefined
+		const cooldown = parameters.number('WheelSpinCooldownSeconds') ?? 0
+		const wait = Math.ceil(
+			((lastSpinAt.value[scope.value] ?? 0) +
+				cooldown * 1000 -
+				session.serverNow) /
+				1000,
+		)
+		if (wait > 0) return `Следующее вращение через ${wait} с`
+		const size =
+			g.kind === 'wishlist' ? useWishlistStore().mine.length : g.entries.length
+		const minimum = parameters.number(
+			g.kind === 'wishlist'
+				? 'WishlistMinimumGames'
+				: g.kind === 'games'
+					? 'WheelMinimumGamesForSpin'
+					: 'WheelMinimumChangesForSpin',
+		)
+		if (minimum !== undefined && size < minimum)
+			return `Для вращения нужно вариантов: ${minimum}`
+		return undefined
+	})
 	const resultGroup = computed(() => {
 		const source = result.value?.source
 
@@ -169,8 +206,10 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 	const load = async () => {
 		groups.value = await api.wheel.groups()
-		groupId.value ??= changeGroups.value[0]?.id
-		gameGroupId.value ??= gameGroups.value[0]?.id
+		if (!changeGroups.value.some((g) => g.id === groupId.value))
+			groupId.value = changeGroups.value[0]?.id
+		if (!gameGroups.value.some((g) => g.id === gameGroupId.value))
+			gameGroupId.value = gameGroups.value[0]?.id
 
 		await useWishlistStore().loadMine()
 	}
@@ -179,6 +218,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	const restore = async () => {
 		const selected = group.value
 		const seq = ++restoreSeq
+		const key = scope.value
 
 		if (!selected || spinning.value) {
 			loading.value = false
@@ -196,6 +236,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			// a later switch or a spin took over while the answer was on its way
 			if (seq !== restoreSeq) return
 
+			if (last) rememberSpin(key, last)
 			result.value = last
 		} catch (e) {
 			if (seq === restoreSeq) useToastStore().error(e)
@@ -281,7 +322,12 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		if (useSessionStore().isReadOnly) return
 
 		const source = group.value
+		const key = scope.value
 
+		if (spinReason.value) {
+			useToastStore().show('Вращение недоступно', spinReason.value, 'info')
+			return
+		}
 		if (spinning.value || !source || !pool.value.length) return
 
 		// a spin replaces whatever a restore of the group is still bringing
@@ -293,9 +339,12 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		result.value = null
 
 		try {
-			await roll(
-				await api.wheel.spin({ groupId: source.id, kind: source.kind }),
-			)
+			const spin = await api.wheel.spin({
+				groupId: source.id,
+				kind: source.kind,
+			})
+			rememberSpin(key, spin)
+			await roll(spin)
 		} catch (e) {
 			spinning.value = false
 
@@ -495,6 +544,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		gameGroups,
 		group,
 		loading,
+		spinReason,
 		spinning,
 		animating,
 		format,

@@ -29,6 +29,11 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 	const stopAt = ref(Infinity)
 	const gameTimeAt = (time: number) =>
 		gameOrigin.value + Math.max(0, Math.min(time, stopAt.value) - origin.value)
+	const serverNow = computed(() =>
+		season.value
+			? Date.parse(season.value.access.serverTime) + now.value - origin.value
+			: now.value,
+	)
 	const gameTime = computed(() => gameTimeAt(now.value))
 	const waitingForEndCheck = computed(() => now.value >= stopAt.value)
 	const setSeason = (value: Season | undefined) => {
@@ -67,6 +72,7 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 		isReadOnly,
 		readOnlyReason,
 		tick,
+		serverNow,
 		gameTime,
 		gameTimeAt,
 		waitingForEndCheck,

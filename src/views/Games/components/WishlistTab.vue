@@ -24,7 +24,7 @@ import { interfacePages as pages } from '../../../interface/application'
 type Props = {
 	/** whose wishlist is shown */
 	user: string
-	/** the current user's list: rename, delete and the removed games */
+	/** the current user owns this list */
 	mine?: boolean
 }
 
@@ -40,9 +40,9 @@ const showRemoved = ref(false)
 
 const editingId = ref<number>()
 watch(
-	() => sessionStore.isReadOnly,
-	(readOnly) => {
-		if (readOnly) editingId.value = undefined
+	() => wishlistStore.canRename(user),
+	(allowed) => {
+		if (!allowed) editingId.value = undefined
 	},
 )
 const editingName = ref('')
@@ -50,8 +50,10 @@ const editingName = ref('')
 watch(
 	() => user,
 	() => {
+		editingId.value = undefined
+		showRemoved.value = false
 		query.value = ''
-		wishlistStore.load(user)
+		wishlistStore.load(user).catch((e) => toastStore.error(e))
 	},
 	{ immediate: true },
 )
@@ -60,7 +62,7 @@ watch(showRemoved, async (shown) => {
 	if (!shown) return
 
 	try {
-		await wishlistStore.loadRemoved()
+		await wishlistStore.loadRemoved(user)
 	} catch (e) {
 		toastStore.error(e)
 	}
@@ -82,7 +84,7 @@ const saveEdit = async () => {
 	if (sessionStore.isReadOnly || id === undefined || isNameEmpty.value) return
 
 	editingId.value = undefined
-	await wishlistStore.rename(id, editingName.value.trim())
+	await wishlistStore.rename(user, id, editingName.value.trim())
 }
 
 const onEditKeydown = (event: KeyboardEvent) => {
@@ -94,34 +96,33 @@ const menuOf = (
 	game: WishlistEntry,
 	removalKind?: RemovedWishlistEntry['removalKind'],
 ): RowMenuItem[] => {
-	if (sessionStore.isReadOnly || !mine || removalKind === 'started') return []
-
-	if (removalKind === 'removed') {
-		return [
-			{
-				label: 'Вернуть',
-				icon: 'rotate-ccw',
-				select: () => wishlistStore.restore(game),
-			},
-		]
+	if (removalKind) {
+		const entry = { ...game, removalKind }
+		return wishlistStore.canRestore(user, entry)
+			? [
+					{
+						label: 'Вернуть',
+						icon: 'rotate-ccw',
+						select: () => wishlistStore.restore(user, entry),
+					},
+				]
+			: []
 	}
-
-	return [
-		{ label: 'Переименовать', icon: 'pencil', select: () => startEdit(game) },
-		{
+	const actions: RowMenuItem[] = []
+	if (wishlistStore.canRename(user))
+		actions.push({
+			label: 'Переименовать',
+			icon: 'pencil',
+			select: () => startEdit(game),
+		})
+	if (wishlistStore.canRemove())
+		actions.push({
 			label: 'Удалить',
 			icon: 'trash-2',
 			danger: true,
-			select: () => wishlistStore.remove(game),
-		},
-	]
-}
-
-const menuLabel = (removalKind?: RemovedWishlistEntry['removalKind']) => {
-	if (sessionStore.readOnlyReason) return sessionStore.readOnlyReason
-	if (!mine) return 'Менять можно только свой список желаемого'
-	if (removalKind === 'started') return 'Начатую игру не вернуть'
-	return 'Действия с игрой'
+			select: () => wishlistStore.remove(user, game),
+		})
+	return actions
 }
 
 const rows = computed(() => {
@@ -132,22 +133,25 @@ const rows = computed(() => {
 		...games.value
 			.filter(matches)
 			.map((game) => ({ game, removalKind: undefined })),
-		...(mine && showRemoved.value
-			? wishlistStore.removed
+		...(showRemoved.value
+			? (wishlistStore.removed[user] ?? [])
 					.filter(matches)
 					.map((game) => ({ game, removalKind: game.removalKind }))
 			: []),
-	].map(({ game, removalKind }) => ({
-		game,
-		removalKind,
-		menu: menuOf(game, removalKind),
-		menuLabel: menuLabel(removalKind),
-	}))
+	].map(({ game, removalKind }) => {
+		const menu = menuOf(game, removalKind)
+		return {
+			game,
+			removalKind,
+			menu,
+			menuLabel: menu.length ? 'Действия с игрой' : 'Нет доступных действий',
+		}
+	})
 })
 
 const emptyText = computed(() => {
 	if (games.value.length) return 'Ничего не нашлось.'
-	if (sessionStore.isReadOnly) return 'Список желаемого пуст.'
+	if (wishlistStore.addReason(user)) return 'Список желаемого пуст.'
 
 	return mine
 		? 'Список желаемого пуст. Нажми «Добавить».'
@@ -157,7 +161,7 @@ const emptyText = computed(() => {
 
 <template>
 	<ListBar v-model:query="query">
-		<UiSwitch v-if="mine" v-model="showRemoved" label="Показать удалённые" />
+		<UiSwitch v-model="showRemoved" label="Показать удалённые" />
 		<!-- the player whose list is shown -->
 		<slot />
 	</ListBar>

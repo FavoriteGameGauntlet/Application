@@ -1,3 +1,4 @@
+import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
@@ -13,8 +14,6 @@ import { useTimerSoundStore } from './timerSoundStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
-const DEFAULT_GOAL = 7200
-
 export const useTimerStore = defineStore(StoreName.Timer, () => {
 	const timer = ref<Timer>()
 
@@ -22,7 +21,12 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 	/** when the timer came from the server */
 	const receivedAt = ref(session.gameTimeAt(Date.now()))
 
-	const goal = computed(() => timer.value?.duration ?? DEFAULT_GOAL)
+	const goal = computed(
+		() =>
+			timer.value?.duration ??
+			useParametersStore().number('TimerDurationSeconds') ??
+			0,
+	)
 
 	/** the server counts remainingTime up to the moment of the response, so the time is counted from it */
 	const remaining = computed(() => {
@@ -88,15 +92,19 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 		timer.value = undefined
 	}
 
+	const toggleReason = computed(
+		(): string | undefined =>
+			session.readOnlyReason ??
+			(!useCurrentGameStore().current?.game
+				? 'Нет текущей игры'
+				: isRunning.value && !useParametersStore().isOn('TimerPauseAllowed')
+					? 'Пауза запрещена в этой партии'
+					: undefined),
+	)
 	const toggle = async () => {
-		if (useSessionStore().isReadOnly) return
+		if (toggleReason.value) return
 
 		const toast = useToastStore()
-
-		if (!useCurrentGameStore().current?.game) {
-			toast.show('Нет текущей игры', 'Сначала выбери игру на колесе.', 'info')
-			return
-		}
 
 		try {
 			set(isRunning.value ? await api.timer.pause() : await api.timer.start())
@@ -112,6 +120,7 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 	const syncFinished = async () => {
 		if (syncing || session.season?.access.paused) return
 		syncing = true
+		const finishedAt = timer.value?.lastActionDate
 
 		for (let attempt = 0; attempt < 10; attempt++) {
 			if (session.season?.access.paused) break
@@ -121,8 +130,14 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 				// the timer is being replaced, the next attempt gets the new one
 			}
 
-			if (!isRunning.value && remaining.value > 0) {
+			if (
+				timer.value &&
+				remaining.value > 0 &&
+				(timer.value.state !== 'running' ||
+					timer.value.lastActionDate !== finishedAt)
+			) {
 				await Promise.all([
+					useCurrentGameStore().load(),
 					useMembersStore().load(),
 					useResourcesStore().loadMine(),
 				]).catch(() => {})
@@ -189,6 +204,7 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 		clock,
 		load,
 		clear,
+		toggleReason,
 		toggle,
 		init,
 	}

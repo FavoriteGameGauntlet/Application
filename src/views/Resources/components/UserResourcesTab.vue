@@ -60,9 +60,17 @@ const using = ref<{
 	run: (use: ItemUse) => Promise<void>
 }>()
 
+const discarding = ref<{ login: string; item: UserItem }>()
+const confirmDiscard = async () => {
+	const copy = discarding.value
+	discarding.value = undefined
+	if (copy) await resourcesStore.discardItem(copy.login, copy.item)
+}
 const openItem = (item: UserItem) => {
+	const login = selected.value
 	using.value = {
 		subject: {
+			holder: login,
 			title: `Использовать «${item.name}»`,
 			text: item.description,
 			entries: item.entries ?? [],
@@ -70,31 +78,29 @@ const openItem = (item: UserItem) => {
 			conditions: item.conditions ?? [],
 			excludeCopyId: item.id,
 		},
-		run: (use) => resourcesStore.useItem(item, use),
+		run: (use) => resourcesStore.useItem(login, item, use),
 	}
 }
 
 /** a perk with targets or copies to pick asks first, any other is used at once */
 const usePerk = (perk: Perk) => {
+	const login = selected.value
 	if (
-		!needsUseForm(
-			perk.abilityEntries,
-			sessionStore.login,
-			perk.abilityApplyMode ?? 'all',
-		)
+		!needsUseForm(perk.abilityEntries, login, perk.abilityApplyMode ?? 'all')
 	) {
-		return resourcesStore.usePerk(perk)
+		return resourcesStore.usePerk(login, perk)
 	}
 
 	using.value = {
 		subject: {
+			holder: login,
 			title: `Использовать «${perk.name}»`,
 			text: perk.description,
 			entries: perk.abilityEntries ?? [],
 			applyMode: perk.abilityApplyMode ?? 'all',
 			conditions: [],
 		},
-		run: (use) => resourcesStore.usePerk(perk, use),
+		run: (use) => resourcesStore.usePerk(login, perk, use),
 	}
 }
 
@@ -118,8 +124,9 @@ const entryTexts = (change: PendingEffectEndChange) =>
 
 /** a change that asks nothing is applied at once, any other opens the use form */
 const openApply = (change: PendingEffectEndChange) => {
-	if (!needsUseForm(change.entries, selected.value, change.applyMode)) {
-		return resourcesStore.applyEndChange(selected.value, change)
+	const login = selected.value
+	if (!needsUseForm(change.entries, login, change.applyMode)) {
+		return resourcesStore.applyEndChange(login, change)
 	}
 
 	using.value = {
@@ -130,9 +137,9 @@ const openApply = (change: PendingEffectEndChange) => {
 			entries: change.entries,
 			applyMode: change.applyMode,
 			conditions: [],
-			holder: selected.value,
+			holder: login,
 		},
-		run: (use) => resourcesStore.applyEndChange(selected.value, change, use),
+		run: (use) => resourcesStore.applyEndChange(login, change, use),
 	}
 }
 
@@ -144,6 +151,27 @@ watch(
 )
 
 const isMine = computed(() => selected.value === sessionStore.login)
+const actReason = computed(
+	() =>
+		sessionStore.readOnlyReason ??
+		(resourcesStore.canActFor(selected.value)
+			? undefined
+			: 'Действия за другого игрока доступны администратору'),
+)
+const discardReason = computed(
+	() =>
+		actReason.value ??
+		(resourcesStore.canDiscard(selected.value)
+			? undefined
+			: 'Сброс предметов запрещён в этой партии'),
+)
+const endReason = computed(
+	() =>
+		actReason.value ??
+		(resourcesStore.canEndEffect(selected.value)
+			? undefined
+			: 'Досрочное завершение эффектов запрещено в этой партии'),
+)
 const resources = computed(() => resourcesStore.byUser[selected.value])
 
 const users = computed(() => {
@@ -243,15 +271,22 @@ const emptyText = computed(
 						>
 					</span>
 					<UiButton
-						v-if="isMine"
 						class="card__use"
 						variant="outline"
 						size="sm"
-						:disabled="sessionStore.isReadOnly || item.usesLeft === 0"
+						:title="actReason"
+						:disabled="!!actReason || item.usesLeft === 0"
 						@click="openItem(item)"
 					>
-						Использовать
-					</UiButton>
+						Использовать </UiButton
+					><UiButton
+						variant="outline"
+						size="sm"
+						:title="discardReason"
+						:disabled="!!discardReason"
+						@click="discarding = { login: selected, item }"
+						>Сбросить</UiButton
+					>
 				</div>
 			</div>
 
@@ -286,11 +321,12 @@ const emptyText = computed(
 					</div>
 
 					<UiButton
-						v-if="isMine && perk.kind === 'active'"
+						v-if="perk.kind === 'active'"
 						class="card__use"
 						variant="outline"
 						size="sm"
-						:disabled="sessionStore.isReadOnly || !perk.usesLeft"
+						:title="actReason"
+						:disabled="!!actReason || !perk.usesLeft"
 						@click="usePerk(perk)"
 					>
 						Использовать
@@ -352,14 +388,12 @@ const emptyText = computed(
 								effect.name
 							}}</span>
 							<UiIconButton
-								v-if="resourcesStore.canEndEffect(selected)"
+								:title="endReason ?? 'Завершить эффект'"
 								class="card__end"
 								icon="x"
 								size="sm"
 								label="Завершить эффект"
-								:disabled="
-									sessionStore.isReadOnly || resourcesStore.endingEffect
-								"
+								:disabled="!!endReason || resourcesStore.endingEffect"
 								@click="
 									ending = {
 										login: selected,
@@ -401,6 +435,18 @@ const emptyText = computed(
 		:subject="sessionStore.isReadOnly ? undefined : using?.subject"
 		@close="using = undefined"
 		@confirm="onConfirmUse"
+	/>
+	<ConfirmDialog
+		:location="resourceInterface.items.children.discard"
+		:open="!!discarding && resourcesStore.canDiscard(discarding.login)"
+		:text="
+			discarding
+				? `«${discarding.item.name}» исчезнет без применения у игрока ${membersStore.nameOf(discarding.login)}.`
+				: ''
+		"
+		ok-label="Сбросить"
+		@close="discarding = undefined"
+		@confirm="confirmDiscard"
 	/>
 	<ConfirmDialog
 		:location="resourceInterface.effects.children.end"

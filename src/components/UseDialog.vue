@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useParametersStore } from '../stores/parametersStore'
 import { computed, ref, watch } from 'vue'
 import type {
 	ApplyMode,
@@ -77,6 +78,20 @@ const entries = computed(() =>
 		pickedEntryIds.value,
 	),
 )
+const transferProblem = () => {
+	const limit = useParametersStore().number('ItemMaximumHeld')
+	if (limit === undefined) return
+	const incoming = new Map<Login, number>()
+	for (const s of slots.value) {
+		if (s.receiver)
+			incoming.set(s.receiver, (incoming.get(s.receiver) ?? 0) + s.count)
+	}
+	for (const [login, count] of incoming) {
+		const room = resourcesStore.itemSlotsLeft(login)
+		if (room !== undefined && count > room)
+			return `У игрока ${membersStore.nameOf(login)} не хватит места. Лимит предметов: ${limit}.`
+	}
+}
 const withTargets = computed(() => needsTargets(entries.value))
 
 const candidates = computed(() =>
@@ -375,6 +390,7 @@ watch(
 /** whose inventory the form reads: the owners of the slots, everyone to copy from, the players to take from */
 const inventoriesNeeded = computed(() => [
 	...new Set([
+		...slots.value.flatMap((s) => (s.receiver ? [s.receiver] : [])),
 		...slots.value.flatMap((s) =>
 			s.owner === 'party'
 				? membersStore.list.map((m) => m.user.login)
@@ -406,6 +422,7 @@ watch(
 		:open="!!subject"
 		:title="subject?.title ?? ''"
 		:subtitle="subject?.text"
+		:checks="[{ fields: ['targets'], check: transferProblem }]"
 		:sections
 		:initial
 		:submit-label="subject?.action ?? 'Использовать'"
