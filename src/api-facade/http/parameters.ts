@@ -3,10 +3,10 @@ import { http } from '../http'
 import { partyPath } from './context'
 
 export const parameters: Api['parameters'] = {
-	list: async (partyId) =>
+	list: async () =>
 		(
 			await http.get<{ response: SystemParameter[] }>(
-				`/parties/${partyId}/system-parameters`,
+				`${await partyPath()}/system-parameters`,
 			)
 		).body,
 

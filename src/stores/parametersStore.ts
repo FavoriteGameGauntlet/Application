@@ -1,65 +1,23 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { ref } from 'vue'
 import { api } from '../api-facade/api'
-import type { Season, SystemParameter } from '../api-facade/contracts'
+import type { SystemParameter } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 export const useParametersStore = defineStore(StoreName.Parameters, () => {
-	const session = useSessionStore()
-	const catalog = shallowRef<{
-		actor: string
-		party: Season
-		values: SystemParameter[]
-		verified: boolean
-	}>()
-	const currentCatalog = computed(() => {
-		const read = catalog.value
-		return read &&
-			read.actor === session.login &&
-			read.party.id === session.season?.id
-			? read
-			: undefined
-	})
-	const parameters = computed(() => currentCatalog.value?.values ?? [])
-	const confirmedParty = computed(() =>
-		currentCatalog.value?.verified ? currentCatalog.value.party : undefined,
-	)
+	const parameters = ref<SystemParameter[]>([])
+
 	let loadId = 0
 	const clear = () => {
 		loadId++
-		catalog.value = undefined
+		parameters.value = []
 	}
-	const load = async (freshParty?: Season) => {
+	const load = async () => {
 		const id = ++loadId
-		const actor = session.login
-		const partyId = session.season?.id
-		if (
-			!actor ||
-			partyId === undefined ||
-			(freshParty && freshParty.id !== partyId)
-		)
-			return false
-		try {
-			const [party, values] = await Promise.all([
-				freshParty ?? api.session.getSeason(partyId),
-				api.parameters.list(partyId),
-			])
-			if (
-				id !== loadId ||
-				session.login !== actor ||
-				session.season?.id !== partyId ||
-				party.id !== partyId
-			)
-				return false
-			catalog.value = { actor, party, values, verified: true }
-			return true
-		} catch (error) {
-			if (id === loadId && currentCatalog.value)
-				catalog.value = { ...currentCatalog.value, verified: false }
-			throw error
-		}
+		const loaded = await api.parameters.list()
+		if (id === loadId) parameters.value = loaded
 	}
 
 	/** a `bool` setting is on; false until the settings are read */
@@ -109,5 +67,5 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 			tone: 'info',
 		})
 
-	return { parameters, confirmedParty, load, clear, number, isOn, save, reset }
+	return { parameters, load, clear, number, isOn, save, reset }
 })

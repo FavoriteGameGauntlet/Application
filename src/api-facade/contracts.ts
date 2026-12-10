@@ -872,13 +872,8 @@ export type Api = {
 		/** Backend: GET {party}/games/users/{login}/wishlist */
 		list: (login: Login) => Promise<WishlistEntry[]>
 		add: (login: Login, name: string) => Promise<WishlistEntry>
-		rename: (
-			partyId: number,
-			login: Login,
-			id: number,
-			name: string,
-		) => Promise<WishlistEntry>
-		remove: (partyId: number, login: Login, id: number) => Promise<void>
+		rename: (login: Login, id: number, name: string) => Promise<WishlistEntry>
+		remove: (login: Login, id: number) => Promise<void>
 		listRemoved: (login: Login) => Promise<RemovedWishlistEntry[]>
 		restore: (login: Login, id: number) => Promise<WishlistEntry>
 	}
@@ -1109,7 +1104,7 @@ export type Api = {
 	}
 	/** members read the settings of the party, only admins change them */
 	parameters: {
-		list: (partyId: number) => Promise<SystemParameter[]>
+		list: () => Promise<SystemParameter[]>
 		/** `code` is `SystemParameter.code`; 422 SYSTEM_PARAMETER_INVALID_VALUE */
 		save: (code: string, value: string | null) => Promise<void>
 		/** the party goes back to the default value */
