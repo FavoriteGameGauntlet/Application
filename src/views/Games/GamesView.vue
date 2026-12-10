@@ -115,7 +115,13 @@ const onAdd = async (values: FormValues) => {
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<div class="player">
-				<UiPicker v-model="user" label="Игрок" :options="users" />
+				<UiPicker
+					v-model="user"
+					label="Игрок"
+					:options="users"
+					:panel-width="320"
+					:title="membersStore.nameOf(user)"
+				/>
 			</div>
 		</component>
 	</div>
@@ -141,6 +147,7 @@ const onAdd = async (values: FormValues) => {
 }
 
 .player {
+	width: min(100%, 260px);
 	margin-left: auto;
 }
 </style>

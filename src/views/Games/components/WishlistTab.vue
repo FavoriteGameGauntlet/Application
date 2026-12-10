@@ -164,15 +164,11 @@ const rows = computed(() => {
 					.filter(matches)
 					.map((game) => ({ game, removalKind: game.removalKind }))
 			: []),
-	].map(({ game, removalKind }) => {
-		const menu = menuOf(game, removalKind)
-		return {
-			game,
-			removalKind,
-			menu,
-			menuLabel: menu.length ? 'Действия с игрой' : 'Нет доступных действий',
-		}
-	})
+	].map(({ game, removalKind }) => ({
+		game,
+		removalKind,
+		menu: menuOf(game, removalKind),
+	}))
 })
 
 const emptyText = computed(() => {
@@ -197,12 +193,11 @@ const emptyText = computed(() => {
 			<span role="columnheader">Игра</span>
 			<span role="columnheader">Добавлена</span>
 			<span role="columnheader">Кто добавил</span>
-			<span role="columnheader">Действия</span>
 		</div>
 
 		<component
 			:is="editingId === game.id || !menu.length ? 'div' : UiRowMenu"
-			v-for="{ game, removalKind, menu, menuLabel: label } in rows"
+			v-for="{ game, removalKind, menu } in rows"
 			:key="game.id"
 			class="row row--body"
 			:class="{
@@ -211,7 +206,9 @@ const emptyText = computed(() => {
 			}"
 			role="row"
 			v-bind="
-				editingId === game.id || !menu.length ? {} : { items: menu, label }
+				editingId === game.id || !menu.length
+					? {}
+					: { items: menu, label: 'Действия с игрой' }
 			"
 		>
 			<span v-if="editingId === game.id" class="edit" role="cell">
@@ -266,24 +263,6 @@ const emptyText = computed(() => {
 				</template>
 				<span v-else class="none">—</span>
 			</span>
-			<span class="actions" role="cell">
-				<template v-if="editingId !== game.id">
-					<span
-						v-for="action in menu"
-						:key="action.label"
-						:title="action.disabledReason ?? action.label"
-					>
-						<UiIconButton
-							:icon="action.icon"
-							size="sm"
-							:label="action.label + ' «' + game.name + '»'"
-							:disabled="!!action.disabledReason"
-							:aria-description="action.disabledReason"
-							@click="action.select"
-						/>
-					</span>
-				</template>
-			</span>
 		</component>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
@@ -291,16 +270,6 @@ const emptyText = computed(() => {
 </template>
 
 <style scoped>
-.row--body :deep(.ui-row-menu__kebab) {
-	visibility: hidden;
-}
-
-.actions {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-
 .table {
 	overflow: hidden;
 	background: var(--surface-card);
@@ -311,13 +280,11 @@ const emptyText = computed(() => {
 
 .row {
 	display: grid;
-	grid-template-columns:
-		minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px)
-		72px;
+	grid-template-columns: minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px);
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 20px;
+	padding: 12px 60px 12px 20px;
 }
 
 .row--head {
