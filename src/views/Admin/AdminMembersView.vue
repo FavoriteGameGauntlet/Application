@@ -11,7 +11,7 @@ import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiChoiceChips from '../../components/ui/UiChoiceChips.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useRouter } from 'vue-router'
@@ -88,31 +88,30 @@ const rows = computed(() => {
 		.sort((a, b) => Number(!!a.leftDate) - Number(!!b.leftDate))
 })
 
-const menuOf = (member: PartyMember): RowMenuItem[] =>
-	member.leftDate
-		? [
-				{
-					label: 'Вернуть в пати',
-					icon: 'rotate-ccw',
-					select: () => store.restoreMember(member),
-				},
-			]
-		: [
-				{
-					label: 'Изменить',
-					icon: 'pencil',
-					select: () => {
-						avatarError.value = undefined
-						editingLogin.value = member.login
-					},
-				},
-				{
-					label: 'Удалить из пати',
-					icon: 'trash-2',
-					danger: true,
-					select: () => startRemove(member),
-				},
-			]
+const menuOf = (member: PartyMember): RowMenuItems => [
+	{
+		label: 'Изменить',
+		icon: 'pencil',
+		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
+		select: () => {
+			avatarError.value = undefined
+			editingLogin.value = member.login
+		},
+	},
+	{
+		label: 'Вернуть в пати',
+		icon: 'rotate-ccw',
+		disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
+		select: () => store.restoreMember(member),
+	},
+	{
+		label: 'Удалить из пати',
+		icon: 'trash-2',
+		danger: true,
+		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
+		select: () => startRemove(member),
+	},
+]
 
 const colorField: FormField = {
 	key: 'color',
@@ -301,15 +300,13 @@ onMounted(() => store.loadMembers())
 			</div>
 
 			<UiRowMenu
-				:disabled="
-					sessionStore.isReadOnly || (!!member.leftDate && !!store.addReason)
-				"
+				:disabled-reason="sessionStore.readOnlyReason"
 				v-for="member in rows"
 				:key="member.login"
 				class="row"
 				:class="{ 'row--dead': member.leftDate }"
 				role="row"
-				:label="(member.leftDate && store.addReason) || 'Действия с участником'"
+				label="Действия с участником"
 				:items="menuOf(member)"
 			>
 				<div class="cell user" role="cell">

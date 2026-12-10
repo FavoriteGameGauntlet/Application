@@ -16,7 +16,7 @@ import ListBar from '../../components/ListBar.vue'
 import ListHead from '../../components/ListHead.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiTag from '../../components/ui/UiTag.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
@@ -216,7 +216,7 @@ const linkedGrants = (id: number) =>
 const perkName = (id: number) =>
 	perks.value.find((p) => p.id === id)?.name ?? 'Перк удалён'
 
-const menuOf = (condition: Condition): RowMenuItem[] => [
+const menuOf = (condition: Condition): RowMenuItems => [
 	{ label: 'Изменить', icon: 'pencil', select: () => openEditor(condition) },
 	{
 		label: 'Удалить',
@@ -290,7 +290,10 @@ const removalText = computed(() => {
 				role="row"
 				label="Действия с условием"
 				:items="menuOf(condition)"
-				:disabled="sessionStore.isReadOnly || store.busy || opening"
+				:disabled-reason="
+					sessionStore.readOnlyReason ??
+					(store.busy || opening ? 'Выполняется запрос' : undefined)
+				"
 			>
 				<span class="name" role="cell">{{ condition.name }}</span>
 				<ConditionCheck :condition role="cell" />

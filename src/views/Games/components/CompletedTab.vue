@@ -8,7 +8,7 @@ import ListBar from '../../../components/ListBar.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
-	type RowMenuItem,
+	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import { useCompletedStore } from '../../../stores/completedStore'
 import { useSessionStore } from '../../../stores/sessionStore'
@@ -96,27 +96,27 @@ const period = (g: GameHistoryEntry) => {
 	}
 }
 
-const menuOf = (game: GameHistoryEntry): RowMenuItem[] => {
-	if (game.rating) {
-		return [
-			{
-				label: 'Отзыв',
-				icon: 'book-open',
-				select: () => (reviewing.value = { game, editing: false }),
-			},
-		]
-	}
-
-	return mine && !sessionStore.isReadOnly
-		? [
-				{
-					label: 'Оценить',
-					icon: 'star',
-					select: () => (reviewing.value = { game, editing: true }),
-				},
-			]
-		: []
-}
+const menuOf = (game: GameHistoryEntry): RowMenuItems => [
+	{
+		label: 'Отзыв',
+		icon: 'book-open',
+		disabledReason: !completedStore.canReadReviews(user)
+			? 'Чужие отзывы скрыты'
+			: game.rating
+				? undefined
+				: 'Отзыва пока нет',
+		select: () => (reviewing.value = { game, editing: false }),
+	},
+	{
+		label: 'Оценить',
+		icon: 'star',
+		disabledReason: !mine
+			? 'Оценку ставит сам игрок'
+			: (sessionStore.readOnlyReason ??
+				(game.rating ? 'Оценка уже поставлена' : undefined)),
+		select: () => (reviewing.value = { game, editing: true }),
+	},
+]
 
 const lines = computed(() =>
 	rows.value.map((game) => ({
@@ -167,13 +167,13 @@ const reviewedGame = computed(() =>
 			<span role="columnheader">Оценка</span>
 		</div>
 
-		<component
-			:is="menu.length ? UiRowMenu : 'div'"
+		<UiRowMenu
 			v-for="{ game, period: days, menu } in lines"
 			:key="game.gameId + '/' + game.startedDate"
 			class="row row--body"
 			role="row"
-			v-bind="menu.length ? { items: menu, label: 'Действия с игрой' } : {}"
+			:items="menu"
+			label="Действия с игрой"
 		>
 			<span class="cell" role="cell">
 				<span class="name">{{ game.name }}</span>
@@ -209,7 +209,7 @@ const reviewedGame = computed(() =>
 				</template>
 				<span v-else class="none">—</span>
 			</span>
-		</component>
+		</UiRowMenu>
 
 		<div v-if="!rows.length" class="empty">
 			{{

@@ -942,8 +942,8 @@
 			"id": "stable-table-menus",
 			"title": "Keep unavailable table actions visible and disabled",
 			"priority": 122,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-11. Full record: harness/archive/features-done.json"
 		}
 	]
 }

@@ -42,14 +42,17 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 			renameAllowed: parameters.isOn('WishlistEditAllowed'),
 			removeAllowed: parameters.isOn('WishlistRemoveAllowed'),
 		})
-	const canRestore = (login: Login, game: RemovedWishlistEntry) =>
-		!session.isReadOnly &&
-		!full(login) &&
-		useMembersStore()
-			.list.find((member) => member.user.login === login)
-			?.currentGame?.trim()
-			.toLowerCase() !== game.name.trim().toLowerCase() &&
-		(game.removalKind !== 'started' || parameters.isOn('GameRepeatAllowed'))
+	const restoreReason = (login: Login, game: RemovedWishlistEntry) => {
+		if (session.readOnlyReason) return session.readOnlyReason
+		if (full(login)) return 'Достигнут лимит игр в списке'
+		const current = useMembersStore().list.find(
+			(member) => member.user.login === login,
+		)?.currentGame
+		if (current?.trim().toLowerCase() === game.name.trim().toLowerCase())
+			return 'Это текущая игра участника'
+		if (game.removalKind === 'started' && !parameters.isOn('GameRepeatAllowed'))
+			return 'Повторные игры запрещены в этой партии'
+	}
 	const load = async (login: Login) => {
 		lists.value[login] = await api.wishlist.list(login)
 	}
@@ -135,7 +138,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const restore = async (login: Login, game: RemovedWishlistEntry) => {
-		if (!canRestore(login, game)) return
+		if (restoreReason(login, game)) return
 
 		const toast = useToastStore()
 
@@ -151,7 +154,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	return {
 		addReason,
 		actionsFor,
-		canRestore,
+		restoreReason,
 		lists,
 		mine,
 		removed,

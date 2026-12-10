@@ -10,7 +10,7 @@ import UiSwitch from '../../components/ui/UiSwitch.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
@@ -73,19 +73,24 @@ function edit(p: SystemParameter) {
 	editing.value = p.code
 	draft.value = p.value ?? ''
 }
-function menuOf(p: SystemParameter): RowMenuItem[] {
-	const items: RowMenuItem[] = []
-	if (p.type === 'int')
-		items.push({ label: 'Изменить', icon: 'pencil', select: () => edit(p) })
-	items.push({
-		label: 'Вернуть по умолчанию',
-		icon: 'rotate-ccw',
-		disabledReason: p.isDefault
-			? 'Уже используется значение по умолчанию'
-			: undefined,
-		select: () => change(p, null, true),
-	})
-	return items
+function menuOf(p: SystemParameter): RowMenuItems {
+	return [
+		{
+			label: 'Изменить',
+			icon: 'pencil',
+			disabledReason:
+				p.type === 'bool' ? 'Используйте переключатель в строке' : undefined,
+			select: () => edit(p),
+		},
+		{
+			label: 'Вернуть по умолчанию',
+			icon: 'rotate-ccw',
+			disabledReason: p.isDefault
+				? 'Уже используется значение по умолчанию'
+				: undefined,
+			select: () => change(p, null, true),
+		},
+	]
 }
 async function close(code: string) {
 	editing.value = undefined
@@ -159,22 +164,21 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 						<div class="group" role="row">
 							<span role="rowheader" aria-colspan="2">{{ g.name }}</span>
 						</div>
-						<component
-							:is="editing !== p.code ? UiRowMenu : 'div'"
+						<UiRowMenu
 							v-for="{ p, menu } in g.rows"
 							:id="'parameter-' + p.code"
 							:key="p.code"
 							class="row"
 							:class="{ editing: editing === p.code }"
 							role="row"
-							v-bind="
-								editing !== p.code
-									? {
-											label: 'Действия с параметром: ' + p.name,
-											disabled: busy,
-											items: menu,
-										}
-									: {}
+							:items="menu"
+							:label="'Действия с параметром: ' + p.name"
+							:disabled-reason="
+								busy
+									? 'Сохранение параметра'
+									: editing === p.code
+										? 'Завершите редактирование'
+										: undefined
 							"
 						>
 							<div role="cell">
@@ -209,7 +213,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 								<small v-if="!p.isDefault && editing !== p.code"
 									>По умолчанию: {{ show(p, p.defaultValue) }}</small
 								>
-							</div></component
+							</div></UiRowMenu
 						></template
 					>
 					<div v-if="!count" class="empty" role="row">
@@ -321,13 +325,9 @@ small {
 	color: var(--text-muted);
 	font: var(--type-caption);
 }
-.editing .value {
-	margin-right: -44px;
-}
 @container (max-width:650px) {
 	.editing .value {
 		grid-column: 1/-1;
-		margin-right: 0;
 	}
 	.row {
 		grid-template-columns: minmax(0, 1fr) minmax(110px, 29%);

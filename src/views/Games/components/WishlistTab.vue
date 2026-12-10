@@ -10,7 +10,7 @@ import ListBar from '../../../components/ListBar.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
-	type RowMenuItem,
+	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
@@ -113,39 +113,43 @@ const onEditKeydown = (event: KeyboardEvent) => {
 const menuOf = (
 	game: WishlistEntry,
 	removalKind?: RemovedWishlistEntry['removalKind'],
-): RowMenuItem[] => {
-	if (removalKind) {
-		const entry = { ...game, removalKind }
-		return wishlistStore.canRestore(user, entry)
-			? [
-					{
-						label: 'Вернуть',
-						icon: 'rotate-ccw',
-						select: () => wishlistStore.restore(user, entry),
-					},
-				]
-			: []
-	}
+): RowMenuItems => {
+	const removed = removalKind ? { ...game, removalKind } : undefined
+	const absentReason = removed ? 'Игры нет в списке желаемого' : undefined
 	return [
 		{
 			label: 'Переименовать',
 			icon: 'pencil',
-			disabledReason: actions.value.rename
-				? undefined
-				: (sessionStore.readOnlyReason ??
-					(user === sessionStore.login
-						? 'Переименование игр запрещено в этой партии'
-						: 'Переименовать игру в чужом списке может только администратор')),
+			disabledReason:
+				absentReason ??
+				(actions.value.rename
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						(user === sessionStore.login
+							? 'Переименование игр запрещено в этой партии'
+							: 'Переименовать игру в чужом списке может только администратор'))),
 			select: () => startEdit(game),
+		},
+		{
+			label: 'Вернуть',
+			icon: 'rotate-ccw',
+			disabledReason: removed
+				? wishlistStore.restoreReason(user, removed)
+				: 'Игра уже в списке',
+			select: () => {
+				if (removed) void wishlistStore.restore(user, removed)
+			},
 		},
 		{
 			label: 'Удалить',
 			icon: 'trash-2',
 			danger: true,
-			disabledReason: actions.value.remove
-				? undefined
-				: (sessionStore.readOnlyReason ??
-					'Удаление игр запрещено в этой партии'),
+			disabledReason:
+				absentReason ??
+				(actions.value.remove
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						'Удаление игр запрещено в этой партии')),
 			select: () => wishlistStore.remove(user, game),
 		},
 	]
@@ -195,8 +199,7 @@ const emptyText = computed(() => {
 			<span role="columnheader">Кто добавил</span>
 		</div>
 
-		<component
-			:is="editingId === game.id || !menu.length ? 'div' : UiRowMenu"
+		<UiRowMenu
 			v-for="{ game, removalKind, menu } in rows"
 			:key="game.id"
 			class="row row--body"
@@ -205,10 +208,10 @@ const emptyText = computed(() => {
 				'row--dead': removalKind,
 			}"
 			role="row"
-			v-bind="
-				editingId === game.id || !menu.length
-					? {}
-					: { items: menu, label: 'Действия с игрой' }
+			:items="menu"
+			label="Действия с игрой"
+			:disabled-reason="
+				editingId === game.id ? 'Завершите редактирование' : undefined
 			"
 		>
 			<span v-if="editingId === game.id" class="edit" role="cell">
@@ -263,7 +266,7 @@ const emptyText = computed(() => {
 				</template>
 				<span v-else class="none">—</span>
 			</span>
-		</component>
+		</UiRowMenu>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
 	</div>

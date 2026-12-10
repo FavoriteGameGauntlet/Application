@@ -3,7 +3,7 @@ import { ref, useTemplateRef } from 'vue'
 import UiIcon from './UiIcon.vue'
 import UiPopover from './UiPopover.vue'
 
-export type RowMenuItem = {
+type RowMenuItem = {
 	label: string
 	icon: string
 	/** red, and set apart from the items above it by a line */
@@ -12,21 +12,32 @@ export type RowMenuItem = {
 	select: () => void
 }
 
+export type RowMenuItems = readonly [RowMenuItem, ...RowMenuItem[]]
+
 type Props = {
-	items: RowMenuItem[]
+	items: RowMenuItems
 	/** the name of the button and of the menu for a screen reader */
 	label?: string
-	/** the button is shown but opens nothing; the label says why */
-	disabled?: boolean
+	disabledReason?: string
 }
 
-const { items, label = 'Действия', disabled } = defineProps<Props>()
+const { items, label = 'Действия', disabledReason } = defineProps<Props>()
 
 const kebab = useTemplateRef<HTMLButtonElement>('kebab')
 const isOpen = ref(false)
 
+function openMenu(event: MouseEvent) {
+	if (
+		event.target instanceof Element &&
+		event.target.closest('input, textarea, [contenteditable="true"]')
+	)
+		return
+	event.preventDefault()
+	isOpen.value = true
+}
+
 function pick(item: RowMenuItem) {
-	if (item.disabledReason) return
+	if (disabledReason || item.disabledReason) return
 	isOpen.value = false
 	item.select()
 }
@@ -36,7 +47,7 @@ function pick(item: RowMenuItem) {
 	<div
 		class="ui-row-menu"
 		:class="{ 'ui-row-menu--open': isOpen }"
-		@contextmenu.prevent="isOpen = !disabled"
+		@contextmenu="openMenu"
 	>
 		<slot />
 
@@ -48,7 +59,6 @@ function pick(item: RowMenuItem) {
 			:title="label"
 			aria-haspopup="menu"
 			:aria-expanded="isOpen"
-			:disabled="disabled"
 			@click.stop="isOpen = !isOpen"
 		>
 			<UiIcon name="ellipsis" :size="18" />
@@ -61,7 +71,7 @@ function pick(item: RowMenuItem) {
 			@close="isOpen = false"
 		>
 			<div role="menu" :aria-label="label" @click.stop>
-				<template v-for="(item, i) in items" :key="i">
+				<template v-for="(item, i) in items" :key="item.label">
 					<div
 						v-if="item.danger && i > 0 && !items[i - 1].danger"
 						class="ui-row-menu__sep"
@@ -71,12 +81,18 @@ function pick(item: RowMenuItem) {
 						:class="{ 'ui-row-menu__item--danger': item.danger }"
 						type="button"
 						role="menuitem"
-						:aria-disabled="item.disabledReason ? true : undefined"
-						:title="item.disabledReason"
-						:aria-description="item.disabledReason"
+						:disabled="!!(disabledReason || item.disabledReason)"
+						:aria-label="item.label"
+						:aria-description="disabledReason || item.disabledReason"
 						@click="pick(item)"
 					>
-						<UiIcon :name="item.icon" :size="16" />{{ item.label }}
+						<UiIcon :name="item.icon" :size="16" />
+						<span>
+							{{ item.label }}
+							<small v-if="disabledReason || item.disabledReason">{{
+								disabledReason || item.disabledReason
+							}}</small>
+						</span>
 					</button>
 				</template>
 			</div>
@@ -120,19 +136,13 @@ function pick(item: RowMenuItem) {
 	background: var(--border-subtle);
 }
 
-.ui-row-menu:hover .ui-row-menu__kebab:disabled {
-	color: var(--text-muted);
-	cursor: not-allowed;
-	opacity: 0.5;
-}
-
 .ui-row-menu__item {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 	width: 100%;
-	height: 40px;
-	padding: 0 12px;
+	min-height: 40px;
+	padding: 8px 12px;
 	font: 600 14px / 1 var(--font-body);
 	text-align: left;
 	color: var(--text-strong);
@@ -142,8 +152,8 @@ function pick(item: RowMenuItem) {
 	cursor: pointer;
 }
 
-.ui-row-menu__item:hover,
-.ui-row-menu__item:focus-visible {
+.ui-row-menu__item:enabled:hover,
+.ui-row-menu__item:enabled:focus-visible {
 	background: var(--surface-sunken);
 }
 
@@ -151,9 +161,15 @@ function pick(item: RowMenuItem) {
 	color: var(--danger-text);
 }
 
-.ui-row-menu__item[aria-disabled='true'] {
+.ui-row-menu__item:disabled {
 	color: var(--text-muted);
-	cursor: not-allowed;
+	cursor: default;
+}
+
+.ui-row-menu__item small {
+	display: block;
+	margin-top: 3px;
+	font: var(--type-caption);
 }
 
 .ui-row-menu__sep {

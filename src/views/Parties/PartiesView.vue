@@ -10,7 +10,7 @@ import TopbarControls from '../../components/TopbarControls.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import ListHead from '../../components/ListHead.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
@@ -107,36 +107,37 @@ async function confirmDestructive(party: Party, action: 'reset' | 'remove') {
 	}
 }
 
-function menuOf(party: Party): RowMenuItem[] {
+function menuOf(party: Party): RowMenuItems {
+	const adminReason =
+		party.role === 'admin' ? undefined : 'Только для администратора пати'
 	return [
 		{
 			label: 'Открыть',
 			icon: 'arrow-right',
 			select: () => onOpen(party, meta(party)),
 		},
-		...(party.role === 'admin'
-			? [
-					{
-						label: 'Изменить',
-						icon: 'pencil',
-						select: () => {
-							editing.value = { party }
-						},
-					},
-					{
-						label: 'Очистить пати',
-						icon: 'rotate-ccw',
-						danger: true,
-						select: () => confirmDestructive(party, 'reset'),
-					},
-					{
-						label: 'Удалить пати',
-						icon: 'trash-2',
-						danger: true,
-						select: () => confirmDestructive(party, 'remove'),
-					},
-				]
-			: []),
+		{
+			label: 'Изменить',
+			icon: 'pencil',
+			disabledReason: adminReason,
+			select: () => {
+				editing.value = { party }
+			},
+		},
+		{
+			label: 'Очистить пати',
+			icon: 'rotate-ccw',
+			danger: true,
+			disabledReason: adminReason,
+			select: () => confirmDestructive(party, 'reset'),
+		},
+		{
+			label: 'Удалить пати',
+			icon: 'trash-2',
+			danger: true,
+			disabledReason: adminReason,
+			select: () => confirmDestructive(party, 'remove'),
+		},
 	]
 }
 
@@ -221,7 +222,7 @@ onMounted(load)
 							role="row"
 							:items="item.menu"
 							:label="`Действия с пати «${item.party.name}»`"
-							:disabled="blocked"
+							:disabled-reason="blocked ? 'Выполняется запрос' : undefined"
 							@click="onOpen(item.party, item.meta)"
 						>
 							<span class="name" role="cell">

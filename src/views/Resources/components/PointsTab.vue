@@ -5,7 +5,7 @@ import type { Login, PointsStanding } from '../../../api-facade/contracts'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
-	type RowMenuItem,
+	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { RouteName } from '../../../router/routeNames'
@@ -111,7 +111,7 @@ function openProfile(login: Login) {
 	router.push({ name: RouteName.UserDetail, params: { login } })
 }
 
-const menuOf = (login: Login): RowMenuItem[] => [
+const menuOf = (login: Login): RowMenuItems => [
 	{ label: 'Открыть профиль', icon: 'user', select: () => openProfile(login) },
 ]
 

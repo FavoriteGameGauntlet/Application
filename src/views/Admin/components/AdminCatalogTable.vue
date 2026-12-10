@@ -14,7 +14,7 @@ import {
 import ListBar from '../../../components/ListBar.vue'
 import ListHead from '../../../components/ListHead.vue'
 import UiRowMenu, {
-	type RowMenuItem,
+	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
@@ -125,28 +125,27 @@ const openEditor = async (entry?: CatalogEntry) => {
 	editing.value = { entry }
 }
 
-const menuOf = (entry: CatalogEntry): RowMenuItem[] =>
-	entry.deleted
-		? [
-				{
-					label: 'Вернуть',
-					icon: 'rotate-ccw',
-					select: () => setDeleted(entry, false),
-				},
-			]
-		: [
-				{
-					label: 'Изменить',
-					icon: 'pencil',
-					select: () => openEditor(entry),
-				},
-				{
-					label: 'Удалить',
-					icon: 'trash-2',
-					danger: true,
-					select: () => setDeleted(entry, true),
-				},
-			]
+const menuOf = (entry: CatalogEntry): RowMenuItems => [
+	{
+		label: 'Изменить',
+		icon: 'pencil',
+		disabledReason: entry.deleted ? 'Запись удалена' : undefined,
+		select: () => openEditor(entry),
+	},
+	{
+		label: 'Вернуть',
+		icon: 'rotate-ccw',
+		disabledReason: entry.deleted ? undefined : 'Восстановление не требуется',
+		select: () => setDeleted(entry, false),
+	},
+	{
+		label: 'Удалить',
+		icon: 'trash-2',
+		danger: true,
+		disabledReason: entry.deleted ? 'Запись удалена' : undefined,
+		select: () => setDeleted(entry, true),
+	},
+]
 
 store.showDeleted = false
 
@@ -188,7 +187,7 @@ watch(
 			</div>
 
 			<UiRowMenu
-				:disabled="sessionStore.isReadOnly"
+				:disabled-reason="sessionStore.readOnlyReason"
 				v-for="row in rows"
 				:key="row.entry.id"
 				class="row"

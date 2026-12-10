@@ -30,7 +30,7 @@ import FormDialog from '../../components/FormDialog.vue'
 import InlineAddRow from '../../components/InlineAddRow.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
-import type { RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import WheelEntryTable from '../../components/WheelEntryTable.vue'
 import { useAdminWheelStore } from '../../stores/adminWheelStore'
@@ -233,7 +233,7 @@ const onConfirm = () => {
 const menuOf = (
 	target: WheelCatalogGroup,
 	entry: WheelCatalogEntry,
-): RowMenuItem[] => [
+): RowMenuItems => [
 	{
 		label: 'Изменить',
 		icon: 'pencil',
@@ -296,11 +296,8 @@ onMounted(() => store.load())
 					v-if="!group.system"
 					v-model:query="query"
 					:group
-					:menu-of="
-						sessionStore.isReadOnly
-							? undefined
-							: (entry) => menuOf(group!, entry)
-					"
+					:menu-of="(entry) => menuOf(group!, entry)"
+					:menu-disabled-reason="sessionStore.readOnlyReason"
 					:empty-text="
 						sessionStore.isReadOnly
 							? 'В группе нет пунктов.'

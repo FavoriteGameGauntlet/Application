@@ -16,7 +16,7 @@ import ListHead from '../../components/ListHead.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiTag from '../../components/ui/UiTag.vue'
-import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
@@ -193,7 +193,7 @@ const rows = computed(() => {
 	)
 })
 
-const menuOf = (grant: ConditionalGrant): RowMenuItem[] => [
+const menuOf = (grant: ConditionalGrant): RowMenuItems => [
 	{ label: 'Изменить', icon: 'pencil', select: () => openEditor(grant) },
 	{
 		label: 'Удалить',
@@ -264,7 +264,10 @@ const removalText = computed(() =>
 				role="row"
 				label="Действия с выдачей"
 				:items="menuOf(grant)"
-				:disabled="sessionStore.isReadOnly || store.busy || opening"
+				:disabled-reason="
+					sessionStore.readOnlyReason ??
+					(store.busy || opening ? 'Выполняется запрос' : undefined)
+				"
 			>
 				<span class="name" role="cell">{{ perkName(grant.perkId) }}</span>
 				<div class="condition" role="cell">
