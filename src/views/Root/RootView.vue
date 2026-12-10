@@ -100,14 +100,14 @@ const refreshAccess = async () => {
 		if (isReady.value) {
 			if (reloadGame) {
 				await Promise.all([
-					useParametersStore().load(),
+					useParametersStore().load(season),
 					useCurrentGameStore().load(),
 					useResourcesStore().loadMine(),
 					useMembersStore().load(),
 				])
 				reloadGame = false
 			} else {
-				await useParametersStore().load()
+				await useParametersStore().load(season)
 			}
 			return
 		}
@@ -118,7 +118,7 @@ const refreshAccess = async () => {
 
 		if (disposed) return
 		await Promise.all([
-			useParametersStore().load(),
+			useParametersStore().load(season),
 			useMembersStore().load(),
 			useResourcesStore().loadPointTypes(),
 			useResourcesStore().loadMine(),

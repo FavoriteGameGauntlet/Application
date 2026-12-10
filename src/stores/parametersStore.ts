@@ -1,28 +1,65 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { api } from '../api-facade/api'
-import type { SystemParameter } from '../api-facade/contracts'
+import type { Season, SystemParameter } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 export const useParametersStore = defineStore(StoreName.Parameters, () => {
-	const parameters = ref<SystemParameter[]>([])
-
+	const session = useSessionStore()
+	const catalog = shallowRef<{
+		actor: string
+		party: Season
+		values: SystemParameter[]
+		verified: boolean
+	}>()
+	const currentCatalog = computed(() => {
+		const read = catalog.value
+		return read &&
+			read.actor === session.login &&
+			read.party.id === session.season?.id
+			? read
+			: undefined
+	})
+	const parameters = computed(() => currentCatalog.value?.values ?? [])
+	const confirmedParty = computed(() =>
+		currentCatalog.value?.verified ? currentCatalog.value.party : undefined,
+	)
 	let loadId = 0
 	const clear = () => {
 		loadId++
-		parameters.value = []
+		catalog.value = undefined
 	}
-	const load = async () => {
+	const load = async (freshParty?: Season) => {
 		const id = ++loadId
-		const session = useSessionStore()
+		const actor = session.login
 		const partyId = session.season?.id
-		if (partyId === undefined) return false
-		const loaded = await api.parameters.list(partyId)
-		if (id !== loadId || session.season?.id !== partyId) return false
-		parameters.value = loaded
-		return true
+		if (
+			!actor ||
+			partyId === undefined ||
+			(freshParty && freshParty.id !== partyId)
+		)
+			return false
+		try {
+			const [party, values] = await Promise.all([
+				freshParty ?? api.session.getSeason(partyId),
+				api.parameters.list(partyId),
+			])
+			if (
+				id !== loadId ||
+				session.login !== actor ||
+				session.season?.id !== partyId ||
+				party.id !== partyId
+			)
+				return false
+			catalog.value = { actor, party, values, verified: true }
+			return true
+		} catch (error) {
+			if (id === loadId && currentCatalog.value)
+				catalog.value = { ...currentCatalog.value, verified: false }
+			throw error
+		}
 	}
 
 	/** a `bool` setting is on; false until the settings are read */
@@ -72,5 +109,5 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 			tone: 'info',
 		})
 
-	return { parameters, load, clear, number, isOn, save, reset }
+	return { parameters, confirmedParty, load, clear, number, isOn, save, reset }
 })

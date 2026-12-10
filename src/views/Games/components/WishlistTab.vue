@@ -16,6 +16,7 @@ import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
+import { useParametersStore } from '../../../stores/parametersStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { useWishlistStore } from '../../../stores/wishlistStore'
 import { dayOf, formatShortDay } from '../../../utils/calendar'
@@ -34,6 +35,7 @@ const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 const toastStore = useToastStore()
 const wishlistStore = useWishlistStore()
+const parametersStore = useParametersStore()
 
 const query = ref('')
 const showRemoved = ref(false)
@@ -61,10 +63,7 @@ watch(
 		showRemoved.value = false
 		query.value = ''
 		try {
-			await Promise.all([
-				wishlistStore.load(owner),
-				wishlistStore.refreshEntryActions(owner),
-			])
+			await Promise.all([wishlistStore.load(owner), parametersStore.load()])
 		} catch (e) {
 			if (active) toastStore.error(e)
 		} finally {
@@ -166,27 +165,35 @@ const menuOf = (
 			: []
 	}
 	const checking =
-		loadingAccess.value || pendingAction.value ? 'Проверяются права' : undefined
+		loadingAccess.value || pendingAction.value
+			? 'Проверяются права'
+			: !parametersStore.confirmedParty
+				? 'Права не подтверждены'
+				: undefined
 	return [
 		{
 			label: 'Переименовать',
 			icon: 'pencil',
-			disabledReason: actions.value.rename
-				? checking
-				: (sessionStore.readOnlyReason ??
-					(user === sessionStore.login
-						? 'Переименование игр запрещено в этой партии'
-						: 'Переименовать игру в чужом списке может только администратор')),
+			disabledReason:
+				checking ??
+				(actions.value.rename
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						(user === sessionStore.login
+							? 'Переименование игр запрещено в этой партии'
+							: 'Переименовать игру в чужом списке может только администратор'))),
 			select: () => startEdit(game),
 		},
 		{
 			label: 'Удалить',
 			icon: 'trash-2',
 			danger: true,
-			disabledReason: actions.value.remove
-				? checking
-				: (sessionStore.readOnlyReason ??
-					'Удаление игр запрещено в этой партии'),
+			disabledReason:
+				checking ??
+				(actions.value.remove
+					? undefined
+					: (sessionStore.readOnlyReason ??
+						'Удаление игр запрещено в этой партии')),
 			select: () => remove(game),
 		},
 	]
