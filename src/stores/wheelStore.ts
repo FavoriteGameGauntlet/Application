@@ -1,3 +1,4 @@
+import { wheelMinimumCode, wheelMinimumReason } from '../utils/wheelMinimum'
 import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -164,9 +165,13 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			Date.parse(spin.rolledDate),
 		)
 	}
-	const spinReason = computed(() => {
-		const g = group.value
-		if (!g) return undefined
+	const availableCount = (g: WheelGroup) =>
+		g.kind === 'wishlist' ? useWishlistStore().mine.length : g.entries.length
+	const applying = ref(false)
+	const reasonToSpin = (
+		kind: WheelGroup['kind'],
+		count: number,
+	): string | undefined => {
 		const cooldown = parameters.number('WheelSpinCooldownSeconds') ?? 0
 		const wait = Math.ceil(
 			((lastSpinAt.value[scope.value] ?? 0) +
@@ -175,19 +180,16 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 				1000,
 		)
 		if (wait > 0) return `Следующее вращение через ${wait} с`
-		const size =
-			g.kind === 'wishlist' ? useWishlistStore().mine.length : g.entries.length
-		const minimum = parameters.number(
-			g.kind === 'wishlist'
-				? 'WishlistMinimumGames'
-				: g.kind === 'games'
-					? 'WheelMinimumGamesForSpin'
-					: 'WheelMinimumChangesForSpin',
-		)
-		if (minimum !== undefined && size < minimum)
-			return `Для вращения нужно вариантов: ${minimum}`
-		return undefined
-	})
+		return wheelMinimumReason(count, parameters.number(wheelMinimumCode[kind]))
+	}
+	const spinReason = computed(
+		() =>
+			group.value &&
+			reasonToSpin(group.value.kind, availableCount(group.value)),
+	)
+	const wishlistSpinReason = computed((): string | undefined =>
+		reasonToSpin('wishlist', useWishlistStore().mine.length),
+	)
 	const resultGroup = computed(() => {
 		const source = result.value?.source
 
@@ -204,15 +206,19 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	/** applying the result starts the game instead of granting changes */
 	const resultStartsGame = computed(() => resultGroup.value?.kind !== 'changes')
 
-	const load = async () => {
-		groups.value = await api.wheel.groups()
+	let groupsRequest = 0
+	const loadGroups = async () => {
+		const request = ++groupsRequest
+		const key = scope.value
+		const rows = await api.wheel.groups()
+		if (request !== groupsRequest || key !== scope.value) return
+		groups.value = rows
 		if (!changeGroups.value.some((g) => g.id === groupId.value))
 			groupId.value = changeGroups.value[0]?.id
 		if (!gameGroups.value.some((g) => g.id === gameGroupId.value))
 			gameGroupId.value = gameGroups.value[0]?.id
-
-		await useWishlistStore().loadMine()
 	}
+	const load = () => Promise.all([loadGroups(), useWishlistStore().loadMine()])
 
 	/** shows the spin the server keeps for the selected group, after a restart or a switch for example */
 	const restore = async () => {
@@ -328,7 +334,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			useToastStore().show('Вращение недоступно', spinReason.value, 'info')
 			return
 		}
-		if (spinning.value || !source || !pool.value.length) return
+		if (spinning.value || applying.value || !source || !pool.value.length)
+			return
 
 		// a spin replaces whatever a restore of the group is still bringing
 		restoreSeq++
@@ -476,7 +483,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	}
 
 	const applySpin = async (applied: WheelSpinResult, payment?: Payment) => {
-		if (useSessionStore().isReadOnly) return
+		if (useSessionStore().isReadOnly || applying.value) return
+		applying.value = true
 
 		const group = resultGroup.value?.name ?? ''
 		const toast = useToastStore()
@@ -499,8 +507,14 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 			result.value = null
 
+			// Applying can exclude this entry from the next spin.
+			const refreshed = loadGroups().catch((e) => toast.error(e))
+
 			// the server keeps the spin after the apply, and a restored one could be applied twice
-			await api.wheel.discard(applied.source.groupId).catch(() => undefined)
+			await Promise.all([
+				refreshed,
+				api.wheel.discard(applied.source.groupId).catch(() => undefined),
+			])
 
 			if (startsGame) {
 				if (payment) {
@@ -535,6 +549,8 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			}
 		} catch (e) {
 			toast.error(e)
+		} finally {
+			applying.value = false
 		}
 	}
 
@@ -545,7 +561,10 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		group,
 		loading,
 		spinReason,
+		wishlistSpinReason,
 		spinning,
+		applying,
+		availableCount,
 		animating,
 		format,
 		formatReady,

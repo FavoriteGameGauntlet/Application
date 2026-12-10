@@ -38,9 +38,10 @@ const wishlistStore = useWishlistStore()
 const query = ref('')
 const showRemoved = ref(false)
 
+const actions = computed(() => wishlistStore.actionsFor(user))
 const editingId = ref<number>()
 watch(
-	() => wishlistStore.canRename(user),
+	() => actions.value.rename,
 	(allowed) => {
 		if (!allowed) editingId.value = undefined
 	},
@@ -78,13 +79,30 @@ const startEdit = (game: WishlistEntry) => {
 /** an empty name is not saved: the field turns red and the button says why */
 const isNameEmpty = computed(() => !editingName.value.trim())
 
+const saving = ref(false)
 const saveEdit = async () => {
 	const id = editingId.value
 
-	if (sessionStore.isReadOnly || id === undefined || isNameEmpty.value) return
+	if (
+		saving.value ||
+		!actions.value.rename ||
+		id === undefined ||
+		isNameEmpty.value
+	)
+		return
 
-	editingId.value = undefined
-	await wishlistStore.rename(user, id, editingName.value.trim())
+	const owner = user
+	saving.value = true
+	try {
+		if (
+			(await wishlistStore.rename(owner, id, editingName.value.trim())) &&
+			user === owner &&
+			editingId.value === id
+		)
+			editingId.value = undefined
+	} finally {
+		saving.value = false
+	}
 }
 
 const onEditKeydown = (event: KeyboardEvent) => {
@@ -108,21 +126,29 @@ const menuOf = (
 				]
 			: []
 	}
-	const actions: RowMenuItem[] = []
-	if (wishlistStore.canRename(user))
-		actions.push({
+	return [
+		{
 			label: 'Переименовать',
 			icon: 'pencil',
+			disabledReason: actions.value.rename
+				? undefined
+				: (sessionStore.readOnlyReason ??
+					(user === sessionStore.login
+						? 'Переименование игр запрещено в этой партии'
+						: 'Переименовать игру в чужом списке может только администратор')),
 			select: () => startEdit(game),
-		})
-	if (wishlistStore.canRemove())
-		actions.push({
+		},
+		{
 			label: 'Удалить',
 			icon: 'trash-2',
 			danger: true,
+			disabledReason: actions.value.remove
+				? undefined
+				: (sessionStore.readOnlyReason ??
+					'Удаление игр запрещено в этой партии'),
 			select: () => wishlistStore.remove(user, game),
-		})
-	return actions
+		},
+	]
 }
 
 const rows = computed(() => {
@@ -171,10 +197,11 @@ const emptyText = computed(() => {
 			<span role="columnheader">Игра</span>
 			<span role="columnheader">Добавлена</span>
 			<span role="columnheader">Кто добавил</span>
+			<span role="columnheader">Действия</span>
 		</div>
 
 		<component
-			:is="editingId === game.id ? 'div' : UiRowMenu"
+			:is="editingId === game.id || !menu.length ? 'div' : UiRowMenu"
 			v-for="{ game, removalKind, menu, menuLabel: label } in rows"
 			:key="game.id"
 			class="row row--body"
@@ -184,9 +211,7 @@ const emptyText = computed(() => {
 			}"
 			role="row"
 			v-bind="
-				editingId === game.id
-					? {}
-					: { items: menu, label, disabled: !menu.length }
+				editingId === game.id || !menu.length ? {} : { items: menu, label }
 			"
 		>
 			<span v-if="editingId === game.id" class="edit" role="cell">
@@ -195,6 +220,7 @@ const emptyText = computed(() => {
 					:max-length="nameMaxLength"
 					compact
 					auto-focus
+					:disabled="saving"
 					:invalid="isNameEmpty"
 					:aria-label="pages.games.children.wishlist.children.rename.label"
 					@keydown="onEditKeydown"
@@ -203,13 +229,14 @@ const emptyText = computed(() => {
 					icon="check"
 					size="sm"
 					:label="isNameEmpty ? 'Заполните название' : 'Сохранить'"
-					:disabled="isNameEmpty"
+					:disabled="saving || isNameEmpty"
 					@click="saveEdit"
 				/>
 				<UiIconButton
 					icon="x"
 					size="sm"
 					label="Отмена"
+					:disabled="saving"
 					@click="editingId = undefined"
 				/>
 			</span>
@@ -239,6 +266,24 @@ const emptyText = computed(() => {
 				</template>
 				<span v-else class="none">—</span>
 			</span>
+			<span class="actions" role="cell">
+				<template v-if="editingId !== game.id">
+					<span
+						v-for="action in menu"
+						:key="action.label"
+						:title="action.disabledReason ?? action.label"
+					>
+						<UiIconButton
+							:icon="action.icon"
+							size="sm"
+							:label="action.label + ' «' + game.name + '»'"
+							:disabled="!!action.disabledReason"
+							:aria-description="action.disabledReason"
+							@click="action.select"
+						/>
+					</span>
+				</template>
+			</span>
 		</component>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
@@ -246,6 +291,16 @@ const emptyText = computed(() => {
 </template>
 
 <style scoped>
+.row--body :deep(.ui-row-menu__kebab) {
+	visibility: hidden;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
 .table {
 	overflow: hidden;
 	background: var(--surface-card);
@@ -254,14 +309,15 @@ const emptyText = computed(() => {
 	box-shadow: var(--shadow-1);
 }
 
-/* the right 60px stay free for the «⋯» of the row */
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 130px 200px;
+	grid-template-columns:
+		minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px)
+		72px;
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 60px 12px 20px;
+	padding: 12px 20px;
 }
 
 .row--head {

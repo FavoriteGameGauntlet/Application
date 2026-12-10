@@ -38,7 +38,6 @@ import {
 	type WheelTab,
 } from '../../stores/wheelStore'
 import { useWheelSoundStore } from '../../stores/wheelSoundStore'
-import { useWishlistStore } from '../../stores/wishlistStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
@@ -54,7 +53,6 @@ const currentGameStore = useCurrentGameStore()
 const resourcesStore = useResourcesStore()
 const wheelStore = useWheelStore()
 const wheelSound = useWheelSoundStore()
-const wishlistStore = useWishlistStore()
 
 const spinLabel = 'Крутить колесо'
 const spinControl = useTemplateRef<HTMLElement>('spin-control')
@@ -115,9 +113,6 @@ const sources = computed(() =>
 
 const groupName = (group: WheelGroup) =>
 	group.kind === 'wishlist' ? 'Твой список желаемого' : group.name
-
-const groupCount = (group: WheelGroup) =>
-	group.kind === 'wishlist' ? wishlistStore.mine.length : group.entries.length
 
 /** a game can't be spun while another one is being played */
 const gameInProgress = computed(
@@ -426,7 +421,7 @@ onBeforeUnmount(() => {
 							<UiChange v-else tone="plus">бесплатно</UiChange>
 						</span>
 						<span class="ticket__meta">
-							<UiCountBadge :value="groupCount(group)" />
+							<UiCountBadge :value="wheelStore.availableCount(group)" />
 							<UiBadge>Прокрутов: {{ spinsLeft(group) ?? '∞' }}</UiBadge>
 						</span>
 					</button>
@@ -495,6 +490,7 @@ onBeforeUnmount(() => {
 					(wheelStore.chargeEnabled &&
 						wheelSound.chargeDurationMs === undefined) ||
 					wheelStore.spinning ||
+					wheelStore.applying ||
 					wheelStore.loading ||
 					!!wheelStore.spinReason ||
 					!wheelStore.pool.length ||
@@ -532,14 +528,17 @@ onBeforeUnmount(() => {
 						<UiButton
 							variant="outline"
 							class="result__action"
-							:disabled="sessionStore.isReadOnly"
+							:disabled="sessionStore.isReadOnly || wheelStore.applying"
 							@click="wheelStore.discardResult()"
 						>
 							Сбросить
 						</UiButton>
 						<UiButton
 							class="result__action"
-							:disabled="sessionStore.isReadOnly && !resultClosed"
+							:disabled="
+								wheelStore.applying ||
+								(sessionStore.isReadOnly && !resultClosed)
+							"
 							@click="onResultAction"
 						>
 							{{

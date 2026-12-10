@@ -7,7 +7,7 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 	const me = ref<Me>()
 	const season = ref<Season>()
 	const login = computed(() => me.value?.login ?? '')
-	const isAdmin = computed(() => me.value?.isAdmin ?? false)
+	const isAdmin = computed(() => season.value?.role === 'admin')
 	const isReadOnly = computed(
 		() =>
 			season.value?.access.canRead === true && !season.value.access.canWrite,

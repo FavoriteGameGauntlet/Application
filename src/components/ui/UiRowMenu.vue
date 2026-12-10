@@ -8,6 +8,7 @@ export type RowMenuItem = {
 	icon: string
 	/** red, and set apart from the items above it by a line */
 	danger?: boolean
+	disabledReason?: string
 	select: () => void
 }
 
@@ -25,6 +26,7 @@ const kebab = useTemplateRef<HTMLButtonElement>('kebab')
 const isOpen = ref(false)
 
 function pick(item: RowMenuItem) {
+	if (item.disabledReason) return
 	isOpen.value = false
 	item.select()
 }
@@ -69,6 +71,9 @@ function pick(item: RowMenuItem) {
 						:class="{ 'ui-row-menu__item--danger': item.danger }"
 						type="button"
 						role="menuitem"
+						:aria-disabled="item.disabledReason ? true : undefined"
+						:title="item.disabledReason"
+						:aria-description="item.disabledReason"
 						@click="pick(item)"
 					>
 						<UiIcon :name="item.icon" :size="16" />{{ item.label }}
@@ -144,6 +149,11 @@ function pick(item: RowMenuItem) {
 
 .ui-row-menu__item--danger {
 	color: var(--danger-text);
+}
+
+.ui-row-menu__item[aria-disabled='true'] {
+	color: var(--text-muted);
+	cursor: not-allowed;
 }
 
 .ui-row-menu__sep {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import { useWishlistStore } from '../stores/wishlistStore'
+import { useToastStore } from '../stores/toastStore'
 import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
 import { enableWheelSound } from '../services/wheelSound'
@@ -39,6 +41,23 @@ const gameInfoOpen = ref(false)
 const timerInfoOpen = ref(false)
 const menuOpen = ref(false)
 
+const wishlistReady = ref(false)
+const toggleMenu = async () => {
+	menuOpen.value = !menuOpen.value
+	if (!menuOpen.value) return
+	wishlistReady.value = false
+	try {
+		await useWishlistStore().loadMine()
+		wishlistReady.value = true
+	} catch (e) {
+		useToastStore().error(e)
+	}
+}
+const rerollReason = computed(() =>
+	wishlistReady.value
+		? currentGameStore.rerollReason
+		: 'Нужен список желаемого',
+)
 useClickOutside(card, () => {
 	menuOpen.value = false
 })
@@ -131,19 +150,22 @@ const onCancel = () => {
 					:icon="menuOpen ? 'chevron-up' : 'chevron-down'"
 					aria-label="Другие действия"
 					:aria-expanded="menuOpen"
-					:disabled="!currentGameStore.canReroll && !currentGameStore.canCancel"
-					@click="menuOpen = !menuOpen"
+					:disabled="sessionStore.isReadOnly || currentGameStore.rerolling"
+					@click="toggleMenu"
 				/>
 
 				<div v-if="menuOpen && !sessionStore.isReadOnly" class="menu">
 					<button
 						type="button"
 						class="menu__item"
-						:disabled="!currentGameStore.canReroll"
+						:disabled="!!rerollReason || currentGameStore.rerolling"
+						:title="rerollReason"
 						@click="onReroll"
 					>
 						<div class="menu__title">Перекрутить</div>
-						<div class="menu__hint">новая случайная игра</div>
+						<div class="menu__hint">
+							{{ rerollReason ?? 'новая случайная игра' }}
+						</div>
 					</button>
 					<button
 						type="button"

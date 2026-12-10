@@ -14,6 +14,7 @@ import { useTimerStore } from './timerStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 import { useWheelStore } from './wheelStore'
+import { useWishlistStore } from './wishlistStore'
 
 /** the backend grants the party's reward for the end of a game a moment after it answers */
 const REWARD_DELAY_MS = 1500
@@ -74,10 +75,13 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 			!useSessionStore().isReadOnly &&
 			useParametersStore().isOn('GameCancelAllowed'),
 	)
-	const canReroll = computed(
-		() =>
-			!useSessionStore().isReadOnly &&
-			useParametersStore().isOn('GameRerollAllowed'),
+	const rerolling = ref(false)
+	const rerollReason = computed(
+		(): string | undefined =>
+			useSessionStore().readOnlyReason ??
+			(!useParametersStore().isOn('GameRerollAllowed')
+				? 'Перевыбор игры запрещён в этой партии'
+				: useWheelStore().wishlistSpinReason),
 	)
 	const complete = async () => {
 		if (finishReason.value) return
@@ -120,17 +124,37 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 
 	/** cancels the game with the status «rerolled», then a new game is spun */
 	const reroll = async () => {
-		if (!canReroll.value) return
+		if (rerolling.value || rerollReason.value) return
+		rerolling.value = true
 
 		const toast = useToastStore()
 
 		try {
+			// Reroll ends the current game before the replacement spin.
+			const gameId = current.value?.game?.id
+			const partyId = useSessionStore().season?.id
+			if (gameId === undefined || partyId === undefined) return
+			await Promise.all([
+				useWishlistStore().loadMine(),
+				useParametersStore().load(),
+			])
+			if (
+				useSessionStore().season?.id !== partyId ||
+				current.value?.game?.id !== gameId ||
+				rerollReason.value
+			) {
+				if (rerollReason.value)
+					toast.show('Перевыбор недоступен', rerollReason.value, 'info')
+				return
+			}
 			await api.currentGame.reroll()
 			await reloadDependants()
 			refreshAfterReward()
 			await useWheelStore().spinGames()
 		} catch (e) {
 			toast.error(e)
+		} finally {
+			rerolling.value = false
 		}
 	}
 
@@ -138,7 +162,8 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		playedSeconds,
 		finishReason,
 		canCancel,
-		canReroll,
+		rerollReason,
+		rerolling,
 		current,
 		load,
 		reloadDependants,

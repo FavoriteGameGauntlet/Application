@@ -1,3 +1,4 @@
+import { wishlistEntryActions } from '../utils/wishlist'
 import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -33,13 +34,14 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 				  !parameters.isOn('WishlistAddForOthersAllowed')
 				? 'Добавление в чужой список запрещено'
 				: undefined)
-	const canRename = (login: Login) =>
-		!session.isReadOnly &&
-		(session.isAdmin ||
-			(login === session.login && parameters.isOn('WishlistEditAllowed')))
-	const canRemove = () =>
-		!session.isReadOnly &&
-		(session.isAdmin || parameters.isOn('WishlistRemoveAllowed'))
+	const actionsFor = (login: Login) =>
+		wishlistEntryActions({
+			ownList: login === session.login,
+			admin: session.isAdmin,
+			readOnly: session.isReadOnly,
+			renameAllowed: parameters.isOn('WishlistEditAllowed'),
+			removeAllowed: parameters.isOn('WishlistRemoveAllowed'),
+		})
 	const canRestore = (login: Login, game: RemovedWishlistEntry) =>
 		!session.isReadOnly &&
 		!full(login) &&
@@ -88,7 +90,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const rename = async (login: Login, id: number, name: string) => {
-		if (!canRename(login)) return
+		if (!actionsFor(login).rename) return false
 
 		try {
 			const game = await api.wishlist.rename(login, id, name)
@@ -96,13 +98,17 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 			lists.value[login] = lists.value[login].map((g) =>
 				g.id === id ? game : g,
 			)
+			return true
 		} catch (e) {
+			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_EDIT_DISABLED')
+				session.invalidateAccess()
 			useToastStore().error(e)
+			return false
 		}
 	}
 
 	const remove = async (login: Login, game: WishlistEntry) => {
-		if (!canRemove()) return
+		if (!actionsFor(login).remove) return
 
 		try {
 			await api.wishlist.remove(login, game.id)
@@ -118,6 +124,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 				'info',
 			)
 		} catch (e) {
+			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_REMOVE_DISABLED')
+				session.invalidateAccess()
 			useToastStore().error(e)
 		}
 	}
@@ -142,8 +150,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 
 	return {
 		addReason,
-		canRename,
-		canRemove,
+		actionsFor,
 		canRestore,
 		lists,
 		mine,

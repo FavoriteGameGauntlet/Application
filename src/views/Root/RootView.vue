@@ -84,6 +84,10 @@ const refreshAccess = async () => {
 			useWheelStore().cancelUse()
 		}
 		session.setSeason(season)
+		if (route.matched.some((r) => r.meta.admin) && !session.isAdmin) {
+			await router.replace({ name: RouteName.Home })
+			if (disposed) return
+		}
 		failed.value = false
 
 		if (!season.access.canRead) {
@@ -102,6 +106,8 @@ const refreshAccess = async () => {
 					useMembersStore().load(),
 				])
 				reloadGame = false
+			} else {
+				await useParametersStore().load()
 			}
 			return
 		}
@@ -109,10 +115,6 @@ const refreshAccess = async () => {
 		const me = await api.session.getMe()
 		if (disposed) return
 		session.me = me
-
-		if (route.matched.some((r) => r.meta.admin) && !me.isAdmin) {
-			await router.replace({ name: RouteName.Home })
-		}
 
 		if (disposed) return
 		await Promise.all([

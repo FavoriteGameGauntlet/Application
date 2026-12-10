@@ -36,6 +36,7 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 				name: string
 				startDate: string
 				endDate: string | null
+				role: Season['role']
 				access: Season['access']
 			}
 		}>(partyId === undefined ? await partyPath() : `/parties/${partyId}`)
@@ -45,6 +46,7 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 			name: body.name,
 			startsAt: body.startDate,
 			endsAt: body.endDate,
+			role: body.role,
 			access: body.access,
 		}
 	},

@@ -39,8 +39,15 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 
 		try {
 			await request()
-			useSessionStore().invalidateAccess()
 			toastStore.show(toast.title, parameter.name, toast.tone)
+			if (
+				[
+					'PlayerReadBeforeStartAllowed',
+					'PlayerWriteBeforeStartAllowed',
+					'PartyPauseAtEnd',
+				].includes(parameter.code)
+			)
+				useSessionStore().invalidateAccess()
 			await load()
 			return true
 		} catch (e) {

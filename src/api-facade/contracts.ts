@@ -85,6 +85,7 @@ export type Me = UserRef & { isAdmin: boolean }
 
 /** a season is a party on the backend */
 export type Season = {
+	role: PartyRole
 	id: number
 	name: string
 	startsAt: ISODate
