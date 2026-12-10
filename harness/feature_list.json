@@ -923,6 +923,13 @@
 			"priority": 119,
 			"status": "done",
 			"evidence": "Done 2026-12-10. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "unique-trigger-rewards",
+			"title": "Prevent duplicate reward triggers within a party",
+			"priority": 120,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
