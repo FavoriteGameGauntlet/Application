@@ -123,18 +123,16 @@ export const wishlist: Api['wishlist'] = {
 			)
 		).body,
 
-	rename: async (login, id, name) =>
+	rename: async (partyId, login, id, name) =>
 		(
 			await http.patch<{ response: WishlistEntry }>(
-				`${await partyPath()}/games/users/${login}/wishlist/${id}`,
+				`/parties/${partyId}/games/users/${login}/wishlist/${id}`,
 				{ body: { name } },
 			)
 		).body,
 
-	remove: async (login, id) => {
-		await http.delete(
-			`${await partyPath()}/games/users/${login}/wishlist/${id}`,
-		)
+	remove: async (partyId, login, id) => {
+		await http.delete(`/parties/${partyId}/games/users/${login}/wishlist/${id}`)
 	},
 
 	listRemoved: async (login) =>

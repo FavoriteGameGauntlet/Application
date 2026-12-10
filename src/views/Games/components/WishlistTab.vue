@@ -38,6 +38,7 @@ const wishlistStore = useWishlistStore()
 const query = ref('')
 const showRemoved = ref(false)
 
+const loadingAccess = ref(true)
 const actions = computed(() => wishlistStore.actionsFor(user))
 const editingId = ref<number>()
 watch(
@@ -50,11 +51,25 @@ const editingName = ref('')
 
 watch(
 	() => user,
-	() => {
+	async (owner, _, onCleanup) => {
+		let active = true
+		onCleanup(() => {
+			active = false
+		})
+		loadingAccess.value = true
 		editingId.value = undefined
 		showRemoved.value = false
 		query.value = ''
-		wishlistStore.load(user).catch((e) => toastStore.error(e))
+		try {
+			await Promise.all([
+				wishlistStore.load(owner),
+				wishlistStore.refreshEntryActions(owner),
+			])
+		} catch (e) {
+			if (active) toastStore.error(e)
+		} finally {
+			if (active) loadingAccess.value = false
+		}
 	},
 	{ immediate: true },
 )
@@ -71,9 +86,33 @@ watch(showRemoved, async (shown) => {
 
 const games = computed(() => wishlistStore.lists[user] ?? [])
 
-const startEdit = (game: WishlistEntry) => {
-	editingId.value = game.id
-	editingName.value = game.name
+const pendingAction = ref(false)
+const startEdit = async (game: WishlistEntry) => {
+	if (loadingAccess.value || pendingAction.value) return
+	const owner = user
+	pendingAction.value = true
+	try {
+		if (
+			(await wishlistStore.confirmEntryAction(owner, 'rename')) === undefined ||
+			owner !== user
+		)
+			return
+		editingId.value = game.id
+		editingName.value = game.name
+	} catch (e) {
+		toastStore.error(e)
+	} finally {
+		pendingAction.value = false
+	}
+}
+const remove = async (game: WishlistEntry) => {
+	if (loadingAccess.value || pendingAction.value) return
+	pendingAction.value = true
+	try {
+		await wishlistStore.remove(user, game)
+	} finally {
+		pendingAction.value = false
+	}
 }
 
 /** an empty name is not saved: the field turns red and the button says why */
@@ -126,12 +165,14 @@ const menuOf = (
 				]
 			: []
 	}
+	const checking =
+		loadingAccess.value || pendingAction.value ? 'Проверяются права' : undefined
 	return [
 		{
 			label: 'Переименовать',
 			icon: 'pencil',
 			disabledReason: actions.value.rename
-				? undefined
+				? checking
 				: (sessionStore.readOnlyReason ??
 					(user === sessionStore.login
 						? 'Переименование игр запрещено в этой партии'
@@ -143,10 +184,10 @@ const menuOf = (
 			icon: 'trash-2',
 			danger: true,
 			disabledReason: actions.value.remove
-				? undefined
+				? checking
 				: (sessionStore.readOnlyReason ??
 					'Удаление игр запрещено в этой партии'),
-			select: () => wishlistStore.remove(user, game),
+			select: () => remove(game),
 		},
 	]
 }

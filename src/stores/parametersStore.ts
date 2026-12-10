@@ -16,8 +16,13 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 	}
 	const load = async () => {
 		const id = ++loadId
-		const loaded = await api.parameters.list()
-		if (id === loadId) parameters.value = loaded
+		const session = useSessionStore()
+		const partyId = session.season?.id
+		if (partyId === undefined) return false
+		const loaded = await api.parameters.list(partyId)
+		if (id !== loadId || session.season?.id !== partyId) return false
+		parameters.value = loaded
+		return true
 	}
 
 	/** a `bool` setting is on; false until the settings are read */

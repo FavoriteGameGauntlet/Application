@@ -34,14 +34,41 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 				  !parameters.isOn('WishlistAddForOthersAllowed')
 				? 'Добавление в чужой список запрещено'
 				: undefined)
-	const actionsFor = (login: Login) =>
+	const actionsFor = (login: Login, party = session.season) =>
 		wishlistEntryActions({
 			ownList: login === session.login,
-			admin: session.isAdmin,
-			readOnly: session.isReadOnly,
+			admin: party?.role === 'admin',
+			readOnly: !party?.access.canWrite || !party.access.canRead,
 			renameAllowed: parameters.isOn('WishlistEditAllowed'),
 			removeAllowed: parameters.isOn('WishlistRemoveAllowed'),
 		})
+	const refreshEntryActions = async (login: Login) => {
+		const id = session.season?.id
+		const actor = session.login
+		if (id === undefined || !actor) return
+		const [party, applied] = await Promise.all([
+			api.session.getSeason(id),
+			parameters.load(),
+		])
+		if (!applied || session.season?.id !== id || actor !== session.login) return
+		if (
+			session.season.role !== party.role ||
+			session.season.access.canWrite !== party.access.canWrite ||
+			session.season.access.canRead !== party.access.canRead
+		)
+			session.invalidateAccess()
+		return actionsFor(login, party)
+	}
+
+	const confirmEntryAction = async (
+		login: Login,
+		action: 'rename' | 'remove',
+	) => {
+		const partyId = session.season?.id
+		if (partyId === undefined || !actionsFor(login)[action]) return
+		if ((await refreshEntryActions(login))?.[action]) return partyId
+	}
+
 	const canRestore = (login: Login, game: RemovedWishlistEntry) =>
 		!session.isReadOnly &&
 		!full(login) &&
@@ -90,10 +117,10 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const rename = async (login: Login, id: number, name: string) => {
-		if (!actionsFor(login).rename) return false
-
 		try {
-			const game = await api.wishlist.rename(login, id, name)
+			const partyId = await confirmEntryAction(login, 'rename')
+			if (partyId === undefined) return false
+			const game = await api.wishlist.rename(partyId, login, id, name)
 
 			lists.value[login] = lists.value[login].map((g) =>
 				g.id === id ? game : g,
@@ -108,10 +135,10 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	}
 
 	const remove = async (login: Login, game: WishlistEntry) => {
-		if (!actionsFor(login).remove) return
-
 		try {
-			await api.wishlist.remove(login, game.id)
+			const partyId = await confirmEntryAction(login, 'remove')
+			if (partyId === undefined) return
+			await api.wishlist.remove(partyId, login, game.id)
 
 			lists.value[login] = lists.value[login].filter((g) => g.id !== game.id)
 			removed.value[login] = [
@@ -151,6 +178,8 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 	return {
 		addReason,
 		actionsFor,
+		refreshEntryActions,
+		confirmEntryAction,
 		canRestore,
 		lists,
 		mine,
