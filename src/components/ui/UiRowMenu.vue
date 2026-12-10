@@ -87,12 +87,7 @@ function pick(item: RowMenuItem) {
 						@click="pick(item)"
 					>
 						<UiIcon :name="item.icon" :size="16" />
-						<span>
-							{{ item.label }}
-							<small v-if="disabledReason || item.disabledReason">{{
-								disabledReason || item.disabledReason
-							}}</small>
-						</span>
+						<span>{{ item.label }}</span>
 					</button>
 				</template>
 			</div>
@@ -164,12 +159,6 @@ function pick(item: RowMenuItem) {
 .ui-row-menu__item:disabled {
 	color: var(--text-muted);
 	cursor: default;
-}
-
-.ui-row-menu__item small {
-	display: block;
-	margin-top: 3px;
-	font: var(--type-caption);
 }
 
 .ui-row-menu__sep {
