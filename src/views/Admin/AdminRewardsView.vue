@@ -11,6 +11,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
 import ListHead from '../../components/ListHead.vue'
 import type {
+	FormCheck,
 	FormRow,
 	FormSection,
 	FormValues,
@@ -20,7 +21,10 @@ import UiChange from '../../components/ui/UiChange.vue'
 import UiRowMenu, { type RowMenuItem } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
-import { useRewardsStore } from '../../stores/rewardsStore'
+import {
+	duplicateRewardMessage,
+	useRewardsStore,
+} from '../../stores/rewardsStore'
 import { useToastStore } from '../../stores/toastStore'
 import {
 	gameEndStateLabels,
@@ -123,6 +127,21 @@ const entriesOf = (values: FormValues): Parsed<ChangeRow> => {
 				},
 			}
 }
+
+const checks: FormCheck[] = [
+	{
+		fields: ['eventKind', 'filter'],
+		check: ({ eventKind, filter }) =>
+			rewards.list.some(
+				({ id, trigger }) =>
+					id !== editing.value?.rule?.id &&
+					trigger.eventKind === eventKind &&
+					triggerFilterValue(trigger) === (filter ?? ''),
+			)
+				? duplicateRewardMessage
+				: undefined,
+	},
+]
 
 const sections = computed<FormSection[]>(() => {
 	const kind = triggerFilterOf(eventKind.value)
@@ -305,6 +324,7 @@ const remove = async () => {
 		:submit-label="editing?.rule ? 'Сохранить' : 'Создать'"
 		:width="600"
 		:sections
+		:checks
 		:initial
 		:busy="rewards.busy"
 		@change="eventKind = String($event.eventKind ?? '')"
