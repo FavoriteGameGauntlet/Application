@@ -76,7 +76,6 @@ const sections: FormSection[] = [
 				key: 'comment',
 				label: 'Отзыв',
 				type: 'area',
-				placeholder: 'Что зашло, что нет…',
 			},
 		],
 	},

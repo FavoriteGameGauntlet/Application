@@ -136,17 +136,8 @@ const sections = computed<FormSection[]>(() => {
 			maxLength: nameMaxLength,
 			label: 'Название',
 			required: 'название',
-			placeholder: {
-				'point-types': 'Билеты',
-				items: 'Свиток удачи',
-				effects: 'Проклятие',
-				perks: 'Везунчик',
-			}[kind],
 		},
-		{
-			...descriptionField,
-			placeholder: 'Что это и зачем — так увидят игроки',
-		},
+		descriptionField,
 	]
 
 	switch (kind) {
@@ -161,21 +152,18 @@ const sections = computed<FormSection[]>(() => {
 							key: 'unit1',
 							maxLength: nameMaxLength,
 							label: 'Для 1',
-							placeholder: 'билет',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit2',
 							maxLength: nameMaxLength,
 							label: 'Для 2–4',
-							placeholder: 'билета',
 							required: 'формы единиц',
 						},
 						{
 							key: 'unit5',
 							maxLength: nameMaxLength,
 							label: 'Для 5 и больше',
-							placeholder: 'билетов',
 							required: 'формы единиц',
 						},
 					],
@@ -202,7 +190,6 @@ const sections = computed<FormSection[]>(() => {
 							{
 								key: 'startValue',
 								label: 'Начальное значение',
-								placeholder: '0',
 							},
 							'Начальное значение должно быть целым',
 						),
@@ -244,7 +231,6 @@ const sections = computed<FormSection[]>(() => {
 								key: 'usesMax',
 								label: 'Количество использований',
 								width: 120,
-								placeholder: '1',
 								required: 'количество использований',
 							},
 							'Количество использований должно быть целым и больше нуля',
@@ -472,7 +458,6 @@ const sections = computed<FormSection[]>(() => {
 							{
 								key: 'abilityCharges',
 								label: 'На одно использование',
-								placeholder: '0',
 								when: limited,
 							},
 							'Заряды должны быть целым числом от 0',

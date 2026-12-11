@@ -166,7 +166,6 @@ const save = async () => {
 			<UiInput
 				v-model="name"
 				label="Название"
-				placeholder="Осенний сезон"
 				:max-length="nameMaxLength"
 				auto-focus
 				compact

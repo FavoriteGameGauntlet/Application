@@ -128,13 +128,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 	<div class="parameters">
 		<h1><UiPageTitle :location="page" /></h1>
 		<section class="filters" :aria-label="page.children.filters.label">
-			<UiInput
-				v-model="query"
-				label="Поиск"
-				placeholder="Найти…"
-				icon="search"
-				compact
-			/>
+			<UiInput v-model="query" label="Поиск" icon="search" compact />
 			<UiPicker v-model="group" label="Группа" :options />
 			<UiIconButton
 				icon="rotate-ccw"

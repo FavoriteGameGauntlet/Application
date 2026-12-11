@@ -79,7 +79,6 @@ const sections = computed<FormSection[]>(() => {
 						maxLength: nameMaxLength,
 						label: 'Игра',
 						required: 'название',
-						placeholder: 'Hades',
 					},
 				],
 			},
@@ -94,12 +93,8 @@ const sections = computed<FormSection[]>(() => {
 					maxLength: nameMaxLength,
 					label: 'Название',
 					required: 'название',
-					placeholder: '+50 золота',
 				},
-				{
-					...descriptionField,
-					placeholder: 'Что произойдёт — так увидят игроки',
-				},
+				descriptionField,
 			],
 		},
 		{
