@@ -958,6 +958,13 @@
 			"priority": 124,
 			"status": "done",
 			"evidence": "Done 2026-12-11. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "games-table-layout",
+			"title": "Keep game table scrolling and picker widths stable",
+			"priority": 125,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
