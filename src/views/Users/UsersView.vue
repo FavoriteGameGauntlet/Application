@@ -259,7 +259,7 @@ onMounted(() => {
 					<button class="sort-button" type="button" @click="sortBy(column)">
 						{{ column.label }}
 						<UiIcon
-							v-if="column.key === sortColumn.key"
+							class="sort-arrow"
 							:name="
 								sortDirection === 'ascending' ? 'chevron-up' : 'chevron-down'
 							"
@@ -356,7 +356,7 @@ onMounted(() => {
 .row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1.5fr) 100px minmax(0, 1.3fr) minmax(126px, 1fr)
+		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) minmax(126px, 1fr)
 		repeat(2, 96px);
 	gap: var(--space-3);
 	align-items: center;
@@ -377,7 +377,7 @@ onMounted(() => {
 .sort-button {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
+	gap: var(--space-1);
 	min-height: 32px;
 	padding: 0;
 	font: inherit;
@@ -390,8 +390,8 @@ onMounted(() => {
 	cursor: pointer;
 }
 
-.right > .sort-button {
-	flex-direction: row-reverse;
+[role='columnheader']:not([aria-sort]) .sort-arrow {
+	visibility: hidden;
 }
 
 .sort-button:is(:hover, :focus-visible),
@@ -439,6 +439,10 @@ onMounted(() => {
 
 .right {
 	text-align: right;
+}
+
+.row--body > .right {
+	padding-inline-end: calc(12px + var(--space-1));
 }
 
 .status {
