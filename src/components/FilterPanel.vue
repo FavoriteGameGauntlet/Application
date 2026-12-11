@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import UiInput from './ui/UiInput.vue'
+
+const query = defineModel<string>('query')
+</script>
+
+<template>
+	<section class="filter-panel">
+		<div class="filter-panel__fields"><slot /></div>
+		<div v-if="$slots.actions" class="filter-panel__actions">
+			<slot name="actions" />
+		</div>
+		<div v-if="query !== undefined" class="filter-panel__search">
+			<UiInput
+				v-model="query"
+				compact
+				icon="search"
+				placeholder="Найти…"
+				aria-label="Поиск"
+			/>
+		</div>
+	</section>
+</template>
+
+<style scoped>
+.filter-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--space-3);
+	padding: var(--space-4);
+	background: var(--surface-card);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+}
+.filter-panel__fields {
+	display: contents;
+}
+.filter-panel__fields > :deep(*) {
+	width: min(224px, 100%);
+}
+.filter-panel__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	min-height: var(--form-control-height);
+	gap: var(--space-2);
+}
+.filter-panel__search {
+	width: min(210px, 100%);
+	margin-inline-start: auto;
+}
+</style>

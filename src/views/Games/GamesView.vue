@@ -124,14 +124,12 @@ const onAdd = async (values: FormValues) => {
 					>Добавить</UiButton
 				>
 			</template>
-			<div class="player">
-				<UiPicker
-					v-model="user"
-					label="Игрок"
-					:options="users"
-					:title="membersStore.nameOf(user)"
-				/>
-			</div>
+			<UiPicker
+				v-model="user"
+				label="Игрок"
+				:options="users"
+				:title="membersStore.nameOf(user)"
+			/>
 		</component>
 	</div>
 
@@ -164,23 +162,5 @@ h2 {
 }
 .games__add {
 	margin-left: auto;
-}
-.games :deep(.list-bar) {
-	padding: var(--space-4);
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	align-items: flex-end;
-	gap: var(--space-4);
-}
-.games :deep(.list-bar__search) {
-	width: min(210px, 100%);
-	margin-left: auto;
-}
-.games :deep(.state-filter) {
-	width: min(224px, 100%);
-}
-.player {
-	width: min(100%, 224px);
 }
 </style>

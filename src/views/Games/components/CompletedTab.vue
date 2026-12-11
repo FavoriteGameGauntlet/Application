@@ -6,7 +6,7 @@ import type {
 	GameEndState,
 	GameHistoryEntry,
 } from '../../../api-facade/contracts'
-import ListBar from '../../../components/ListBar.vue'
+import FilterPanel from '../../../components/FilterPanel.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
@@ -156,23 +156,19 @@ const reviewedGame = computed(() =>
 </script>
 
 <template>
-	<ListBar v-model:query="query">
-		<template #before-search>
-			<slot />
-			<div class="state-filter">
-				<UiPicker
-					:model-value="state"
-					label="Состояние"
-					:options="stateOptions"
-					:active="state !== 'all'"
-					@update:model-value="state = $event as StateFilter"
-				/>
-			</div>
-			<div v-if="rows.length" class="summary">
-				<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
-			</div>
+	<FilterPanel v-model:query="query" aria-label="Фильтры игр">
+		<slot />
+		<UiPicker
+			:model-value="state"
+			label="Состояние"
+			:options="stateOptions"
+			:active="state !== 'all'"
+			@update:model-value="state = $event as StateFilter"
+		/>
+		<template v-if="rows.length" #actions>
+			<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
 		</template>
-	</ListBar>
+	</FilterPanel>
 
 	<UiScrollTable label="Пройденные игры">
 		<template #title><slot name="title" /></template>
@@ -249,13 +245,6 @@ const reviewedGame = computed(() =>
 </template>
 
 <style scoped>
-.summary {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	min-height: var(--form-control-height);
-}
-
 /* the right 60px stay free for the «⋯» of the row */
 .row {
 	display: grid;

@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { interfacePages as pages } from '../../interface/application'
 import type { SystemParameter } from '../../api-facade/contracts'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
-import UiInput from '../../components/ui/UiInput.vue'
+import FilterPanel from '../../components/FilterPanel.vue'
 import UiInlineEdit from '../../components/ui/UiInlineEdit.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
@@ -127,26 +127,20 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 <template>
 	<div class="parameters">
 		<h1><UiPageTitle :location="page" /></h1>
-		<section class="filters" :aria-label="page.children.filters.label">
-			<div class="filters__group">
-				<UiPicker v-model="group" label="Группа" :options />
-			</div>
-			<UiIconButton
-				icon="rotate-ccw"
-				label="Сбросить фильтры"
-				:disabled="!query && !group"
-				@click="clear"
-			/>
-			<div class="filters__search">
-				<UiInput
-					v-model="query"
-					placeholder="Найти…"
-					aria-label="Поиск"
-					icon="search"
-					compact
+		<FilterPanel
+			v-model:query="query"
+			:aria-label="page.children.filters.label"
+		>
+			<UiPicker v-model="group" label="Группа" :options />
+			<template #actions>
+				<UiIconButton
+					icon="rotate-ccw"
+					label="Сбросить фильтры"
+					:disabled="!query && !group"
+					@click="clear"
 				/>
-			</div>
-		</section>
+			</template>
+		</FilterPanel>
 		<UiScrollTable
 			ref="scroll"
 			:label="page.children.list.label"
@@ -241,23 +235,6 @@ h2 {
 h2 {
 	margin-right: auto;
 	font: var(--type-h4);
-}
-.filters {
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	display: flex;
-	flex-wrap: wrap;
-	align-items: end;
-	gap: 12px;
-	padding: 16px;
-}
-.filters__group {
-	width: min(224px, 100%);
-}
-.filters__search {
-	width: min(210px, 100%);
-	margin-left: auto;
 }
 .row {
 	display: grid;

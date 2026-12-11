@@ -8,7 +8,7 @@ import type {
 } from '../../../api-facade/contracts'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
-import ListBar from '../../../components/ListBar.vue'
+import FilterPanel from '../../../components/FilterPanel.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
@@ -185,19 +185,15 @@ const groups = computed(() => {
 </script>
 
 <template>
-	<ListBar v-model:query="query">
-		<template #before-search>
-			<slot />
-			<div class="state-filter">
-				<UiPicker
-					v-model="state"
-					label="Состояние"
-					:options="stateOptions"
-					:active="state !== 'all'"
-				/>
-			</div>
-		</template>
-	</ListBar>
+	<FilterPanel v-model:query="query" aria-label="Фильтры игр">
+		<slot />
+		<UiPicker
+			v-model="state"
+			label="Состояние"
+			:options="stateOptions"
+			:active="state !== 'all'"
+		/>
+	</FilterPanel>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">
 		<template #title><slot name="title" /></template>
