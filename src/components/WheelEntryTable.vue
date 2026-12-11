@@ -11,9 +11,9 @@ import {
 import { applyModeFacts } from '../utils/applyMode'
 import { itemEntryTone } from './catalogTable'
 import CatalogHoverCard from './CatalogHoverCard.vue'
-import UiCountBadge from './ui/UiCountBadge.vue'
 import UiInput from './ui/UiInput.vue'
 import UiRowMenu, { type RowMenuItems } from './ui/UiRowMenu.vue'
+import UiTableCount from './ui/UiTableCount.vue'
 
 /** without `menuOf` the rows have no menu, as the player catalogue shows them */
 const { group, menuOf, menuDisabledReason, emptyText } = defineProps<{
@@ -68,7 +68,10 @@ const hoveredCard = computed(
 		<span class="bar__label">{{
 			isChanges ? 'Пункты группы' : 'Игры группы'
 		}}</span>
-		<UiCountBadge :value="found.length" />
+		<UiTableCount
+			:value="found.length"
+			:label="isChanges ? 'Количество пунктов' : 'Количество игр'"
+		/>
 		<div class="bar__spacer"></div>
 		<div class="bar__search">
 			<UiInput

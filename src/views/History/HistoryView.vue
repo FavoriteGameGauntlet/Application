@@ -3,11 +3,11 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { JournalEntry, JournalQuery } from '../../api-facade/contracts'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
-import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import UiTableCount from '../../components/ui/UiTableCount.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { useJournalPages } from '../../composables/useJournalPages'
 import { interfacePages } from '../../interface/application'
@@ -78,9 +78,11 @@ const days = computed(() => {
 			<section class="feed" :aria-label="location.children.feed.label">
 				<header class="feed__title">
 					<h2>{{ location.children.feed.label }}</h2>
-					<UiBadge v-if="entries.length || (!pending && !failed)"
-						>Количество: {{ entries.length }}</UiBadge
-					>
+					<UiTableCount
+						v-if="entries.length || (!pending && !failed)"
+						:value="entries.length"
+						label="Количество событий"
+					/>
 				</header>
 				<div class="feed__columns" aria-hidden="true">
 					<span>Время</span><span>Инициатор</span><span>Событие</span>
@@ -182,7 +184,6 @@ h3 {
 .feed__title {
 	display: flex;
 	flex-shrink: 0;
-	justify-content: space-between;
 	align-items: center;
 	gap: var(--space-2);
 	height: var(--table-title-height);

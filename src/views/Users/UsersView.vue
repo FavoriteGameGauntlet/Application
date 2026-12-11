@@ -6,11 +6,11 @@ import FilterPanel from '../../components/FilterPanel.vue'
 import MemberIdentity from '../../components/MemberIdentity.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiCountBadge from '../../components/ui/UiCountBadge.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
+import UiTableCount from '../../components/ui/UiTableCount.vue'
 import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
@@ -139,10 +139,10 @@ onMounted(() => {
 		>
 			<template #title>
 				<h2 id="members-title">{{ location.children.list.label }}</h2>
-				<UiCountBadge
+				<UiTableCount
 					v-if="!failed && (!loading || members.length)"
-					class="members-count"
 					:value="rows.length"
+					label="Количество участников"
 					role="status"
 				/>
 			</template>
@@ -246,10 +246,6 @@ onMounted(() => {
 
 .users > :not(.members-panel) {
 	flex-shrink: 0;
-}
-
-.members-count {
-	margin-inline-start: auto;
 }
 
 h2 {

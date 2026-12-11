@@ -4,10 +4,10 @@ import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
-import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
+import UiTableCount from '../../components/ui/UiTableCount.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { useCompletedStore } from '../../stores/completedStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -113,7 +113,7 @@ const onAdd = async (values: FormValues) => {
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<template #title>
 				<h2>{{ tab }}</h2>
-				<UiBadge>Количество: {{ count }}</UiBadge>
+				<UiTableCount :value="count" label="Количество игр" />
 				<UiButton
 					v-if="isWishlistTab"
 					class="games__add"

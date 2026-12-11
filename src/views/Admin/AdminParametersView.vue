@@ -11,6 +11,7 @@ import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import UiTableCount from '../../components/ui/UiTableCount.vue'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
@@ -148,7 +149,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 		>
 			<template #title>
 				<h2>{{ page.children.list.label }}</h2>
-				<UiBadge>Количество: {{ count }}</UiBadge>
+				<UiTableCount :value="count" label="Количество параметров" />
 			</template>
 			<div class="row row--head" role="row">
 				<span role="columnheader">{{ page.children.entry.title }}</span

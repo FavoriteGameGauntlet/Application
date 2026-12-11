@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import MemberIdentity from '../../../components/MemberIdentity.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
-import UiCountBadge from '../../../components/ui/UiCountBadge.vue'
+import UiTableCount from '../../../components/ui/UiTableCount.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import { partyInterface } from '../../../interface/application'
@@ -36,7 +36,11 @@ onMounted(load)
 			@click="expanded = !expanded"
 		>
 			<span>{{ label }}</span>
-			<UiCountBadge v-if="state === 'ready'" :value="members.list.length" />
+			<UiTableCount
+				v-if="state === 'ready'"
+				:value="members.list.length"
+				label="Количество участников"
+			/>
 			<UiIcon class="roster__arrow" name="chevron-down" :size="18" />
 		</button>
 		<div v-show="expanded" id="waiting-roster" class="roster__panel">
