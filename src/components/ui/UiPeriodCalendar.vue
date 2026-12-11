@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { ref, useId, useTemplateRef, watch } from 'vue'
+import { ref, useId, useTemplateRef } from 'vue'
 import { shortDate, today } from '../../utils/calendar'
 import UiCalendarMonth from './UiCalendarMonth.vue'
 import UiPopover from './UiPopover.vue'
 import UiIconButton from './UiIconButton.vue'
 
-const { optional, unbounded, orderInvalid } = defineProps<{
-	optional?: boolean
-	unbounded?: boolean
+const { optionalStart, orderInvalid } = defineProps<{
+	optionalStart?: boolean
 	orderInvalid?: boolean
 }>()
 const start = defineModel<string>('start', { required: true })
@@ -19,12 +18,6 @@ const endButton = useTemplateRef<HTMLButtonElement>('endButton')
 const toggle = (which: 'start' | 'end') => {
 	picking.value = picking.value === which ? undefined : which
 }
-watch(
-	() => unbounded,
-	(value) => {
-		if (value && picking.value === 'end') picking.value = 'start'
-	},
-)
 const closeCalendar = () => {
 	const trigger = picking.value === 'end' ? endButton : startButton
 	picking.value = undefined
@@ -38,14 +31,8 @@ const clearDate = (which: 'start' | 'end') => {
 	trigger.value?.focus()
 }
 const pick = (day: string) => {
-	if (picking.value === 'start') {
-		start.value = day
-		if (!unbounded && !optional) {
-			end.value = ''
-			picking.value = 'end'
-			return
-		}
-	} else end.value = day
+	if (picking.value === 'start') start.value = day
+	else end.value = day
 	closeCalendar()
 }
 </script>
@@ -67,7 +54,7 @@ const pick = (day: string) => {
 						{{ start ? shortDate(start) : 'Любая' }}
 					</button>
 					<UiIconButton
-						v-if="optional && start"
+						v-if="optionalStart && start"
 						class="date-field__clear"
 						type="button"
 						icon="x"
@@ -80,14 +67,8 @@ const pick = (day: string) => {
 			</div>
 		</div>
 		<div class="group">
-			<div class="head">
-				<span class="label">Дата окончания</span><slot name="end-label" />
-			</div>
-			<div
-				v-if="!unbounded"
-				class="pair"
-				:class="{ 'pair--time': $slots['end-time'] }"
-			>
+			<span class="label">Дата окончания</span>
+			<div class="pair" :class="{ 'pair--time': $slots['end-time'] }">
 				<div class="date-field">
 					<button
 						ref="endButton"
@@ -96,13 +77,13 @@ const pick = (day: string) => {
 						type="button"
 						:aria-controls="picking ? calendarId : undefined"
 						:aria-expanded="picking === 'end'"
-						:aria-label="`Дата окончания: ${end ? shortDate(end) : 'не выбрана'}`"
+						:aria-label="`Дата окончания: ${end ? shortDate(end) : 'Любая'}`"
 						@click="toggle('end')"
 					>
-						{{ end ? shortDate(end) : optional ? 'Любая' : 'Выбрать дату' }}
+						{{ end ? shortDate(end) : 'Любая' }}
 					</button>
 					<UiIconButton
-						v-if="optional && end"
+						v-if="end"
 						class="date-field__clear"
 						type="button"
 						icon="x"
@@ -136,9 +117,9 @@ const pick = (day: string) => {
 						picking === 'end' && end ? end : start || end || today()
 					"
 					:start="start"
-					:end="unbounded ? undefined : end || undefined"
+					:end="end || undefined"
 					:min="picking === 'end' ? start : undefined"
-					:max="optional && picking === 'start' ? end : undefined"
+					:max="picking === 'start' ? end : undefined"
 					:preview-end="picking === 'end' && !end"
 					auto-focus
 					@pick="pick"
@@ -161,12 +142,6 @@ const pick = (day: string) => {
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);
-}
-.head {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	justify-content: space-between;
 }
 .pair {
 	display: grid;

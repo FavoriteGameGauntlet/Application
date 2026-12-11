@@ -8,7 +8,6 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiPeriodCalendar from '../../../components/ui/UiPeriodCalendar.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
-import UiSwitch from '../../../components/ui/UiSwitch.vue'
 import { interfacePages } from '../../../interface/application'
 import { useAuthStore } from '../../../stores/authStore'
 import { usePartiesStore } from '../../../stores/partiesStore'
@@ -29,7 +28,7 @@ const end = ref(
 	party
 		? party.endsAt
 			? dayOf(party.endsAt)
-			: start.value
+			: ''
 		: Temporal.PlainDate.from(start.value)
 				.add({ months: 1 })
 				.subtract({ days: 1 })
@@ -37,7 +36,6 @@ const end = ref(
 )
 const startTime = ref(party ? timeOf(party.startsAt) : '00:00')
 const endTime = ref(party?.endsAt ? timeOf(party.endsAt) : '23:59')
-const unbounded = ref(party?.endsAt === null)
 const saving = ref(false)
 const time24 = (text: string) => {
 	const match = /^(\d{1,2}):?(\d{2})$/.exec(text)
@@ -63,7 +61,7 @@ const startsAt = computed(() =>
 	instant(start.value, startTime.value, party?.startsAt),
 )
 const endsAt = computed(() =>
-	unbounded.value ? null : instant(end.value, endTime.value, party?.endsAt),
+	end.value ? instant(end.value, endTime.value, party?.endsAt) : null,
 )
 const orderInvalid = computed(
 	() =>
@@ -75,8 +73,7 @@ const problem = computed(() => {
 	if (!name.value.trim()) return 'Заполните название'
 	if (!time24(startTime.value)) return 'Укажите время начала в формате ЧЧ:ММ'
 	if (!startsAt.value) return 'Укажите местное время начала'
-	if (!unbounded.value && !end.value) return 'Выберите дату окончания'
-	if (!unbounded.value && !time24(endTime.value))
+	if (end.value && !time24(endTime.value))
 		return 'Укажите время окончания в формате ЧЧ:ММ'
 	if (endsAt.value === undefined) return 'Укажите местное время окончания'
 	if (orderInvalid.value) return 'Окончание должно быть позже начала'
@@ -128,12 +125,7 @@ const save = async () => {
 				auto-focus
 				compact
 			/>
-			<UiPeriodCalendar
-				v-model:start="start"
-				v-model:end="end"
-				:unbounded
-				:order-invalid
-			>
+			<UiPeriodCalendar v-model:start="start" v-model:end="end" :order-invalid>
 				<template #start-time
 					><UiInput
 						v-model="startTime"
@@ -147,20 +139,18 @@ const save = async () => {
 						:aria-invalid="!time24(startTime)"
 						compact
 				/></template>
-				<template #end-label
-					><UiSwitch v-model="unbounded" label="Без окончания"
-				/></template>
 				<template #end-time
 					><UiInput
 						v-model="endTime"
+						:disabled="!end"
 						numeric
 						maxlength="5"
 						autocomplete="off"
 						placeholder="ЧЧ:ММ"
 						@blur="endTime = time24(endTime) ?? endTime"
 						aria-label="Время окончания"
-						:invalid="orderInvalid || !time24(endTime)"
-						:aria-invalid="orderInvalid || !time24(endTime)"
+						:invalid="orderInvalid || (!!end && !time24(endTime))"
+						:aria-invalid="orderInvalid || (!!end && !time24(endTime))"
 						compact
 				/></template>
 			</UiPeriodCalendar>

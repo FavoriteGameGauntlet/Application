@@ -204,7 +204,7 @@ watch(
 				<UiPeriodCalendar
 					v-model:start="filters.from"
 					v-model:end="filters.to"
-					optional
+					optional-start
 				/>
 			</div>
 		</UiPopover>
