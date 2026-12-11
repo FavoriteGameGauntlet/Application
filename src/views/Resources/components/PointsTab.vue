@@ -2,11 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, PointsStanding } from '../../../api-facade/contracts'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
+import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { RouteName } from '../../../router/routeNames'
 import { useJournalStore } from '../../../stores/journalStore'
@@ -160,15 +160,22 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 		</div>
 
 		<div v-if="selected" class="main">
-			<div class="head">
-				<div class="head__title">
-					<span class="label">Рейтинг по очкам</span>
+			<UiTableHeader
+				title="Рейтинг по очкам"
+				:count="rows.length"
+				count-label="Количество игроков"
+				heading="span"
+				flush
+			>
+				<template #subtitle>
 					<span class="head__name" :title="selected.name">{{
 						selected.name
 					}}</span>
-				</div>
-				<span v-if="bounds" class="fact">{{ bounds }}</span>
-			</div>
+				</template>
+				<template v-if="bounds" #actions>
+					<span class="fact">{{ bounds }}</span>
+				</template>
+			</UiTableHeader>
 
 			<div
 				class="table"
@@ -203,7 +210,6 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 						<span class="user__name">{{
 							membersStore.nameOf(row.standing.user.login)
 						}}</span>
-						<UiBadge v-if="row.isMe" tone="accent">ты</UiBadge>
 					</span>
 					<span class="meter" role="cell"
 						><i class="meter__fill" :style="{ width: row.share }"></i
@@ -324,21 +330,6 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
-	min-width: 0;
-}
-
-.head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: 16px;
-}
-
-.head__title {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 6px;
 	min-width: 0;
 }
 

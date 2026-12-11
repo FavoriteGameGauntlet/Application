@@ -12,6 +12,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import ListHead from '../../components/ListHead.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
+import { useAuthStore } from '../../stores/authStore'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { dayOf, timeOf, shortDate } from '../../utils/calendar'
@@ -19,14 +20,84 @@ import { formatDate, formatPeriod } from '../../utils/format'
 import { plural } from '../../utils/plural'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const partiesStore = usePartiesStore()
 const toastStore = useToastStore()
 const removing = ref<Party>()
 const clearing = ref<Party>()
+const leaving = ref<{ party: Party; note: string }>()
 const loading = ref(true)
 const failed = ref(false)
 const opening = ref(false)
-const blocked = computed(() => partiesStore.busy || opening.value)
+const preparingLeave = ref(false)
+const blocked = computed(
+	() => partiesStore.busy || opening.value || preparingLeave.value,
+)
+
+type LeavePermission = Awaited<ReturnType<typeof partiesStore.leavePermission>>
+const leavePermissions = ref<
+	Partial<Record<number, LeavePermission | 'checking'>>
+>({})
+
+async function checkLeave(party: Party) {
+	if (blocked.value || leavePermissions.value[party.id] === 'checking') return
+	leavePermissions.value[party.id] = 'checking'
+	try {
+		leavePermissions.value[party.id] = await partiesStore.leavePermission(
+			party.id,
+		)
+	} catch (error) {
+		leavePermissions.value[party.id] = {
+			disabledReason: 'Не удалось проверить доступность выхода',
+		}
+		toastStore.error(error)
+	}
+}
+
+function leaveReason(party: Party) {
+	const permission = leavePermissions.value[party.id]
+	if (!permission || permission === 'checking')
+		return 'Проверяем доступность выхода'
+	return 'disabledReason' in permission ? permission.disabledReason : undefined
+}
+
+async function prepareLeave(party: Party) {
+	const permission = leavePermissions.value[party.id]
+	const login = authStore.login
+	if (
+		blocked.value ||
+		!login ||
+		!permission ||
+		permission === 'checking' ||
+		!('role' in permission)
+	)
+		return
+	preparingLeave.value = true
+	try {
+		const note =
+			permission.role === 'admin'
+				? await partiesStore.departureNote(login, party.id)
+				: ''
+		if (login === authStore.login) leaving.value = { party, note }
+	} catch (error) {
+		toastStore.error(error)
+	} finally {
+		preparingLeave.value = false
+	}
+}
+
+async function onLeave() {
+	const party = leaving.value?.party
+	if (!party || partiesStore.busy) return
+	try {
+		if (await partiesStore.leave(party)) {
+			leaving.value = undefined
+			toastStore.show('Выход из партии', `Ты вышел из партии «${party.name}».`)
+		}
+	} catch (error) {
+		toastStore.error(error)
+	}
+}
 
 const onClear = async () => {
 	const party = clearing.value
@@ -125,9 +196,17 @@ function menuOf(party: Party): RowMenuItems {
 			},
 		},
 		{
+			label: 'Выйти из партии',
+			icon: 'log-out',
+			danger: true,
+			disabledReason: leaveReason(party),
+			select: () => prepareLeave(party),
+		},
+		{
 			label: 'Очистить пати',
 			icon: 'rotate-ccw',
 			danger: true,
+			separatorBefore: true,
 			disabledReason: adminReason,
 			select: () => confirmDestructive(party, 'reset'),
 		},
@@ -187,6 +266,7 @@ onMounted(load)
 			<div class="content">
 				<ListHead
 					:location="pages.parties"
+					:count="loading || failed ? 0 : items.length"
 					add-label="Создать"
 					:add-disabled-reason="
 						blocked ? 'Дождитесь завершения операции' : undefined
@@ -206,6 +286,11 @@ onMounted(load)
 						<span role="columnheader">Состояние</span>
 						<span role="columnheader">Начало</span>
 						<span role="columnheader">Окончание</span>
+						<span
+							class="actions-heading"
+							role="columnheader"
+							aria-label="Действия"
+						></span>
 					</div>
 					<div v-if="loading" class="empty" role="status">Загрузка пати…</div>
 					<div v-else-if="failed" class="empty" role="status">
@@ -223,6 +308,8 @@ onMounted(load)
 							:items="item.menu"
 							:label="`Действия с пати «${item.party.name}»`"
 							:disabled-reason="blocked ? 'Выполняется запрос' : undefined"
+							show-trigger
+							@open="checkLeave(item.party)"
 							@click="onOpen(item.party, item.meta)"
 						>
 							<span class="name" role="cell">
@@ -264,6 +351,20 @@ onMounted(load)
 				</div>
 			</div>
 		</div>
+
+		<ConfirmDialog
+			:location="pages.parties.children.leave"
+			:open="!!leaving"
+			:text="leaving ? `Ты выйдешь из партии «${leaving.party.name}».` : ''"
+			ok-label="Выйти"
+			:busy="partiesStore.busy"
+			@close="leaving = undefined"
+			@confirm="onLeave"
+		>
+			<template v-if="leaving?.note" #details>
+				<p class="leave-note">{{ leaving.note }}</p>
+			</template>
+		</ConfirmDialog>
 
 		<ConfirmDialog
 			:location="pages.parties.children.remove"
@@ -356,11 +457,18 @@ onMounted(load)
 }
 
 .row--head {
+	position: relative;
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);
 	background: var(--surface-sunken);
+}
+
+.actions-heading {
+	position: absolute;
+	right: 16px;
+	width: 32px;
 }
 
 .row--body {
@@ -400,6 +508,14 @@ onMounted(load)
 	font: var(--type-mono);
 	white-space: nowrap;
 	color: var(--text-muted);
+}
+
+.leave-note {
+	margin: var(--space-3) 0 0;
+	padding: var(--space-2) var(--space-3);
+	border-inline-start: 3px solid var(--accent);
+	border-radius: var(--radius-xs);
+	background: var(--accent-soft);
 }
 
 .empty {

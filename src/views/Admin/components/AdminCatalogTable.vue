@@ -65,9 +65,6 @@ const entries = computed((): CatalogEntry[] | undefined => {
 	return list?.filter((e) => e.isShared === (view === 'shared'))
 })
 
-/** the entries that are not deleted, so the number does not change with the switch «Показать удалённые» */
-const count = computed(() => entries.value?.filter((e) => !e.deleted).length)
-
 const holdersHead = computed(() => catalogHolders[view])
 
 /** the unit forms of a point type carry a prefix each, a line apiece */
@@ -163,7 +160,7 @@ watch(
 		<ListHead
 			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location
-			:count
+			:count="rows.length"
 			@add="openEditor()"
 		/>
 		<ListBar v-model:query="query">

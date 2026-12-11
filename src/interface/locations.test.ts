@@ -97,8 +97,14 @@ test('Party parameters and membership actions have feedback locations', () => {
 		'Параметры партии',
 	])
 		assert.ok(labels.includes(label), label)
+	const userLabels = locationOptions(interfacePages.users).map(
+		({ label }) => label,
+	)
+	assert.ok(userLabels.includes('Фильтры участников'))
+	assert.ok(userLabels.includes('Список участников'))
+	assert.ok(!userLabels.includes('Выход из партии'))
 	assert.ok(
-		locationOptions(interfacePages.users).some(
+		locationOptions(interfacePages.parties).some(
 			({ label }) => label === 'Выход из партии',
 		),
 	)

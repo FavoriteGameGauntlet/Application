@@ -11,9 +11,9 @@ import {
 import { applyModeFacts } from '../utils/applyMode'
 import { itemEntryTone } from './catalogTable'
 import CatalogHoverCard from './CatalogHoverCard.vue'
-import UiCountBadge from './ui/UiCountBadge.vue'
 import UiInput from './ui/UiInput.vue'
 import UiRowMenu, { type RowMenuItems } from './ui/UiRowMenu.vue'
+import UiTableHeader from './ui/UiTableHeader.vue'
 
 /** without `menuOf` the rows have no menu, as the player catalogue shows them */
 const { group, menuOf, menuDisabledReason, emptyText } = defineProps<{
@@ -64,23 +64,26 @@ const hoveredCard = computed(
 </script>
 
 <template>
-	<div class="bar">
-		<span class="bar__label">{{
-			isChanges ? 'Пункты группы' : 'Игры группы'
-		}}</span>
-		<UiCountBadge :value="found.length" />
-		<div class="bar__spacer"></div>
-		<div class="bar__search">
-			<UiInput
-				v-model="query"
-				compact
-				icon="search"
-				placeholder="Найти…"
-				aria-label="Поиск"
-			/>
-		</div>
-		<slot name="action" />
-	</div>
+	<UiTableHeader
+		:title="isChanges ? 'Пункты группы' : 'Игры группы'"
+		:count="found.length"
+		:count-label="isChanges ? 'Количество пунктов' : 'Количество игр'"
+		heading="span"
+		flush
+	>
+		<template #actions>
+			<div class="table-search">
+				<UiInput
+					v-model="query"
+					compact
+					icon="search"
+					placeholder="Найти…"
+					aria-label="Поиск"
+				/>
+			</div>
+			<slot name="action" />
+		</template>
+	</UiTableHeader>
 
 	<div
 		class="table"
@@ -164,24 +167,7 @@ const hoveredCard = computed(
 </template>
 
 <style scoped>
-.bar {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-
-.bar__label {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.bar__spacer {
-	flex: 1;
-}
-
-.bar__search {
+.table-search {
 	width: 240px;
 }
 

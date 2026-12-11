@@ -1104,7 +1104,7 @@ export type Api = {
 	}
 	/** members read the settings of the party, only admins change them */
 	parameters: {
-		list: () => Promise<SystemParameter[]>
+		list: (partyId?: number) => Promise<SystemParameter[]>
 		/** `code` is `SystemParameter.code`; 422 SYSTEM_PARAMETER_INVALID_VALUE */
 		save: (code: string, value: string | null) => Promise<void>
 		/** the party goes back to the default value */
@@ -1201,7 +1201,7 @@ export type Api = {
 			saveSpinCost: (groupId: number, rows: SpinCostRow[]) => Promise<void>
 		}
 		members: {
-			list: () => Promise<PartyMember[]>
+			list: (partyId?: number) => Promise<PartyMember[]>
 			/** the client picks the color of the new member; 404 USER_LOGIN_NOT_FOUND, 409 MEMBER_ALREADY_EXISTS (also for a member who left) */
 			add: (login: Login, color: string) => Promise<PartyMember>
 			/** 409 OWN_ADMIN_RIGHTS_REVOKE when the user takes the admin rights off themselves */

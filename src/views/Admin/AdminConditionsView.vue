@@ -256,7 +256,7 @@ const removalText = computed(() => {
 		<ListHead
 			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location="pages['admin-conditions']"
-			:count="loading.isLoaded.value ? store.list.length : undefined"
+			:count="loading.isLoaded.value ? rows.length : 0"
 			@add="openEditor()"
 		/>
 		<ListBar v-model:query="query">

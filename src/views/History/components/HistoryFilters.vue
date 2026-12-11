@@ -49,7 +49,7 @@ function withAll(label: string, options: { value: string; label: string }[]) {
 	return [{ value: '', label }, ...options]
 }
 const eventGroups = [
-	{ options: [{ value: '', label: 'Все события' }] },
+	{ options: [{ value: '', label: 'Все' }] },
 	...historyKindGroups,
 ]
 const resourceOptions = [
@@ -141,7 +141,7 @@ watch(
 		<UiPicker
 			v-model="filters.user"
 			label="Игрок"
-			:options="withAll('Все игроки', users)"
+			:options="withAll('Все', users)"
 		/>
 		<UiPicker
 			v-model="filters.event"

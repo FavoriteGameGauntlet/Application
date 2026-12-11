@@ -7,7 +7,6 @@ import type {
 	WishlistEntry,
 } from '../../../api-facade/contracts'
 import UiPicker from '../../../components/ui/UiPicker.vue'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
@@ -182,6 +181,9 @@ const groups = computed(() => {
 			}
 		})
 })
+const count = computed(() =>
+	groups.value.reduce((sum, group) => sum + group.rows.length, 0),
+)
 </script>
 
 <template>
@@ -196,11 +198,11 @@ const groups = computed(() => {
 	</FilterPanel>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">
-		<template #title><slot name="title" /></template>
+		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
-			<span role="columnheader">Добавлена</span>
 			<span role="columnheader">Кто добавил</span>
+			<span class="date-column" role="columnheader">Добавлена</span>
 		</div>
 
 		<GameTableSection
@@ -254,9 +256,6 @@ const groups = computed(() => {
 				<span v-else class="name" role="cell">
 					<span class="name__text">{{ game.name }}</span>
 				</span>
-				<span class="date" role="cell">{{
-					formatShortDay(dayOf(game.addedDate))
-				}}</span>
 				<span class="author" role="cell">
 					<template v-if="game.addedBy">
 						<UiUserAvatar
@@ -268,12 +267,12 @@ const groups = computed(() => {
 						<span class="author__name">{{
 							membersStore.nameOf(game.addedBy)
 						}}</span>
-						<UiBadge v-if="game.addedBy === sessionStore.login" tone="accent"
-							>ты</UiBadge
-						>
 					</template>
 					<span v-else class="none">—</span>
 				</span>
+				<span class="date date-column" role="cell">{{
+					formatShortDay(dayOf(game.addedDate))
+				}}</span>
 			</UiRowMenu>
 		</GameTableSection>
 	</UiScrollTable>
@@ -282,7 +281,9 @@ const groups = computed(() => {
 <style scoped>
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px);
+	grid-template-columns: minmax(0, 1fr) minmax(100px, 200px) var(
+			--table-compact-column-width
+		);
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
@@ -332,7 +333,12 @@ const groups = computed(() => {
 	min-width: 0;
 }
 
+.date-column {
+	text-align: right;
+}
+
 .date {
+	font: var(--type-mono);
 	color: var(--text-body);
 }
 

@@ -159,11 +159,6 @@ const rows = computed(() =>
 	})),
 )
 
-/** the exchanges that are not deleted, so the number does not change with the switch «Показать удалённые» */
-const count = computed(
-	() => store.exchanges.filter((exchange) => !exchange.deleted).length,
-)
-
 const menuOf = (exchange: AdminExchange): RowMenuItems => [
 	{
 		label: 'Изменить',
@@ -219,7 +214,7 @@ watch(
 		<ListHead
 			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location="pages['admin-exchanges']"
-			:count
+			:count="rows.length"
 			@add="editing = {}"
 		/>
 		<ListBar v-model:query="query">

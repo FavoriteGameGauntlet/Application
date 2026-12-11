@@ -13,7 +13,7 @@ defineExpose({ scrollToTop })
 
 <template>
 	<section class="scroll-table">
-		<header class="scroll-table__title"><slot name="title" /></header>
+		<slot name="header" />
 		<div role="table" :aria-label="label" class="scroll-table__body">
 			<UiScrollArea
 				ref="scroll"
@@ -39,12 +39,6 @@ defineExpose({ scrollToTop })
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-1);
-}
-.scroll-table__title {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	padding: var(--space-3) var(--space-5);
 }
 .scroll-table__body {
 	display: flex;

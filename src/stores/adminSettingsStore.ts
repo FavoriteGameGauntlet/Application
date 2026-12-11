@@ -27,26 +27,6 @@ export const useAdminSettingsStore = defineStore(
 					: undefined)
 			)
 		})
-		const departureNote = async (login: Login) => {
-			if (!useSessionStore().isAdmin) return ''
-			await Promise.all([loadMembers(), useParametersStore().load()])
-			const active = members.value.filter((m) => !m.leftDate)
-			const others = active.filter((m) => m.login !== login)
-			if (
-				!active.find((m) => m.login === login)?.isAdmin ||
-				others.some((m) => m.isAdmin)
-			)
-				return ''
-			if (
-				!others.length ||
-				!useParametersStore().isOn('AdminSuccessionEnabled')
-			)
-				return 'В пати не останется администратора.'
-			const next = others.reduce((a, b) =>
-				Date.parse(a.joinedDate) <= Date.parse(b.joinedDate) ? a : b,
-			)
-			return `Админом станет ${useMembersStore().nameOf(next.login)}.`
-		}
 		const loadMembers = async () => {
 			const id = ++membersLoadId
 			const loaded = await api.admin.members.list()
@@ -154,7 +134,6 @@ export const useAdminSettingsStore = defineStore(
 
 		return {
 			addReason,
-			departureNote,
 			members,
 			loadMembers,
 			addMember,

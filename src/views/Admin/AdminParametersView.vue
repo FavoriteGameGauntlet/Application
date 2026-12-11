@@ -11,6 +11,7 @@ import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
@@ -23,7 +24,7 @@ const query = ref(''),
 	busy = ref(false)
 const scroll = useTemplateRef<InstanceType<typeof UiScrollTable>>('scroll')
 const options = computed(() => [
-	{ label: 'Все группы', value: '' },
+	{ label: 'Все', value: '' },
 	...Array.from(new Set(store.parameters.map((p) => p.group)), (value) => ({
 		value,
 		label: value,
@@ -146,9 +147,12 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 			:label="page.children.list.label"
 			rows-label="Строки параметров"
 		>
-			<template #title>
-				<h2>{{ page.children.list.label }}</h2>
-				<UiBadge>Количество: {{ count }}</UiBadge>
+			<template #header>
+				<UiTableHeader
+					:title="page.children.list.label"
+					:count
+					count-label="Количество параметров"
+				/>
 			</template>
 			<div class="row row--head" role="row">
 				<span role="columnheader">{{ page.children.entry.title }}</span
@@ -228,13 +232,8 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 	gap: var(--space-4);
 	container-type: inline-size;
 }
-h1,
-h2 {
+h1 {
 	margin: 0;
-}
-h2 {
-	margin-right: auto;
-	font: var(--type-h4);
 }
 .row {
 	display: grid;

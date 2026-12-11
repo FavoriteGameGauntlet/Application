@@ -75,6 +75,7 @@ When the user asks for a screen, form, table, or layout, do not implement it unt
 ## Working rules
 
 - One feature at a time.
+- Find the cause of a reported problem before making changes. Then check the proposed solution from the user's perspective in the affected states and compare its behavior with similar elements in the app. Revisit any workaround after addressing the cause.
 - Written code does not make a feature complete; verification does.
 - Stay within the feature's scope unless a blocker requires a narrow fix.
 - Don't silently change the verification rules (`eslint.config.ts`, `tsconfig.json`, `.prettierrc`, "Checks", "Definition of Done").

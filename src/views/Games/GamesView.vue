@@ -4,12 +4,11 @@ import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
-import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
-import { useCompletedStore } from '../../stores/completedStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
@@ -23,7 +22,6 @@ const tabs = [page.children.wishlist.label, page.children.completed.label]
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 const wishlistStore = useWishlistStore()
-const completedStore = useCompletedStore()
 
 const tab = ref(tabs[0])
 
@@ -44,13 +42,6 @@ const user = ref(sessionStore.login)
 const mine = computed(() => user.value === sessionStore.login)
 
 const isWishlistTab = computed(() => tab.value === page.children.wishlist.label)
-
-const count = computed(() =>
-	isWishlistTab.value
-		? (wishlistStore.lists[user.value]?.length ?? 0) +
-			(wishlistStore.removed[user.value]?.length ?? 0)
-		: (completedStore.lists[user.value]?.length ?? 0),
-)
 
 const addInitial: FormValues = { name: '' }
 
@@ -111,18 +102,18 @@ const onAdd = async (values: FormValues) => {
 		<UiTabs v-model="tab" :items="tabs" />
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
-			<template #title>
-				<h2>{{ tab }}</h2>
-				<UiBadge>Количество: {{ count }}</UiBadge>
-				<UiButton
-					v-if="isWishlistTab"
-					class="games__add"
-					icon="plus"
-					:disabled="!!wishlistStore.addReason(user)"
-					:title="wishlistStore.addReason(user)"
-					@click="openAdd"
-					>Добавить</UiButton
-				>
+			<template #header="{ count }">
+				<UiTableHeader :title="tab" :count count-label="Количество игр">
+					<template v-if="isWishlistTab" #actions>
+						<UiButton
+							icon="plus"
+							:disabled="!!wishlistStore.addReason(user)"
+							:title="wishlistStore.addReason(user)"
+							@click="openAdd"
+							>Добавить</UiButton
+						>
+					</template>
+				</UiTableHeader>
 			</template>
 			<UiPicker
 				v-model="user"
@@ -153,14 +144,5 @@ const onAdd = async (values: FormValues) => {
 	gap: var(--space-4);
 	flex: 1;
 	min-height: 0;
-}
-
-h2 {
-	margin: 0;
-	font: var(--type-h4);
-	color: var(--text-strong);
-}
-.games__add {
-	margin-left: auto;
 }
 </style>

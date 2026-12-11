@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import MemberIdentity from '../../../components/MemberIdentity.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
-import UiCountBadge from '../../../components/ui/UiCountBadge.vue'
+import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import { partyInterface } from '../../../interface/application'
@@ -28,17 +28,20 @@ onMounted(load)
 
 <template>
 	<section class="roster">
-		<button
+		<UiTableHeader
 			class="roster__head"
-			type="button"
+			as="button"
+			:title="label"
+			:count="state === 'ready' ? members.list.length : 0"
+			count-label="Количество участников"
 			:aria-expanded="expanded"
 			aria-controls="waiting-roster"
 			@click="expanded = !expanded"
 		>
-			<span>{{ label }}</span>
-			<UiCountBadge v-if="state === 'ready'" :value="members.list.length" />
-			<UiIcon class="roster__arrow" name="chevron-down" :size="18" />
-		</button>
+			<template #actions>
+				<UiIcon class="roster__arrow" name="chevron-down" :size="18" />
+			</template>
+		</UiTableHeader>
 		<div v-show="expanded" id="waiting-roster" class="roster__panel">
 			<UiScrollArea
 				v-if="state === 'ready' && members.list.length"
@@ -85,17 +88,8 @@ onMounted(load)
 }
 
 .roster__head {
-	display: flex;
-	flex: none;
 	width: 100%;
 	text-align: start;
-	align-items: center;
-	gap: 12px;
-	min-height: 48px;
-	padding: 12px 20px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
 	color: var(--text-muted);
 	background: var(--surface-sunken);
 	cursor: pointer;
@@ -105,10 +99,6 @@ onMounted(load)
 .roster__rows:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -2px;
-}
-
-.roster__arrow {
-	margin-inline-start: auto;
 }
 
 .roster__head[aria-expanded='true'] .roster__arrow {
