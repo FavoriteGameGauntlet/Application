@@ -249,9 +249,6 @@ const reviewedGame = computed(() =>
 </template>
 
 <style scoped>
-.state-filter {
-	width: min(154px, 100%);
-}
 .summary {
 	display: flex;
 	align-items: center;

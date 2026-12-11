@@ -6,6 +6,7 @@ import type {
 	RemovedWishlistEntry,
 	WishlistEntry,
 } from '../../../api-facade/contracts'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import ListBar from '../../../components/ListBar.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
@@ -36,6 +37,17 @@ const sessionStore = useSessionStore()
 const toastStore = useToastStore()
 const wishlistStore = useWishlistStore()
 
+const sections = [
+	{
+		value: 'waiting',
+		label: 'Ожидают выбора',
+		empty: 'Нет игр, ожидающих выбора.',
+	},
+	{ value: 'started', label: 'Начатые', empty: 'Начатых игр нет.' },
+	{ value: 'removed', label: 'Удалённые', empty: 'Удалённых игр нет.' },
+] as const
+const stateOptions = [{ value: 'all', label: 'все' }, ...sections]
+const state = ref('all')
 const query = ref('')
 
 const actions = computed(() => wishlistStore.actionsFor(user))
@@ -150,43 +162,41 @@ const menuOf = (
 const groups = computed(() => {
 	const search = query.value.trim().toLowerCase()
 	const removed = wishlistStore.removed[user] ?? []
-	const sections = [
-		{
-			title: 'Ожидают выбора',
-			entries: games.value,
-			empty: 'Нет игр, ожидающих выбора.',
-			kind: undefined,
-		},
-		{
-			title: 'Начатые',
-			entries: removed.filter((g) => g.removalKind === 'started'),
-			empty: 'Начатых игр нет.',
-			kind: 'started',
-		},
-		{
-			title: 'Удалённые',
-			entries: removed.filter((g) => g.removalKind === 'removed'),
-			empty: 'Удалённых игр нет.',
-			kind: 'removed',
-		},
-	] as const
-	return sections.map(({ title, entries, empty, kind }) => ({
-		title,
-		empty: search ? 'Ничего не нашлось.' : empty,
-		rows: entries
-			.filter((game) => game.name.toLowerCase().includes(search))
-			.map((game) => ({
-				game,
-				menu: menuOf(game, kind),
-			})),
-		inactive: !!kind,
-	}))
+	return sections
+		.filter((section) => state.value === 'all' || section.value === state.value)
+		.map(({ value, label, empty }) => {
+			const kind = value === 'waiting' ? undefined : value
+			const entries = kind
+				? removed.filter((game) => game.removalKind === kind)
+				: games.value
+			return {
+				title: label,
+				empty: search ? 'Ничего не нашлось.' : empty,
+				rows: entries
+					.filter((game) => game.name.toLowerCase().includes(search))
+					.map((game) => ({
+						game,
+						menu: menuOf(game, kind),
+					})),
+				inactive: !!kind,
+			}
+		})
 })
 </script>
 
 <template>
 	<ListBar v-model:query="query">
-		<template #before-search><slot /></template>
+		<template #before-search>
+			<slot />
+			<div class="state-filter">
+				<UiPicker
+					v-model="state"
+					label="Состояние"
+					:options="stateOptions"
+					:active="state !== 'all'"
+				/>
+			</div>
+		</template>
 	</ListBar>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">

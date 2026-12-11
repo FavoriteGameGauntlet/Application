@@ -177,6 +177,9 @@ h2 {
 	width: min(210px, 100%);
 	margin-left: auto;
 }
+.games :deep(.state-filter) {
+	width: min(154px, 100%);
+}
 .player {
 	width: min(100%, 224px);
 }
