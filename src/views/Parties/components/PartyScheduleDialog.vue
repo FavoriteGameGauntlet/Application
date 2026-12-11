@@ -24,16 +24,7 @@ const toast = useToastStore()
 const name = ref(party?.name ?? '')
 const color = ref(nextMemberColor([]))
 const start = ref(party ? dayOf(party.startsAt) : today())
-const end = ref(
-	party
-		? party.endsAt
-			? dayOf(party.endsAt)
-			: ''
-		: Temporal.PlainDate.from(start.value)
-				.add({ months: 1 })
-				.subtract({ days: 1 })
-				.toString(),
-)
+const end = ref(party?.endsAt ? dayOf(party.endsAt) : '')
 const startTime = ref(party ? timeOf(party.startsAt) : '00:00')
 const endTime = ref(party?.endsAt ? timeOf(party.endsAt) : '23:59')
 const saving = ref(false)
@@ -144,17 +135,19 @@ const save = async () => {
 						:aria-invalid="!time24(startTime)"
 						compact
 				/></template>
-				<template v-if="end" #end-time
+				<template #end-time
 					><UiInput
-						v-model="endTime"
+						:model-value="end ? endTime : ''"
+						@update:model-value="endTime = $event"
+						:disabled="!end"
 						numeric
 						maxlength="5"
 						autocomplete="off"
-						placeholder="ЧЧ:ММ"
+						:placeholder="end ? 'ЧЧ:ММ' : undefined"
 						@blur="endTime = time24(endTime) ?? endTime"
 						aria-label="Время окончания"
-						:invalid="orderInvalid || !time24(endTime)"
-						:aria-invalid="orderInvalid || !time24(endTime)"
+						:invalid="orderInvalid || (!!end && !time24(endTime))"
+						:aria-invalid="orderInvalid || (!!end && !time24(endTime))"
 						compact
 				/></template>
 			</UiPeriodCalendar>
