@@ -11,6 +11,7 @@ import {
 	type Day,
 } from '../../utils/calendar'
 import { plural } from '../../utils/plural'
+import UiButton from './UiButton.vue'
 import UiCalendarMonth from './UiCalendarMonth.vue'
 import UiIcon from './UiIcon.vue'
 import UiPopover from './UiPopover.vue'
@@ -18,9 +19,10 @@ import UiPopover from './UiPopover.vue'
 type Props = {
 	label?: string
 	hint?: string
+	allowOpenEnds?: boolean
 }
 
-const { label } = defineProps<Props>()
+const { label, allowOpenEnds } = defineProps<Props>()
 
 /** «2026-11-01/2026-11-30» */
 const model = defineModel<string>({ default: '' })
@@ -29,20 +31,25 @@ const id = useId()
 
 const period = computed(
 	() =>
-		splitPeriod(model.value) ?? {
-			start: today(),
-			end: PERIOD_PRESETS[0].end(today()),
-		},
+		splitPeriod(model.value, allowOpenEnds) ??
+		(allowOpenEnds
+			? { start: '', end: '' }
+			: {
+					start: today(),
+					end: PERIOD_PRESETS[0].end(today()),
+				}),
 )
 
-const days = computed(() => countDays(period.value))
+const days = computed(() =>
+	period.value.start && period.value.end ? countDays(period.value) : 0,
+)
 
 const daysText = computed(
 	() => `${days.value} ${plural(days.value, ['день', 'дня', 'дней'])}`,
 )
 
 const set = (start: Day, end: Day) => {
-	model.value = joinPeriod({ start, end })
+	model.value = start || end ? joinPeriod({ start, end }) : ''
 }
 
 /** the end the field is picking, undefined while the calendar is closed */
@@ -69,23 +76,29 @@ const pick = (day: Day) => {
 	const { start, end } = period.value
 
 	if (picking.value === 'start') {
-		set(day, compareDays(day, end) > 0 ? day : end)
+		set(day, day && end && compareDays(day, end) > 0 ? day : end)
 	} else {
 		set(start, day)
 	}
 
+	anchor.value?.focus()
 	picking.value = undefined
 }
 
+const pickPreset = (end: (start: Day) => Day) => {
+	const start = period.value.start || today()
+	set(start, end(start))
+}
+
 const isPreset = (end: (start: Day) => Day) =>
-	end(period.value.start) === period.value.end
+	!!period.value.start && end(period.value.start) === period.value.end
 </script>
 
 <template>
 	<div class="date-range" role="group" :aria-label="label">
 		<div class="date-range__head">
 			<span class="date-range__label">{{ label }}</span>
-			<span class="date-range__count">{{ daysText }}</span>
+			<span v-if="days" class="date-range__count">{{ daysText }}</span>
 		</div>
 
 		<div class="date-range__fields">
@@ -100,10 +113,11 @@ const isPreset = (end: (start: Day) => Day) =>
 				type="button"
 				aria-haspopup="dialog"
 				:aria-labelledby="`${id}-start`"
+				:aria-expanded="picking === 'start'"
 				@click="toggle('start')"
 			>
 				<UiIcon name="calendar" :size="18" color="var(--text-muted)" />
-				{{ formatDay(period.start) }}
+				{{ period.start ? formatDay(period.start) : 'Любая' }}
 			</button>
 
 			<span class="date-range__dash" aria-hidden="true">—</span>
@@ -115,10 +129,11 @@ const isPreset = (end: (start: Day) => Day) =>
 				type="button"
 				aria-haspopup="dialog"
 				:aria-labelledby="`${id}-end`"
+				:aria-expanded="picking === 'end'"
 				@click="toggle('end')"
 			>
 				<UiIcon name="calendar" :size="18" color="var(--text-muted)" />
-				{{ formatDay(period.end) }}
+				{{ period.end ? formatDay(period.end) : 'Любая' }}
 			</button>
 		</div>
 
@@ -137,7 +152,7 @@ const isPreset = (end: (start: Day) => Day) =>
 				type="button"
 				role="radio"
 				:aria-checked="isPreset(preset.end)"
-				@click="set(period.start, preset.end(period.start))"
+				@click="pickPreset(preset.end)"
 			>
 				{{ preset.label }}
 			</button>
@@ -154,12 +169,22 @@ const isPreset = (end: (start: Day) => Day) =>
 			<UiCalendarMonth
 				v-if="picking"
 				:key="picking"
-				:initial-day="period[picking]"
+				auto-focus
+				:initial-day="period[picking] || period.start || period.end || today()"
 				:start="period.start"
 				:end="period.end"
 				:min="picking === 'end' ? period.start : undefined"
+				:max="allowOpenEnds && picking === 'start' ? period.end : undefined"
 				@pick="pick"
 			/>
+			<UiButton
+				v-if="allowOpenEnds && picking && period[picking]"
+				type="button"
+				variant="ghost"
+				full-width
+				@click="pick('')"
+				>Убрать дату</UiButton
+			>
 		</UiPopover>
 	</div>
 </template>

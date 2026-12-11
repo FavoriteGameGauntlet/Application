@@ -48,14 +48,18 @@ export const periodStart = (duration: Temporal.DurationLike): ISODate =>
 export const joinPeriod = ({ start, end }: Period) => `${start}/${end}`
 
 /** undefined when the text is not a period */
-export const splitPeriod = (value: string): Period | undefined => {
+export const splitPeriod = (
+	value: string,
+	allowOpenEnds = false,
+): Period | undefined => {
 	const [start, end] = value.split('/')
 
-	if (!start || !end) return undefined
+	if (end === undefined || (!start && !end)) return undefined
+	if (!allowOpenEnds && (!start || !end)) return undefined
 
 	try {
-		Temporal.PlainDate.from(start)
-		Temporal.PlainDate.from(end)
+		if (start) Temporal.PlainDate.from(start)
+		if (end) Temporal.PlainDate.from(end)
 	} catch {
 		return undefined
 	}
