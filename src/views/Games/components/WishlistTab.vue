@@ -281,7 +281,9 @@ const count = computed(() =>
 <style scoped>
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(100px, 200px) minmax(88px, 130px);
+	grid-template-columns: minmax(0, 1fr) minmax(100px, 200px) var(
+			--table-compact-column-width
+		);
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;

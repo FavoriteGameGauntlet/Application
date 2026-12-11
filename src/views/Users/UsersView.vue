@@ -361,7 +361,7 @@ onMounted(() => {
 	display: grid;
 	grid-template-columns:
 		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) minmax(126px, 1fr)
-		repeat(2, 96px);
+		repeat(2, var(--table-compact-column-width));
 	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
