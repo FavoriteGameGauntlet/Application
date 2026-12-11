@@ -22,9 +22,9 @@ import { interfacePages } from '../../../interface/application'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useToastStore } from '../../../stores/toastStore'
-import { splitPeriod, startOfDayIso } from '../../../utils/calendar'
+import { startOfDayIso } from '../../../utils/calendar'
 import { historyKindGroups } from '../../../utils/historyEvent'
-import UiDateRange from '../../../components/ui/UiDateRange.vue'
+import UiPeriodCalendar from '../../../components/ui/UiPeriodCalendar.vue'
 
 const { user } = defineProps<{ user?: string }>()
 const emit = defineEmits<{ change: [query: JournalQuery] }>()
@@ -36,7 +36,8 @@ const empty = {
 	resource: '' as ResourceRef['kind'] | '',
 	id: '',
 	event: '',
-	period: '',
+	from: '',
+	to: '',
 }
 const filters = reactive({ ...empty, user: user ?? '' })
 const open = ref(false)
@@ -84,9 +85,8 @@ const users = computed(() =>
 		label: members.nameOf(login),
 	})),
 )
-const period = computed(() => splitPeriod(filters.period, true))
 const hasExtraFilters = computed(() =>
-	Boolean(filters.resource || filters.id || filters.period),
+	Boolean(filters.resource || filters.id || filters.from || filters.to),
 )
 const changed = computed(() => Object.values(filters).some(Boolean))
 watch(
@@ -124,10 +124,10 @@ watch(
 				}
 			: undefined,
 		sourceEventKinds: filters.event ? [filters.event] : undefined,
-		from: period.value?.start ? startOfDayIso(period.value.start) : undefined,
-		to: period.value?.end
+		from: filters.from ? startOfDayIso(filters.from) : undefined,
+		to: filters.to
 			? startOfDayIso(
-					Temporal.PlainDate.from(period.value.end).add({ days: 1 }).toString(),
+					Temporal.PlainDate.from(filters.to).add({ days: 1 }).toString(),
 				)
 			: undefined,
 	}),
@@ -201,7 +201,11 @@ watch(
 					:options="withAll('Все названия', names)"
 					:disabled="!filters.resource"
 				/>
-				<UiDateRange v-model="filters.period" label="Период" allow-open-ends />
+				<UiPeriodCalendar
+					v-model:start="filters.from"
+					v-model:end="filters.to"
+					optional
+				/>
 			</div>
 		</UiPopover>
 	</section>

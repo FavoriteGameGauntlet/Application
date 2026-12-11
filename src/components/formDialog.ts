@@ -31,7 +31,6 @@ export type FormField = {
 		| 'choice'
 		| 'segment'
 		| 'span'
-		| 'dates'
 		| 'arrow'
 		| 'pick'
 		| 'rating'
