@@ -155,7 +155,6 @@ watch(
 				<UiIconButton
 					type="button"
 					icon="sliders-horizontal"
-					variant="outline"
 					:class="{ filters__applied: hasExtraFilters }"
 					:aria-labelledby="extraLabelId"
 					:aria-description="

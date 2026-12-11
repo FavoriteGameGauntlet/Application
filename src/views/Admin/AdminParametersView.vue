@@ -138,7 +138,13 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 				@click="clear"
 			/>
 			<div class="filters__search">
-				<UiInput v-model="query" label="Поиск" icon="search" compact />
+				<UiInput
+					v-model="query"
+					placeholder="Найти…"
+					aria-label="Поиск"
+					icon="search"
+					compact
+				/>
 			</div>
 		</section>
 		<UiScrollTable
