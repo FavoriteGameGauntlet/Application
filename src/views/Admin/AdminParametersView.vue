@@ -128,14 +128,18 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 	<div class="parameters">
 		<h1><UiPageTitle :location="page" /></h1>
 		<section class="filters" :aria-label="page.children.filters.label">
-			<UiInput v-model="query" label="Поиск" icon="search" compact />
-			<UiPicker v-model="group" label="Группа" :options />
+			<div class="filters__group">
+				<UiPicker v-model="group" label="Группа" :options />
+			</div>
 			<UiIconButton
 				icon="rotate-ccw"
 				label="Сбросить фильтры"
 				:disabled="!query && !group"
 				@click="clear"
 			/>
+			<div class="filters__search">
+				<UiInput v-model="query" label="Поиск" icon="search" compact />
+			</div>
 		</section>
 		<UiScrollTable
 			ref="scroll"
@@ -236,11 +240,18 @@ h2 {
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+	display: flex;
+	flex-wrap: wrap;
 	align-items: end;
 	gap: 12px;
 	padding: 16px;
+}
+.filters__group {
+	width: min(224px, 100%);
+}
+.filters__search {
+	width: min(210px, 100%);
+	margin-left: auto;
 }
 .row {
 	display: grid;
