@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { JournalEntry, JournalQuery } from '../../api-facade/contracts'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
@@ -29,20 +29,12 @@ const { entries, cursor, pending, ended, failed, more, retry } =
 const selected = ref<JournalEntry>()
 const feed = useTemplateRef<InstanceType<typeof UiScrollArea>>('feed')
 let trigger: HTMLButtonElement | null = null
-let chooseFirst = true
 function filter(value: JournalQuery) {
 	query.value = value
 	selected.value = undefined
 	trigger = null
-	chooseFirst = true
 	feed.value?.el?.scrollTo({ top: 0 })
 }
-watch(entries, (rows) => {
-	if (chooseFirst && rows.length) {
-		selected.value = rows[0]
-		chooseFirst = false
-	}
-})
 function select(entry: JournalEntry, event: MouseEvent) {
 	selected.value = entry
 	trigger = event.currentTarget as HTMLButtonElement
