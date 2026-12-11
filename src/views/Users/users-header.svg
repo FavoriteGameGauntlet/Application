@@ -1,0 +1,26 @@
+<svg
+	id="users-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<path d="m69 38 24-7m30 0 24 7" stroke="var(--text-subtle, #8A81B6)" />
+	<g stroke="var(--text-muted, #635A95)">
+		<circle cx="58" cy="40" r="13" fill="var(--surface-card, #FFFFFF)" />
+		<circle cx="158" cy="40" r="13" fill="var(--surface-card, #FFFFFF)" />
+		<circle cx="58" cy="37" r="3" />
+		<circle cx="158" cy="37" r="3" />
+		<path d="M52 46a6 6 0 0 1 12 0m88 0a6 6 0 0 1 12 0" />
+	</g>
+	<g stroke="var(--text-strong, #1B1740)">
+		<circle cx="108" cy="29" r="17" fill="var(--surface-card, #FFFFFF)" />
+		<circle cx="108" cy="25" r="4" fill="var(--accent, #FFB000)" />
+		<path d="M100 38a8 7 0 0 1 16 0" />
+	</g>
+</svg>

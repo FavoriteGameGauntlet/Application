@@ -1,0 +1,24 @@
+<svg
+	id="exchanges-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<path d="M80 28c10-4 21-4 30-2l19 4m-7-8 7 8-10 4" stroke="var(--text-strong, #1B1740)" />
+	<path d="M133 42c-10 4-21 4-30 2l-19-4m7 8-7-8 10-4" stroke="var(--text-muted, #635A95)" />
+	<g stroke="var(--text-strong, #1B1740)">
+		<path d="m58 16 15 9v18l-15 9-15-9V25z" fill="var(--accent, #FFB000)" />
+		<path d="m58 24 8 5v10l-8 5-8-5V29z" stroke="var(--text-on-accent, #1B1740)" />
+	</g>
+	<g stroke="var(--text-strong, #1B1740)">
+		<path d="M150 23h12v5c0 3 10 5 10 11v4a4 4 0 0 1-4 4H144a4 4 0 0 1-4-4v-4c0-6 10-8 10-11z" fill="var(--surface-card, #FFFFFF)" />
+		<rect x="148" y="17" width="16" height="6" rx="1.5" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M145 38c4-3 8-3 12-1s7 2 10 0" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+	</g>
+</svg>

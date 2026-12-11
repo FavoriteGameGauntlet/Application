@@ -1,0 +1,22 @@
+<svg
+	id="parties-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<path d="M39 57h138M59 54v6m49-6v6m49-6v6" stroke="var(--text-subtle, #8A81B6)" />
+	<g stroke="var(--text-muted, #635A95)">
+		<path d="M46 20h26v29l-13-7-13 7z M144 20h26v29l-13-7-13 7z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m59 25 4.5 2.5v5L59 35l-4.5-2.5v-5z M157 25l4.5 2.5v5l-4.5 2.5-4.5-2.5v-5z" />
+	</g>
+	<g stroke="var(--text-strong, #1B1740)">
+		<path d="M91 11h34v38l-17-9-17 9z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m108 19 7 4v8l-7 4-7-4v-8z" fill="var(--accent, #FFB000)" />
+	</g>
+</svg>
