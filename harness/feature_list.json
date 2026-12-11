@@ -979,6 +979,13 @@
 			"priority": 127,
 			"status": "done",
 			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "resources-page-layout",
+			"title": "Align the resources page with the shared layout",
+			"priority": 128,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
