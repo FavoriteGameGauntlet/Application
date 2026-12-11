@@ -5,9 +5,14 @@ import UiCalendarMonth from './UiCalendarMonth.vue'
 import UiPopover from './UiPopover.vue'
 import UiIconButton from './UiIconButton.vue'
 
-const { optionalStart, orderInvalid } = defineProps<{
+const {
+	optionalStart,
+	orderInvalid,
+	emptyEndLabel = 'Любая',
+} = defineProps<{
 	optionalStart?: boolean
 	orderInvalid?: boolean
+	emptyEndLabel?: string
 }>()
 const start = defineModel<string>('start', { required: true })
 const end = defineModel<string>('end', { required: true })
@@ -77,10 +82,10 @@ const pick = (day: string) => {
 						type="button"
 						:aria-controls="picking ? calendarId : undefined"
 						:aria-expanded="picking === 'end'"
-						:aria-label="`Дата окончания: ${end ? shortDate(end) : 'Любая'}`"
+						:aria-label="`Дата окончания: ${end ? shortDate(end) : emptyEndLabel}`"
 						@click="toggle('end')"
 					>
-						{{ end ? shortDate(end) : 'Любая' }}
+						{{ end ? shortDate(end) : emptyEndLabel }}
 					</button>
 					<UiIconButton
 						v-if="end"

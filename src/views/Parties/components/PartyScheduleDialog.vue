@@ -125,7 +125,12 @@ const save = async () => {
 				auto-focus
 				compact
 			/>
-			<UiPeriodCalendar v-model:start="start" v-model:end="end" :order-invalid>
+			<UiPeriodCalendar
+				v-model:start="start"
+				v-model:end="end"
+				empty-end-label="Без окончания"
+				:order-invalid
+			>
 				<template #start-time
 					><UiInput
 						v-model="startTime"
