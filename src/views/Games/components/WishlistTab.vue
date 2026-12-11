@@ -7,7 +7,6 @@ import type {
 	WishlistEntry,
 } from '../../../api-facade/contracts'
 import UiPicker from '../../../components/ui/UiPicker.vue'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
@@ -271,9 +270,6 @@ const count = computed(() =>
 						<span class="author__name">{{
 							membersStore.nameOf(game.addedBy)
 						}}</span>
-						<UiBadge v-if="game.addedBy === sessionStore.login" tone="accent"
-							>ты</UiBadge
-						>
 					</template>
 					<span v-else class="none">—</span>
 				</span>

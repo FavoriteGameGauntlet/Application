@@ -326,9 +326,6 @@ onMounted(() => store.loadMembers())
 						:size="28"
 					/>
 					<span class="user__login">{{ member.login }}</span>
-					<UiBadge v-if="member.login === sessionStore.login" tone="accent"
-						>ты</UiBadge
-					>
 				</div>
 
 				<div class="cell" role="cell">

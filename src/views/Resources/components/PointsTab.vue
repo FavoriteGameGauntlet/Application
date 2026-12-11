@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, PointsStanding } from '../../../api-facade/contracts'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
 	type RowMenuItems,
@@ -211,7 +210,6 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 						<span class="user__name">{{
 							membersStore.nameOf(row.standing.user.login)
 						}}</span>
-						<UiBadge v-if="row.isMe" tone="accent">ты</UiBadge>
 					</span>
 					<span class="meter" role="cell"
 						><i class="meter__fill" :style="{ width: row.share }"></i

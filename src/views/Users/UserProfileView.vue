@@ -96,6 +96,8 @@ const stats = computed(() => [
 					query: {
 						q: route.query.q,
 						status: route.query.status,
+						sort: route.query.sort,
+						direction: route.query.direction,
 						focusMember: route.query.memberRow ? login : undefined,
 						memberRow: route.query.memberRow,
 					},

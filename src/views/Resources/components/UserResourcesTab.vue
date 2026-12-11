@@ -255,7 +255,6 @@ const emptyText = computed(
 					:size="36"
 				/>
 				<span class="who__name">{{ selected }}</span>
-				<UiBadge v-if="isMine" tone="accent">ты</UiBadge>
 			</div>
 
 			<div v-if="kind === 'items'" class="cards">
