@@ -3,7 +3,11 @@ import { useParametersStore } from './parametersStore'
 import { useSessionStore } from './sessionStore'
 import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
-import type { Login, PartyMember } from '../api-facade/contracts'
+import type {
+	Login,
+	PartyMember,
+	PartyMemberUpdateInput,
+} from '../api-facade/contracts'
 import type { HttpErrorResponse } from '../api-facade/http'
 import { StoreName } from '../enums/storeName'
 import { useMembersStore } from './membersStore'
@@ -41,13 +45,14 @@ export const useAdminSettingsStore = defineStore(
 		const addMember = async (
 			login: Login,
 			color: string,
+			isAdmin: boolean,
 		): Promise<'added' | 'not-found' | 'already-member' | 'failed'> => {
 			if (addReason.value) return 'failed'
 			const toast = useToastStore()
 
 			try {
-				await api.admin.members.add(login, color)
-				toast.show('Игрок добавлен', login)
+				await api.admin.members.add(login, color, isAdmin)
+				toast.show('Участник добавлен', login)
 				await loadMembers()
 				return 'added'
 			} catch (e) {
@@ -63,7 +68,7 @@ export const useAdminSettingsStore = defineStore(
 
 		const updateMember = async (
 			member: PartyMember,
-			input: { displayName: string | null; isAdmin: boolean; color: string },
+			input: PartyMemberUpdateInput,
 		) => {
 			const toast = useToastStore()
 
@@ -74,16 +79,7 @@ export const useAdminSettingsStore = defineStore(
 				toast.show('Сохранено', useMembersStore().nameOf(member.login))
 				return true
 			} catch (e) {
-				if (codeOf(e) === 'OWN_ADMIN_RIGHTS_REVOKE') {
-					toast.show(
-						'Нельзя снять админа',
-						'Права админа с себя снять нельзя.',
-						'danger',
-					)
-				} else {
-					toast.error(e)
-				}
-
+				toast.error(e)
 				return false
 			}
 		}

@@ -2,12 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { Me, Season } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
+import { hasPartyAdminRights } from '../utils/partyRole'
 
 export const useSessionStore = defineStore(StoreName.Session, () => {
 	const me = ref<Me>()
 	const season = ref<Season>()
 	const login = computed(() => me.value?.login ?? '')
-	const isAdmin = computed(() => season.value?.role === 'admin')
+	const isAdmin = computed(() => hasPartyAdminRights(season.value?.role))
+	const isCreator = computed(() => season.value?.role === 'creator')
 	const isReadOnly = computed(
 		() =>
 			season.value?.access.canRead === true && !season.value.access.canWrite,
@@ -69,6 +71,7 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 		setSeason,
 		login,
 		isAdmin,
+		isCreator,
 		isReadOnly,
 		readOnlyReason,
 		tick,
