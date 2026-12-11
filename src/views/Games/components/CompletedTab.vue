@@ -44,10 +44,10 @@ const sections = [
 ] as const
 
 const stateLabels: Record<StateFilter, string> = {
-	all: 'все',
-	completed: 'пройдены',
-	cancelled: 'отменены',
-	rerolled: 'перекручены',
+	all: 'Все',
+	completed: 'Пройдены',
+	cancelled: 'Отменены',
+	rerolled: 'Перекручены',
 }
 
 const stateOptions = (Object.keys(stateLabels) as StateFilter[]).map(

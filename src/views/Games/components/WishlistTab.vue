@@ -46,7 +46,7 @@ const sections = [
 	{ value: 'started', label: 'Начатые', empty: 'Начатых игр нет.' },
 	{ value: 'removed', label: 'Удалённые', empty: 'Удалённых игр нет.' },
 ] as const
-const stateOptions = [{ value: 'all', label: 'все' }, ...sections]
+const stateOptions = [{ value: 'all', label: 'Все' }, ...sections]
 const state = ref('all')
 const query = ref('')
 
