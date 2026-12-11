@@ -7,7 +7,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
-import UiTableCount from '../../components/ui/UiTableCount.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { useJournalPages } from '../../composables/useJournalPages'
 import { interfacePages } from '../../interface/application'
@@ -76,12 +76,11 @@ const days = computed(() => {
 		<HistoryFilters :user @change="filter" />
 		<div class="history__panels" :class="{ 'history__panels--open': selected }">
 			<section class="feed" :aria-label="location.children.feed.label">
-				<header class="feed__title">
-					<h2>
-						<span>{{ location.children.feed.label }}</span>
-						<UiTableCount :value="entries.length" label="Количество событий" />
-					</h2>
-				</header>
+				<UiTableHeader
+					:title="location.children.feed.label"
+					:count="entries.length"
+					count-label="Количество событий"
+				/>
 				<div class="feed__columns" aria-hidden="true">
 					<span>Время</span><span>Инициатор</span><span>Событие</span>
 				</div>
@@ -154,7 +153,6 @@ const days = computed(() => {
 	height: calc(100dvh - var(--topbar-h) - 2 * var(--space-6));
 	min-height: 420px;
 }
-h2,
 h3 {
 	margin: 0;
 }
@@ -178,18 +176,6 @@ h3 {
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
-}
-.feed__title {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: var(--space-2);
-	height: var(--table-title-height);
-	padding-inline: var(--space-5);
-}
-h2 {
-	font: var(--type-h4);
-	color: var(--text-strong);
 }
 .feed__columns,
 .feed__row {

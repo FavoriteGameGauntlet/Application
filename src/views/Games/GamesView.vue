@@ -7,7 +7,7 @@ import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
-import UiTableCount from '../../components/ui/UiTableCount.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { useMembersStore } from '../../stores/membersStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -102,20 +102,18 @@ const onAdd = async (values: FormValues) => {
 		<UiTabs v-model="tab" :items="tabs" />
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
-			<template #title="{ count }">
-				<h2>
-					<span>{{ tab }}</span>
-					<UiTableCount :value="count" label="Количество игр" />
-				</h2>
-				<UiButton
-					v-if="isWishlistTab"
-					class="games__add"
-					icon="plus"
-					:disabled="!!wishlistStore.addReason(user)"
-					:title="wishlistStore.addReason(user)"
-					@click="openAdd"
-					>Добавить</UiButton
-				>
+			<template #header="{ count }">
+				<UiTableHeader :title="tab" :count count-label="Количество игр">
+					<template v-if="isWishlistTab" #actions>
+						<UiButton
+							icon="plus"
+							:disabled="!!wishlistStore.addReason(user)"
+							:title="wishlistStore.addReason(user)"
+							@click="openAdd"
+							>Добавить</UiButton
+						>
+					</template>
+				</UiTableHeader>
 			</template>
 			<UiPicker
 				v-model="user"
@@ -146,14 +144,5 @@ const onAdd = async (values: FormValues) => {
 	gap: var(--space-4);
 	flex: 1;
 	min-height: 0;
-}
-
-h2 {
-	margin: 0;
-	font: var(--type-h4);
-	color: var(--text-strong);
-}
-.games__add {
-	margin-left: auto;
 }
 </style>

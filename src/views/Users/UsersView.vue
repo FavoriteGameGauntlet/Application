@@ -10,7 +10,7 @@ import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
-import UiTableCount from '../../components/ui/UiTableCount.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
@@ -137,15 +137,14 @@ onMounted(() => {
 			:aria-busy="loading"
 			aria-labelledby="members-title"
 		>
-			<template #title>
-				<h2>
-					<span id="members-title">{{ location.children.list.label }}</span>
-					<UiTableCount
-						:value="failed ? 0 : rows.length"
-						label="Количество участников"
-						role="status"
-					/>
-				</h2>
+			<template #header>
+				<UiTableHeader
+					:title="location.children.list.label"
+					title-id="members-title"
+					:count="failed ? 0 : rows.length"
+					count-label="Количество участников"
+					live-count
+				/>
 			</template>
 
 			<div class="row row--head" role="row">
@@ -247,12 +246,6 @@ onMounted(() => {
 
 .users > :not(.members-panel) {
 	flex-shrink: 0;
-}
-
-h2 {
-	margin: 0;
-	font: var(--type-h4);
-	color: var(--text-strong);
 }
 
 .row {

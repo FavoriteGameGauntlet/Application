@@ -174,7 +174,7 @@ const reviewedGame = computed(() =>
 	</FilterPanel>
 
 	<UiScrollTable label="Пройденные игры">
-		<template #title><slot name="title" :count /></template>
+		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
 			<span role="columnheader">Период</span>

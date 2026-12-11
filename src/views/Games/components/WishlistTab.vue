@@ -199,7 +199,7 @@ const count = computed(() =>
 	</FilterPanel>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">
-		<template #title><slot name="title" :count /></template>
+		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
 			<span role="columnheader">Добавлена</span>
