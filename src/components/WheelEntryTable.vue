@@ -166,8 +166,10 @@ const hoveredCard = computed(
 <style scoped>
 .bar {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	gap: 12px;
+	height: var(--table-title-height);
 }
 
 .bar__label {

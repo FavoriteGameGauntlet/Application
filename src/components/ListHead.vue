@@ -38,8 +38,10 @@ const emit = defineEmits<{ add: [] }>()
 <style scoped>
 .list-head {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	gap: 12px;
+	height: var(--table-title-height);
 }
 
 .list-head__spacer {

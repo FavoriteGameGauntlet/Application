@@ -181,10 +181,12 @@ h3 {
 }
 .feed__title {
 	display: flex;
+	flex-shrink: 0;
 	justify-content: space-between;
 	align-items: center;
 	gap: var(--space-2);
-	padding: var(--space-5);
+	height: var(--table-title-height);
+	padding-inline: var(--space-5);
 }
 h2 {
 	font: var(--type-h4);

@@ -136,7 +136,6 @@ onMounted(() => {
 			:label="location.children.list.label"
 			:aria-busy="loading"
 			aria-labelledby="members-title"
-			fixed-title
 		>
 			<template #title>
 				<h2 id="members-title">{{ location.children.list.label }}</h2>

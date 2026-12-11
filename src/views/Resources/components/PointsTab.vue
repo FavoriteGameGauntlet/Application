@@ -329,9 +329,11 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 
 .head {
 	display: flex;
+	flex-shrink: 0;
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: 16px;
+	height: var(--table-title-height);
 }
 
 .head__title {

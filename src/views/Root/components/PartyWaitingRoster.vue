@@ -91,7 +91,7 @@ onMounted(load)
 	text-align: start;
 	align-items: center;
 	gap: 12px;
-	min-height: 48px;
+	height: var(--table-title-height);
 	padding: 12px 20px;
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
