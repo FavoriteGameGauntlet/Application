@@ -20,8 +20,11 @@ const emit = defineEmits<{ add: [] }>()
 
 <template>
 	<div class="list-head">
-		<UiPageTitle :location />
-		<UiTableCount v-if="count !== undefined" :value="count" />
+		<UiPageTitle :location>
+			<template v-if="count !== undefined" #after>
+				<UiTableCount :value="count" />
+			</template>
+		</UiPageTitle>
 		<div class="list-head__spacer"></div>
 		<UiButton
 			v-if="!noAdd"

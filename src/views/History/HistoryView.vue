@@ -77,12 +77,14 @@ const days = computed(() => {
 		<div class="history__panels" :class="{ 'history__panels--open': selected }">
 			<section class="feed" :aria-label="location.children.feed.label">
 				<header class="feed__title">
-					<h2>{{ location.children.feed.label }}</h2>
-					<UiTableCount
-						v-if="entries.length || (!pending && !failed)"
-						:value="entries.length"
-						label="Количество событий"
-					/>
+					<h2>
+						{{ location.children.feed.label }}
+						<UiTableCount
+							v-if="entries.length || (!pending && !failed)"
+							:value="entries.length"
+							label="Количество событий"
+						/>
+					</h2>
 				</header>
 				<div class="feed__columns" aria-hidden="true">
 					<span>Время</span><span>Инициатор</span><span>Событие</span>

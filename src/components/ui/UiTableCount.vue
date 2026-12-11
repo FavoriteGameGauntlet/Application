@@ -14,12 +14,14 @@ const { value, label = 'Количество записей' } = defineProps<{
 
 <style scoped>
 .table-count {
-	flex-shrink: 0;
+	position: relative;
+	display: inline-block;
+	margin-inline-start: var(--space-2);
 	padding-inline-start: var(--space-2);
 	border-inline-start: 1px solid var(--border-default);
 	color: var(--text-muted);
-	font: var(--type-mono);
 	font-variant-numeric: tabular-nums;
+	vertical-align: baseline;
 	white-space: nowrap;
 }
 

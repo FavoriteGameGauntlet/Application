@@ -65,13 +65,13 @@ const hoveredCard = computed(
 
 <template>
 	<div class="bar">
-		<span class="bar__label">{{
-			isChanges ? 'Пункты группы' : 'Игры группы'
-		}}</span>
-		<UiTableCount
-			:value="found.length"
-			:label="isChanges ? 'Количество пунктов' : 'Количество игр'"
-		/>
+		<span class="bar__label">
+			{{ isChanges ? 'Пункты группы' : 'Игры группы' }}
+			<UiTableCount
+				:value="found.length"
+				:label="isChanges ? 'Количество пунктов' : 'Количество игр'"
+			/>
+		</span>
 		<div class="bar__spacer"></div>
 		<div class="bar__search">
 			<UiInput

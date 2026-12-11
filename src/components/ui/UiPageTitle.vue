@@ -8,9 +8,10 @@ defineProps<{ location: InterfaceLocation }>()
 </script>
 
 <template>
-	<span class="ui-page-title"
-		><slot>{{ locationTitle(location) }}</slot></span
-	>
+	<span class="ui-page-title">
+		<slot>{{ locationTitle(location) }}</slot>
+		<slot name="after" />
+	</span>
 </template>
 
 <style scoped>

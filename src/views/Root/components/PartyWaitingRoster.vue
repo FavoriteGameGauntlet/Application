@@ -35,12 +35,14 @@ onMounted(load)
 			aria-controls="waiting-roster"
 			@click="expanded = !expanded"
 		>
-			<span>{{ label }}</span>
-			<UiTableCount
-				v-if="state === 'ready'"
-				:value="members.list.length"
-				label="Количество участников"
-			/>
+			<span>
+				{{ label }}
+				<UiTableCount
+					v-if="state === 'ready'"
+					:value="members.list.length"
+					label="Количество участников"
+				/>
+			</span>
 			<UiIcon class="roster__arrow" name="chevron-down" :size="18" />
 		</button>
 		<div v-show="expanded" id="waiting-roster" class="roster__panel">

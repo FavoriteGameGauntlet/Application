@@ -138,13 +138,15 @@ onMounted(() => {
 			aria-labelledby="members-title"
 		>
 			<template #title>
-				<h2 id="members-title">{{ location.children.list.label }}</h2>
-				<UiTableCount
-					v-if="!failed && (!loading || members.length)"
-					:value="rows.length"
-					label="Количество участников"
-					role="status"
-				/>
+				<h2>
+					<span id="members-title">{{ location.children.list.label }}</span>
+					<UiTableCount
+						v-if="!failed && (!loading || members.length)"
+						:value="rows.length"
+						label="Количество участников"
+						role="status"
+					/>
+				</h2>
 			</template>
 
 			<div class="row row--head" role="row">

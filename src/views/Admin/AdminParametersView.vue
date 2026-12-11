@@ -148,8 +148,10 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 			rows-label="Строки параметров"
 		>
 			<template #title>
-				<h2>{{ page.children.list.label }}</h2>
-				<UiTableCount :value="count" label="Количество параметров" />
+				<h2>
+					{{ page.children.list.label }}
+					<UiTableCount :value="count" label="Количество параметров" />
+				</h2>
 			</template>
 			<div class="row row--head" role="row">
 				<span role="columnheader">{{ page.children.entry.title }}</span
