@@ -73,12 +73,12 @@ const rows = computed(() => {
 const summary = computed(() => {
 	const total = rows.value.reduce((sum, g) => sum + g.timeSpent, 0)
 	const ratings = rows.value.flatMap((g) => (g.rating ? [g.rating] : []))
-	const parts = [`Всего ${formatDuration(total)}`]
+	const parts = [`Всего: ${formatDuration(total)}`]
 
 	if (ratings.length) {
 		const average = ratings.reduce((sum, r) => sum + r, 0) / ratings.length
 		parts.push(
-			`Средняя оценка ${average.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`,
+			`Средняя оценка: ${average.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`,
 		)
 	}
 
