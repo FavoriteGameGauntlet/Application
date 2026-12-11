@@ -9,7 +9,7 @@ import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
-import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import UiScrollTable from '../../components/ui/UiScrollTable.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { useParametersStore } from '../../stores/parametersStore'
 import { useToastStore } from '../../stores/toastStore'
@@ -21,7 +21,7 @@ const query = ref(''),
 	draft = ref(''),
 	editing = ref<string>(),
 	busy = ref(false)
-const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
+const scroll = useTemplateRef<InstanceType<typeof UiScrollTable>>('scroll')
 const options = computed(() => [
 	{ label: 'Все группы', value: '' },
 	...Array.from(new Set(store.parameters.map((p) => p.group)), (value) => ({
@@ -55,7 +55,7 @@ const count = computed(() =>
 )
 watch([query, group], () => {
 	editing.value = undefined
-	scroll.value?.el?.scrollTo(0, 0)
+	scroll.value?.scrollToTop()
 })
 function clear() {
 	query.value = ''
@@ -137,100 +137,90 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 				@click="clear"
 			/>
 		</section>
-		<section class="feed">
-			<div class="feed__title">
+		<UiScrollTable
+			ref="scroll"
+			:label="page.children.list.label"
+			rows-label="Строки параметров"
+		>
+			<template #title>
 				<h2>{{ page.children.list.label }}</h2>
 				<UiBadge>Количество: {{ count }}</UiBadge>
+			</template>
+			<div class="row row--head" role="row">
+				<span role="columnheader">{{ page.children.entry.title }}</span
+				><span role="columnheader">Значение</span>
 			</div>
-			<div class="table" role="table" :aria-label="page.children.list.label">
-				<div class="row heading" role="row">
-					<span role="columnheader">{{ page.children.entry.title }}</span
-					><span role="columnheader">Значение</span>
+			<template v-for="g in groups" :key="g.name">
+				<div class="group" role="row">
+					<span role="rowheader" aria-colspan="2">{{ g.name }}</span>
 				</div>
-				<UiScrollArea
-					ref="scroll"
-					class="rows"
-					role="rowgroup"
-					tabindex="0"
-					aria-label="Строки параметров"
+				<UiRowMenu
+					v-for="{ p, menu } in g.rows"
+					:id="'parameter-' + p.code"
+					:key="p.code"
+					class="row"
+					:class="{ editing: editing === p.code }"
+					role="row"
+					:items="menu"
+					:label="'Действия с параметром: ' + p.name"
+					:disabled-reason="
+						busy
+							? 'Сохранение параметра'
+							: editing === p.code
+								? 'Завершите редактирование'
+								: undefined
+					"
 				>
-					<template v-for="g in groups" :key="g.name">
-						<div class="group" role="row">
-							<span role="rowheader" aria-colspan="2">{{ g.name }}</span>
+					<div role="cell">
+						<div class="name">
+							{{ p.name }}
+							<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
 						</div>
-						<UiRowMenu
-							v-for="{ p, menu } in g.rows"
-							:id="'parameter-' + p.code"
-							:key="p.code"
-							class="row"
-							:class="{ editing: editing === p.code }"
-							role="row"
-							:items="menu"
-							:label="'Действия с параметром: ' + p.name"
-							:disabled-reason="
-								busy
-									? 'Сохранение параметра'
-									: editing === p.code
-										? 'Завершите редактирование'
-										: undefined
-							"
-						>
-							<div role="cell">
-								<div class="name">
-									{{ p.name }}
-									<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
-								</div>
-								<div class="description">{{ p.description }}</div>
-							</div>
-							<div class="value" role="cell">
-								<UiSwitch
-									v-if="p.type === 'bool'"
-									:model-value="p.value === 'true'"
-									:label="show(p, p.value)"
-									:control-label="p.name"
-									:disabled="busy"
-									@update:model-value="(v) => change(p, String(v))"
-								/>
-								<UiInlineEdit
-									v-else-if="editing === p.code"
-									v-model="draft"
-									:label="p.name"
-									:placeholder="p.allowsNull ? 'Без ограничения' : undefined"
-									numeric
-									:invalid="!!problem"
-									:problem
-									:busy
-									@save="submit(p)"
-									@cancel="close(p.code)"
-								/>
-								<span v-else>{{ show(p, p.value) }}</span>
-								<small v-if="!p.isDefault && editing !== p.code"
-									>По умолчанию: {{ show(p, p.defaultValue) }}</small
-								>
-							</div></UiRowMenu
-						></template
-					>
-					<div v-if="!count" class="empty" role="row">
-						<span role="cell">{{
-							store.parameters.length ? 'Ничего не нашлось.' : 'Параметров нет.'
-						}}</span>
+						<div class="description">{{ p.description }}</div>
 					</div>
-				</UiScrollArea>
+					<div class="value" role="cell">
+						<UiSwitch
+							v-if="p.type === 'bool'"
+							:model-value="p.value === 'true'"
+							:label="show(p, p.value)"
+							:control-label="p.name"
+							:disabled="busy"
+							@update:model-value="(v) => change(p, String(v))"
+						/>
+						<UiInlineEdit
+							v-else-if="editing === p.code"
+							v-model="draft"
+							:label="p.name"
+							:placeholder="p.allowsNull ? 'Без ограничения' : undefined"
+							numeric
+							:invalid="!!problem"
+							:problem
+							:busy
+							@save="submit(p)"
+							@cancel="close(p.code)"
+						/>
+						<span v-else>{{ show(p, p.value) }}</span>
+						<small v-if="!p.isDefault && editing !== p.code"
+							>По умолчанию: {{ show(p, p.defaultValue) }}</small
+						>
+					</div></UiRowMenu
+				></template
+			>
+			<div v-if="!count" class="empty" role="row">
+				<span role="cell">{{
+					store.parameters.length ? 'Ничего не нашлось.' : 'Параметров нет.'
+				}}</span>
 			</div>
-		</section>
+		</UiScrollTable>
 	</div>
 </template>
 <style scoped>
-.parameters,
-.feed,
-.table {
+.parameters {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 	min-width: 0;
 	flex: 1;
-}
-.parameters {
 	gap: var(--space-4);
 	container-type: inline-size;
 }
@@ -239,33 +229,18 @@ h2 {
 	margin: 0;
 }
 h2 {
+	margin-right: auto;
 	font: var(--type-h4);
 }
-.filters,
-.feed {
+.filters {
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
-}
-.filters {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
 	align-items: end;
 	gap: 12px;
 	padding: 16px;
-}
-.feed {
-	overflow: hidden;
-}
-.feed__title {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 20px;
-}
-.rows {
-	flex: 1;
-	scrollbar-gutter: stable;
 }
 .row {
 	display: grid;
@@ -276,7 +251,6 @@ h2 {
 	border-bottom: 1px solid var(--border-subtle);
 	min-height: 62px;
 }
-.heading,
 .group {
 	font: var(--type-label);
 	text-transform: uppercase;
@@ -284,8 +258,7 @@ h2 {
 	color: var(--text-muted);
 	background: var(--surface-sunken);
 }
-.heading {
-	padding-right: 70px;
+.row--head {
 	min-height: 36px;
 }
 .group {

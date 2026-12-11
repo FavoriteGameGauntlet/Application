@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import GamesTable from './GamesTable.vue'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -193,7 +193,7 @@ const emptyText = computed(() => {
 		<slot />
 	</ListBar>
 
-	<GamesTable :label="`Список желаемого ${user}`">
+	<UiScrollTable :label="`Список желаемого ${user}`">
 		<template #title><slot name="title" /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
@@ -271,7 +271,7 @@ const emptyText = computed(() => {
 		</UiRowMenu>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
-	</GamesTable>
+	</UiScrollTable>
 </template>
 
 <style scoped>

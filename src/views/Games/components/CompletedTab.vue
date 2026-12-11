@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import GamesTable from './GamesTable.vue'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { computed, ref, watch } from 'vue'
 import type {
 	GameEndState,
@@ -161,7 +161,7 @@ const reviewedGame = computed(() =>
 		<slot />
 	</ListBar>
 
-	<GamesTable label="Пройденные игры">
+	<UiScrollTable label="Пройденные игры">
 		<template #title><slot name="title" /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
@@ -224,7 +224,7 @@ const reviewedGame = computed(() =>
 						: `${user} пока ничего не прошёл(а).`
 			}}
 		</div>
-	</GamesTable>
+	</UiScrollTable>
 
 	<ReviewDialog
 		:game="completedStore.canReadReviews(user) ? reviewedGame : undefined"

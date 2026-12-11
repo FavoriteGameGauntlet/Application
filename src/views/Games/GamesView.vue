@@ -165,6 +165,10 @@ h2 {
 	margin-left: auto;
 }
 .games :deep(.list-bar) {
+	padding: var(--space-4);
+	background: var(--surface-card);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
 	align-items: flex-end;
 	gap: var(--space-4);
 }
