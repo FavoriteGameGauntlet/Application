@@ -965,6 +965,13 @@
 			"priority": 125,
 			"status": "done",
 			"evidence": "Done 2026-12-11. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-page-layout",
+			"title": "Align the wheel page header, tabs and group counters",
+			"priority": 126,
+			"status": "done",
+			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
 		}
 	]
 }
