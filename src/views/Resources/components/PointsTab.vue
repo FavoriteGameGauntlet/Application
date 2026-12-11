@@ -7,6 +7,7 @@ import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
+import UiTableCount from '../../../components/ui/UiTableCount.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { RouteName } from '../../../router/routeNames'
 import { useJournalStore } from '../../../stores/journalStore'
@@ -162,7 +163,10 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 		<div v-if="selected" class="main">
 			<div class="head">
 				<div class="head__title">
-					<span class="label">Рейтинг по очкам</span>
+					<span class="label">
+						Рейтинг по очкам
+						<UiTableCount :value="rows.length" label="Количество игроков" />
+					</span>
 					<span class="head__name" :title="selected.name">{{
 						selected.name
 					}}</span>

@@ -138,6 +138,9 @@ const groups = computed(() =>
 				})),
 		})),
 )
+const count = computed(() =>
+	groups.value.reduce((sum, group) => sum + group.lines.length, 0),
+)
 
 watch(
 	() => [user, completedStore.canReadReviews(user)],
@@ -171,7 +174,7 @@ const reviewedGame = computed(() =>
 	</FilterPanel>
 
 	<UiScrollTable label="Пройденные игры">
-		<template #title><slot name="title" /></template>
+		<template #title><slot name="title" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
 			<span role="columnheader">Период</span>

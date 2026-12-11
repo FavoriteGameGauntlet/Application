@@ -141,8 +141,7 @@ onMounted(() => {
 				<h2>
 					<span id="members-title">{{ location.children.list.label }}</span>
 					<UiTableCount
-						v-if="!failed && (!loading || members.length)"
-						:value="rows.length"
+						:value="failed ? 0 : rows.length"
 						label="Количество участников"
 						role="status"
 					/>

@@ -9,7 +9,6 @@ import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiTableCount from '../../components/ui/UiTableCount.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
-import { useCompletedStore } from '../../stores/completedStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
@@ -23,7 +22,6 @@ const tabs = [page.children.wishlist.label, page.children.completed.label]
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 const wishlistStore = useWishlistStore()
-const completedStore = useCompletedStore()
 
 const tab = ref(tabs[0])
 
@@ -44,13 +42,6 @@ const user = ref(sessionStore.login)
 const mine = computed(() => user.value === sessionStore.login)
 
 const isWishlistTab = computed(() => tab.value === page.children.wishlist.label)
-
-const count = computed(() =>
-	isWishlistTab.value
-		? (wishlistStore.lists[user.value]?.length ?? 0) +
-			(wishlistStore.removed[user.value]?.length ?? 0)
-		: (completedStore.lists[user.value]?.length ?? 0),
-)
 
 const addInitial: FormValues = { name: '' }
 
@@ -111,7 +102,7 @@ const onAdd = async (values: FormValues) => {
 		<UiTabs v-model="tab" :items="tabs" />
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
-			<template #title>
+			<template #title="{ count }">
 				<h2>
 					{{ tab }}
 					<UiTableCount :value="count" label="Количество игр" />

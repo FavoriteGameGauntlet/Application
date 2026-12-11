@@ -38,8 +38,7 @@ onMounted(load)
 			<span>
 				{{ label }}
 				<UiTableCount
-					v-if="state === 'ready'"
-					:value="members.list.length"
+					:value="state === 'ready' ? members.list.length : 0"
 					label="Количество участников"
 				/>
 			</span>

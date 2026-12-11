@@ -289,6 +289,7 @@ onMounted(() => store.loadMembers())
 		<ListHead
 			:add-disabled-reason="store.addReason"
 			:location="pages['admin-members']"
+			:count="rows.length"
 			@add="openAdd"
 		/>
 		<ListBar v-model:query="query">

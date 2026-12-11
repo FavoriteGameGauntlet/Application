@@ -266,6 +266,7 @@ onMounted(load)
 			<div class="content">
 				<ListHead
 					:location="pages.parties"
+					:count="loading || failed ? 0 : items.length"
 					add-label="Создать"
 					:add-disabled-reason="
 						blocked ? 'Дождитесь завершения операции' : undefined

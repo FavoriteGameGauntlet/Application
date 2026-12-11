@@ -271,7 +271,7 @@ const remove = async () => {
 		<ListHead
 			:add-disabled-reason="sessionStore.readOnlyReason"
 			:location
-			:count="isLoaded ? rewards.list.length : undefined"
+			:count="isLoaded ? rewards.list.length : 0"
 			:no-add="!isLoaded"
 			@add="openEditor()"
 		/>

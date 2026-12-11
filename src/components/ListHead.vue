@@ -6,7 +6,7 @@ import type { InterfaceLocation } from '../interface/locations'
 
 type Props = {
 	location: InterfaceLocation
-	count?: number
+	count: number
 	/** a list whose entries are not added on this screen has no «Добавить» */
 	noAdd?: boolean
 	addLabel?: string
@@ -21,7 +21,7 @@ const emit = defineEmits<{ add: [] }>()
 <template>
 	<div class="list-head">
 		<UiPageTitle :location>
-			<template v-if="count !== undefined" #after>
+			<template #after>
 				<UiTableCount :value="count" />
 			</template>
 		</UiPageTitle>

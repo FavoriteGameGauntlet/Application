@@ -182,6 +182,9 @@ const groups = computed(() => {
 			}
 		})
 })
+const count = computed(() =>
+	groups.value.reduce((sum, group) => sum + group.rows.length, 0),
+)
 </script>
 
 <template>
@@ -196,7 +199,7 @@ const groups = computed(() => {
 	</FilterPanel>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">
-		<template #title><slot name="title" /></template>
+		<template #title><slot name="title" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
 			<span role="columnheader">Добавлена</span>

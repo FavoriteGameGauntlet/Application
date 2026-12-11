@@ -79,11 +79,7 @@ const days = computed(() => {
 				<header class="feed__title">
 					<h2>
 						{{ location.children.feed.label }}
-						<UiTableCount
-							v-if="entries.length || (!pending && !failed)"
-							:value="entries.length"
-							label="Количество событий"
-						/>
+						<UiTableCount :value="entries.length" label="Количество событий" />
 					</h2>
 				</header>
 				<div class="feed__columns" aria-hidden="true">
