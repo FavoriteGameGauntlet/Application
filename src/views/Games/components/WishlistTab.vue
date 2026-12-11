@@ -201,7 +201,7 @@ const count = computed(() =>
 		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
-			<span role="columnheader">Добавлена</span>
+			<span class="date-column" role="columnheader">Добавлена</span>
 			<span role="columnheader">Кто добавил</span>
 		</div>
 
@@ -256,7 +256,7 @@ const count = computed(() =>
 				<span v-else class="name" role="cell">
 					<span class="name__text">{{ game.name }}</span>
 				</span>
-				<span class="date" role="cell">{{
+				<span class="date date-column" role="cell">{{
 					formatShortDay(dayOf(game.addedDate))
 				}}</span>
 				<span class="author" role="cell">
@@ -329,6 +329,10 @@ const count = computed(() =>
 .edit > :first-child {
 	flex: 1;
 	min-width: 0;
+}
+
+.date-column {
+	text-align: center;
 }
 
 .date {

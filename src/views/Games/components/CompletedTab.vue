@@ -177,7 +177,7 @@ const reviewedGame = computed(() =>
 		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
-			<span role="columnheader">Период</span>
+			<span class="date-column" role="columnheader">Период</span>
 			<span role="columnheader">Время</span>
 			<span role="columnheader">Оценка</span>
 		</div>
@@ -209,7 +209,7 @@ const reviewedGame = computed(() =>
 						game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
 					}}</span>
 				</span>
-				<span class="cell" role="cell">
+				<span class="cell date-column" role="cell">
 					<span class="period">{{ days.dates }}</span>
 					<span class="sub">{{ days.length }}</span>
 				</span>
@@ -277,6 +277,10 @@ const reviewedGame = computed(() =>
 .name {
 	font: 600 15px / 1.35 var(--font-body);
 	color: var(--text-strong);
+}
+
+.date-column {
+	text-align: center;
 }
 
 .period {
