@@ -149,7 +149,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 		>
 			<template #title>
 				<h2>
-					{{ page.children.list.label }}
+					<span>{{ page.children.list.label }}</span>
 					<UiTableCount :value="count" label="Количество параметров" />
 				</h2>
 			</template>

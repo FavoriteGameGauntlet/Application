@@ -78,7 +78,7 @@ const days = computed(() => {
 			<section class="feed" :aria-label="location.children.feed.label">
 				<header class="feed__title">
 					<h2>
-						{{ location.children.feed.label }}
+						<span>{{ location.children.feed.label }}</span>
 						<UiTableCount :value="entries.length" label="Количество событий" />
 					</h2>
 				</header>

@@ -36,7 +36,7 @@ onMounted(load)
 			@click="expanded = !expanded"
 		>
 			<span>
-				{{ label }}
+				<span>{{ label }}</span>
 				<UiTableCount
 					:value="state === 'ready' ? members.list.length : 0"
 					label="Количество участников"

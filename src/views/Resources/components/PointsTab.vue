@@ -164,7 +164,7 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 			<div class="head">
 				<div class="head__title">
 					<span class="label">
-						Рейтинг по очкам
+						<span>Рейтинг по очкам</span>
 						<UiTableCount :value="rows.length" label="Количество игроков" />
 					</span>
 					<span class="head__name" :title="selected.name">{{
