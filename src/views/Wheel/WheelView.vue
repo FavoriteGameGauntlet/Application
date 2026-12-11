@@ -18,7 +18,7 @@ import UiCountBadge from '../../components/ui/UiCountBadge.vue'
 import UiHoldButton from '../../components/ui/UiHoldButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import {
 	resourceOfEntry,
@@ -47,6 +47,7 @@ import UseDialog from '../../components/UseDialog.vue'
 import PaymentDialog from '../../components/PaymentDialog.vue'
 import WheelMosaic from './components/WheelMosaic.vue'
 import WheelTape from './components/WheelTape.vue'
+import wheelHeaderUrl from './wheel-header.svg?no-inline'
 import { interfacePages as pages } from '../../interface/application'
 
 const currentGameStore = useCurrentGameStore()
@@ -359,14 +360,16 @@ onBeforeUnmount(() => {
 
 <template>
 	<div class="wheel">
-		<div class="head">
-			<UiPageTitle :location="pages.wheel" />
-			<UiTabs
-				:model-value="wheelStore.tab"
-				:items="tabs"
-				@update:model-value="wheelStore.setTab($event as WheelTab)"
-			/>
-		</div>
+		<UiPageHeader
+			:location="pages.wheel"
+			:motif="`${wheelHeaderUrl}#wheel-header`"
+		/>
+
+		<UiTabs
+			:model-value="wheelStore.tab"
+			:items="tabs"
+			@update:model-value="wheelStore.setTab($event as WheelTab)"
+		/>
 
 		<div ref="stripEl" class="strip">
 			<UiIconButton
@@ -619,13 +622,7 @@ onBeforeUnmount(() => {
 .wheel {
 	display: flex;
 	flex-direction: column;
-	gap: 20px;
-}
-
-.head {
-	display: flex;
-	align-items: flex-end;
-	gap: 32px;
+	gap: var(--space-4);
 }
 
 .strip {
