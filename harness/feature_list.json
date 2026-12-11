@@ -979,6 +979,13 @@
 			"priority": 127,
 			"status": "done",
 			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "party-creator",
+			"title": "Support party creators, explicit role transfer and voluntary leave",
+			"priority": 128,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
