@@ -10,9 +10,14 @@ export const formatClock = (seconds: Seconds) =>
 export const formatHours = (seconds: Seconds) =>
 	`${Math.floor(seconds / 3600)} ч`
 
-/** 14700 → «4 ч 05 м» */
-export const formatDuration = (seconds: Seconds) =>
-	`${Math.floor(seconds / 3600)} ч ${pad(Math.floor(seconds / 60) % 60)} м`
+/** 14700 → «4 ч 05 м» or «4ч 05м» */
+export const formatDuration = (
+	seconds: Seconds,
+	{ compact = false }: { compact?: boolean } = {},
+) => {
+	const unitSpace = compact ? '' : ' '
+	return `${Math.floor(seconds / 3600)}${unitSpace}ч ${pad(Math.floor(seconds / 60) % 60)}${unitSpace}м`
+}
 
 const dayMonth = (d: Date) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`
 

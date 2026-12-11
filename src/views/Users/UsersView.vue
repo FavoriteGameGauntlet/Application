@@ -253,7 +253,9 @@ onMounted(() => {
 					:aria-sort="column.key === sortColumn.key ? sortDirection : undefined"
 					:class="{
 						right:
-							column.key === 'completedCount' || column.key === 'spinsCount',
+							column.key === 'playedSeconds' ||
+							column.key === 'completedCount' ||
+							column.key === 'spinsCount',
 					}"
 				>
 					<button class="sort-button" type="button" @click="sortBy(column)">
@@ -311,7 +313,9 @@ onMounted(() => {
 						{{ member.currentGame ?? 'нет игры' }}
 					</span>
 					<span class="played" role="cell">
-						<span class="num">{{ formatDuration(member.playedSeconds) }}</span>
+						<span class="num right">{{
+							formatDuration(member.playedSeconds, { compact: true })
+						}}</span>
 						<span class="meter" aria-hidden="true">
 							<i class="meter__fill" :style="{ width: share(member) }"></i>
 						</span>
@@ -441,7 +445,7 @@ onMounted(() => {
 	text-align: right;
 }
 
-.row--body > .right {
+.row--body .right {
 	padding-inline-end: calc(12px + var(--space-1));
 }
 
