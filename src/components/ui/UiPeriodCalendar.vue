@@ -5,9 +5,8 @@ import UiCalendarMonth from './UiCalendarMonth.vue'
 import UiPopover from './UiPopover.vue'
 import UiButton from './UiButton.vue'
 
-const { optional, unbounded, orderInvalid, popover } = defineProps<{
+const { optional, unbounded, orderInvalid } = defineProps<{
 	optional?: boolean
-	popover?: boolean
 	unbounded?: boolean
 	orderInvalid?: boolean
 }>()
@@ -42,22 +41,9 @@ const pick = (day: string) => {
 	} else end.value = day
 	closeCalendar()
 }
-const onEscape = (event: KeyboardEvent) => {
-	if (!picking.value) return
-	event.stopPropagation()
-	closeCalendar()
-}
-const leaveDates = (event: FocusEvent) => {
-	if (popover) return
-	if (
-		event.relatedTarget instanceof Node &&
-		!(event.currentTarget as HTMLElement).contains(event.relatedTarget)
-	)
-		picking.value = undefined
-}
 </script>
 <template>
-	<div class="dates" @keydown.esc="onEscape" @focusout="leaveDates">
+	<div class="dates">
 		<div class="group">
 			<span class="label">Дата начала</span>
 			<div class="pair" :class="{ 'pair--time': $slots['start-time'] }">
@@ -99,25 +85,16 @@ const leaveDates = (event: FocusEvent) => {
 				<slot name="end-time" />
 			</div>
 		</div>
-		<component
-			:is="popover ? UiPopover : 'div'"
+		<UiPopover
 			v-if="picking"
-			:key="popover ? picking : 'inline'"
-			v-bind="
-				popover
-					? {
-							open: true,
-							anchor: picking === 'start' ? startButton : endButton,
-							minWidth: 300,
-							onClose: () => (picking = undefined),
-						}
-					: { class: 'calendar-inline' }
-			"
+			:key="picking"
+			:open="true"
+			:anchor="picking === 'start' ? startButton : endButton"
+			:min-width="300"
+			@close="picking = undefined"
 		>
 			<section
 				:id="calendarId"
-				class="calendar"
-				:class="{ 'calendar--inline': !popover }"
 				@keydown.up.stop
 				@keydown.down.stop
 				aria-label="Выбор периода"
@@ -126,7 +103,6 @@ const leaveDates = (event: FocusEvent) => {
 					{{ picking === 'start' ? 'Дата начала' : 'Дата окончания' }}
 				</div>
 				<UiCalendarMonth
-					:key="picking"
 					:initial-day="
 						picking === 'end' && end ? end : start || end || today()
 					"
@@ -147,7 +123,7 @@ const leaveDates = (event: FocusEvent) => {
 					>Убрать дату</UiButton
 				>
 			</section>
-		</component>
+		</UiPopover>
 	</div>
 </template>
 <style scoped>
@@ -194,17 +170,6 @@ const leaveDates = (event: FocusEvent) => {
 }
 .day[aria-expanded='true'] {
 	border-color: var(--border-strong);
-}
-.calendar-inline {
-	display: grid;
-}
-.calendar--inline {
-	justify-self: center;
-	width: min(100%, 310px);
-	padding: 8px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	box-shadow: var(--shadow-2);
 }
 .calendar__label {
 	text-align: center;
