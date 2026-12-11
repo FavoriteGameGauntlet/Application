@@ -1,0 +1,22 @@
+<svg
+	id="manual-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<g stroke="var(--text-strong, #1B1740)">
+		<rect x="63" y="15" width="77" height="18" rx="3" fill="var(--surface-card, #FFFFFF)" />
+		<rect x="63" y="37" width="77" height="18" rx="3" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M70 24h10m-5-5v10m-5 17h10" stroke-width="2.5" />
+		<path d="M87 16v16m0 6v16m8-30h27m-27 22h15" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<path d="m118 43 28-28a4 4 0 0 1 5.66 0l3.34 3.34a4 4 0 0 1 0 5.66l-28 28-13 4z" fill="var(--accent, #FFB000)" />
+		<path d="m118 43 9 9-13 4z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m141 20 9 9" stroke="var(--text-on-accent, #1B1740)" />
+	</g>
+</svg>

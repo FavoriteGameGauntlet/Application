@@ -1,0 +1,27 @@
+<svg
+	id="wheel-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+
+	<g stroke="var(--text-subtle, #8A81B6)">
+		<rect x="22" y="26" width="25" height="18" rx="3" />
+		<rect x="169" y="26" width="25" height="18" rx="3" />
+		<path d="M28 37h10m137 0h10" />
+	</g>
+	<g stroke="var(--text-muted, #635A95)">
+		<rect x="53" y="23" width="30" height="24" rx="4" fill="var(--surface-card, #FFFFFF)" />
+		<rect x="133" y="23" width="30" height="24" rx="4" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M60 32h5m-5 7h15m65-7h5m-5 7h15" />
+	</g>
+	<rect x="89" y="19" width="38" height="32" rx="5" fill="var(--surface-card, #FFFFFF)" stroke="var(--text-strong, #1B1740)" />
+	<path d="m99 26 3 2v3l-3 2-3-2v-3z M97 40h21m-21 5h14" stroke="var(--text-muted, #635A95)" />
+	<path d="M103 8h10l-5 6z M103 62h10l-5-6z" fill="var(--accent, #FFB000)" stroke="var(--text-strong, #1B1740)" />
+</svg>

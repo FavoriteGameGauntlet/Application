@@ -1,0 +1,41 @@
+<svg
+	id="catalog-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<g stroke="var(--text-strong, #1B1740)">
+		<path d="M54 10 69 4h58l-15 6v53H54z M116 10l15-6h58v53l-15 6h-58z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m174 10 15-6v53l-15 6z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="M54 10h58m4 0h58" />
+		<rect x="59" y="14" width="48" height="20" rx="1" fill="var(--surface-page, #F6F4FB)" />
+		<g stroke="var(--text-muted, #635A95)" stroke-width="1.5">
+			<rect x="59" y="39" width="48" height="20" rx="2" />
+			<rect x="121" y="14" width="48" height="20" rx="2" />
+			<rect x="121" y="39" width="48" height="20" rx="2" />
+			<g fill="var(--surface-page, #F6F4FB)">
+				<rect x="76" y="43" width="14" height="5" rx="1" />
+				<rect x="138" y="18" width="14" height="5" rx="1" />
+				<rect x="138" y="43" width="14" height="5" rx="1" />
+			</g>
+			<path d="M77 52v2h12v-2m50-25v2h12v-2m-12 25v2h12v-2" />
+		</g>
+		<path d="m24 28 35-14h48L72 28z" fill="var(--surface-page, #F6F4FB)" />
+		<g fill="var(--surface-card, #FFFFFF)" stroke="var(--text-muted, #635A95)" stroke-width="1.5">
+			<path d="m59 21 10-4h7l3-1.2h9L85 17h13l-10 4z" />
+			<path d="m50 24.5 10-4h11l3-1.2h9L80 20.5h9l-10 4z" fill="var(--accent, #FFB000)" />
+			<path d="m41 27.5 10-4h15l3-1.2h9L75 23.5h5l-10 4z" />
+		</g>
+		<path d="m72 28 35-14v20L72 48z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="m77 39 25-10" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<rect x="24" y="28" width="48" height="20" fill="var(--surface-card, #FFFFFF)" />
+		<rect x="41" y="32" width="14" height="5" rx="1" fill="var(--surface-page, #F6F4FB)" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<path d="M42 41v2h12v-2" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+	</g>
+</svg>

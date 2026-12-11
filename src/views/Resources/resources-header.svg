@@ -1,0 +1,37 @@
+<svg
+	id="resources-header"
+	xmlns="http://www.w3.org/2000/svg"
+	width="216"
+	height="70"
+	viewBox="0 0 216 70"
+	fill="none"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	<g stroke="var(--text-strong, #1B1740)">
+		<path d="M76 14c1-3.5 4-6 9-6h67c-5 0-8 2.5-9 6z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M143 14c1-3.5 4-6 9-6 4 0 7 6 7 11 0 5-3 10-8 12z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="M102 8c-5 0-8 2.5-9 6m43-6c-5 0-8 2.5-9 6" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<path d="M76 14h67l8 17H84z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m64 42 20-11h67l-20 11z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="M78 32v7c0 3 5 5 11 5s11-2 11-5v-7z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M78 36c0 3 5 5 11 5s11-2 11-5" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<path d="M78 32c0-2 5-4 11-4s11 2 11 4-5 4-11 4-11-2-11-4z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="m104 33 7-7h10l7 7-12 13z" fill="var(--accent, #FFB000)" />
+		<path d="M104 33h24m-17-7 5 17 5-17" stroke="var(--text-on-accent, #1B1740)" stroke-width="1.5" />
+		<path d="m131 42 20-11v20l-20 11z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="M64 42h67v20H64z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M71 52h14m25 0h14m10-1 14-7.7" stroke="var(--text-muted, #635A95)" stroke-width="1.5" />
+		<path d="M91 41h13v9a6.5 6.5 0 0 1-13 0z" fill="var(--surface-page, #F6F4FB)" />
+		<path d="M97.5 46v4" />
+	</g>
+	<g stroke="var(--text-muted, #635A95)">
+		<path d="M32 33h12v5c0 3 10 5 10 11v4a4 4 0 0 1-4 4H26a4 4 0 0 1-4-4v-4c0-6 10-8 10-11z" fill="var(--surface-card, #FFFFFF)" />
+		<rect x="30" y="27" width="16" height="6" rx="1.5" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M27 48c4-3 8-3 12-1s7 2 10 0" stroke-width="1.5" />
+		<path d="M173 28h16a5 5 0 0 1 0 10h-3v14a5 5 0 0 1-5 5h-15a5 5 0 0 1 0-10h3V33a5 5 0 0 1 4-5z" fill="var(--surface-card, #FFFFFF)" />
+		<path d="M189 28a5 5 0 0 0-5 5v5h5m-23 9a5 5 0 0 1 5 5v5m2-18h7m-7 5h7" stroke-width="1.5" />
+	</g>
+</svg>
