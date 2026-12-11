@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { catalogInterface } from '../interface/application'
 import type { WheelCatalogGroup } from '../api-facade/contracts'
-import { plural } from '../utils/plural'
+import { wheelEntryNoun } from '../utils/wheelLabels'
 import UiBadge from './ui/UiBadge.vue'
 import UiIcon from './ui/UiIcon.vue'
 
@@ -12,17 +12,12 @@ const { groups, selectedId } = defineProps<{
 
 const emit = defineEmits<{ select: [group: WheelCatalogGroup] }>()
 
-const nouns: Record<WheelCatalogGroup['kind'], [string, string, string]> = {
-	changes: ['пункт', 'пункта', 'пунктов'],
-	games: ['игра', 'игры', 'игр'],
-}
-
 const meta = (group: WheelCatalogGroup) => {
 	if (group.system) return 'у каждого игрока свой'
 
 	const count = group.entries.length
 
-	return `${count} ${plural(count, nouns[group.kind])}`
+	return `${count} ${wheelEntryNoun(group.kind, count)}`
 }
 </script>
 

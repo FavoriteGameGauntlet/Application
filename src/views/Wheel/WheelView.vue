@@ -40,6 +40,8 @@ import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
+import { plural } from '../../utils/plural'
+import { wheelEntryNoun } from '../../utils/wheelLabels'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useToastStore } from '../../stores/toastStore'
 import UseDialog from '../../components/UseDialog.vue'
@@ -437,7 +439,7 @@ onBeforeUnmount(() => {
 									count
 								}}</span>
 								<span class="ticket__label">{{
-									group.kind === 'changes' ? 'Пунктов' : 'Игр'
+									wheelEntryNoun(group.kind, count)
 								}}</span>
 							</span>
 							<span class="ticket__stat">
@@ -447,7 +449,11 @@ onBeforeUnmount(() => {
 									:aria-hidden="spins === undefined"
 									>{{ spins ?? '∞' }}</span
 								>
-								<span class="ticket__label">Прокрутов</span>
+								<span class="ticket__label">{{
+									spins === undefined
+										? 'прокрутов'
+										: plural(spins, ['прокрут', 'прокрута', 'прокрутов'])
+								}}</span>
 								<span v-if="spins === undefined" class="ticket__accessible"
 									>без ограничений</span
 								>
