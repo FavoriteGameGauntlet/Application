@@ -14,7 +14,6 @@ import RewardPopover from '../../components/RewardPopover.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiChange from '../../components/ui/UiChange.vue'
-import UiCountBadge from '../../components/ui/UiCountBadge.vue'
 import UiHoldButton from '../../components/ui/UiHoldButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
@@ -105,12 +104,17 @@ const costRows = (group: WheelGroup) =>
 
 const sessionStore = useSessionStore()
 
-const spinsLeft = (group: WheelGroup) =>
-	affordableSpins(group.cost ?? [], resourcesStore.byUser[sessionStore.login])
+const tickets = computed(() => {
+	const groups =
+		wheelStore.tab === 'games' ? wheelStore.gameGroups : wheelStore.changeGroups
+	const resources = resourcesStore.byUser[sessionStore.login]
 
-const sources = computed(() =>
-	wheelStore.tab === 'games' ? wheelStore.gameGroups : wheelStore.changeGroups,
-)
+	return groups.map((group) => ({
+		group,
+		count: wheelStore.availableCount(group),
+		spins: affordableSpins(group.cost, resources),
+	}))
+})
 
 const groupName = (group: WheelGroup) =>
 	group.kind === 'wishlist' ? 'Твой список желаемого' : group.name
@@ -386,7 +390,11 @@ onBeforeUnmount(() => {
 				@scroll="onStripScroll"
 				@wheel="onStripWheel"
 			>
-				<div v-for="group in sources" :key="group.id" class="ticket">
+				<div
+					v-for="{ group, count, spins } in tickets"
+					:key="group.id"
+					class="ticket"
+				>
 					<button
 						type="button"
 						class="ticket__button"
@@ -423,9 +431,27 @@ onBeforeUnmount(() => {
 							</template>
 							<UiChange v-else tone="plus">бесплатно</UiChange>
 						</span>
-						<span class="ticket__meta">
-							<UiCountBadge :value="wheelStore.availableCount(group)" />
-							<UiBadge>Прокрутов: {{ spinsLeft(group) ?? '∞' }}</UiBadge>
+						<span class="ticket__stats">
+							<span class="ticket__stat">
+								<span class="ticket__value" :title="String(count)">{{
+									count
+								}}</span>
+								<span class="ticket__label">{{
+									group.kind === 'changes' ? 'Пунктов' : 'Игр'
+								}}</span>
+							</span>
+							<span class="ticket__stat">
+								<span
+									class="ticket__value"
+									:title="spins?.toString()"
+									:aria-hidden="spins === undefined"
+									>{{ spins ?? '∞' }}</span
+								>
+								<span class="ticket__label">Прокрутов</span>
+								<span v-if="spins === undefined" class="ticket__accessible"
+									>без ограничений</span
+								>
+							</span>
 						</span>
 					</button>
 					<RouterLink
@@ -699,7 +725,7 @@ onBeforeUnmount(() => {
 	width: 40px;
 }
 
-/* two lines are always reserved, so the cost and the tags stand at the same place on every ticket */
+/* Reserve two lines so the price and stats align across tickets. */
 .ticket__name {
 	display: -webkit-box;
 	height: calc(2 * var(--fs-14) * var(--lh-snug));
@@ -747,11 +773,41 @@ onBeforeUnmount(() => {
 	pointer-events: none;
 }
 
-.ticket__meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: auto;
+.ticket__stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-2);
+	margin-top: var(--space-1);
+	padding-top: var(--space-2);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.ticket__stat {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.ticket__value {
+	overflow: hidden;
+	color: var(--text-strong);
+	font: var(--type-h3);
+	font-variant-numeric: tabular-nums;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ticket__label {
+	color: var(--text-muted);
+	font: var(--type-caption);
+}
+
+.ticket__accessible {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .ticket__link {
