@@ -2,7 +2,7 @@
 import { useTemplateRef } from 'vue'
 import UiScrollArea from './UiScrollArea.vue'
 
-defineProps<{ label: string; rowsLabel?: string }>()
+defineProps<{ label: string; rowsLabel?: string; fixedTitle?: boolean }>()
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
 function scrollToTop() {
@@ -13,7 +13,12 @@ defineExpose({ scrollToTop })
 
 <template>
 	<section class="scroll-table">
-		<header class="scroll-table__title"><slot name="title" /></header>
+		<header
+			class="scroll-table__title"
+			:class="{ 'scroll-table__title--fixed': fixedTitle }"
+		>
+			<slot name="title" />
+		</header>
 		<div role="table" :aria-label="label" class="scroll-table__body">
 			<UiScrollArea
 				ref="scroll"
@@ -41,10 +46,16 @@ defineExpose({ scrollToTop })
 	box-shadow: var(--shadow-1);
 }
 .scroll-table__title {
+	--scroll-table-title-height: calc(22px + 2 * var(--space-3));
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	gap: var(--space-2);
+	min-height: var(--scroll-table-title-height);
 	padding: var(--space-3) var(--space-5);
+}
+.scroll-table__title--fixed {
+	height: var(--scroll-table-title-height);
 }
 .scroll-table__body {
 	display: flex;

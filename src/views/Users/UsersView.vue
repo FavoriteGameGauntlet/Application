@@ -10,7 +10,7 @@ import UiCountBadge from '../../components/ui/UiCountBadge.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
-import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import UiScrollTable from '../../components/ui/UiScrollTable.vue'
 import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
@@ -26,8 +26,8 @@ const router = useRouter()
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 const toast = useToastStore()
-const scrollArea =
-	useTemplateRef<InstanceType<typeof UiScrollArea>>('scrollArea')
+const users = useTemplateRef<HTMLElement>('users')
+const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 const statusLabels: Record<UserStatus | 'all', string> = {
 	all: 'Все участники',
@@ -102,12 +102,12 @@ async function loadMembers() {
 	}
 }
 
-watch([status, query], () => scrollArea.value?.el?.scrollTo({ top: 0 }))
+watch([status, query], () => table.value?.scrollToTop())
 
 onMounted(() => {
 	const login = route.query.focusMember
 	if (typeof login === 'string') {
-		const row = scrollArea.value?.el?.querySelector(
+		const row = users.value?.querySelector(
 			`[data-member="${CSS.escape(login)}"]`,
 		)
 		const target = row?.querySelector<HTMLElement>(
@@ -120,7 +120,7 @@ onMounted(() => {
 </script>
 
 <template>
-	<div class="users">
+	<div ref="users" class="users">
 		<UiPageHeader :location :motif="`${usersHeaderUrl}#users-header`" />
 
 		<FilterPanel
@@ -130,113 +130,109 @@ onMounted(() => {
 			<UiPicker v-model="status" label="Статус" :options="statusOptions" />
 		</FilterPanel>
 
-		<section class="members-panel" aria-labelledby="members-title">
-			<header class="members-panel__title">
+		<UiScrollTable
+			ref="table"
+			class="members-panel"
+			:label="location.children.list.label"
+			:aria-busy="loading"
+			aria-labelledby="members-title"
+			fixed-title
+		>
+			<template #title>
 				<h2 id="members-title">{{ location.children.list.label }}</h2>
 				<UiCountBadge
 					v-if="!failed && (!loading || members.length)"
+					class="members-count"
 					:value="rows.length"
 					role="status"
 				/>
-			</header>
+			</template>
 
-			<UiScrollArea ref="scrollArea" class="members-scroll">
-				<div
-					role="table"
-					:aria-label="location.children.list.label"
-					:aria-busy="loading"
+			<div class="row row--head" role="row">
+				<span role="columnheader">Игрок</span>
+				<span role="columnheader">Статус</span>
+				<span role="columnheader">Текущая игра</span>
+				<span role="columnheader" aria-sort="descending"
+					>Сыграно <span aria-hidden="true">↓</span></span
 				>
-					<div class="row row--head" role="row">
-						<span role="columnheader">Игрок</span>
-						<span role="columnheader">Статус</span>
-						<span role="columnheader">Текущая игра</span>
-						<span role="columnheader" aria-sort="descending"
-							>Сыграно <span aria-hidden="true">↓</span></span
-						>
-						<span role="columnheader" class="right">Пройдено</span>
-						<span role="columnheader" class="right">Прокруты</span>
-						<span
-							class="actions-heading"
-							role="columnheader"
-							aria-label="Действия"
-						></span>
-					</div>
+				<span role="columnheader" class="right">Пройдено</span>
+				<span role="columnheader" class="right">Прокруты</span>
+				<span
+					class="actions-heading"
+					role="columnheader"
+					aria-label="Действия"
+				></span>
+			</div>
 
-					<template v-if="!failed">
-						<UiRowMenu
-							v-for="member in rows"
-							:key="member.user.login"
-							class="row row--body"
-							:class="{ 'row--me': member.user.login === sessionStore.login }"
-							:items="menuOf(member)"
-							:label="`Действия с участником «${member.displayName ?? member.user.login}»`"
-							:data-member="member.user.login"
-							role="row"
-							show-trigger
-							@click="router.push(profileLink(member))"
+			<template v-if="!failed">
+				<UiRowMenu
+					v-for="member in rows"
+					:key="member.user.login"
+					class="row row--body"
+					:class="{ 'row--me': member.user.login === sessionStore.login }"
+					:items="menuOf(member)"
+					:label="`Действия с участником «${member.displayName ?? member.user.login}»`"
+					:data-member="member.user.login"
+					role="row"
+					show-trigger
+					@click="router.push(profileLink(member))"
+				>
+					<span role="cell">
+						<RouterLink
+							class="profile-link"
+							:to="profileLink(member)"
+							:title="member.displayName ?? member.user.login"
+							@click.stop
 						>
-							<span role="cell">
-								<RouterLink
-									class="profile-link"
-									:to="profileLink(member)"
-									:title="member.displayName ?? member.user.login"
-									@click.stop
+							<MemberIdentity :member>
+								<UiBadge
+									v-if="member.user.login === sessionStore.login"
+									tone="accent"
+									>ты</UiBadge
 								>
-									<MemberIdentity :member>
-										<UiBadge
-											v-if="member.user.login === sessionStore.login"
-											tone="accent"
-											>ты</UiBadge
-										>
-									</MemberIdentity>
-								</RouterLink>
-							</span>
-							<span class="status" role="cell">
-								<UiBadge :tone="userStatusView[member.status].tone" dot>
-									{{ userStatusView[member.status].label }}
-								</UiBadge>
-							</span>
-							<span
-								class="game"
-								:class="{ 'game--none': !member.currentGame }"
-								:title="member.currentGame ?? undefined"
-								role="cell"
-							>
-								{{ member.currentGame ?? 'нет игры' }}
-							</span>
-							<span class="played" role="cell">
-								<span class="num">{{
-									formatDuration(member.playedSeconds)
-								}}</span>
-								<span class="meter" aria-hidden="true">
-									<i class="meter__fill" :style="{ width: share(member) }"></i>
-								</span>
-							</span>
-							<span class="num right" role="cell">{{
-								member.completedCount
-							}}</span>
-							<span class="num right" role="cell">{{ member.spinsCount }}</span>
-						</UiRowMenu>
-					</template>
+							</MemberIdentity>
+						</RouterLink>
+					</span>
+					<span class="status" role="cell">
+						<UiBadge :tone="userStatusView[member.status].tone" dot>
+							{{ userStatusView[member.status].label }}
+						</UiBadge>
+					</span>
+					<span
+						class="game"
+						:class="{ 'game--none': !member.currentGame }"
+						:title="member.currentGame ?? undefined"
+						role="cell"
+					>
+						{{ member.currentGame ?? 'нет игры' }}
+					</span>
+					<span class="played" role="cell">
+						<span class="num">{{ formatDuration(member.playedSeconds) }}</span>
+						<span class="meter" aria-hidden="true">
+							<i class="meter__fill" :style="{ width: share(member) }"></i>
+						</span>
+					</span>
+					<span class="num right" role="cell">{{ member.completedCount }}</span>
+					<span class="num right" role="cell">{{ member.spinsCount }}</span>
+				</UiRowMenu>
+			</template>
 
-					<div v-if="failed" class="empty" role="status">
-						<span>Не удалось загрузить участников</span>
-						<UiButton variant="outline" size="sm" @click="loadMembers"
-							>Повторить загрузку</UiButton
-						>
-					</div>
-					<div v-else-if="!rows.length" class="empty" role="status">
-						{{
-							loading && !members.length
-								? 'Загрузка участников…'
-								: members.length
-									? 'Участники не найдены'
-									: 'В партии пока нет участников'
-						}}
-					</div>
-				</div>
-			</UiScrollArea>
-		</section>
+			<div v-if="failed" class="empty" role="status">
+				<span>Не удалось загрузить участников</span>
+				<UiButton variant="outline" size="sm" @click="loadMembers"
+					>Повторить загрузку</UiButton
+				>
+			</div>
+			<div v-else-if="!rows.length" class="empty" role="status">
+				{{
+					loading && !members.length
+						? 'Загрузка участников…'
+						: members.length
+							? 'Участники не найдены'
+							: 'В партии пока нет участников'
+				}}
+			</div>
+		</UiScrollTable>
 	</div>
 </template>
 
@@ -253,25 +249,8 @@ onMounted(() => {
 	flex-shrink: 0;
 }
 
-.members-panel {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-height: 0;
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-.members-panel__title {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
-	padding: var(--space-5);
+.members-count {
+	margin-inline-start: auto;
 }
 
 h2 {
@@ -293,16 +272,7 @@ h2 {
 }
 
 .row--head {
-	position: sticky;
-	z-index: 1;
-	top: 0;
 	min-height: 40px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
 }
 
 .actions-heading {
