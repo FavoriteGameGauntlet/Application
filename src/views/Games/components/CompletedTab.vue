@@ -78,7 +78,7 @@ const rows = computed(() => {
 const summary = computed(() => {
 	const total = rows.value.reduce((sum, g) => sum + g.timeSpent, 0)
 	const ratings = rows.value.flatMap((g) => (g.rating ? [g.rating] : []))
-	const parts = [`Всего: ${formatDuration(total)}`]
+	const parts = [`Всего: ${formatDuration(total, { compact: true })}`]
 
 	if (ratings.length) {
 		const average = ratings.reduce((sum, r) => sum + r, 0) / ratings.length
@@ -178,8 +178,8 @@ const reviewedGame = computed(() =>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
 			<span class="date-column" role="columnheader">Период</span>
-			<span role="columnheader">Время</span>
-			<span role="columnheader">Оценка</span>
+			<span class="right" role="columnheader">Время</span>
+			<span class="right" role="columnheader">Оценка</span>
 		</div>
 
 		<GameTableSection
@@ -213,26 +213,32 @@ const reviewedGame = computed(() =>
 					<span class="period">{{ days.dates }}</span>
 					<span class="sub">{{ days.length }}</span>
 				</span>
-				<span class="num" role="cell">{{
-					formatDuration(game.timeSpent)
+				<span class="num right" role="cell">{{
+					formatDuration(game.timeSpent, { compact: true })
 				}}</span>
-				<span class="rating" role="cell">
-					<template v-if="game.rating">
-						<span
-							class="pips"
-							role="img"
-							:aria-label="`Оценка ${game.rating} из 10`"
-						>
-							<i
-								v-for="i in 10"
-								:key="i"
-								class="pips__pip"
-								:class="{ 'pips__pip--on': i <= game.rating }"
-							></i>
-						</span>
-						<span class="num">{{ game.rating }}</span>
-					</template>
-					<span v-else class="none">—</span>
+				<span class="rating right" role="cell">
+					<span
+						class="pips"
+						role="img"
+						:aria-label="
+							game.rating
+								? `Оценка ${game.rating} из 10`
+								: 'Нет доступной оценки'
+						"
+					>
+						<i
+							v-for="i in 10"
+							:key="i"
+							class="pips__pip"
+							:class="{ 'pips__pip--on': i <= (game.rating ?? 0) }"
+						></i>
+					</span>
+					<span
+						class="num rating__value"
+						:class="{ none: game.rating === null }"
+						aria-hidden="true"
+						>{{ game.rating ?? '—' }}</span
+					>
 				</span>
 			</UiRowMenu>
 		</GameTableSection>
@@ -283,6 +289,10 @@ const reviewedGame = computed(() =>
 	text-align: center;
 }
 
+.right {
+	text-align: right;
+}
+
 .period {
 	font: var(--type-mono);
 	color: var(--text-strong);
@@ -305,7 +315,12 @@ const reviewedGame = computed(() =>
 .rating {
 	display: flex;
 	align-items: center;
+	justify-content: flex-end;
 	gap: 10px;
+}
+
+.rating__value {
+	min-inline-size: 2ch;
 }
 
 .pips {
