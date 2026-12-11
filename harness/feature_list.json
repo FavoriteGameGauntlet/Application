@@ -972,6 +972,13 @@
 			"priority": 126,
 			"status": "done",
 			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "members-page-layout",
+			"title": "Align the members page and move leaving to each party's row menu",
+			"priority": 127,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
