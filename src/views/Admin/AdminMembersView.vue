@@ -27,6 +27,7 @@ import { nextMemberColor } from '../../utils/memberColor'
 type Filter = 'all' | 'admins' | 'players' | 'left'
 
 const store = useAdminSettingsStore()
+const partiesStore = usePartiesStore()
 const sessionStore = useSessionStore()
 const membersStore = useMembersStore()
 const router = useRouter()
@@ -251,8 +252,10 @@ const REMOVE_TEXT =
 	'Игрок пропадёт из участников. Его записи в журнале останутся.'
 
 const startRemove = async (member: PartyMember) => {
+	const partyId = sessionStore.season?.id
+	if (partyId === undefined) return
 	try {
-		const succession = await store.departureNote(member.login)
+		const succession = await partiesStore.departureNote(member.login, partyId)
 
 		removeText.value = succession ? `${REMOVE_TEXT} ${succession}` : REMOVE_TEXT
 		removing.value = member
@@ -267,8 +270,14 @@ const onRemove = async () => {
 	removing.value = undefined
 
 	if (member?.login === sessionStore.login) {
-		if (await usePartiesStore().leave())
-			await router.replace({ name: RouteName.Parties })
+		const season = sessionStore.season
+		if (!season?.access.canWrite) return
+		try {
+			if (await partiesStore.leave({ id: season.id, current: true }))
+				await router.replace({ name: RouteName.Parties })
+		} catch (error) {
+			toastStore.error(error)
+		}
 	} else if (member) await store.removeMember(member)
 }
 

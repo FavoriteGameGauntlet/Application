@@ -1,80 +1,54 @@
 <script setup lang="ts">
-import { interfacePages as pages } from '../../interface/application'
-import UiButton from '../../components/ui/UiButton.vue'
-import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import { usePartiesStore } from '../../stores/partiesStore'
-import { useAdminSettingsStore } from '../../stores/adminSettingsStore'
-import { useToastStore } from '../../stores/toastStore'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { Member, UserStatus } from '../../api-facade/contracts'
-import UiBadge from '../../components/ui/UiBadge.vue'
-import UiCountBadge from '../../components/ui/UiCountBadge.vue'
-import UiChoiceChips from '../../components/ui/UiChoiceChips.vue'
-import UiInput from '../../components/ui/UiInput.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
-import UiIcon from '../../components/ui/UiIcon.vue'
+import FilterPanel from '../../components/FilterPanel.vue'
 import MemberIdentity from '../../components/MemberIdentity.vue'
+import UiBadge from '../../components/ui/UiBadge.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import UiCountBadge from '../../components/ui/UiCountBadge.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
+import UiPicker from '../../components/ui/UiPicker.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
 import { useSessionStore } from '../../stores/sessionStore'
-import { userStatusView } from '../../utils/userStatus'
+import { useToastStore } from '../../stores/toastStore'
 import { formatDuration } from '../../utils/format'
+import { userStatusView } from '../../utils/userStatus'
+import usersHeaderUrl from './users-header.svg?no-inline'
 
-type StatusFilter = UserStatus | 'all'
-
+const location = interfacePages.users
+const route = useRoute()
 const router = useRouter()
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
+const toast = useToastStore()
+const scrollArea =
+	useTemplateRef<InstanceType<typeof UiScrollArea>>('scrollArea')
 
-const parties = usePartiesStore()
-const leaveText = ref<string>()
-async function askLeave() {
-	if (!parties.canLeave) return
-	try {
-		const note = await useAdminSettingsStore().departureNote(sessionStore.login)
-		leaveText.value = [
-			`Ты выйдешь из партии «${sessionStore.season?.name}».`,
-			note,
-		]
-			.filter(Boolean)
-			.join(' ')
-	} catch (e) {
-		useToastStore().error(e)
-	}
-}
-async function leave() {
-	if (await parties.leave()) await router.replace({ name: RouteName.Parties })
-	leaveText.value = undefined
-}
-const query = ref('')
-const status = ref<StatusFilter>('all')
-
-const members = computed(() =>
-	[...membersStore.list].sort((a, b) => b.playedSeconds - a.playedSeconds),
-)
-
-/** the bar of the leader is full */
-const maxPlayed = computed(() => members.value[0]?.playedSeconds ?? 0)
-
-const chipLabels: Record<StatusFilter, string> = {
-	all: 'Все',
+const statusLabels: Record<UserStatus | 'all', string> = {
+	all: 'Все участники',
 	playing: 'Играют',
 	paused: 'На паузе',
 	offline: 'Не в сети',
 }
-
-const chips = computed(() =>
-	(Object.keys(chipLabels) as StatusFilter[]).map((value) => ({
-		value,
-		label: chipLabels[value],
-		count:
-			value === 'all'
-				? members.value.length
-				: members.value.filter((m) => m.status === value).length,
-	})),
+const statusOptions = Object.entries(statusLabels).map(([value, label]) => ({
+	value,
+	label,
+}))
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const status = ref(
+	statusOptions.find(({ value }) => value === route.query.status)?.value ??
+		'all',
 )
 
+const members = computed(() =>
+	[...membersStore.list].sort((a, b) => b.playedSeconds - a.playedSeconds),
+)
+const maxPlayed = computed(() => members.value[0]?.playedSeconds ?? 0)
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 	return members.value.filter(
@@ -86,148 +60,204 @@ const rows = computed(() => {
 	)
 })
 
-const share = (m: Member) =>
-	maxPlayed.value ? `${(m.playedSeconds / maxPlayed.value) * 100}%` : '0'
+const share = (member: Member) =>
+	maxPlayed.value ? `${(member.playedSeconds / maxPlayed.value) * 100}%` : '0'
 
-function openProfile(m: Member) {
-	router.push({ name: RouteName.UserDetail, params: { login: m.user.login } })
+function profileLink(member: Member, fromMenu = false) {
+	return {
+		name: RouteName.UserDetail,
+		params: { login: member.user.login },
+		query: {
+			q: query.value || undefined,
+			status: status.value === 'all' ? undefined : status.value,
+			memberRow: fromMenu ? 'menu' : 'name',
+		},
+	}
 }
 
-onMounted(() => membersStore.load())
+function menuOf(member: Member): RowMenuItems {
+	return [
+		{
+			label: 'Открыть профиль',
+			icon: 'user',
+			select: () => router.push(profileLink(member, true)),
+		},
+	]
+}
+
+const loading = ref(false)
+const failed = ref(false)
+
+async function loadMembers() {
+	if (loading.value) return
+	loading.value = true
+	failed.value = false
+	try {
+		await membersStore.load()
+	} catch (error) {
+		failed.value = true
+		toast.error(error)
+	} finally {
+		loading.value = false
+	}
+}
+
+watch([status, query], () => scrollArea.value?.el?.scrollTo({ top: 0 }))
+
+onMounted(() => {
+	const login = route.query.focusMember
+	if (typeof login === 'string') {
+		const row = scrollArea.value?.el?.querySelector(
+			`[data-member="${CSS.escape(login)}"]`,
+		)
+		const target = row?.querySelector<HTMLElement>(
+			route.query.memberRow === 'menu' ? 'button' : 'a',
+		)
+		target?.focus()
+	}
+	void loadMembers()
+})
 </script>
 
 <template>
 	<div class="users">
-		<div class="head">
-			<UiPageTitle :location="pages.users" />
-			<UiCountBadge :value="members.length" />
-			<UiButton
-				class="leave"
-				variant="outline"
-				icon="log-out"
-				:disabled="!parties.canLeave || parties.busy"
-				@click="askLeave"
-				>Выйти из партии</UiButton
-			>
-		</div>
+		<UiPageHeader :location :motif="`${usersHeaderUrl}#users-header`" />
 
-		<div class="bar">
-			<div class="bar__search">
-				<UiInput
-					v-model="query"
-					compact
-					icon="search"
-					placeholder="Найти…"
-					aria-label="Поиск по игрокам"
+		<FilterPanel
+			v-model:query="query"
+			:aria-label="location.children.filters.label"
+		>
+			<UiPicker v-model="status" label="Статус" :options="statusOptions" />
+		</FilterPanel>
+
+		<section class="members-panel" aria-labelledby="members-title">
+			<header class="members-panel__title">
+				<h2 id="members-title">{{ location.children.list.label }}</h2>
+				<UiCountBadge
+					v-if="!failed && (!loading || members.length)"
+					:value="rows.length"
+					role="status"
 				/>
-			</div>
-			<UiChoiceChips
-				:model-value="status"
-				:options="chips"
-				label="Статус"
-				@update:model-value="status = $event as StatusFilter"
-			/>
-			<span class="bar__note">Сортировка: по времени игры</span>
-		</div>
+			</header>
 
-		<div class="table" role="table" aria-label="Участники пати">
-			<div class="row row--head" role="row">
-				<span role="columnheader">Игрок</span>
-				<span role="columnheader">Статус</span>
-				<span role="columnheader">Текущая игра</span>
-				<span role="columnheader">Сыграно ↓</span>
-				<span role="columnheader" class="right">Пройдено</span>
-				<span role="columnheader" class="right">Прокруты</span>
-				<span></span>
-			</div>
-
-			<div
-				v-for="member in rows"
-				:key="member.user.login"
-				class="row row--body"
-				:class="{ 'row--me': member.user.login === sessionStore.login }"
-				role="row"
-				tabindex="0"
-				:aria-label="`Открыть профиль: ${membersStore.nameOf(member.user.login)}`"
-				@click="openProfile(member)"
-				@keydown.enter="openProfile(member)"
-			>
-				<MemberIdentity :member role="cell">
-					<UiBadge v-if="member.user.login === sessionStore.login" tone="accent"
-						>ты</UiBadge
-					>
-				</MemberIdentity>
-				<span class="status" role="cell">
-					<UiBadge :tone="userStatusView[member.status].tone" dot>
-						{{ userStatusView[member.status].label }}
-					</UiBadge>
-				</span>
-				<span
-					class="game"
-					:class="{ 'game--none': !member.currentGame }"
-					role="cell"
+			<UiScrollArea ref="scrollArea" class="members-scroll">
+				<div
+					role="table"
+					:aria-label="location.children.list.label"
+					:aria-busy="loading"
 				>
-					{{ member.currentGame ?? 'нет игры' }}
-				</span>
-				<span class="played" role="cell">
-					<span class="num">{{ formatDuration(member.playedSeconds) }}</span>
-					<span class="meter"
-						><i class="meter__fill" :style="{ width: share(member) }"></i
-					></span>
-				</span>
-				<span class="num right" role="cell">{{ member.completedCount }}</span>
-				<span class="num right" role="cell">{{ member.spinsCount }}</span>
-				<UiIcon class="chevron" name="chevron-right" :size="18" />
-			</div>
+					<div class="row row--head" role="row">
+						<span role="columnheader">Игрок</span>
+						<span role="columnheader">Статус</span>
+						<span role="columnheader">Текущая игра</span>
+						<span role="columnheader" aria-sort="descending"
+							>Сыграно <span aria-hidden="true">↓</span></span
+						>
+						<span role="columnheader" class="right">Пройдено</span>
+						<span role="columnheader" class="right">Прокруты</span>
+						<span
+							class="actions-heading"
+							role="columnheader"
+							aria-label="Действия"
+						></span>
+					</div>
 
-			<div v-if="!rows.length" class="empty">
-				{{ members.length ? 'Никого не нашлось.' : 'В пати пока нет игроков.' }}
-			</div>
-		</div>
+					<template v-if="!failed">
+						<UiRowMenu
+							v-for="member in rows"
+							:key="member.user.login"
+							class="row row--body"
+							:class="{ 'row--me': member.user.login === sessionStore.login }"
+							:items="menuOf(member)"
+							:label="`Действия с участником «${member.displayName ?? member.user.login}»`"
+							:data-member="member.user.login"
+							role="row"
+							show-trigger
+							@click="router.push(profileLink(member))"
+						>
+							<span role="cell">
+								<RouterLink
+									class="profile-link"
+									:to="profileLink(member)"
+									:title="member.displayName ?? member.user.login"
+									@click.stop
+								>
+									<MemberIdentity :member>
+										<UiBadge
+											v-if="member.user.login === sessionStore.login"
+											tone="accent"
+											>ты</UiBadge
+										>
+									</MemberIdentity>
+								</RouterLink>
+							</span>
+							<span class="status" role="cell">
+								<UiBadge :tone="userStatusView[member.status].tone" dot>
+									{{ userStatusView[member.status].label }}
+								</UiBadge>
+							</span>
+							<span
+								class="game"
+								:class="{ 'game--none': !member.currentGame }"
+								:title="member.currentGame ?? undefined"
+								role="cell"
+							>
+								{{ member.currentGame ?? 'нет игры' }}
+							</span>
+							<span class="played" role="cell">
+								<span class="num">{{
+									formatDuration(member.playedSeconds)
+								}}</span>
+								<span class="meter" aria-hidden="true">
+									<i class="meter__fill" :style="{ width: share(member) }"></i>
+								</span>
+							</span>
+							<span class="num right" role="cell">{{
+								member.completedCount
+							}}</span>
+							<span class="num right" role="cell">{{ member.spinsCount }}</span>
+						</UiRowMenu>
+					</template>
+
+					<div v-if="failed" class="empty" role="status">
+						<span>Не удалось загрузить участников</span>
+						<UiButton variant="outline" size="sm" @click="loadMembers"
+							>Повторить загрузку</UiButton
+						>
+					</div>
+					<div v-else-if="!rows.length" class="empty" role="status">
+						{{
+							loading && !members.length
+								? 'Загрузка участников…'
+								: members.length
+									? 'Участники не найдены'
+									: 'В партии пока нет участников'
+						}}
+					</div>
+				</div>
+			</UiScrollArea>
+		</section>
 	</div>
-	<ConfirmDialog
-		:location="pages.users.children.leave"
-		:open="leaveText !== undefined"
-		:text="leaveText ?? ''"
-		ok-label="Выйти"
-		@close="leaveText = undefined"
-		@confirm="leave"
-	/>
 </template>
+
 <style scoped>
-.leave {
-	margin-left: auto;
-}
 .users {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
-	gap: 20px;
+	gap: var(--space-4);
+	min-height: 0;
 }
 
-.head {
+.users > :not(.members-panel) {
+	flex-shrink: 0;
+}
+
+.members-panel {
 	display: flex;
-	align-items: center;
-	gap: 16px;
-}
-
-.bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 12px;
-}
-
-.bar__search {
-	width: 260px;
-}
-
-.bar__note {
-	margin-left: auto;
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.table {
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
 	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
@@ -235,18 +265,38 @@ onMounted(() => membersStore.load())
 	box-shadow: var(--shadow-1);
 }
 
+.members-panel__title {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	padding: var(--space-5);
+}
+
+h2 {
+	margin: 0;
+	font: var(--type-h4);
+	color: var(--text-strong);
+}
+
 .row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1.5fr) 116px minmax(0, 1.2fr) minmax(0, 1.3fr)
-		84px 84px 18px;
-	gap: 16px;
+		minmax(0, 1.5fr) 100px minmax(0, 1.3fr) minmax(126px, 1fr)
+		78px 78px;
+	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 20px;
+	min-width: 776px;
+	padding: var(--space-3) 68px var(--space-3) var(--space-5);
 }
 
 .row--head {
+	position: sticky;
+	z-index: 1;
+	top: 0;
+	min-height: 40px;
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
@@ -255,27 +305,19 @@ onMounted(() => membersStore.load())
 	background: var(--surface-sunken);
 }
 
+.actions-heading {
+	position: absolute;
+	right: 16px;
+	width: 32px;
+}
+
 .row--body {
 	min-height: 64px;
-	position: relative;
 	border-top: 1px solid var(--border-subtle);
 	cursor: pointer;
 }
 
-.row--body:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-}
-
-.chevron {
-	color: var(--text-muted);
-}
-
-.row--body:hover .chevron {
-	color: var(--text-strong);
-}
-
-.row--body:not(.row--me):hover {
+.row--body:not(.row--me):is(:hover, :focus-within) {
 	background: var(--surface-sunken);
 }
 
@@ -292,6 +334,13 @@ onMounted(() => membersStore.load())
 	width: 3px;
 	border-radius: 2px;
 	background: var(--accent);
+}
+
+.profile-link {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+	border-radius: var(--radius-xs);
 }
 
 .right {
@@ -320,6 +369,7 @@ onMounted(() => membersStore.load())
 	flex-direction: column;
 	gap: 6px;
 	min-width: 0;
+	white-space: nowrap;
 }
 
 .num {
@@ -344,8 +394,12 @@ onMounted(() => membersStore.load())
 }
 
 .empty {
-	padding: 20px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-4);
+	padding: var(--space-8);
+	font: var(--type-body-sm);
 	color: var(--text-muted);
-	border-top: 1px solid var(--border-subtle);
 }
 </style>

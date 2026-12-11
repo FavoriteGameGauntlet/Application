@@ -90,7 +90,18 @@ const stats = computed(() => [
 <template>
 	<div class="profile">
 		<div class="breadcrumbs">
-			<RouterLink :to="{ name: RouteName.Users }">Участники</RouterLink>
+			<RouterLink
+				:to="{
+					name: RouteName.Users,
+					query: {
+						q: route.query.q,
+						status: route.query.status,
+						focusMember: route.query.memberRow ? login : undefined,
+						memberRow: route.query.memberRow,
+					},
+				}"
+				>{{ pages.users.label }}</RouterLink
+			>
 			<span>/</span>
 			<span class="breadcrumbs__current">{{ name }}</span>
 		</div>

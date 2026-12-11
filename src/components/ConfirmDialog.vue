@@ -23,6 +23,7 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 <template>
 	<UiDialog :location :open :title :width="440" @close="!busy && emit('close')">
 		<span class="confirm__text">{{ text }}</span>
+		<slot name="details" />
 
 		<template #footer>
 			<UiButton variant="ghost" :disabled="busy" @click="emit('close')">{{

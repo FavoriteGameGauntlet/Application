@@ -22,9 +22,8 @@ export const currentLogin = async () => {
 	return login
 }
 
-/** `/parties/{partyId}` of the party chosen with `parties.select` */
-export const partyPath = async () => {
-	const id = await persistentStorage.get(StoreKey.PartyId)
+export const partyPath = async (partyId?: number) => {
+	const id = partyId ?? (await persistentStorage.get(StoreKey.PartyId))
 
 	if (id === undefined) throw new Error('The party is not selected')
 
@@ -55,9 +54,12 @@ export type MemberDto = {
 }
 
 /** the members of the party with those who left, the admins restore them from here */
-export const getAllMembers = async () =>
-	(await http.get<{ response: MemberDto[] }>(`${await partyPath()}/members`))
-		.body
+export const getAllMembers = async (partyId?: number) =>
+	(
+		await http.get<{ response: MemberDto[] }>(
+			`${await partyPath(partyId)}/members`,
+		)
+	).body
 
 /** the current members: the backend lists the ones who left too */
 export const getMembers = async () =>

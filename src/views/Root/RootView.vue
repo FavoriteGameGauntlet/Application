@@ -221,7 +221,8 @@ onBeforeUnmount(() => {
 					:class="{
 						'scroll--contained':
 							route.name === RouteName.AdminParameters ||
-							route.name === RouteName.Games,
+							route.name === RouteName.Games ||
+							route.name === RouteName.Users,
 					}"
 				>
 					<div class="content">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import UiIcon from './UiIcon.vue'
 import UiPopover from './UiPopover.vue'
 
@@ -8,6 +8,7 @@ type RowMenuItem = {
 	icon: string
 	/** red, and set apart from the items above it by a line */
 	danger?: boolean
+	separatorBefore?: boolean
 	disabledReason?: string
 	select: () => void
 }
@@ -19,26 +20,51 @@ type Props = {
 	/** the name of the button and of the menu for a screen reader */
 	label?: string
 	disabledReason?: string
+	showTrigger?: boolean
 }
 
-const { items, label = 'Действия', disabledReason } = defineProps<Props>()
+const {
+	items,
+	label = 'Действия',
+	disabledReason,
+	showTrigger,
+} = defineProps<Props>()
+const emit = defineEmits<{ open: [] }>()
 
 const kebab = useTemplateRef<HTMLButtonElement>('kebab')
+const menu = useTemplateRef<HTMLElement>('menu')
 const isOpen = ref(false)
 
-function openMenu(event: MouseEvent) {
+async function openMenu() {
+	if (!isOpen.value) {
+		isOpen.value = true
+		emit('open')
+		await nextTick()
+	}
+	menu.value
+		?.querySelector<HTMLButtonElement>('button:enabled')
+		?.focus({ preventScroll: true })
+}
+
+function toggleMenu() {
+	if (isOpen.value) isOpen.value = false
+	else void openMenu()
+}
+
+function onContextMenu(event: MouseEvent) {
 	if (
 		event.target instanceof Element &&
 		event.target.closest('input, textarea, [contenteditable="true"]')
 	)
 		return
 	event.preventDefault()
-	isOpen.value = true
+	void openMenu()
 }
 
 function pick(item: RowMenuItem) {
 	if (disabledReason || item.disabledReason) return
 	isOpen.value = false
+	kebab.value?.focus({ preventScroll: true })
 	item.select()
 }
 </script>
@@ -46,23 +72,32 @@ function pick(item: RowMenuItem) {
 <template>
 	<div
 		class="ui-row-menu"
-		:class="{ 'ui-row-menu--open': isOpen }"
-		@contextmenu="openMenu"
+		:class="{
+			'ui-row-menu--open': isOpen,
+			'ui-row-menu--show-trigger': showTrigger,
+		}"
+		@contextmenu="onContextMenu"
 	>
 		<slot />
 
-		<button
-			ref="kebab"
-			class="ui-row-menu__kebab"
-			type="button"
-			:aria-label="label"
-			:title="label"
-			aria-haspopup="menu"
-			:aria-expanded="isOpen"
-			@click.stop="isOpen = !isOpen"
+		<div
+			class="ui-row-menu__action"
+			:role="$attrs.role === 'row' ? 'cell' : undefined"
 		>
-			<UiIcon name="ellipsis" :size="18" />
-		</button>
+			<button
+				ref="kebab"
+				class="ui-row-menu__kebab"
+				type="button"
+				:aria-label="label"
+				:title="label"
+				aria-haspopup="menu"
+				:aria-expanded="isOpen"
+				@click.stop="toggleMenu"
+				@keydown.down.prevent="openMenu"
+			>
+				<UiIcon name="ellipsis" :size="18" />
+			</button>
+		</div>
 
 		<UiPopover
 			:open="isOpen"
@@ -70,11 +105,15 @@ function pick(item: RowMenuItem) {
 			:min-width="212"
 			@close="isOpen = false"
 		>
-			<div role="menu" :aria-label="label" @click.stop>
+			<div ref="menu" role="menu" :aria-label="label" @click.stop>
 				<template v-for="(item, i) in items" :key="item.label">
 					<div
-						v-if="item.danger && i > 0 && !items[i - 1].danger"
+						v-if="
+							i > 0 &&
+							(item.separatorBefore || (item.danger && !items[i - 1].danger))
+						"
 						class="ui-row-menu__sep"
+						role="separator"
 					></div>
 					<button
 						class="ui-row-menu__item"
@@ -101,16 +140,20 @@ function pick(item: RowMenuItem) {
 	position: relative;
 }
 
-.ui-row-menu__kebab {
+.ui-row-menu__action {
 	position: absolute;
 	top: 50%;
 	right: 16px;
+	display: flex;
+	transform: translateY(-50%);
+}
+
+.ui-row-menu__kebab {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	width: 32px;
 	height: 32px;
-	margin-top: -16px;
 	padding: 0;
 	color: var(--text-strong);
 	background: transparent;
@@ -121,6 +164,7 @@ function pick(item: RowMenuItem) {
 }
 
 .ui-row-menu:hover .ui-row-menu__kebab,
+.ui-row-menu--show-trigger .ui-row-menu__kebab,
 .ui-row-menu--open .ui-row-menu__kebab,
 .ui-row-menu__kebab:focus-visible {
 	opacity: 1;

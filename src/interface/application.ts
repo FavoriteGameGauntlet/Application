@@ -166,7 +166,8 @@ export const interfacePages = {
 		payment: paymentInterface,
 	}),
 	[RouteName.Users]: partyPage('Участники', {
-		leave: { label: 'Выход из партии', title: 'Выйти из партии?' },
+		filters: { label: 'Фильтры участников' },
+		list: { label: 'Список участников' },
 	}),
 	[RouteName.UserDetail]: partyPage('Профиль участника', {
 		...playerInterface,
@@ -259,6 +260,7 @@ export const interfacePages = {
 	[RouteName.Parties]: accountPage('Партии', {
 		create: { label: 'Создание пати', title: 'Новая пати' },
 		edit: { label: 'Изменение пати' },
+		leave: { label: 'Выход из партии', title: 'Выйти из партии?' },
 		clear: { label: 'Очистка пати' },
 		remove: { label: 'Удаление пати' },
 	}),

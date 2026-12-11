@@ -39,7 +39,7 @@ export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
 				role: Season['role']
 				access: Season['access']
 			}
-		}>(partyId === undefined ? await partyPath() : `/parties/${partyId}`)
+		}>(await partyPath(partyId))
 
 		return {
 			id: body.id,
@@ -126,7 +126,7 @@ export const parties: Api['parties'] = {
 }
 
 export const adminMembers: Api['admin']['members'] = {
-	list: async () => (await getAllMembers()).map(toPartyMember),
+	list: async (partyId) => (await getAllMembers(partyId)).map(toPartyMember),
 
 	add: async (login, color) =>
 		toPartyMember(
