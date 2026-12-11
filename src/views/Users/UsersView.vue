@@ -370,6 +370,10 @@ onMounted(() => {
 	padding-block: 0;
 }
 
+.row--head > .right {
+	justify-self: end;
+}
+
 .sort-button {
 	display: inline-flex;
 	align-items: center;
@@ -384,6 +388,10 @@ onMounted(() => {
 	border: 0;
 	border-radius: var(--radius-xs);
 	cursor: pointer;
+}
+
+.right > .sort-button {
+	flex-direction: row-reverse;
 }
 
 .sort-button:is(:hover, :focus-visible),
