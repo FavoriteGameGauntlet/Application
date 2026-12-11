@@ -223,7 +223,6 @@ watch(
 .filters__actions {
 	display: flex;
 	gap: var(--space-2);
-	justify-content: flex-end;
 }
 .filters__action {
 	position: relative;
