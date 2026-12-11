@@ -89,7 +89,6 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Когда выполняется условие',
 				type: 'select',
 				required: 'условие',
-				placeholder: 'Выбрать условие',
 				options: conditions.list.map((c) => ({
 					value: String(c.id),
 					label: c.name,
@@ -104,7 +103,6 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Выдавать перк',
 				type: 'select',
 				required: 'перк',
-				placeholder: 'Выбрать перк',
 				options: perkOptions.value,
 				check: (values) => {
 					const option = perkOptions.value.find(

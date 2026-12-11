@@ -64,12 +64,8 @@ const sections = computed<FormSection[]>(() => [
 				maxLength: nameMaxLength,
 				label: 'Название',
 				required: 'название',
-				placeholder: 'Набор для рерола',
 			},
-			{
-				...descriptionField,
-				placeholder: 'Что даёт и когда пригодится',
-			},
+			descriptionField,
 		],
 	},
 	{

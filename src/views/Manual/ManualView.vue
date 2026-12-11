@@ -532,7 +532,7 @@ watch(
 								v-model="view.row.resId"
 								label="Копия"
 								:groups="view.copyGroups"
-								:placeholder="view.hasCopies ? 'Выбрать' : 'Нет копий'"
+								:placeholder="view.hasCopies ? undefined : 'Нет копий'"
 								:disabled="!view.hasCopies"
 								show-selected-hint
 								v-bind="errorAttrs(view, 'resource')"
@@ -543,7 +543,7 @@ watch(
 								v-model="view.row.resId"
 								label="Ресурс"
 								:placeholder="
-									view.resources.length ? 'Выбрать' : 'Нет вариантов'
+									view.resources.length ? undefined : 'Нет вариантов'
 								"
 								:options="
 									view.resources.length
@@ -556,7 +556,6 @@ watch(
 							<UiInput
 								v-model="view.row.n"
 								label="Сколько"
-								placeholder="0"
 								numeric
 								v-bind="errorAttrs(view, 'amount')"
 							/>

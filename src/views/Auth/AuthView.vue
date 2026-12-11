@@ -124,7 +124,6 @@ const onSubmit = async () => {
 					<UiInput
 						v-model="login"
 						label="Логин"
-						placeholder="kirill"
 						icon="user"
 						:error="loginError"
 					/>
@@ -133,7 +132,6 @@ const onSubmit = async () => {
 						v-model="email"
 						type="email"
 						label="Почта"
-						placeholder="kirill@example.com"
 						:error="emailError"
 					/>
 					<UiInput
@@ -141,7 +139,6 @@ const onSubmit = async () => {
 						v-model:revealed="isPasswordShown"
 						type="password"
 						label="Пароль"
-						placeholder="••••••••"
 						icon="lock"
 						hint="Не меньше 8 символов."
 						:error="passwordError"
@@ -152,7 +149,6 @@ const onSubmit = async () => {
 						v-model:revealed="isPasswordShown"
 						type="password"
 						label="Повтори пароль"
-						placeholder="••••••••"
 						icon="lock"
 						:error="passwordRepeatError"
 					/>

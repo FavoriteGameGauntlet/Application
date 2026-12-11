@@ -68,7 +68,6 @@ const addFields = computed<FormField[]>(() => [
 		key: 'name',
 		maxLength: nameMaxLength,
 		label: 'Название',
-		placeholder: 'Название игры',
 		required: 'название',
 		error: addError.value,
 	},

@@ -169,7 +169,6 @@ const sections = computed<FormSection[]>(() => {
 					type: 'select',
 					label: 'Событие',
 					required: 'событие',
-					placeholder: 'Выбрать событие',
 					groups,
 					clearOnSelect: 'filter',
 				},

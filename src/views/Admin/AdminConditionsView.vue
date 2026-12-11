@@ -77,7 +77,6 @@ const sections = computed<FormSection[]>(() => [
 				maxLength: nameMaxLength,
 				label: 'Название',
 				required: 'название',
-				placeholder: 'Хороший старт',
 			},
 		],
 	},
@@ -89,7 +88,6 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Очки',
 				type: 'select',
 				required: 'очки',
-				placeholder: 'Выбрать очки',
 				options: pointOptions.value,
 				check: (values) => {
 					const point = pointOptions.value.find(
@@ -121,7 +119,6 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Порог',
 				numeric: true,
 				required: 'порог',
-				placeholder: '0',
 				check: (values) => {
 					const text = String(values.threshold).trim().replace('−', '-')
 					const value = Number(text)

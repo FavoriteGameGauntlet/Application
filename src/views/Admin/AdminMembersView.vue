@@ -155,7 +155,6 @@ const addFields = computed<FormField[]>(() => [
 	{
 		key: 'login',
 		label: 'Логин',
-		placeholder: 'Логин игрока',
 		required: 'логин',
 		error: addError.value,
 	},

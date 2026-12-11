@@ -51,7 +51,6 @@ const sections = computed<FormSection[]>(() => {
 					key: 'page',
 					label: 'Страница',
 					type: 'select',
-					placeholder: 'Не выбрана',
 					when: { key: 'type', is: 'bug' },
 					options: [
 						{ value: '', label: 'Не выбрана' },
@@ -62,7 +61,6 @@ const sections = computed<FormSection[]>(() => {
 					key: 'form',
 					label: 'Форма или блок',
 					type: 'select',
-					placeholder: 'Не выбрана',
 					when: { key: 'type', is: 'bug' },
 					disabled: !page?.forms.length,
 					options: [{ value: '', label: 'Не выбрана' }, ...(page?.forms ?? [])],
@@ -78,10 +76,6 @@ const sections = computed<FormSection[]>(() => {
 					required: 'текст обращения',
 					maxLength: 2000,
 					allowOverflow: true,
-					placeholder:
-						values.value.type === 'wish'
-							? 'Что хотелось бы изменить?'
-							: 'Что произошло?',
 				},
 			],
 		},
