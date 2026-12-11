@@ -956,8 +956,8 @@
 			"id": "form-placeholders",
 			"title": "Remove redundant placeholders from labelled fields",
 			"priority": 124,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-11. Full record: harness/archive/features-done.json"
 		}
 	]
 }
