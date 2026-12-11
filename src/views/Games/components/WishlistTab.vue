@@ -201,8 +201,8 @@ const count = computed(() =>
 		<template #header><slot name="header" :count /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
-			<span class="date-column" role="columnheader">Добавлена</span>
 			<span role="columnheader">Кто добавил</span>
+			<span class="date-column" role="columnheader">Добавлена</span>
 		</div>
 
 		<GameTableSection
@@ -256,9 +256,6 @@ const count = computed(() =>
 				<span v-else class="name" role="cell">
 					<span class="name__text">{{ game.name }}</span>
 				</span>
-				<span class="date date-column" role="cell">{{
-					formatShortDay(dayOf(game.addedDate))
-				}}</span>
 				<span class="author" role="cell">
 					<template v-if="game.addedBy">
 						<UiUserAvatar
@@ -273,6 +270,9 @@ const count = computed(() =>
 					</template>
 					<span v-else class="none">—</span>
 				</span>
+				<span class="date date-column" role="cell">{{
+					formatShortDay(dayOf(game.addedDate))
+				}}</span>
 			</UiRowMenu>
 		</GameTableSection>
 	</UiScrollTable>
@@ -281,7 +281,7 @@ const count = computed(() =>
 <style scoped>
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px);
+	grid-template-columns: minmax(0, 1fr) minmax(100px, 200px) minmax(88px, 130px);
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
@@ -332,7 +332,7 @@ const count = computed(() =>
 }
 
 .date-column {
-	text-align: center;
+	text-align: right;
 }
 
 .date {
