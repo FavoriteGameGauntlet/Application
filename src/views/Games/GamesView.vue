@@ -47,7 +47,8 @@ const isWishlistTab = computed(() => tab.value === page.children.wishlist.label)
 
 const count = computed(() =>
 	isWishlistTab.value
-		? (wishlistStore.lists[user.value]?.length ?? 0)
+		? (wishlistStore.lists[user.value]?.length ?? 0) +
+			(wishlistStore.removed[user.value]?.length ?? 0)
 		: (completedStore.lists[user.value]?.length ?? 0),
 )
 
@@ -174,13 +175,9 @@ h2 {
 }
 .games :deep(.list-bar__search) {
 	width: min(210px, 100%);
-}
-.games :deep(.list-bar .ui-switch) {
-	align-items: center;
-	min-height: var(--form-control-height);
+	margin-left: auto;
 }
 .player {
 	width: min(100%, 224px);
-	margin-left: auto;
 }
 </style>

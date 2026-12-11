@@ -13,7 +13,7 @@ import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
-import UiSwitch from '../../../components/ui/UiSwitch.vue'
+import GameTableSection from './GameTableSection.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
@@ -29,7 +29,7 @@ type Props = {
 	mine?: boolean
 }
 
-const { user, mine } = defineProps<Props>()
+const { user } = defineProps<Props>()
 
 const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
@@ -37,7 +37,6 @@ const toastStore = useToastStore()
 const wishlistStore = useWishlistStore()
 
 const query = ref('')
-const showRemoved = ref(false)
 
 const actions = computed(() => wishlistStore.actionsFor(user))
 const editingId = ref<number>()
@@ -53,22 +52,14 @@ watch(
 	() => user,
 	() => {
 		editingId.value = undefined
-		showRemoved.value = false
 		query.value = ''
-		wishlistStore.load(user).catch((e) => toastStore.error(e))
+		Promise.all([
+			wishlistStore.load(user),
+			wishlistStore.loadRemoved(user),
+		]).catch((e) => toastStore.error(e))
 	},
 	{ immediate: true },
 )
-
-watch(showRemoved, async (shown) => {
-	if (!shown) return
-
-	try {
-		await wishlistStore.loadRemoved(user)
-	} catch (e) {
-		toastStore.error(e)
-	}
-})
 
 const games = computed(() => wishlistStore.lists[user] ?? [])
 
@@ -156,41 +147,46 @@ const menuOf = (
 	]
 }
 
-const rows = computed(() => {
-	const q = query.value.trim().toLowerCase()
-	const matches = (g: WishlistEntry) => !q || g.name.toLowerCase().includes(q)
-
-	return [
-		...games.value
-			.filter(matches)
-			.map((game) => ({ game, removalKind: undefined })),
-		...(showRemoved.value
-			? (wishlistStore.removed[user] ?? [])
-					.filter(matches)
-					.map((game) => ({ game, removalKind: game.removalKind }))
-			: []),
-	].map(({ game, removalKind }) => ({
-		game,
-		removalKind,
-		menu: menuOf(game, removalKind),
+const groups = computed(() => {
+	const search = query.value.trim().toLowerCase()
+	const removed = wishlistStore.removed[user] ?? []
+	const sections = [
+		{
+			title: 'Ожидают выбора',
+			entries: games.value,
+			empty: 'Нет игр, ожидающих выбора.',
+			kind: undefined,
+		},
+		{
+			title: 'Начатые',
+			entries: removed.filter((g) => g.removalKind === 'started'),
+			empty: 'Начатых игр нет.',
+			kind: 'started',
+		},
+		{
+			title: 'Удалённые',
+			entries: removed.filter((g) => g.removalKind === 'removed'),
+			empty: 'Удалённых игр нет.',
+			kind: 'removed',
+		},
+	] as const
+	return sections.map(({ title, entries, empty, kind }) => ({
+		title,
+		empty: search ? 'Ничего не нашлось.' : empty,
+		rows: entries
+			.filter((game) => game.name.toLowerCase().includes(search))
+			.map((game) => ({
+				game,
+				menu: menuOf(game, kind),
+			})),
+		inactive: !!kind,
 	}))
-})
-
-const emptyText = computed(() => {
-	if (games.value.length) return 'Ничего не нашлось.'
-	if (wishlistStore.addReason(user)) return 'Список желаемого пуст.'
-
-	return mine
-		? 'Список желаемого пуст. Нажми «Добавить».'
-		: 'Список желаемого пока пуст.'
 })
 </script>
 
 <template>
 	<ListBar v-model:query="query">
-		<UiSwitch v-model="showRemoved" label="Показать удалённые" />
-		<!-- the player whose list is shown -->
-		<slot />
+		<template #before-search><slot /></template>
 	</ListBar>
 
 	<UiScrollTable :label="`Список желаемого ${user}`">
@@ -201,76 +197,79 @@ const emptyText = computed(() => {
 			<span role="columnheader">Кто добавил</span>
 		</div>
 
-		<UiRowMenu
-			v-for="{ game, removalKind, menu } in rows"
-			:key="game.id"
-			class="row row--body"
-			:class="{
-				'row--editing': editingId === game.id,
-				'row--dead': removalKind,
-			}"
-			role="row"
-			:items="menu"
-			label="Действия с игрой"
-			:disabled-reason="
-				editingId === game.id ? 'Завершите редактирование' : undefined
-			"
+		<GameTableSection
+			v-for="group in groups"
+			:key="group.title"
+			:title="group.title"
+			:columns="3"
+			:empty-text="group.rows.length ? undefined : group.empty"
 		>
-			<span v-if="editingId === game.id" class="edit" role="cell">
-				<UiInput
-					v-model="editingName"
-					:max-length="nameMaxLength"
-					compact
-					auto-focus
-					:disabled="saving"
-					:invalid="isNameEmpty"
-					:aria-label="pages.games.children.wishlist.children.rename.label"
-					@keydown="onEditKeydown"
-				/>
-				<UiIconButton
-					icon="check"
-					size="sm"
-					:label="isNameEmpty ? 'Заполните название' : 'Сохранить'"
-					:disabled="saving || isNameEmpty"
-					@click="saveEdit"
-				/>
-				<UiIconButton
-					icon="x"
-					size="sm"
-					label="Отмена"
-					:disabled="saving"
-					@click="editingId = undefined"
-				/>
-			</span>
-			<span v-else class="name" role="cell">
-				<span class="name__text">{{ game.name }}</span>
-				<UiBadge v-if="removalKind">{{
-					removalKind === 'removed' ? 'удалена' : 'начата'
-				}}</UiBadge>
-			</span>
-			<span class="date" role="cell">{{
-				formatShortDay(dayOf(game.addedDate))
-			}}</span>
-			<span class="author" role="cell">
-				<template v-if="game.addedBy">
-					<UiUserAvatar
-						:name="membersStore.nameOf(game.addedBy)"
-						:color="membersStore.colorOf(game.addedBy)"
-						:src="membersStore.avatarOf(game.addedBy)"
-						:size="24"
+			<UiRowMenu
+				v-for="{ game, menu } in group.rows"
+				:key="game.id"
+				class="row row--body"
+				:class="{
+					'row--editing': editingId === game.id,
+					'row--dead': group.inactive,
+				}"
+				role="row"
+				:items="menu"
+				label="Действия с игрой"
+				:disabled-reason="
+					editingId === game.id ? 'Завершите редактирование' : undefined
+				"
+			>
+				<span v-if="editingId === game.id" class="edit" role="cell">
+					<UiInput
+						v-model="editingName"
+						:max-length="nameMaxLength"
+						compact
+						auto-focus
+						:disabled="saving"
+						:invalid="isNameEmpty"
+						:aria-label="pages.games.children.wishlist.children.rename.label"
+						@keydown="onEditKeydown"
 					/>
-					<span class="author__name">{{
-						membersStore.nameOf(game.addedBy)
-					}}</span>
-					<UiBadge v-if="game.addedBy === sessionStore.login" tone="accent"
-						>ты</UiBadge
-					>
-				</template>
-				<span v-else class="none">—</span>
-			</span>
-		</UiRowMenu>
-
-		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
+					<UiIconButton
+						icon="check"
+						size="sm"
+						:label="isNameEmpty ? 'Заполните название' : 'Сохранить'"
+						:disabled="saving || isNameEmpty"
+						@click="saveEdit"
+					/>
+					<UiIconButton
+						icon="x"
+						size="sm"
+						label="Отмена"
+						:disabled="saving"
+						@click="editingId = undefined"
+					/>
+				</span>
+				<span v-else class="name" role="cell">
+					<span class="name__text">{{ game.name }}</span>
+				</span>
+				<span class="date" role="cell">{{
+					formatShortDay(dayOf(game.addedDate))
+				}}</span>
+				<span class="author" role="cell">
+					<template v-if="game.addedBy">
+						<UiUserAvatar
+							:name="membersStore.nameOf(game.addedBy)"
+							:color="membersStore.colorOf(game.addedBy)"
+							:src="membersStore.avatarOf(game.addedBy)"
+							:size="24"
+						/>
+						<span class="author__name">{{
+							membersStore.nameOf(game.addedBy)
+						}}</span>
+						<UiBadge v-if="game.addedBy === sessionStore.login" tone="accent"
+							>ты</UiBadge
+						>
+					</template>
+					<span v-else class="none">—</span>
+				</span>
+			</UiRowMenu>
+		</GameTableSection>
 	</UiScrollTable>
 </template>
 
@@ -347,11 +346,5 @@ const emptyText = computed(() => {
 
 .none {
 	color: var(--text-muted);
-}
-
-.empty {
-	padding: 20px;
-	color: var(--text-muted);
-	border-top: 1px solid var(--border-subtle);
 }
 </style>

@@ -6,6 +6,7 @@ const query = defineModel<string>('query', { default: '' })
 
 <template>
 	<div class="list-bar">
+		<slot name="before-search" />
 		<div class="list-bar__search">
 			<UiInput
 				v-model="query"

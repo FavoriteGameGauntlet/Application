@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameTableSection from './GameTableSection.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -32,11 +33,15 @@ const { user, mine } = defineProps<Props>()
 const completedStore = useCompletedStore()
 const sessionStore = useSessionStore()
 
-const statuses = {
-	completed: { label: 'Пройдена', tone: 'success' },
-	cancelled: { label: 'Отменена', tone: 'neutral' },
-	rerolled: { label: 'Перекручена', tone: 'info' },
-} as const
+const sections = [
+	{ state: 'completed', title: 'Пройденные', empty: 'Пройденных игр нет.' },
+	{ state: 'cancelled', title: 'Отменённые', empty: 'Отменённых игр нет.' },
+	{
+		state: 'rerolled',
+		title: 'Перекрученные',
+		empty: 'Перекрученных игр нет.',
+	},
+] as const
 
 const stateLabels: Record<StateFilter, string> = {
 	all: 'все',
@@ -119,12 +124,19 @@ const menuOf = (game: GameHistoryEntry): RowMenuItems => [
 	},
 ]
 
-const lines = computed(() =>
-	rows.value.map((game) => ({
-		game,
-		period: period(game),
-		menu: menuOf(game),
-	})),
+const groups = computed(() =>
+	sections
+		.filter((section) => state.value === 'all' || section.state === state.value)
+		.map((section) => ({
+			...section,
+			lines: rows.value
+				.filter((game) => game.endState === section.state)
+				.map((game) => ({
+					game,
+					period: period(game),
+					menu: menuOf(game),
+				})),
+		})),
 )
 
 watch(
@@ -145,20 +157,21 @@ const reviewedGame = computed(() =>
 
 <template>
 	<ListBar v-model:query="query">
-		<div class="state-filter">
-			<UiPicker
-				:model-value="state"
-				label="Состояние"
-				:options="stateOptions"
-				:active="state !== 'all'"
-				@update:model-value="state = $event as StateFilter"
-			/>
-		</div>
-		<div v-if="rows.length" class="summary">
-			<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
-		</div>
-		<!-- the player whose games are shown -->
-		<slot />
+		<template #before-search>
+			<slot />
+			<div class="state-filter">
+				<UiPicker
+					:model-value="state"
+					label="Состояние"
+					:options="stateOptions"
+					:active="state !== 'all'"
+					@update:model-value="state = $event as StateFilter"
+				/>
+			</div>
+			<div v-if="rows.length" class="summary">
+				<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
+			</div>
+		</template>
 	</ListBar>
 
 	<UiScrollTable label="Пройденные игры">
@@ -167,63 +180,63 @@ const reviewedGame = computed(() =>
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
 			<span role="columnheader">Период</span>
 			<span role="columnheader">Время</span>
-			<span role="columnheader">Статус</span>
 			<span role="columnheader">Оценка</span>
 		</div>
 
-		<UiRowMenu
-			v-for="{ game, period: days, menu } in lines"
-			:key="game.gameId + '/' + game.startedDate"
-			class="row row--body"
-			role="row"
-			:items="menu"
-			label="Действия с игрой"
+		<GameTableSection
+			v-for="group in groups"
+			:key="group.state"
+			:title="group.title"
+			:columns="4"
+			:empty-text="
+				group.lines.length
+					? undefined
+					: query.trim()
+						? 'Ничего не нашлось.'
+						: group.empty
+			"
 		>
-			<span class="cell" role="cell">
-				<span class="name">{{ game.name }}</span>
-				<span v-if="completedStore.canReadReviews(user)" class="sub">{{
-					game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
+			<UiRowMenu
+				v-for="{ game, period: days, menu } in group.lines"
+				:key="game.gameId + '/' + game.startedDate"
+				class="row row--body"
+				role="row"
+				:items="menu"
+				label="Действия с игрой"
+			>
+				<span class="cell" role="cell">
+					<span class="name">{{ game.name }}</span>
+					<span v-if="completedStore.canReadReviews(user)" class="sub">{{
+						game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
+					}}</span>
+				</span>
+				<span class="cell" role="cell">
+					<span class="period">{{ days.dates }}</span>
+					<span class="sub">{{ days.length }}</span>
+				</span>
+				<span class="num" role="cell">{{
+					formatDuration(game.timeSpent)
 				}}</span>
-			</span>
-			<span class="cell" role="cell">
-				<span class="period">{{ days.dates }}</span>
-				<span class="sub">{{ days.length }}</span>
-			</span>
-			<span class="num" role="cell">{{ formatDuration(game.timeSpent) }}</span>
-			<span class="status" role="cell">
-				<UiBadge :tone="statuses[game.endState].tone">{{
-					statuses[game.endState].label
-				}}</UiBadge>
-			</span>
-			<span class="rating" role="cell">
-				<template v-if="game.rating">
-					<span
-						class="pips"
-						role="img"
-						:aria-label="`Оценка ${game.rating} из 10`"
-					>
-						<i
-							v-for="i in 10"
-							:key="i"
-							class="pips__pip"
-							:class="{ 'pips__pip--on': i <= game.rating }"
-						></i>
-					</span>
-					<span class="num">{{ game.rating }}</span>
-				</template>
-				<span v-else class="none">—</span>
-			</span>
-		</UiRowMenu>
-
-		<div v-if="!rows.length" class="empty">
-			{{
-				games.length
-					? 'Ничего не нашлось.'
-					: mine
-						? 'Пока ничего не пройдено. Первая игра уже ждёт на главной.'
-						: `${user} пока ничего не прошёл(а).`
-			}}
-		</div>
+				<span class="rating" role="cell">
+					<template v-if="game.rating">
+						<span
+							class="pips"
+							role="img"
+							:aria-label="`Оценка ${game.rating} из 10`"
+						>
+							<i
+								v-for="i in 10"
+								:key="i"
+								class="pips__pip"
+								:class="{ 'pips__pip--on': i <= game.rating }"
+							></i>
+						</span>
+						<span class="num">{{ game.rating }}</span>
+					</template>
+					<span v-else class="none">—</span>
+				</span>
+			</UiRowMenu>
+		</GameTableSection>
 	</UiScrollTable>
 
 	<ReviewDialog
@@ -249,7 +262,7 @@ const reviewedGame = computed(() =>
 /* the right 60px stay free for the «⋯» of the row */
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 92px 132px 156px;
+	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 92px 156px;
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
@@ -295,10 +308,6 @@ const reviewedGame = computed(() =>
 	color: var(--text-strong);
 }
 
-.status {
-	display: flex;
-}
-
 .rating {
 	display: flex;
 	align-items: center;
@@ -324,11 +333,5 @@ const reviewedGame = computed(() =>
 
 .none {
 	color: var(--text-muted);
-}
-
-.empty {
-	padding: 20px;
-	color: var(--text-muted);
-	border-top: 1px solid var(--border-subtle);
 }
 </style>

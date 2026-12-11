@@ -212,7 +212,7 @@ watch(
 <style scoped>
 .filters {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+	grid-template-columns: minmax(0, 224px) minmax(0, 1fr) auto;
 	align-items: end;
 	gap: var(--space-3);
 	padding: var(--space-4);
@@ -269,7 +269,7 @@ watch(
 }
 @container (max-width: 680px) {
 	.filters {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: min(224px, 48%) minmax(0, 1fr);
 	}
 	.filters__actions {
 		grid-column: 1 / -1;
