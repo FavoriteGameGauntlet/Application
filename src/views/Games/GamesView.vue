@@ -104,7 +104,7 @@ const onAdd = async (values: FormValues) => {
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<template #title="{ count }">
 				<h2>
-					{{ tab }}
+					<span>{{ tab }}</span>
 					<UiTableCount :value="count" label="Количество игр" />
 				</h2>
 				<UiButton
