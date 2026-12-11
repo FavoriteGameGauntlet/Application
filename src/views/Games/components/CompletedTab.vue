@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import GameTableSection from './GameTableSection.vue'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { computed, ref, watch } from 'vue'
 import type {
 	GameEndState,
 	GameHistoryEntry,
 } from '../../../api-facade/contracts'
-import ListBar from '../../../components/ListBar.vue'
+import FilterPanel from '../../../components/FilterPanel.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
@@ -31,17 +33,21 @@ const { user, mine } = defineProps<Props>()
 const completedStore = useCompletedStore()
 const sessionStore = useSessionStore()
 
-const statuses = {
-	completed: { label: 'Пройдена', tone: 'success' },
-	cancelled: { label: 'Отменена', tone: 'neutral' },
-	rerolled: { label: 'Перекручена', tone: 'info' },
-} as const
+const sections = [
+	{ state: 'completed', title: 'Пройденные', empty: 'Пройденных игр нет.' },
+	{ state: 'cancelled', title: 'Отменённые', empty: 'Отменённых игр нет.' },
+	{
+		state: 'rerolled',
+		title: 'Перекрученные',
+		empty: 'Перекрученных игр нет.',
+	},
+] as const
 
 const stateLabels: Record<StateFilter, string> = {
-	all: 'все',
-	completed: 'пройдены',
-	cancelled: 'отменены',
-	rerolled: 'перекручены',
+	all: 'Все',
+	completed: 'Пройдены',
+	cancelled: 'Отменены',
+	rerolled: 'Перекручены',
 }
 
 const stateOptions = (Object.keys(stateLabels) as StateFilter[]).map(
@@ -72,12 +78,12 @@ const rows = computed(() => {
 const summary = computed(() => {
 	const total = rows.value.reduce((sum, g) => sum + g.timeSpent, 0)
 	const ratings = rows.value.flatMap((g) => (g.rating ? [g.rating] : []))
-	const parts = [`Всего ${formatDuration(total)}`]
+	const parts = [`Всего: ${formatDuration(total)}`]
 
 	if (ratings.length) {
 		const average = ratings.reduce((sum, r) => sum + r, 0) / ratings.length
 		parts.push(
-			`Средняя оценка ${average.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`,
+			`Средняя оценка: ${average.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`,
 		)
 	}
 
@@ -118,12 +124,19 @@ const menuOf = (game: GameHistoryEntry): RowMenuItems => [
 	},
 ]
 
-const lines = computed(() =>
-	rows.value.map((game) => ({
-		game,
-		period: period(game),
-		menu: menuOf(game),
-	})),
+const groups = computed(() =>
+	sections
+		.filter((section) => state.value === 'all' || section.state === state.value)
+		.map((section) => ({
+			...section,
+			lines: rows.value
+				.filter((game) => game.endState === section.state)
+				.map((game) => ({
+					game,
+					period: period(game),
+					menu: menuOf(game),
+				})),
+		})),
 )
 
 watch(
@@ -143,7 +156,8 @@ const reviewedGame = computed(() =>
 </script>
 
 <template>
-	<ListBar v-model:query="query">
+	<FilterPanel v-model:query="query" aria-label="Фильтры игр">
+		<slot />
 		<UiPicker
 			:model-value="state"
 			label="Состояние"
@@ -151,76 +165,75 @@ const reviewedGame = computed(() =>
 			:active="state !== 'all'"
 			@update:model-value="state = $event as StateFilter"
 		/>
-		<template v-if="rows.length">
+		<template v-if="rows.length" #actions>
 			<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
 		</template>
-		<!-- the player whose games are shown -->
-		<slot />
-	</ListBar>
+	</FilterPanel>
 
-	<div class="table" role="table" aria-label="Пройденные игры">
+	<UiScrollTable label="Пройденные игры">
+		<template #title><slot name="title" /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
 			<span role="columnheader">Период</span>
 			<span role="columnheader">Время</span>
-			<span role="columnheader">Статус</span>
 			<span role="columnheader">Оценка</span>
 		</div>
 
-		<UiRowMenu
-			v-for="{ game, period: days, menu } in lines"
-			:key="game.gameId + '/' + game.startedDate"
-			class="row row--body"
-			role="row"
-			:items="menu"
-			label="Действия с игрой"
+		<GameTableSection
+			v-for="group in groups"
+			:key="group.state"
+			:title="group.title"
+			:columns="4"
+			:empty-text="
+				group.lines.length
+					? undefined
+					: query.trim()
+						? 'Ничего не нашлось.'
+						: group.empty
+			"
 		>
-			<span class="cell" role="cell">
-				<span class="name">{{ game.name }}</span>
-				<span v-if="completedStore.canReadReviews(user)" class="sub">{{
-					game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
+			<UiRowMenu
+				v-for="{ game, period: days, menu } in group.lines"
+				:key="game.gameId + '/' + game.startedDate"
+				class="row row--body"
+				role="row"
+				:items="menu"
+				label="Действия с игрой"
+			>
+				<span class="cell" role="cell">
+					<span class="name">{{ game.name }}</span>
+					<span v-if="completedStore.canReadReviews(user)" class="sub">{{
+						game.reviewComment ? `«${game.reviewComment}»` : 'Отзыва пока нет'
+					}}</span>
+				</span>
+				<span class="cell" role="cell">
+					<span class="period">{{ days.dates }}</span>
+					<span class="sub">{{ days.length }}</span>
+				</span>
+				<span class="num" role="cell">{{
+					formatDuration(game.timeSpent)
 				}}</span>
-			</span>
-			<span class="cell" role="cell">
-				<span class="period">{{ days.dates }}</span>
-				<span class="sub">{{ days.length }}</span>
-			</span>
-			<span class="num" role="cell">{{ formatDuration(game.timeSpent) }}</span>
-			<span class="status" role="cell">
-				<UiBadge :tone="statuses[game.endState].tone">{{
-					statuses[game.endState].label
-				}}</UiBadge>
-			</span>
-			<span class="rating" role="cell">
-				<template v-if="game.rating">
-					<span
-						class="pips"
-						role="img"
-						:aria-label="`Оценка ${game.rating} из 10`"
-					>
-						<i
-							v-for="i in 10"
-							:key="i"
-							class="pips__pip"
-							:class="{ 'pips__pip--on': i <= game.rating }"
-						></i>
-					</span>
-					<span class="num">{{ game.rating }}</span>
-				</template>
-				<span v-else class="none">—</span>
-			</span>
-		</UiRowMenu>
-
-		<div v-if="!rows.length" class="empty">
-			{{
-				games.length
-					? 'Ничего не нашлось.'
-					: mine
-						? 'Пока ничего не пройдено. Первая игра уже ждёт на главной.'
-						: `${user} пока ничего не прошёл(а).`
-			}}
-		</div>
-	</div>
+				<span class="rating" role="cell">
+					<template v-if="game.rating">
+						<span
+							class="pips"
+							role="img"
+							:aria-label="`Оценка ${game.rating} из 10`"
+						>
+							<i
+								v-for="i in 10"
+								:key="i"
+								class="pips__pip"
+								:class="{ 'pips__pip--on': i <= game.rating }"
+							></i>
+						</span>
+						<span class="num">{{ game.rating }}</span>
+					</template>
+					<span v-else class="none">—</span>
+				</span>
+			</UiRowMenu>
+		</GameTableSection>
+	</UiScrollTable>
 
 	<ReviewDialog
 		:game="completedStore.canReadReviews(user) ? reviewedGame : undefined"
@@ -232,31 +245,14 @@ const reviewedGame = computed(() =>
 </template>
 
 <style scoped>
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
 /* the right 60px stay free for the «⋯» of the row */
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 92px 132px 156px;
+	grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 92px 156px;
 	gap: 16px;
 	align-items: center;
 	box-sizing: border-box;
 	padding: 12px 60px 12px 20px;
-}
-
-.row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
 }
 
 .row--body {
@@ -298,10 +294,6 @@ const reviewedGame = computed(() =>
 	color: var(--text-strong);
 }
 
-.status {
-	display: flex;
-}
-
 .rating {
 	display: flex;
 	align-items: center;
@@ -327,11 +319,5 @@ const reviewedGame = computed(() =>
 
 .none {
 	color: var(--text-muted);
-}
-
-.empty {
-	padding: 20px;
-	color: var(--text-muted);
-	border-top: 1px solid var(--border-subtle);
 }
 </style>

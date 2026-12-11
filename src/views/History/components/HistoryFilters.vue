@@ -15,6 +15,7 @@ import type {
 	ResourceKind,
 	ResourceRef,
 } from '../../../api-facade/contracts'
+import FilterPanel from '../../../components/FilterPanel.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
@@ -24,7 +25,7 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { startOfDayIso } from '../../../utils/calendar'
 import { historyKindGroups } from '../../../utils/historyEvent'
-import HistoryPeriodFilter from './HistoryPeriodFilter.vue'
+import UiPeriodCalendar from '../../../components/ui/UiPeriodCalendar.vue'
 
 const { user } = defineProps<{ user?: string }>()
 const emit = defineEmits<{ change: [query: JournalQuery] }>()
@@ -136,10 +137,7 @@ watch(
 )
 </script>
 <template>
-	<section
-		class="filters"
-		:aria-label="interfacePages.history.children.filters.label"
-	>
+	<FilterPanel :aria-label="interfacePages.history.children.filters.label">
 		<UiPicker
 			v-model="filters.user"
 			label="Игрок"
@@ -150,12 +148,11 @@ watch(
 			label="Вид события"
 			:groups="eventGroups"
 		/>
-		<div class="filters__actions">
+		<template #actions>
 			<span class="filters__action">
 				<UiIconButton
 					type="button"
 					icon="sliders-horizontal"
-					variant="outline"
 					:class="{ filters__applied: hasExtraFilters }"
 					:aria-labelledby="extraLabelId"
 					:aria-description="
@@ -182,49 +179,36 @@ watch(
 					>Сбросить фильтры</span
 				>
 			</span>
-		</div>
-		<UiPopover :open :anchor :min-width="340" @close="open = false">
-			<div
-				ref="extra"
-				class="filters__extra"
-				@keydown.up.stop
-				@keydown.down.stop
-			>
-				<UiPicker
-					v-model="filters.resource"
-					label="Ресурс"
-					:options="withAll('Все ресурсы', resourceOptions)"
-				/>
-				<UiPicker
-					v-model="filters.id"
-					label="Название ресурса"
-					:options="withAll('Все названия', names)"
-					:disabled="!filters.resource"
-				/>
-				<HistoryPeriodFilter
-					v-model:from="filters.from"
-					v-model:to="filters.to"
-				/>
-			</div>
-		</UiPopover>
-	</section>
+			<UiPopover :open :anchor :min-width="340" @close="open = false">
+				<div
+					ref="extra"
+					class="filters__extra"
+					@keydown.up.stop
+					@keydown.down.stop
+				>
+					<UiPicker
+						v-model="filters.resource"
+						label="Ресурс"
+						:options="withAll('Все ресурсы', resourceOptions)"
+					/>
+					<UiPicker
+						v-model="filters.id"
+						label="Название ресурса"
+						:options="withAll('Все названия', names)"
+						:disabled="!filters.resource"
+					/>
+					<UiPeriodCalendar
+						v-model:start="filters.from"
+						v-model:end="filters.to"
+						:max-start="filters.to"
+						optional-start
+					/>
+				</div>
+			</UiPopover>
+		</template>
+	</FilterPanel>
 </template>
 <style scoped>
-.filters {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
-	align-items: end;
-	gap: var(--space-3);
-	padding: var(--space-4);
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-}
-.filters__actions {
-	display: flex;
-	gap: var(--space-2);
-	justify-content: flex-end;
-}
 .filters__action {
 	position: relative;
 	display: inline-flex;
@@ -266,13 +250,5 @@ watch(
 	display: grid;
 	gap: var(--space-4);
 	padding: var(--space-3);
-}
-@container (max-width: 680px) {
-	.filters {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-	.filters__actions {
-		grid-column: 1 / -1;
-	}
 }
 </style>

@@ -47,7 +47,7 @@ function onSelect(value: string) {
 </script>
 
 <template>
-	<UiField group :label :hint :sub>
+	<UiField class="ui-picker-field" group :label :hint :sub>
 		<button
 			ref="trigger"
 			class="ui-picker"
@@ -103,6 +103,11 @@ function onSelect(value: string) {
 </template>
 
 <style scoped>
+.ui-picker-field {
+	contain: inline-size;
+	contain-intrinsic-inline-size: var(--picker-width, 224px);
+}
+
 .ui-picker {
 	display: flex;
 	align-items: center;

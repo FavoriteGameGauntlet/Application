@@ -6,7 +6,6 @@ import TriggersEditor from './TriggersEditor.vue'
 import UiAddLink from './ui/UiAddLink.vue'
 import UiButton from './ui/UiButton.vue'
 import UiChoiceChips from './ui/UiChoiceChips.vue'
-import UiDateRange from './ui/UiDateRange.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiField from './ui/UiField.vue'
 import UiFormSection from './ui/UiFormSection.vue'
@@ -489,13 +488,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								<div v-if="field.type === 'arrow'" class="form__arrow">
 									<UiIcon name="arrow-right" :size="18" />
 								</div>
-
-								<UiDateRange
-									v-else-if="field.type === 'dates'"
-									v-model="texts[field.key]"
-									:label="field.label"
-									:hint="field.hint"
-								/>
 
 								<div
 									v-else-if="field.type === 'check'"

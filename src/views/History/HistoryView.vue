@@ -6,7 +6,7 @@ import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { useJournalPages } from '../../composables/useJournalPages'
@@ -72,19 +72,7 @@ const days = computed(() => {
 </script>
 <template>
 	<div class="history">
-		<header class="history__title">
-			<h1><UiPageTitle :location /></h1>
-			<svg
-				class="history__motif"
-				width="216"
-				height="70"
-				viewBox="0 0 216 70"
-				fill="none"
-				aria-hidden="true"
-			>
-				<use :href="`${historyHeaderUrl}#history-header`" />
-			</svg>
-		</header>
+		<UiPageHeader :location :motif="`${historyHeaderUrl}#history-header`" />
 		<HistoryFilters :user @change="filter" />
 		<div class="history__panels" :class="{ 'history__panels--open': selected }">
 			<section class="feed" :aria-label="location.children.feed.label">
@@ -166,23 +154,9 @@ const days = computed(() => {
 	height: calc(100dvh - var(--topbar-h) - 2 * var(--space-6));
 	min-height: 420px;
 }
-h1,
 h2,
 h3 {
 	margin: 0;
-}
-.history__title {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-4);
-}
-.history__motif {
-	display: block;
-	width: clamp(128px, 24%, 216px);
-	height: auto;
-	max-width: 42%;
-	flex-shrink: 1;
 }
 .history__panels {
 	flex: 1;

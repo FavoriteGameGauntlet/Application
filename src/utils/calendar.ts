@@ -1,41 +1,9 @@
 import { Temporal } from '@js-temporal/polyfill'
 import type { ISODate } from '../api-facade/contracts'
 
-/**
- * A day is «2026-11-01», a period is «2026-11-01/2026-11-30»: both ends belong
- * to it. Strings, because that is what a form field holds.
- */
 export type Day = string
 
 export type Period = { start: Day; end: Day }
-
-/** the quick lengths next to a period, counted from its first day */
-export const PERIOD_PRESETS: {
-	key: string
-	label: string
-	end: (start: Day) => Day
-}[] = [
-	{
-		key: 'month',
-		label: 'Месяц',
-		// Temporal refuses a duration with mixed signs, so the day is taken off apart
-		end: (start) =>
-			Temporal.PlainDate.from(start)
-				.add({ months: 1 })
-				.subtract({ days: 1 })
-				.toString(),
-	},
-	{
-		key: 'fortnight',
-		label: '2 недели',
-		end: (start) => Temporal.PlainDate.from(start).add({ days: 13 }).toString(),
-	},
-	{
-		key: 'week',
-		label: 'Неделя',
-		end: (start) => Temporal.PlainDate.from(start).add({ days: 6 }).toString(),
-	},
-]
 
 export const today = (): Day => Temporal.Now.plainDateISO().toString()
 
@@ -44,30 +12,6 @@ export const periodStart = (duration: Temporal.DurationLike): ISODate =>
 		.subtract(duration)
 		.toInstant()
 		.toString({ smallestUnit: 'millisecond' })
-
-export const joinPeriod = ({ start, end }: Period) => `${start}/${end}`
-
-/** undefined when the text is not a period */
-export const splitPeriod = (value: string): Period | undefined => {
-	const [start, end] = value.split('/')
-
-	if (!start || !end) return undefined
-
-	try {
-		Temporal.PlainDate.from(start)
-		Temporal.PlainDate.from(end)
-	} catch {
-		return undefined
-	}
-
-	return { start, end }
-}
-
-/** the days of the period, both ends counted */
-export const countDays = ({ start, end }: Period) =>
-	Temporal.PlainDate.from(start).until(Temporal.PlainDate.from(end), {
-		largestUnit: 'days',
-	}).days + 1
 
 export const compareDays = (a: Day, b: Day) => Temporal.PlainDate.compare(a, b)
 
