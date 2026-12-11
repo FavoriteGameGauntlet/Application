@@ -24,7 +24,7 @@ const query = ref(''),
 	busy = ref(false)
 const scroll = useTemplateRef<InstanceType<typeof UiScrollTable>>('scroll')
 const options = computed(() => [
-	{ label: 'Все группы', value: '' },
+	{ label: 'Все', value: '' },
 	...Array.from(new Set(store.parameters.map((p) => p.group)), (value) => ({
 		value,
 		label: value,
