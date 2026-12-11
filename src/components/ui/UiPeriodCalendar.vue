@@ -2,10 +2,12 @@
 import { ref, useId, useTemplateRef, watch } from 'vue'
 import { shortDate, today } from '../../utils/calendar'
 import UiCalendarMonth from './UiCalendarMonth.vue'
+import UiPopover from './UiPopover.vue'
 import UiButton from './UiButton.vue'
 
-const { optional, unbounded, orderInvalid } = defineProps<{
+const { optional, unbounded, orderInvalid, popover } = defineProps<{
 	optional?: boolean
+	popover?: boolean
 	unbounded?: boolean
 	orderInvalid?: boolean
 }>()
@@ -46,6 +48,7 @@ const onEscape = (event: KeyboardEvent) => {
 	closeCalendar()
 }
 const leaveDates = (event: FocusEvent) => {
+	if (popover) return
 	if (
 		event.relatedTarget instanceof Node &&
 		!(event.currentTarget as HTMLElement).contains(event.relatedTarget)
@@ -96,35 +99,55 @@ const leaveDates = (event: FocusEvent) => {
 				<slot name="end-time" />
 			</div>
 		</div>
-		<section
+		<component
+			:is="popover ? UiPopover : 'div'"
 			v-if="picking"
-			:id="calendarId"
-			class="calendar"
-			aria-label="Выбор периода"
+			:key="popover ? picking : 'inline'"
+			v-bind="
+				popover
+					? {
+							open: true,
+							anchor: picking === 'start' ? startButton : endButton,
+							minWidth: 300,
+							onClose: () => (picking = undefined),
+						}
+					: { class: 'calendar-inline' }
+			"
 		>
-			<div class="calendar__label" aria-live="polite">
-				{{ picking === 'start' ? 'Дата начала' : 'Дата окончания' }}
-			</div>
-			<UiCalendarMonth
-				:key="picking"
-				:initial-day="picking === 'end' && end ? end : start || end || today()"
-				:start="start"
-				:end="unbounded ? undefined : end || undefined"
-				:min="picking === 'end' ? start : undefined"
-				:max="optional && picking === 'start' ? end : undefined"
-				:preview-end="picking === 'end' && !end"
-				auto-focus
-				@pick="pick"
-			/>
-			<UiButton
-				v-if="optional && (picking === 'start' ? start : end)"
-				variant="ghost"
-				full-width
-				type="button"
-				@click="pick('')"
-				>Убрать дату</UiButton
+			<section
+				:id="calendarId"
+				class="calendar"
+				:class="{ 'calendar--inline': !popover }"
+				@keydown.up.stop
+				@keydown.down.stop
+				aria-label="Выбор периода"
 			>
-		</section>
+				<div class="calendar__label" aria-live="polite">
+					{{ picking === 'start' ? 'Дата начала' : 'Дата окончания' }}
+				</div>
+				<UiCalendarMonth
+					:key="picking"
+					:initial-day="
+						picking === 'end' && end ? end : start || end || today()
+					"
+					:start="start"
+					:end="unbounded ? undefined : end || undefined"
+					:min="picking === 'end' ? start : undefined"
+					:max="optional && picking === 'start' ? end : undefined"
+					:preview-end="picking === 'end' && !end"
+					auto-focus
+					@pick="pick"
+				/>
+				<UiButton
+					v-if="optional && (picking === 'start' ? start : end)"
+					variant="ghost"
+					full-width
+					type="button"
+					@click="pick('')"
+					>Убрать дату</UiButton
+				>
+			</section>
+		</component>
 	</div>
 </template>
 <style scoped>
@@ -172,7 +195,10 @@ const leaveDates = (event: FocusEvent) => {
 .day[aria-expanded='true'] {
 	border-color: var(--border-strong);
 }
-.calendar {
+.calendar-inline {
+	display: grid;
+}
+.calendar--inline {
 	justify-self: center;
 	width: min(100%, 310px);
 	padding: 8px;
