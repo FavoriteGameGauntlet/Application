@@ -12,6 +12,7 @@ type Props = {
 	okLabel?: string
 	cancelLabel?: string
 	busy?: boolean
+	confirmDisabled?: boolean
 	hold?: boolean
 }
 
@@ -32,13 +33,13 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 			<UiHoldButton
 				v-if="hold && open"
 				:label="okLabel"
-				:disabled="busy"
+				:disabled="busy || confirmDisabled"
 				@confirm="emit('confirm')"
 			/>
 			<UiButton
 				v-else
 				variant="danger"
-				:disabled="busy"
+				:disabled="busy || confirmDisabled"
 				@click="emit('confirm')"
 			>
 				{{ busy ? 'Выполняется…' : okLabel }}

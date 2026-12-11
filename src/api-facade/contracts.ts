@@ -454,7 +454,7 @@ export type WheelApply = ItemUse & {
 
 // 10. Parties
 
-export type PartyRole = 'admin' | 'user'
+export type PartyRole = 'creator' | 'admin' | 'user'
 
 /** a party to create: the creator joins it as a member, so they pick their color too */
 export type PartyCreateInput = PartyInput & {
@@ -807,7 +807,14 @@ export type PartyMember = UserRef & {
 	joinedDate: ISODate
 	/** null for a current member; a member who left can be restored */
 	leftDate: ISODate | null
-	isAdmin: boolean
+	role: PartyRole
+}
+
+export type PartyMemberUpdateInput = {
+	displayName: string | null
+	color: string
+	/** Only the creator may supply this field. */
+	isAdmin?: boolean
 }
 
 // Backend addresses (localhost:8080/scalar) are noted as "Backend:" above the
@@ -1083,13 +1090,15 @@ export type Api = {
 	}
 	parties: {
 		leave: (id: number) => Promise<void>
-		/** DELETE /parties/{id}; permanently removes the party and its data, admins only. */
+		/** POST /parties/{id}/creator; the previous creator becomes an admin. */
+		transferCreator: (id: number, login: Login) => Promise<void>
+		/** DELETE /parties/{id}; permanently removes the party and its data, creator only. */
 		remove: (id: number) => Promise<void>
-		/** POST /parties/{id}/reset; clears all progress and history, keeps catalogues and members. */
+		/** POST /parties/{id}/reset; the creator clears progress and history, keeping catalogues and members. */
 		reset: (id: number) => Promise<void>
 		/** Backend: GET /parties, `current` is the party chosen with `select` */
 		list: () => Promise<Party[]>
-		/** Backend: POST /parties, the creator joins as the first admin; 422 PARTY_DATES_INVALID */
+		/** Backend: POST /parties, the caller joins as creator; 422 PARTY_DATES_INVALID */
 		create: (input: PartyCreateInput) => Promise<Party>
 		/** Backend: PATCH /parties/{id}, admins only; 422 PARTY_DATES_INVALID */
 		update: (id: number, input: PartyInput) => Promise<void>
@@ -1203,17 +1212,20 @@ export type Api = {
 		members: {
 			list: (partyId?: number) => Promise<PartyMember[]>
 			/** the client picks the color of the new member; 404 USER_LOGIN_NOT_FOUND, 409 MEMBER_ALREADY_EXISTS (also for a member who left) */
-			add: (login: Login, color: string) => Promise<PartyMember>
-			/** 409 OWN_ADMIN_RIGHTS_REVOKE when the user takes the admin rights off themselves */
+			add: (
+				login: Login,
+				color: string,
+				isAdmin: boolean,
+			) => Promise<PartyMember>
 			update: (
 				login: Login,
-				input: { displayName: string | null; isAdmin: boolean; color: string },
+				input: PartyMemberUpdateInput,
 			) => Promise<PartyMember>
 			/** Backend: PUT {party}/members/{login}/avatar with the image as the body. */
 			changeAvatar: (login: Login, file: File) => Promise<void>
-			/** when the last admin leaves, the member who joined first becomes an admin */
+			/** Removing another member requires admin rights; only the creator can remove an admin. */
 			remove: (login: Login) => Promise<void>
-			/** brings back a member who left, 409 MEMBER_NOT_REMOVED for a current one */
+			/** Restores a former member as a player. */
 			restore: (login: Login) => Promise<void>
 		}
 	}

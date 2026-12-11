@@ -7,87 +7,38 @@ import AppLogo from '../../components/AppLogo.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import PartyScheduleDialog from './components/PartyScheduleDialog.vue'
 import TopbarControls from '../../components/TopbarControls.vue'
+import TransferCreatorDialog from '../../components/TransferCreatorDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import ListHead from '../../components/ListHead.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
-import { useAuthStore } from '../../stores/authStore'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { dayOf, timeOf, shortDate } from '../../utils/calendar'
 import { formatDate, formatPeriod } from '../../utils/format'
+import {
+	creatorOnlyReason,
+	hasPartyAdminRights,
+	leavePartyReason,
+	partyRoleLabel,
+} from '../../utils/partyRole'
 import { plural } from '../../utils/plural'
 
 const router = useRouter()
-const authStore = useAuthStore()
 const partiesStore = usePartiesStore()
 const toastStore = useToastStore()
 const removing = ref<Party>()
 const clearing = ref<Party>()
-const leaving = ref<{ party: Party; note: string }>()
+const leaving = ref<Party>()
+const transferring = ref<Party>()
 const loading = ref(true)
 const failed = ref(false)
 const opening = ref(false)
-const preparingLeave = ref(false)
-const blocked = computed(
-	() => partiesStore.busy || opening.value || preparingLeave.value,
-)
-
-type LeavePermission = Awaited<ReturnType<typeof partiesStore.leavePermission>>
-const leavePermissions = ref<
-	Partial<Record<number, LeavePermission | 'checking'>>
->({})
-
-async function checkLeave(party: Party) {
-	if (blocked.value || leavePermissions.value[party.id] === 'checking') return
-	leavePermissions.value[party.id] = 'checking'
-	try {
-		leavePermissions.value[party.id] = await partiesStore.leavePermission(
-			party.id,
-		)
-	} catch (error) {
-		leavePermissions.value[party.id] = {
-			disabledReason: 'Не удалось проверить доступность выхода',
-		}
-		toastStore.error(error)
-	}
-}
-
-function leaveReason(party: Party) {
-	const permission = leavePermissions.value[party.id]
-	if (!permission || permission === 'checking')
-		return 'Проверяем доступность выхода'
-	return 'disabledReason' in permission ? permission.disabledReason : undefined
-}
-
-async function prepareLeave(party: Party) {
-	const permission = leavePermissions.value[party.id]
-	const login = authStore.login
-	if (
-		blocked.value ||
-		!login ||
-		!permission ||
-		permission === 'checking' ||
-		!('role' in permission)
-	)
-		return
-	preparingLeave.value = true
-	try {
-		const note =
-			permission.role === 'admin'
-				? await partiesStore.departureNote(login, party.id)
-				: ''
-		if (login === authStore.login) leaving.value = { party, note }
-	} catch (error) {
-		toastStore.error(error)
-	} finally {
-		preparingLeave.value = false
-	}
-}
+const blocked = computed(() => partiesStore.busy || opening.value)
 
 async function onLeave() {
-	const party = leaving.value?.party
+	const party = leaving.value
 	if (!party || partiesStore.busy) return
 	try {
 		if (await partiesStore.leave(party)) {
@@ -160,7 +111,7 @@ const items = computed(() =>
 	})),
 )
 
-async function confirmDestructive(party: Party, action: 'reset' | 'remove') {
+async function confirmReset(party: Party) {
 	try {
 		const access = await partiesStore.access(party.id)
 		if (!access.canWrite) {
@@ -171,16 +122,17 @@ async function confirmDestructive(party: Party, action: 'reset' | 'remove') {
 			)
 			return
 		}
-		if (action === 'reset') clearing.value = party
-		else removing.value = party
+		clearing.value = party
 	} catch (e) {
 		toastStore.error(e)
 	}
 }
 
 function menuOf(party: Party): RowMenuItems {
-	const adminReason =
-		party.role === 'admin' ? undefined : 'Только для администратора пати'
+	const adminReason = hasPartyAdminRights(party.role)
+		? undefined
+		: 'Только для администратора пати'
+	const creatorReason = party.role === 'creator' ? undefined : creatorOnlyReason
 	return [
 		{
 			label: 'Открыть',
@@ -196,26 +148,38 @@ function menuOf(party: Party): RowMenuItems {
 			},
 		},
 		{
+			label: 'Передать роль Создателя',
+			icon: 'arrow-left-right',
+			disabledReason: creatorReason,
+			select: () => {
+				transferring.value = party
+			},
+		},
+		{
 			label: 'Выйти из партии',
 			icon: 'log-out',
 			danger: true,
-			disabledReason: leaveReason(party),
-			select: () => prepareLeave(party),
+			disabledReason: leavePartyReason(party.role),
+			select: () => {
+				leaving.value = party
+			},
 		},
 		{
 			label: 'Очистить пати',
 			icon: 'rotate-ccw',
 			danger: true,
 			separatorBefore: true,
-			disabledReason: adminReason,
-			select: () => confirmDestructive(party, 'reset'),
+			disabledReason: creatorReason,
+			select: () => confirmReset(party),
 		},
 		{
 			label: 'Удалить пати',
 			icon: 'trash-2',
 			danger: true,
-			disabledReason: adminReason,
-			select: () => confirmDestructive(party, 'remove'),
+			disabledReason: creatorReason,
+			select: () => {
+				removing.value = party
+			},
 		},
 	]
 }
@@ -309,7 +273,6 @@ onMounted(load)
 							:label="`Действия с пати «${item.party.name}»`"
 							:disabled-reason="blocked ? 'Выполняется запрос' : undefined"
 							show-trigger
-							@open="checkLeave(item.party)"
 							@click="onOpen(item.party, item.meta)"
 						>
 							<span class="name" role="cell">
@@ -324,7 +287,7 @@ onMounted(load)
 							</span>
 							<span role="cell"
 								><UiBadge tone="navy">{{
-									item.party.role === 'admin' ? 'админ' : 'игрок'
+									partyRoleLabel[item.party.role]
 								}}</UiBadge></span
 							>
 							<span role="cell"
@@ -355,16 +318,19 @@ onMounted(load)
 		<ConfirmDialog
 			:location="pages.parties.children.leave"
 			:open="!!leaving"
-			:text="leaving ? `Ты выйдешь из партии «${leaving.party.name}».` : ''"
+			:text="leaving ? `Ты выйдешь из партии «${leaving.name}».` : ''"
 			ok-label="Выйти"
 			:busy="partiesStore.busy"
 			@close="leaving = undefined"
 			@confirm="onLeave"
-		>
-			<template v-if="leaving?.note" #details>
-				<p class="leave-note">{{ leaving.note }}</p>
-			</template>
-		</ConfirmDialog>
+		/>
+
+		<TransferCreatorDialog
+			v-if="transferring"
+			:location="pages.parties.children.transferCreator"
+			:party-id="transferring.id"
+			@close="transferring = undefined"
+		/>
 
 		<ConfirmDialog
 			:location="pages.parties.children.remove"
@@ -450,7 +416,7 @@ onMounted(load)
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 76px repeat(3, 100px);
+	grid-template-columns: minmax(0, 1fr) 96px repeat(3, 100px);
 	gap: var(--space-4);
 	align-items: center;
 	padding: var(--space-4) var(--space-16) var(--space-4) var(--space-5);
@@ -508,14 +474,6 @@ onMounted(load)
 	font: var(--type-mono);
 	white-space: nowrap;
 	color: var(--text-muted);
-}
-
-.leave-note {
-	margin: var(--space-3) 0 0;
-	padding: var(--space-2) var(--space-3);
-	border-inline-start: 3px solid var(--accent);
-	border-radius: var(--radius-xs);
-	background: var(--accent-soft);
 }
 
 .empty {

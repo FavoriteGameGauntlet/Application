@@ -87,6 +87,11 @@ export const playerInterface = {
 
 export const paymentInterface = { label: 'Чем заплатить' }
 export const spinCostInterface = { label: 'Цена прокрута' }
+const leaveParty = { label: 'Выход из партии', title: 'Выйти из партии?' }
+const transferCreator = {
+	label: 'Передача роли Создателя',
+	title: 'Передать роль Создателя?',
+}
 
 export const catalogInterface = {
 	points: playerInterface.points,
@@ -250,6 +255,8 @@ export const interfacePages = {
 	[RouteName.AdminMembers]: adminPage('Участники и права', {
 		add: { label: 'Добавление участника', title: 'Добавить участника' },
 		edit: { label: 'Изменение участника' },
+		transferCreator,
+		leave: leaveParty,
 		remove: { label: 'Удаление участника' },
 	}),
 	[RouteName.AdminParameters]: adminPage('Системные параметры', {
@@ -260,7 +267,8 @@ export const interfacePages = {
 	[RouteName.Parties]: accountPage('Партии', {
 		create: { label: 'Создание пати', title: 'Новая пати' },
 		edit: { label: 'Изменение пати' },
-		leave: { label: 'Выход из партии', title: 'Выйти из партии?' },
+		transferCreator,
+		leave: leaveParty,
 		clear: { label: 'Очистка пати' },
 		remove: { label: 'Удаление пати' },
 	}),

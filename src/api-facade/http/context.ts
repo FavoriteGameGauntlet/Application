@@ -4,6 +4,7 @@ import { persistentStorage, StoreKey } from '../../services/persistentStorage'
 import type {
 	ISODate,
 	Login,
+	PartyRole,
 	PointType,
 	Seconds,
 	UserRef,
@@ -37,6 +38,7 @@ export const toSeconds = (duration: string): Seconds =>
 export type MemberDto = {
 	login: Login
 	displayName?: string
+	role: PartyRole
 	isAdmin: boolean
 	joinedDate: ISODate
 	/** null for a current member */
