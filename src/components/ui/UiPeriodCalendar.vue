@@ -3,7 +3,7 @@ import { ref, useId, useTemplateRef, watch } from 'vue'
 import { shortDate, today } from '../../utils/calendar'
 import UiCalendarMonth from './UiCalendarMonth.vue'
 import UiPopover from './UiPopover.vue'
-import UiButton from './UiButton.vue'
+import UiIconButton from './UiIconButton.vue'
 
 const { optional, unbounded, orderInvalid } = defineProps<{
 	optional?: boolean
@@ -30,6 +30,13 @@ const closeCalendar = () => {
 	picking.value = undefined
 	trigger.value?.focus()
 }
+const clearDate = (which: 'start' | 'end') => {
+	if (which === 'start') start.value = ''
+	else end.value = ''
+	picking.value = undefined
+	const trigger = which === 'start' ? startButton : endButton
+	trigger.value?.focus()
+}
 const pick = (day: string) => {
 	if (picking.value === 'start') {
 		start.value = day
@@ -47,17 +54,28 @@ const pick = (day: string) => {
 		<div class="group">
 			<span class="label">Дата начала</span>
 			<div class="pair" :class="{ 'pair--time': $slots['start-time'] }">
-				<button
-					ref="startButton"
-					class="day"
-					type="button"
-					:aria-controls="picking ? calendarId : undefined"
-					:aria-expanded="picking === 'start'"
-					:aria-label="`Дата начала: ${start ? shortDate(start) : 'Любая'}`"
-					@click="toggle('start')"
-				>
-					{{ start ? shortDate(start) : 'Любая' }}
-				</button>
+				<div class="date-field">
+					<button
+						ref="startButton"
+						class="day"
+						type="button"
+						:aria-controls="picking ? calendarId : undefined"
+						:aria-expanded="picking === 'start'"
+						:aria-label="`Дата начала: ${start ? shortDate(start) : 'Любая'}`"
+						@click="toggle('start')"
+					>
+						{{ start ? shortDate(start) : 'Любая' }}
+					</button>
+					<UiIconButton
+						v-if="optional && start"
+						class="date-field__clear"
+						type="button"
+						icon="x"
+						size="sm"
+						label="Очистить дату начала"
+						@click="clearDate('start')"
+					/>
+				</div>
 				<slot name="start-time" />
 			</div>
 		</div>
@@ -70,18 +88,29 @@ const pick = (day: string) => {
 				class="pair"
 				:class="{ 'pair--time': $slots['end-time'] }"
 			>
-				<button
-					ref="endButton"
-					class="day"
-					:class="{ invalid: orderInvalid }"
-					type="button"
-					:aria-controls="picking ? calendarId : undefined"
-					:aria-expanded="picking === 'end'"
-					:aria-label="`Дата окончания: ${end ? shortDate(end) : 'не выбрана'}`"
-					@click="toggle('end')"
-				>
-					{{ end ? shortDate(end) : optional ? 'Любая' : 'Выбрать дату' }}
-				</button>
+				<div class="date-field">
+					<button
+						ref="endButton"
+						class="day"
+						:class="{ invalid: orderInvalid }"
+						type="button"
+						:aria-controls="picking ? calendarId : undefined"
+						:aria-expanded="picking === 'end'"
+						:aria-label="`Дата окончания: ${end ? shortDate(end) : 'не выбрана'}`"
+						@click="toggle('end')"
+					>
+						{{ end ? shortDate(end) : optional ? 'Любая' : 'Выбрать дату' }}
+					</button>
+					<UiIconButton
+						v-if="optional && end"
+						class="date-field__clear"
+						type="button"
+						icon="x"
+						size="sm"
+						label="Очистить дату окончания"
+						@click="clearDate('end')"
+					/>
+				</div>
 				<slot name="end-time" />
 			</div>
 		</div>
@@ -114,14 +143,6 @@ const pick = (day: string) => {
 					auto-focus
 					@pick="pick"
 				/>
-				<UiButton
-					v-if="optional && (picking === 'start' ? start : end)"
-					variant="ghost"
-					full-width
-					type="button"
-					@click="pick('')"
-					>Убрать дату</UiButton
-				>
 			</section>
 		</UiPopover>
 	</div>
@@ -154,7 +175,20 @@ const pick = (day: string) => {
 .pair--time {
 	grid-template-columns: minmax(0, 1fr) minmax(100px, 0.6fr);
 }
+.date-field {
+	position: relative;
+}
+.date-field__clear {
+	position: absolute;
+	right: 2px;
+	top: 50%;
+	transform: translateY(-50%);
+}
+.date-field:has(.date-field__clear) .day {
+	padding-right: 36px;
+}
 .day {
+	width: 100%;
 	height: var(--form-control-height);
 	border: 1px solid var(--border-default);
 	background: var(--surface-card);
