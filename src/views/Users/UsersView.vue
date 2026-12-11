@@ -30,7 +30,7 @@ const users = useTemplateRef<HTMLElement>('users')
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 const statusLabels: Record<UserStatus | 'all', string> = {
-	all: 'Все участники',
+	all: 'Все',
 	playing: 'Играют',
 	paused: 'На паузе',
 	offline: 'Не в сети',
