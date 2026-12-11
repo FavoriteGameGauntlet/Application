@@ -77,6 +77,9 @@ export const formatSpanExact = (seconds: Seconds) => {
 	return text || '0 с'
 }
 
+export const formatPointValue = (value: number) =>
+	`${value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('ru-RU')}`
+
 /** «от 0 до 1000», «от −20», «до 100», «без границ» */
 export const formatBounds = (
 	minimum: number | null,

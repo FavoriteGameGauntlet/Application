@@ -2,12 +2,13 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ResourceKind } from '../../api-facade/contracts'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import UserResourcesTab from './components/UserResourcesTab.vue'
 import PointsTab from './components/PointsTab.vue'
 import SharedPointsTab from './components/SharedPointsTab.vue'
+import resourcesHeaderUrl from './resources-header.svg?no-inline'
 import {
 	interfacePages as pages,
 	resourceInterface,
@@ -41,7 +42,10 @@ const setTab = (value: string | undefined) =>
 
 <template>
 	<div class="resources">
-		<UiPageTitle :location="pages.resources" />
+		<UiPageHeader
+			:location="pages.resources"
+			:motif="`${resourcesHeaderUrl}#resources-header`"
+		/>
 
 		<UiTabs :model-value="tab" :items="tabs" @update:model-value="setTab" />
 
@@ -55,6 +59,8 @@ const setTab = (value: string | undefined) =>
 .resources {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	flex: 1;
+	gap: var(--space-4);
+	min-height: 0;
 }
 </style>

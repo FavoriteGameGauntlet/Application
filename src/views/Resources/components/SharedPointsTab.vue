@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import type { PointType } from '../../../api-facade/contracts'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
+import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
+import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
-import { formatBounds } from '../../../utils/format'
+import { formatBounds, formatPointValue } from '../../../utils/format'
 import { plural } from '../../../utils/plural'
 
 const resourcesStore = useResourcesStore()
 const journalStore = useJournalStore()
 
-const formatValue = (n: number) =>
-	`${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ru-RU')}`
+const title = resourceInterface.shared.label
 
 /** a bar needs both ends; an open side is written out as text */
 const meterOf = (type: PointType, value: number) => {
@@ -26,9 +28,9 @@ const meterOf = (type: PointType, value: number) => {
 
 	return {
 		width: `${share * 100}%`,
-		minimum: formatValue(minimum),
-		maximum: formatValue(maximum),
-		label: `${formatValue(value)} в диапазоне от ${formatValue(minimum)} до ${formatValue(maximum)}`,
+		minimum: formatPointValue(minimum),
+		maximum: formatPointValue(maximum),
+		label: `${formatPointValue(value)} в диапазоне от ${formatPointValue(minimum)} до ${formatPointValue(maximum)}`,
 	}
 }
 
@@ -38,7 +40,7 @@ const rows = computed(() =>
 
 		return {
 			type,
-			value: formatValue(value),
+			value: formatPointValue(value),
 			unit: plural(value, [
 				type.unitForms.one,
 				type.unitForms.several,
@@ -60,7 +62,15 @@ watch(
 </script>
 
 <template>
-	<div class="table" role="table" aria-label="Общие очки пати">
+	<UiScrollTable label="Общие очки пати">
+		<template #header>
+			<UiTableHeader
+				:title
+				:count="rows.length"
+				count-label="Количество типов общих очков"
+			/>
+		</template>
+
 		<div class="row row--head" role="row">
 			<span role="columnheader">Тип</span>
 			<span role="columnheader">Где значение между границами</span>
@@ -97,35 +107,24 @@ watch(
 			</span>
 		</div>
 
-		<div v-if="!rows.length" class="empty">В пати нет общих очков.</div>
-	</div>
+		<div v-if="!rows.length" class="empty" role="status">
+			В пати нет общих очков
+		</div>
+	</UiScrollTable>
 </template>
 
 <style scoped>
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
 .row {
 	display: grid;
 	grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.6fr) 110px;
-	gap: 24px;
+	gap: var(--space-6);
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 20px;
+	padding: var(--space-3) var(--space-5);
 }
 
 .row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
+	min-height: 40px;
 }
 
 .row--body {
@@ -155,6 +154,7 @@ watch(
 .name {
 	font: 600 15px / 1.35 var(--font-body);
 	color: var(--text-strong);
+	overflow-wrap: anywhere;
 }
 
 .text {
@@ -197,7 +197,7 @@ watch(
 }
 
 .empty {
-	padding: 20px;
+	padding: var(--space-5);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
 }

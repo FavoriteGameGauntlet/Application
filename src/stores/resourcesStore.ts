@@ -119,8 +119,21 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 	const loadMine = () => loadUser(useSessionStore().login)
 
+	let latestStandingsRead: symbol | undefined
 	const loadStandings = async () => {
-		standings.value = await api.resources.standings()
+		const request = Symbol()
+		latestStandingsRead = request
+		const session = useSessionStore()
+		const party = session.season?.id
+		const login = session.login
+		const result = await api.resources.standings()
+
+		if (
+			request === latestStandingsRead &&
+			session.season?.id === party &&
+			session.login === login
+		)
+			standings.value = result
 	}
 
 	const loadSummary = async (kind: ResourceKind) => {

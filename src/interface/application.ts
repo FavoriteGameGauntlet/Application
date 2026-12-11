@@ -44,7 +44,13 @@ export const partyInterface = {
 }
 
 export const resourceInterface = {
-	points: { label: 'Очки' },
+	points: {
+		label: 'Очки',
+		children: {
+			filters: { label: 'Фильтры рейтинга' },
+			ranking: { label: 'Рейтинг по очкам' },
+		},
+	},
 	shared: { label: 'Общие очки' },
 	items: {
 		label: 'Предметы',
