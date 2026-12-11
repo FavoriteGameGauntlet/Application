@@ -204,6 +204,7 @@ watch(
 				<UiPeriodCalendar
 					v-model:start="filters.from"
 					v-model:end="filters.to"
+					:max-start="filters.to"
 					optional-start
 				/>
 			</div>

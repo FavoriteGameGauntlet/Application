@@ -144,18 +144,17 @@ const save = async () => {
 						:aria-invalid="!time24(startTime)"
 						compact
 				/></template>
-				<template #end-time
+				<template v-if="end" #end-time
 					><UiInput
 						v-model="endTime"
-						:disabled="!end"
 						numeric
 						maxlength="5"
 						autocomplete="off"
 						placeholder="ЧЧ:ММ"
 						@blur="endTime = time24(endTime) ?? endTime"
 						aria-label="Время окончания"
-						:invalid="orderInvalid || (!!end && !time24(endTime))"
-						:aria-invalid="orderInvalid || (!!end && !time24(endTime))"
+						:invalid="orderInvalid || !time24(endTime)"
+						:aria-invalid="orderInvalid || !time24(endTime)"
 						compact
 				/></template>
 			</UiPeriodCalendar>

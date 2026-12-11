@@ -7,10 +7,12 @@ import UiIconButton from './UiIconButton.vue'
 
 const {
 	optionalStart,
+	maxStart,
 	orderInvalid,
 	emptyEndLabel = 'Любая',
 } = defineProps<{
 	optionalStart?: boolean
+	maxStart?: string
 	orderInvalid?: boolean
 	emptyEndLabel?: string
 }>()
@@ -124,7 +126,7 @@ const pick = (day: string) => {
 					:start="start"
 					:end="end || undefined"
 					:min="picking === 'end' ? start : undefined"
-					:max="picking === 'start' ? end : undefined"
+					:max="picking === 'start' ? maxStart : undefined"
 					:preview-end="picking === 'end' && !end"
 					auto-focus
 					@pick="pick"
