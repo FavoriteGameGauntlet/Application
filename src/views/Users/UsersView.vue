@@ -312,8 +312,8 @@ onMounted(() => {
 					>
 						{{ member.currentGame ?? 'нет игры' }}
 					</span>
-					<span class="played" role="cell">
-						<span class="num right">{{
+					<span class="played right" role="cell">
+						<span class="num">{{
 							formatDuration(member.playedSeconds, { compact: true })
 						}}</span>
 						<span class="meter" aria-hidden="true">
@@ -445,7 +445,7 @@ onMounted(() => {
 	text-align: right;
 }
 
-.row--body .right {
+.row--body > .right {
 	padding-inline-end: calc(12px + var(--space-1));
 }
 
