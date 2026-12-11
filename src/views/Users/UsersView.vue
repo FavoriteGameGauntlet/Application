@@ -357,11 +357,11 @@ onMounted(() => {
 	display: grid;
 	grid-template-columns:
 		minmax(0, 1.5fr) 100px minmax(0, 1.3fr) minmax(126px, 1fr)
-		78px 78px;
+		repeat(2, 96px);
 	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
-	min-width: 776px;
+	min-width: 812px;
 	padding: var(--space-3) 68px var(--space-3) var(--space-5);
 }
 
