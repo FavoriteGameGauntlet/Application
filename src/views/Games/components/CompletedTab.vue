@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GamesTable from './GamesTable.vue'
 import { computed, ref, watch } from 'vue'
 import type {
 	GameEndState,
@@ -144,21 +145,24 @@ const reviewedGame = computed(() =>
 
 <template>
 	<ListBar v-model:query="query">
-		<UiPicker
-			:model-value="state"
-			label="Состояние"
-			:options="stateOptions"
-			:active="state !== 'all'"
-			@update:model-value="state = $event as StateFilter"
-		/>
-		<template v-if="rows.length">
+		<div class="state-filter">
+			<UiPicker
+				:model-value="state"
+				label="Состояние"
+				:options="stateOptions"
+				:active="state !== 'all'"
+				@update:model-value="state = $event as StateFilter"
+			/>
+		</div>
+		<div v-if="rows.length" class="summary">
 			<UiBadge v-for="part in summary" :key="part">{{ part }}</UiBadge>
-		</template>
+		</div>
 		<!-- the player whose games are shown -->
 		<slot />
 	</ListBar>
 
-	<div class="table" role="table" aria-label="Пройденные игры">
+	<GamesTable label="Пройденные игры">
+		<template #title><slot name="title" /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">{{ mine ? 'Игра' : `Игра (${user})` }}</span>
 			<span role="columnheader">Период</span>
@@ -220,7 +224,7 @@ const reviewedGame = computed(() =>
 						: `${user} пока ничего не прошёл(а).`
 			}}
 		</div>
-	</div>
+	</GamesTable>
 
 	<ReviewDialog
 		:game="completedStore.canReadReviews(user) ? reviewedGame : undefined"
@@ -232,12 +236,14 @@ const reviewedGame = computed(() =>
 </template>
 
 <style scoped>
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
+.state-filter {
+	width: min(154px, 100%);
+}
+.summary {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--form-control-height);
 }
 
 /* the right 60px stay free for the «⋯» of the row */
@@ -248,15 +254,6 @@ const reviewedGame = computed(() =>
 	align-items: center;
 	box-sizing: border-box;
 	padding: 12px 60px 12px 20px;
-}
-
-.row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
 }
 
 .row--body {

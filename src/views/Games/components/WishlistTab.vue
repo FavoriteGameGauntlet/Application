@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GamesTable from './GamesTable.vue'
 import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -181,7 +182,7 @@ const emptyText = computed(() => {
 
 	return mine
 		? 'Список желаемого пуст. Нажми «Добавить».'
-		: `Список желаемого у ${user} пока пуст. Подкинь игру через «Добавить».`
+		: 'Список желаемого пока пуст.'
 })
 </script>
 
@@ -192,7 +193,8 @@ const emptyText = computed(() => {
 		<slot />
 	</ListBar>
 
-	<div class="table" role="table" :aria-label="`Список желаемого ${user}`">
+	<GamesTable :label="`Список желаемого ${user}`">
+		<template #title><slot name="title" /></template>
 		<div class="row row--head" role="row">
 			<span role="columnheader">Игра</span>
 			<span role="columnheader">Добавлена</span>
@@ -269,18 +271,10 @@ const emptyText = computed(() => {
 		</UiRowMenu>
 
 		<div v-if="!rows.length" class="empty">{{ emptyText }}</div>
-	</div>
+	</GamesTable>
 </template>
 
 <style scoped>
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
 .row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(88px, 130px) minmax(100px, 200px);
@@ -288,15 +282,6 @@ const emptyText = computed(() => {
 	align-items: center;
 	box-sizing: border-box;
 	padding: 12px 60px 12px 20px;
-}
-
-.row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
 }
 
 .row--body {

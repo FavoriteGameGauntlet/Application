@@ -219,7 +219,9 @@ onBeforeUnmount(() => {
 				<div
 					class="scroll"
 					:class="{
-						'scroll--parameters': route.name === RouteName.AdminParameters,
+						'scroll--contained':
+							route.name === RouteName.AdminParameters ||
+							route.name === RouteName.Games,
 					}"
 				>
 					<div class="content">
@@ -272,14 +274,14 @@ onBeforeUnmount(() => {
 	margin: 0 auto;
 	padding: 24px 32px;
 }
-.scroll--parameters {
+.scroll--contained {
 	overflow: hidden;
 }
-.scroll--parameters > .content {
+.scroll--contained > .content {
 	height: 100%;
 	min-height: 0;
 }
-.scroll--parameters > .content > :first-child:not(:last-child) {
+.scroll--contained > .content > :first-child:not(:last-child) {
 	flex: none;
 }
 </style>

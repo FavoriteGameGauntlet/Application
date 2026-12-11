@@ -3,7 +3,10 @@ import { nameMaxLength } from '../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
-import ListHead from '../../components/ListHead.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
+import UiBadge from '../../components/ui/UiBadge.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { useCompletedStore } from '../../stores/completedStore'
@@ -102,17 +105,24 @@ const onAdd = async (values: FormValues) => {
 
 <template>
 	<div class="games">
-		<ListHead
-			:location="page"
-			:count
-			:no-add="!isWishlistTab"
-			:add-disabled-reason="wishlistStore.addReason(user)"
-			@add="openAdd"
-		/>
+		<UiPageHeader :location="page" :motif="`${gamesHeaderUrl}#games-header`" />
 
 		<UiTabs v-model="tab" :items="tabs" />
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
+			<template #title>
+				<h2>{{ tab }}</h2>
+				<UiBadge>Количество: {{ count }}</UiBadge>
+				<UiButton
+					v-if="isWishlistTab"
+					class="games__add"
+					icon="plus"
+					:disabled="!!wishlistStore.addReason(user)"
+					:title="wishlistStore.addReason(user)"
+					@click="openAdd"
+					>Добавить</UiButton
+				>
+			</template>
 			<div class="player">
 				<UiPicker
 					v-model="user"
@@ -141,11 +151,32 @@ const onAdd = async (values: FormValues) => {
 .games {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: var(--space-4);
+	flex: 1;
+	min-height: 0;
 }
 
+h2 {
+	margin: 0;
+	font: var(--type-h4);
+	color: var(--text-strong);
+}
+.games__add {
+	margin-left: auto;
+}
+.games :deep(.list-bar) {
+	align-items: flex-end;
+	gap: var(--space-4);
+}
+.games :deep(.list-bar__search) {
+	width: min(210px, 100%);
+}
+.games :deep(.list-bar .ui-switch) {
+	align-items: center;
+	min-height: var(--form-control-height);
+}
 .player {
-	width: min(100%, 320px);
+	width: min(100%, 224px);
 	margin-left: auto;
 }
 </style>
