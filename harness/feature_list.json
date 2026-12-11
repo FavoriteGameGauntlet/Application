@@ -965,6 +965,13 @@
 			"priority": 125,
 			"status": "done",
 			"evidence": "Done 2026-12-11. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "wheel-page-layout",
+			"title": "Use the shared page header and place the wheel tabs below it",
+			"priority": 126,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
