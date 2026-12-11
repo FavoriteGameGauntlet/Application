@@ -284,6 +284,7 @@ const reviewedGame = computed(() =>
 }
 
 .period {
+	font: var(--type-mono);
 	color: var(--text-strong);
 }
 

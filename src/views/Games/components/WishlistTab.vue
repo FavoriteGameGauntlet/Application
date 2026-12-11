@@ -338,6 +338,7 @@ const count = computed(() =>
 }
 
 .date {
+	font: var(--type-mono);
 	color: var(--text-body);
 }
 
