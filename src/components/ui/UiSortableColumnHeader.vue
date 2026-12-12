@@ -50,8 +50,17 @@ defineEmits<{ sort: [] }>()
 }
 
 .column-header--right .column-header__button {
-	flex-direction: row-reverse;
+	position: relative;
+	margin-inline-end: calc(-1 * var(--space-3));
+	padding-inline-end: var(--space-3);
 	text-align: right;
+}
+
+.column-header--right .column-header__arrow {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: 0;
+	transform: translateY(-50%);
 }
 
 .column-header:not([aria-sort]) .column-header__arrow {

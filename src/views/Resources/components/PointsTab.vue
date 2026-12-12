@@ -379,12 +379,12 @@ const formatDiff = (value: number) =>
 .row {
 	display: grid;
 	grid-template-columns:
-		44px minmax(0, 1.45fr) var(--table-progress-column-width) minmax(
-			88px,
-			0.46fr
-		)
-		minmax(98px, 0.46fr) minmax(92px, 0.55fr) minmax(104px, 0.7fr);
-	gap: var(--space-2);
+		44px minmax(0, 1.45fr) var(--table-progress-column-width)
+		minmax(84px, 0.46fr) minmax(90px, 0.46fr) minmax(86px, 0.55fr) minmax(
+			98px,
+			0.7fr
+		);
+	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-2) 68px var(--space-2) var(--space-5);

@@ -75,7 +75,7 @@ Use a private mockup and get explicit approval before implementing the initial d
 ## Working rules
 
 - One feature at a time.
-- Find the cause of a reported problem before making changes. Then check the proposed solution from the user's perspective in the affected states and compare its behavior with similar elements in the app. Revisit any workaround after addressing the cause.
+- Find the cause of a reported problem before making changes. Identify the nearby behavior and layout to preserve, including the order and placement of visible elements. Verify the requested change and those neighboring details separately against the pre-change view or an unaffected equivalent. For shared code, check each affected caller in the relevant states. Revisit any workaround after addressing the cause.
 - Written code does not make a feature complete; verification does.
 - Stay within the feature's scope unless a blocker requires a narrow fix.
 - Don't silently change the verification rules (`eslint.config.ts`, `tsconfig.json`, `.prettierrc`, "Checks", "Definition of Done").
