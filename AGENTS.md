@@ -84,7 +84,7 @@ When the user asks for a screen, form, table, or layout, do not implement it unt
 - When the user tells you to start a feature, create its branch yourself and don't ask about it. If the working tree already has uncommitted changes at that moment, do nothing at all: don't switch or create a branch, don't stash, don't edit files. Ask the user whether those changes are needed and wait for the answer.
 - Any other request in the middle of a session (a feature list entry, a text fix, a question) is done in the current branch. Don't create or switch a branch for it and don't open a separate PR; it goes into the PR of the current work.
 - Commit titles carry no issue or PR links.
-- `AGENTS.md`, `CLAUDE.md` and the `harness/` files are tracked like the rest of the code: a change to them goes through a branch and a PR.
+- `AGENTS.md` and the `harness/` files are tracked like the rest of the code: a change to them goes through a branch and a PR.
 - Don't write anything about the project to the agent's memory. What a later session needs goes into this file or `harness/ARCHITECTURE.md`.
 - Think in English; reply to the user in Russian.
 - If a tool is missing from PATH or a daemon is not running, say so and stop. Don't search the system for it and don't start services yourself.
