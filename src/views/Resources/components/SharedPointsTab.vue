@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { PointType } from '../../../api-facade/contracts'
+import FilterPanel from '../../../components/FilterPanel.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import {
+	compareTableBounds,
 	compareTableText,
 	useTableSort,
 } from '../../../composables/useTableSort'
@@ -17,7 +19,9 @@ import { plural } from '../../../utils/plural'
 const resourcesStore = useResourcesStore()
 const journalStore = useJournalStore()
 
-const title = resourceInterface.shared.label
+const location = resourceInterface.shared
+const title = location.label
+const query = ref('')
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 const meterOf = (type: PointType, value: number) => {
@@ -56,11 +60,6 @@ const balances = computed(() =>
 
 type Balance = (typeof balances.value)[number]
 
-function compareBounds(a: number | null, b: number | null, direction: number) {
-	if (a === null || b === null) return Number(a === null) - Number(b === null)
-	return direction * (a - b)
-}
-
 const typeColumn = {
 	key: 'type',
 	label: 'Тип',
@@ -77,7 +76,7 @@ const columns = [
 		direction: 'ascending',
 		right: true,
 		compare: (a: Balance, b: Balance, direction: number) =>
-			compareBounds(a.type.minimum, b.type.minimum, direction),
+			compareTableBounds(a.type.minimum, b.type.minimum, direction),
 	},
 	{
 		key: 'maximum',
@@ -85,7 +84,7 @@ const columns = [
 		direction: 'ascending',
 		right: true,
 		compare: (a: Balance, b: Balance, direction: number) =>
-			compareBounds(a.type.maximum, b.type.maximum, direction),
+			compareTableBounds(a.type.maximum, b.type.maximum, direction),
 	},
 	{
 		key: 'value',
@@ -102,10 +101,13 @@ const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(typeColumn)
 const rows = computed(() => {
 	const column = sortColumn.value
 	const direction = sortDirection.value === 'ascending' ? 1 : -1
-	return [...balances.value].sort((a, b) => column.compare(a, b, direction))
+	const search = query.value.trim().toLowerCase()
+	return balances.value
+		.filter(({ type }) => type.name.toLowerCase().includes(search))
+		.sort((a, b) => column.compare(a, b, direction))
 })
 
-watch([sortColumn, sortDirection], () => table.value?.scrollToTop())
+watch([query, sortColumn, sortDirection], () => table.value?.scrollToTop())
 watch(
 	() => journalStore.revision,
 	() => resourcesStore.loadSharedPoints(),
@@ -116,67 +118,91 @@ watch(
 </script>
 
 <template>
-	<UiScrollTable ref="table" label="Общие очки пати">
-		<template #header>
-			<UiTableHeader
-				:title
-				:count="rows.length"
-				count-label="Количество типов общих очков"
-			/>
-		</template>
+	<div class="shared-points">
+		<FilterPanel
+			v-model:query="query"
+			class="filters"
+			:aria-label="location.children.filters.label"
+			search-label="Поиск по названию типа общих очков"
+		/>
 
-		<div class="row row--head" role="row">
-			<UiSortableColumnHeader
-				v-for="column in columns"
-				:key="column.key"
-				:label="column.label"
-				:direction="column === sortColumn ? sortDirection : undefined"
-				:right="column.right"
-				@sort="sortBy(column)"
-			/>
-		</div>
+		<UiScrollTable ref="table" label="Общие очки пати">
+			<template #header>
+				<UiTableHeader
+					:title
+					:count="rows.length"
+					count-label="Количество типов общих очков"
+					live-count
+				/>
+			</template>
 
-		<div
-			v-for="row in rows"
-			:key="row.type.id"
-			class="row row--body"
-			role="row"
-		>
-			<span class="col" role="cell">
-				<span class="name">{{ row.type.name }}</span>
-				<span v-if="row.type.description" class="text">{{
-					row.type.description
-				}}</span>
-			</span>
+			<div class="row row--head" role="row">
+				<UiSortableColumnHeader
+					v-for="column in columns"
+					:key="column.key"
+					:label="column.label"
+					:direction="column === sortColumn ? sortDirection : undefined"
+					:right="column.right"
+					@sort="sortBy(column)"
+				/>
+			</div>
 
-			<span class="bound" role="cell">{{
-				formatPointBound(row.type.minimum)
-			}}</span>
-			<span class="bound" role="cell">{{
-				formatPointBound(row.type.maximum)
-			}}</span>
-
-			<span class="col col--value" role="cell">
-				<span class="value">{{ formatPointValue(row.value) }}</span>
-				<span class="text">{{ row.unit }}</span>
-				<span
-					v-if="row.meter"
-					class="meter"
-					role="img"
-					:aria-label="row.meter.label"
-				>
-					<i class="meter__fill" :style="{ width: row.meter.width }"></i>
+			<div
+				v-for="row in rows"
+				:key="row.type.id"
+				class="row row--body"
+				role="row"
+			>
+				<span class="col" role="cell">
+					<span class="name">{{ row.type.name }}</span>
+					<span v-if="row.type.description" class="text">{{
+						row.type.description
+					}}</span>
 				</span>
-			</span>
-		</div>
 
-		<div v-if="!rows.length" class="empty" role="status">
-			В пати нет общих очков
-		</div>
-	</UiScrollTable>
+				<span class="bound" role="cell">{{
+					formatPointBound(row.type.minimum)
+				}}</span>
+				<span class="bound" role="cell">{{
+					formatPointBound(row.type.maximum)
+				}}</span>
+
+				<span class="col col--value" role="cell">
+					<span class="value">{{ formatPointValue(row.value) }}</span>
+					<span class="text">{{ row.unit }}</span>
+					<span
+						v-if="row.meter"
+						class="meter"
+						role="img"
+						:aria-label="row.meter.label"
+					>
+						<i class="meter__fill" :style="{ width: row.meter.width }"></i>
+					</span>
+				</span>
+			</div>
+
+			<div v-if="!rows.length" class="empty" role="status">
+				{{
+					balances.length ? 'Типы очков не найдены' : 'В пати нет общих очков'
+				}}
+			</div>
+		</UiScrollTable>
+	</div>
 </template>
 
 <style scoped>
+.shared-points {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-4);
+	min-height: 0;
+}
+
+.filters {
+	flex-shrink: 0;
+}
+
 .row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 112px 112px minmax(140px, 26%);
@@ -184,10 +210,6 @@ watch(
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-3) var(--space-5);
-}
-
-.row--head {
-	min-height: 40px;
 }
 
 .row--body {

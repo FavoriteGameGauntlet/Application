@@ -51,7 +51,10 @@ export const resourceInterface = {
 			ranking: { label: 'Рейтинг по очкам' },
 		},
 	},
-	shared: { label: 'Общие очки' },
+	shared: {
+		label: 'Общие очки',
+		children: { filters: { label: 'Фильтры общих очков' } },
+	},
 	items: {
 		label: 'Предметы',
 		children: {

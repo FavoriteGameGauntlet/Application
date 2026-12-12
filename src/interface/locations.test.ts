@@ -113,11 +113,12 @@ test('Party parameters and membership actions have feedback locations', () => {
 	}
 })
 
-test('The points tab owns its filters and standings', () => {
+test('The points tabs own their filters and standings', () => {
 	const labels = locationOptions(interfacePages.resources).map(
 		({ label }) => label,
 	)
 	assert.ok(labels.includes('Фильтры рейтинга'))
+	assert.ok(labels.includes('Фильтры общих очков'))
 	assert.ok(labels.includes('Рейтинг по очкам'))
 	assert.ok(
 		!locationOptions(interfacePages['user-detail']).some(

@@ -49,6 +49,11 @@ defineEmits<{ sort: [] }>()
 	cursor: pointer;
 }
 
+.column-header--right .column-header__button {
+	flex-direction: row-reverse;
+	text-align: right;
+}
+
 .column-header:not([aria-sort]) .column-header__arrow {
 	visibility: hidden;
 }

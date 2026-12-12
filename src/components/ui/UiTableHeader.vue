@@ -57,7 +57,9 @@ const {
 	flex-shrink: 0;
 	align-items: center;
 	gap: var(--space-3);
-	height: var(--table-title-height);
+	block-size: var(--space-16);
+	min-block-size: var(--space-16);
+	max-block-size: var(--space-16);
 	padding: var(--space-3) var(--space-5);
 }
 

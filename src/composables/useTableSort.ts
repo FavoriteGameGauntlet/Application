@@ -9,6 +9,15 @@ export const compareTableText = new Intl.Collator('ru', {
 	sensitivity: 'base',
 }).compare
 
+export function compareTableBounds(
+	a: number | null,
+	b: number | null,
+	direction: number,
+) {
+	if (a === null || b === null) return Number(a === null) - Number(b === null)
+	return direction * (a - b)
+}
+
 export function useTableSort<Column extends SortableColumn>(
 	initialColumn: Column,
 	initialDirection?: unknown,

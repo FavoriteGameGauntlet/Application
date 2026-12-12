@@ -592,7 +592,7 @@ watch(selected, () => inventory.value?.el?.scrollTo(0, 0), { flush: 'post' })
 	flex: none;
 	align-items: center;
 	gap: var(--space-3);
-	min-height: var(--table-title-height);
+	min-height: var(--space-16);
 	padding-inline: var(--space-4);
 }
 

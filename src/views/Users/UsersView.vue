@@ -328,18 +328,15 @@ onMounted(() => {
 .row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) minmax(126px, 1fr)
+		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) var(
+			--table-progress-column-width
+		)
 		repeat(2, var(--table-compact-column-width));
 	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
 	min-width: 812px;
 	padding: var(--space-3) 68px var(--space-3) var(--space-5);
-}
-
-.row--head {
-	min-height: 40px;
-	padding-block: 0;
 }
 
 .actions-heading {
