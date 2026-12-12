@@ -8,16 +8,9 @@ const query = defineModel<string>('query', { default: '' })
 	<div class="list-bar">
 		<slot name="before-search" />
 		<div class="list-bar__search">
-			<UiInput
-				v-model="query"
-				compact
-				icon="search"
-				placeholder="Найти…"
-				aria-label="Поиск"
-			/>
+			<UiInput v-model="query" compact icon="search" label="Поиск" />
 		</div>
-		<!-- the screen's own filters -->
-		<slot />
+		<div v-if="$slots.default" class="list-bar__filters"><slot /></div>
 	</div>
 </template>
 
@@ -25,11 +18,21 @@ const query = defineModel<string>('query', { default: '' })
 .list-bar {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-end;
 	gap: 24px;
 }
 
 .list-bar__search {
-	width: 260px;
+	width: min(260px, 100%);
+}
+
+.list-bar__filters {
+	display: flex;
+	align-items: center;
+	min-height: var(--form-control-height);
+}
+
+.list-bar__filters:empty {
+	display: none;
 }
 </style>

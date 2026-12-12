@@ -4,6 +4,7 @@ import MemberIdentity from '../../../components/MemberIdentity.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
+import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import { partyInterface } from '../../../interface/application'
 import { useMembersStore } from '../../../stores/membersStore'
@@ -50,14 +51,14 @@ onMounted(load)
 				:aria-label="label"
 				tabindex="0"
 			>
-				<div
+				<UiRowMenu
 					v-for="member in members.list"
 					:key="member.user.login"
 					class="roster__row"
 					role="row"
 				>
 					<MemberIdentity :member role="cell" />
-				</div>
+				</UiRowMenu>
 			</UiScrollArea>
 			<p v-else-if="state !== 'failed'" class="roster__message" role="status">
 				{{ state === 'loading' ? 'Загрузка…' : 'В пати пока нет игроков.' }}
@@ -120,7 +121,7 @@ onMounted(load)
 	display: flex;
 	align-items: center;
 	min-height: 64px;
-	padding: 12px 20px;
+	padding: 12px 60px 12px 20px;
 }
 
 .roster__row + .roster__row {

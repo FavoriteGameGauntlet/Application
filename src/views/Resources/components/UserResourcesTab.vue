@@ -233,7 +233,7 @@ watch(selected, () => inventory.value?.el?.scrollTo(0, 0), { flush: 'post' })
 			<UiInput
 				v-model="query"
 				compact
-				placeholder="Найти…"
+				label="Поиск"
 				icon="search"
 				aria-label="Поиск по игрокам"
 			/>

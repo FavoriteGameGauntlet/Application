@@ -155,7 +155,7 @@ const toggleRow = (id: number, expandable: boolean) => {
 			/>
 		</div>
 
-		<UiInput v-model="query" placeholder="Найти…" icon="search" />
+		<UiInput v-model="query" label="Поиск" icon="search" />
 
 		<div class="rows">
 			<div

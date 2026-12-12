@@ -105,7 +105,7 @@ watch(
 						v-model="query"
 						compact
 						icon="search"
-						placeholder="Найти…"
+						label="Поиск"
 						aria-label="Поиск по вкладке"
 					/>
 				</div>
