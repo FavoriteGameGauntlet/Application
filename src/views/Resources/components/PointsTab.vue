@@ -172,7 +172,7 @@ const columns = [
 	},
 	{
 		key: 'diff',
-		label: 'Разница со мной',
+		label: 'Разница',
 		direction: 'descending',
 		right: true,
 		compare: (a: PointRow, b: PointRow, direction: number) =>
@@ -379,11 +379,8 @@ const formatDiff = (value: number) =>
 .row {
 	display: grid;
 	grid-template-columns:
-		44px minmax(0, 1.45fr) var(--table-progress-column-width)
-		minmax(84px, 0.46fr) minmax(90px, 0.46fr) minmax(86px, 0.55fr) minmax(
-			98px,
-			0.7fr
-		);
+		44px minmax(0, 1fr) var(--table-progress-column-width)
+		repeat(4, var(--table-compact-column-width));
 	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;

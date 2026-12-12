@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { PointType } from '../../../api-facade/contracts'
 import FilterPanel from '../../../components/FilterPanel.vue'
+import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
@@ -145,13 +146,19 @@ watch(
 					:right="column.right"
 					@sort="sortBy(column)"
 				/>
+				<span
+					class="actions-heading"
+					role="columnheader"
+					aria-label="Действия"
+				></span>
 			</div>
 
-			<div
+			<UiRowMenu
 				v-for="row in rows"
 				:key="row.type.id"
 				class="row row--body"
 				role="row"
+				:label="`Действия с типом очков «${row.type.name}»`"
 			>
 				<span class="col" role="cell">
 					<span class="name">{{ row.type.name }}</span>
@@ -179,7 +186,7 @@ watch(
 						<i class="meter__fill" :style="{ width: row.meter.width }"></i>
 					</span>
 				</span>
-			</div>
+			</UiRowMenu>
 
 			<div v-if="!rows.length" class="empty" role="status">
 				{{
@@ -205,11 +212,22 @@ watch(
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 112px 112px 160px;
-	gap: var(--space-4);
+	grid-template-columns: minmax(0, 1fr) repeat(
+			3,
+			var(--table-compact-column-width)
+		);
+	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
-	padding: var(--space-3) var(--space-5);
+	padding: var(--space-3) 60px var(--space-3) var(--space-5);
+}
+
+.actions-heading {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 }
 
 .row--body {
