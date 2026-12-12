@@ -15,7 +15,6 @@ import UiInput from './ui/UiInput.vue'
 import UiRowMenu, { type RowMenuItems } from './ui/UiRowMenu.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 
-/** without `menuOf` the rows have no menu, as the player catalogue shows them */
 const { group, menuOf, menuDisabledReason, emptyText } = defineProps<{
 	group: WheelCatalogGroup
 	menuDisabledReason?: string
@@ -73,13 +72,7 @@ const hoveredCard = computed(
 	>
 		<template #actions>
 			<div class="table-search">
-				<UiInput
-					v-model="query"
-					compact
-					icon="search"
-					placeholder="Найти…"
-					aria-label="Поиск"
-				/>
+				<UiInput v-model="query" compact icon="search" label="Поиск" />
 			</div>
 			<slot name="action" />
 		</template>
@@ -87,7 +80,7 @@ const hoveredCard = computed(
 
 	<div
 		class="table"
-		:class="{ 'table--changes': isChanges, 'table--menu': menuOf }"
+		:class="{ 'table--changes': isChanges, 'table--interactive': menuOf }"
 		role="table"
 		:aria-label="isChanges ? 'Пункты группы' : 'Игры группы'"
 	>
@@ -99,21 +92,14 @@ const hoveredCard = computed(
 			</template>
 		</div>
 
-		<component
-			:is="menuOf ? UiRowMenu : 'div'"
+		<UiRowMenu
 			v-for="entry in found"
 			:key="entry.id"
 			class="row"
 			role="row"
-			v-bind="
-				menuOf
-					? {
-							label: isChanges ? 'Действия с пунктом' : 'Действия с игрой',
-							items: menuOf(entry),
-							disabledReason: menuDisabledReason,
-						}
-					: {}
-			"
+			:label="isChanges ? 'Действия с пунктом' : 'Действия с игрой'"
+			:items="menuOf?.(entry)"
+			:disabled-reason="menuDisabledReason"
 		>
 			<div class="cell cell--name" role="cell">
 				<span class="name">{{ entry.name }}</span>
@@ -148,7 +134,7 @@ const hoveredCard = computed(
 					}}</span>
 				</div>
 			</template>
-		</component>
+		</UiRowMenu>
 
 		<div v-if="!found.length" class="empty">
 			{{ group.entries.length ? 'Ничего не найдено.' : emptyText }}
@@ -184,13 +170,8 @@ const hoveredCard = computed(
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	align-items: start;
-	padding: 14px 20px;
+	padding: 14px 60px 14px 20px;
 	border-top: 1px solid var(--border-subtle);
-}
-
-/* 60px on the right belong to the «⋯» button */
-.table--menu .row {
-	padding-right: 60px;
 }
 
 .table--changes .row {
@@ -207,7 +188,7 @@ const hoveredCard = computed(
 	border-top: 0;
 }
 
-.table--menu .row:not(.row--head):hover {
+.table--interactive .row:not(.row--head):hover {
 	background: var(--surface-sunken);
 }
 

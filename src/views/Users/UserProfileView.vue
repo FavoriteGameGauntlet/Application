@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { interfacePages as pages } from '../../interface/application'
+import {
+	interfacePages as pages,
+	resourceInterface,
+} from '../../interface/application'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 import type { Member } from '../../api-facade/contracts'
 import PlayerEvents from '../../components/PlayerEvents.vue'
 import ResourceTiles from '../../components/ResourceTiles.vue'
@@ -23,6 +26,31 @@ const canRead = computed(
 )
 
 const login = computed(() => route.params.login as string)
+const fromRanking = computed(() => route.query.from === RouteName.Resources)
+const backLink = computed<RouteLocationRaw>(() =>
+	fromRanking.value
+		? {
+				name: RouteName.Resources,
+				params: { tab: 'points' },
+				query: {
+					pointType: route.query.pointType,
+					q: route.query.q,
+					sort: route.query.sort,
+					direction: route.query.direction,
+				},
+			}
+		: {
+				name: RouteName.Users,
+				query: {
+					q: route.query.q,
+					status: route.query.status,
+					sort: route.query.sort,
+					direction: route.query.direction,
+					focusMember: route.query.memberRow ? login.value : undefined,
+					memberRow: route.query.memberRow,
+				},
+			},
+)
 const color = computed(() => membersStore.colorOf(login.value))
 const name = computed(() => membersStore.nameOf(login.value))
 
@@ -90,20 +118,13 @@ const stats = computed(() => [
 <template>
 	<div class="profile">
 		<div class="breadcrumbs">
-			<RouterLink
-				:to="{
-					name: RouteName.Users,
-					query: {
-						q: route.query.q,
-						status: route.query.status,
-						sort: route.query.sort,
-						direction: route.query.direction,
-						focusMember: route.query.memberRow ? login : undefined,
-						memberRow: route.query.memberRow,
-					},
-				}"
-				>{{ pages.users.label }}</RouterLink
-			>
+			<RouterLink :to="backLink">
+				{{
+					fromRanking
+						? resourceInterface.points.children.ranking.label
+						: pages.users.label
+				}}
+			</RouterLink>
 			<span>/</span>
 			<span class="breadcrumbs__current">{{ name }}</span>
 		</div>

@@ -1,379 +1,402 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import type { Login, PointsStanding } from '../../../api-facade/contracts'
-import UiInput from '../../../components/ui/UiInput.vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { Login } from '../../../api-facade/contracts'
+import FilterPanel from '../../../components/FilterPanel.vue'
+import UiButton from '../../../components/ui/UiButton.vue'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
+import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
+import {
+	compareTableBounds,
+	compareTableText,
+	useTableSort,
+} from '../../../composables/useTableSort'
+import { resourceInterface } from '../../../interface/application'
 import { RouteName } from '../../../router/routeNames'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
-import { formatBounds } from '../../../utils/format'
+import { useToastStore } from '../../../stores/toastStore'
+import { formatPointBound, formatPointValue } from '../../../utils/format'
 
+const route = useRoute()
 const router = useRouter()
 const resourcesStore = useResourcesStore()
 const sessionStore = useSessionStore()
 const journalStore = useJournalStore()
 const membersStore = useMembersStore()
+const toast = useToastStore()
+const location = resourceInterface.points.children
+const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-const query = ref('')
-const selectedType = ref<number | undefined>(
-	resourcesStore.personalTypes[0]?.id,
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const requestedType = ref(route.query.pointType)
+const selected = computed(
+	() =>
+		resourcesStore.personalTypes.find(
+			(type) => String(type.id) === requestedType.value,
+		) ?? resourcesStore.personalTypes[0],
 )
-
-const selected = computed(() =>
-	resourcesStore.personalTypes.find((t) => t.id === selectedType.value),
-)
-
-const types = computed(() => {
-	const q = query.value.trim().toLowerCase()
-
-	return resourcesStore.personalTypes.filter(
-		(t) => !q || t.name.toLowerCase().includes(q),
-	)
+const pointType = computed({
+	get: () => (selected.value ? String(selected.value.id) : ''),
+	set: (value: string) => {
+		requestedType.value = value
+	},
 })
-
-const valueOf = (standing: PointsStanding, typeId: number) =>
-	standing.points[typeId] ?? 0
-
-/** equal values share a place: 1, 2, 2, 4 */
-const rankingOf = (typeId: number) => {
-	const sorted = [...resourcesStore.standings].sort(
-		(a, b) => valueOf(b, typeId) - valueOf(a, typeId),
-	)
-
-	return sorted.map((standing) => ({
-		standing,
-		value: valueOf(standing, typeId),
-		place:
-			sorted.findIndex(
-				(s) => valueOf(s, typeId) === valueOf(standing, typeId),
-			) + 1,
-	}))
-}
-
-const placeOf = (login: Login, typeId: number) =>
-	rankingOf(typeId).find((r) => r.standing.user.login === login)?.place
-
-const myStanding = computed(() =>
-	resourcesStore.standings.find((s) => s.user.login === sessionStore.login),
-)
-
-const myValue = (typeId: number) =>
-	myStanding.value ? valueOf(myStanding.value, typeId) : 0
-
-const formatValue = (n: number) =>
-	`${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ru-RU')}`
-
-const formatDiff = (n: number) =>
-	n > 0 ? `+${formatValue(n)}` : n < 0 ? formatValue(n) : '—'
-
-const placeText = (place: number | undefined) =>
-	place === undefined ? '' : `${place}-е место`
-
-const sideTypes = computed(() =>
-	types.value.map((type) => ({
-		type,
-		value: formatValue(myValue(type.id)),
-		place: placeText(placeOf(sessionStore.login, type.id)),
+const types = computed(() =>
+	resourcesStore.personalTypes.map((type) => ({
+		value: String(type.id),
+		label: type.name,
 	})),
 )
 
-const rows = computed(() => {
-	const type = selected.value
-	if (!type) return []
+const loading = ref(false)
+const failed = ref(false)
+let latestRead: symbol | undefined
 
-	const ranking = rankingOf(type.id)
-	const leader = Math.max(ranking[0]?.value ?? 0, 0)
-	const mine = myValue(type.id)
+async function loadStandings() {
+	const request = Symbol()
+	latestRead = request
+	loading.value = true
+	failed.value = false
+	try {
+		await resourcesStore.loadStandings()
+	} catch (error) {
+		if (request === latestRead) {
+			failed.value = true
+			toast.error(error)
+		}
+	} finally {
+		if (request === latestRead) loading.value = false
+	}
+}
 
-	return ranking.map((r) => ({
-		...r,
-		share: leader ? `${(Math.max(r.value, 0) / leader) * 100}%` : '0',
-		diff: r.value - mine,
-		isMe: r.standing.user.login === sessionStore.login,
-	}))
+onBeforeUnmount(() => {
+	latestRead = undefined
 })
 
-const bounds = computed(() =>
-	selected.value &&
-	(selected.value.minimum !== null || selected.value.maximum !== null)
-		? `Граница: ${formatBounds(selected.value.minimum, selected.value.maximum)}`
-		: undefined,
+watch(() => journalStore.revision, loadStandings, { immediate: true })
+
+const ranking = computed(() => {
+	const type = selected.value
+	if (!type || failed.value) return []
+
+	const sorted = resourcesStore.standings
+		.map(({ user, points }) => ({
+			user,
+			name: membersStore.nameOf(user.login),
+			value: points[type.id] ?? 0,
+			minimum: type.minimum,
+			maximum: type.maximum,
+			isMe: user.login === sessionStore.login,
+		}))
+		.sort((a, b) => b.value - a.value)
+
+	let place = 0
+	return sorted.map((row, index) => {
+		if (row.value !== sorted[index - 1]?.value) place = index + 1
+		return { ...row, place }
+	})
+})
+
+const mine = computed(() => ranking.value.find((row) => row.isMe))
+const minimum = computed(() => formatPointBound(selected.value?.minimum))
+const maximum = computed(() => formatPointBound(selected.value?.maximum))
+
+type PointRow = {
+	place: number
+	name: string
+	value: number
+	minimum: number | null
+	maximum: number | null
+	share: number
+	diff: number
+}
+
+const placeColumn = {
+	key: 'place',
+	label: '№',
+	direction: 'ascending',
+	right: false,
+	compare: (a: PointRow, b: PointRow, direction: number) =>
+		direction * (a.place - b.place),
+} as const
+const columns = [
+	placeColumn,
+	{
+		key: 'name',
+		label: 'Игрок',
+		direction: 'ascending',
+		right: false,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			direction * compareTableText(a.name, b.name),
+	},
+	{
+		key: 'share',
+		label: 'Доля от лидера',
+		direction: 'descending',
+		right: false,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			direction * (a.share - b.share),
+	},
+	{
+		key: 'minimum',
+		label: 'Минимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			compareTableBounds(a.minimum, b.minimum, direction),
+	},
+	{
+		key: 'maximum',
+		label: 'Максимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			compareTableBounds(a.maximum, b.maximum, direction),
+	},
+	{
+		key: 'value',
+		label: 'Значение',
+		direction: 'descending',
+		right: true,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			direction * (a.value - b.value),
+	},
+	{
+		key: 'diff',
+		label: 'Разница',
+		direction: 'descending',
+		right: true,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			direction * (a.diff - b.diff),
+	},
+] as const
+type Column = (typeof columns)[number]
+const initialColumn = columns.find(({ key }) => key === route.query.sort)
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	initialColumn ?? placeColumn,
+	initialColumn ? route.query.direction : undefined,
 )
 
-function openProfile(login: Login) {
-	router.push({ name: RouteName.UserDetail, params: { login } })
+watch([query, pointType, sortColumn, sortDirection], () =>
+	table.value?.scrollToTop(),
+)
+
+const rows = computed(() => {
+	const search = query.value.trim().toLowerCase()
+	const max = ranking.value[0]?.value ?? 0
+	const myValue = mine.value?.value ?? 0
+	const column = sortColumn.value
+	const direction = sortDirection.value === 'ascending' ? 1 : -1
+
+	return ranking.value
+		.filter(
+			({ user, name }) =>
+				name.toLowerCase().includes(search) ||
+				user.login.toLowerCase().includes(search),
+		)
+		.map((row) => ({
+			...row,
+			share: max > 0 ? (Math.max(row.value, 0) / max) * 100 : 0,
+			diff: row.value - myValue,
+		}))
+		.sort((a, b) => column.compare(a, b, direction))
+})
+
+const emptyText = computed(() => {
+	if (!selected.value) return 'В пати пока нет типов очков'
+	if (loading.value) return 'Загрузка рейтинга…'
+	return ranking.value.length ? 'Игроки не найдены' : 'В пати пока нет игроков'
+})
+
+function profileLink(login: Login) {
+	return {
+		name: RouteName.UserDetail,
+		params: { login },
+		query: {
+			from: RouteName.Resources,
+			pointType: pointType.value,
+			q: query.value || undefined,
+			sort: sortColumn.value.key,
+			direction: sortDirection.value,
+		},
+	}
 }
 
 const menuOf = (login: Login): RowMenuItems => [
-	{ label: 'Открыть профиль', icon: 'user', select: () => openProfile(login) },
+	{
+		label: 'Открыть профиль',
+		icon: 'user',
+		select: () => router.push(profileLink(login)),
+	},
 ]
 
-watch(() => journalStore.revision, resourcesStore.loadStandings, {
-	immediate: true,
-})
+const formatDiff = (value: number) =>
+	value > 0
+		? `+${formatPointValue(value)}`
+		: value < 0
+			? formatPointValue(value)
+			: '—'
 </script>
 
 <template>
 	<div class="points">
-		<div class="panel">
-			<span class="label panel__label">Типы очков</span>
-			<UiInput
-				v-model="query"
-				placeholder="Найти…"
-				icon="search"
-				aria-label="Поиск по типам очков"
+		<FilterPanel
+			v-model:query="query"
+			class="filters"
+			:aria-label="location.filters.label"
+			search-label="Поиск по имени или логину игрока"
+			:search-disabled="!selected"
+		>
+			<UiPicker
+				v-model="pointType"
+				label="Тип очков"
+				:options="types"
+				:disabled="!selected"
+				:title="selected?.name"
+				placeholder="Нет типов очков"
 			/>
+		</FilterPanel>
 
-			<div class="types">
-				<button
-					v-for="item in sideTypes"
-					:key="item.type.id"
-					class="type"
-					:class="{ 'type--on': item.type.id === selectedType }"
-					type="button"
-					@click="selectedType = item.type.id"
-				>
-					<span class="type__text">
-						<span class="type__name" :title="item.type.name">{{
-							item.type.name
-						}}</span>
-						<span v-if="item.place" class="type__place">{{ item.place }}</span>
-					</span>
-					<span class="type__value">{{ item.value }}</span>
-				</button>
+		<UiScrollTable
+			ref="table"
+			:label="
+				selected ? `Рейтинг по типу «${selected.name}»` : location.ranking.label
+			"
+			:aria-busy="loading"
+		>
+			<template #header>
+				<UiTableHeader
+					:title="location.ranking.label"
+					:count="rows.length"
+					count-label="Количество игроков"
+					live-count
+				/>
+			</template>
 
-				<div v-if="!sideTypes.length" class="type__empty">
-					{{
-						resourcesStore.personalTypes.length
-							? 'Ничего не нашлось.'
-							: 'Типов очков пока нет.'
-					}}
-				</div>
+			<div class="row row--head" role="row">
+				<UiSortableColumnHeader
+					v-for="column in columns"
+					:key="column.key"
+					:label="column.label"
+					:direction="column === sortColumn ? sortDirection : undefined"
+					:right="column.right"
+					@sort="sortBy(column)"
+				/>
+				<span
+					class="actions-heading"
+					role="columnheader"
+					aria-label="Действия"
+				></span>
 			</div>
-		</div>
 
-		<div v-if="selected" class="main">
-			<UiTableHeader
-				title="Рейтинг по очкам"
-				:count="rows.length"
-				count-label="Количество игроков"
-				heading="span"
-				flush
+			<UiRowMenu
+				v-for="row in rows"
+				:key="row.user.login"
+				class="row row--body"
+				:class="{ 'row--me': row.isMe }"
+				:label="`Действия с игроком «${row.name}»`"
+				:items="menuOf(row.user.login)"
+				role="row"
+				show-trigger
 			>
-				<template #subtitle>
-					<span class="head__name" :title="selected.name">{{
-						selected.name
-					}}</span>
-				</template>
-				<template v-if="bounds" #actions>
-					<span class="fact">{{ bounds }}</span>
-				</template>
-			</UiTableHeader>
-
-			<div
-				class="table"
-				role="table"
-				:aria-label="`Рейтинг по типу «${selected.name}»`"
-			>
-				<div class="row row--head" role="row">
-					<span role="columnheader">№</span>
-					<span role="columnheader">Игрок</span>
-					<span role="columnheader">Доля от лидера</span>
-					<span role="columnheader" class="right">Значение ↓</span>
-					<span role="columnheader" class="right">Разница со мной</span>
-				</div>
-
-				<UiRowMenu
-					v-for="row in rows"
-					:key="row.standing.user.login"
-					class="row row--body"
-					:class="{ 'row--me': row.isMe }"
-					role="row"
-					label="Действия с игроком"
-					:items="menuOf(row.standing.user.login)"
-				>
-					<span class="num num--muted" role="cell">{{ row.place }}</span>
-					<span class="user" role="cell">
+				<span class="num num--muted" role="cell">{{ row.place }}</span>
+				<span class="player" role="cell">
+					<RouterLink
+						class="user"
+						:to="profileLink(row.user.login)"
+						:title="row.name"
+					>
 						<UiUserAvatar
-							:name="membersStore.nameOf(row.standing.user.login)"
-							:color="row.standing.user.color"
-							:src="membersStore.avatarOf(row.standing.user.login)"
+							:name="row.name"
+							:color="row.user.color"
+							:src="membersStore.avatarOf(row.user.login)"
 							:size="28"
 						/>
-						<span class="user__name">{{
-							membersStore.nameOf(row.standing.user.login)
-						}}</span>
-					</span>
-					<span class="meter" role="cell"
-						><i class="meter__fill" :style="{ width: row.share }"></i
-					></span>
-					<span class="num num--value right" role="cell">{{
-						formatValue(row.value)
-					}}</span>
+						<span class="user__name">{{ row.name }}</span>
+					</RouterLink>
+				</span>
+				<span role="cell">
 					<span
-						class="num right"
-						:class="{
-							'num--gain': row.diff > 0,
-							'num--loss': row.diff < 0,
-							'num--muted': row.diff === 0,
-						}"
-						role="cell"
-						>{{ formatDiff(row.diff) }}</span
+						class="meter"
+						role="img"
+						:aria-label="`${Math.round(row.share)}%`"
 					>
-				</UiRowMenu>
+						<i class="meter__fill" :style="{ width: `${row.share}%` }"></i>
+					</span>
+				</span>
+				<span class="num num--muted right" role="cell">{{ minimum }}</span>
+				<span class="num num--muted right" role="cell">{{ maximum }}</span>
+				<span class="num right" role="cell">{{
+					formatPointValue(row.value)
+				}}</span>
+				<span
+					class="num right"
+					:class="{
+						'num--gain': row.diff > 0,
+						'num--loss': row.diff < 0,
+						'num--muted': row.diff === 0,
+					}"
+					role="cell"
+					>{{ formatDiff(row.diff) }}</span
+				>
+			</UiRowMenu>
 
-				<div v-if="!rows.length" class="empty">В пати пока нет игроков.</div>
+			<div v-if="selected && failed" class="empty" role="status">
+				Не удалось загрузить рейтинг
+				<UiButton variant="outline" size="sm" @click="loadStandings"
+					>Повторить загрузку</UiButton
+				>
 			</div>
-		</div>
+			<div v-else-if="!rows.length" class="empty" role="status">
+				{{ emptyText }}
+			</div>
+		</UiScrollTable>
 	</div>
 </template>
 
 <style scoped>
 .points {
-	display: grid;
-	grid-template-columns: 280px minmax(0, 1fr);
-	gap: 20px;
-	align-items: start;
-}
-
-.panel {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: 12px;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-.label {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.panel__label {
-	padding: 4px 12px 8px;
-}
-
-.types {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.type {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 8px 12px;
-	font: inherit;
-	text-align: left;
-	color: var(--text-strong);
-	background: none;
-	border: none;
-	border-radius: var(--radius-sm);
-	cursor: pointer;
-}
-
-.type:hover,
-.type--on {
-	background: var(--surface-sunken);
-}
-
-.type__text {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
+	gap: var(--space-4);
+	min-height: 0;
 }
 
-.type__name {
-	overflow: hidden;
-	font: 600 15px / 1.35 var(--font-body);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.type__place {
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.type__value {
+.filters {
 	flex-shrink: 0;
-	font: 600 14px / 1 var(--font-mono);
-	font-variant-numeric: tabular-nums;
-	color: var(--text-muted);
-}
-
-.type--on .type__value {
-	color: var(--text-strong);
-}
-
-.type__empty {
-	padding: 8px 12px;
-	color: var(--text-muted);
-}
-
-.main {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	min-width: 0;
-}
-
-.head__name {
-	overflow: hidden;
-	font: 700 24px / 1.2 var(--font-body);
-	color: var(--text-strong);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.fact {
-	padding: 6px 10px;
-	font: 500 13px / 1 var(--font-mono);
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
-	border-radius: var(--radius-sm);
-}
-
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
 }
 
 .row {
 	display: grid;
-	grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1.3fr) 96px 140px;
-	gap: 16px;
+	grid-template-columns:
+		44px minmax(0, 1fr) var(--table-progress-column-width)
+		repeat(4, var(--table-compact-column-width));
+	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 60px 12px 20px;
+	padding: var(--space-2) 68px var(--space-2) var(--space-5);
 }
 
-.row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
+.row--head > * {
+	white-space: normal;
+}
+
+.actions-heading {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 }
 
 .row--body {
@@ -396,7 +419,7 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 	bottom: 14px;
 	left: 0;
 	width: 3px;
-	border-radius: 2px;
+	border-radius: var(--radius-xs);
 	background: var(--accent);
 }
 
@@ -404,29 +427,37 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 	text-align: right;
 }
 
-.user {
-	display: flex;
-	align-items: center;
-	gap: 10px;
+.player {
 	min-width: 0;
+}
+
+.user {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	max-width: 100%;
+	color: inherit;
+	text-decoration: none;
+}
+
+.user:hover {
+	text-decoration: underline;
 }
 
 .user__name {
 	overflow: hidden;
-	font: 600 15px / 1.35 var(--font-body);
+	font: var(--type-body-sm);
+	font-weight: var(--fw-semibold);
 	color: var(--text-strong);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .num {
-	font: 500 14px / 1.2 var(--font-mono);
+	font: var(--fw-medium) var(--fs-14) / 1.2 var(--font-mono);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-strong);
-}
-
-.num--value {
-	font-size: 16px;
+	overflow-wrap: anywhere;
 }
 
 .num--muted {
@@ -443,21 +474,25 @@ watch(() => journalStore.revision, resourcesStore.loadStandings, {
 
 .meter {
 	display: block;
+	width: calc(100% - var(--participant-value-inset));
 	height: 6px;
 	overflow: hidden;
 	background: var(--border-subtle);
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 }
 
 .meter__fill {
 	display: block;
 	height: 100%;
 	background: var(--accent);
-	border-radius: 3px;
+	border-radius: inherit;
 }
 
 .empty {
-	padding: 20px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-5);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
 }

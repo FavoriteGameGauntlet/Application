@@ -1,24 +1,18 @@
 <script setup lang="ts">
-import {
-	computed,
-	onMounted,
-	ref,
-	shallowRef,
-	useTemplateRef,
-	watch,
-} from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Member, UserStatus } from '../../api-facade/contracts'
 import FilterPanel from '../../components/FilterPanel.vue'
 import MemberIdentity from '../../components/MemberIdentity.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
+import UiSortableColumnHeader from '../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
+import { compareTableText, useTableSort } from '../../composables/useTableSort'
 import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
@@ -53,7 +47,6 @@ const status = ref(
 		'all',
 )
 
-const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 const statusOrder: Record<UserStatus, number> = {
 	playing: 0,
 	paused: 1,
@@ -63,6 +56,7 @@ const playedColumn = {
 	key: 'playedSeconds',
 	label: 'Сыграно',
 	direction: 'descending',
+	right: true,
 	compare: (a: Member, b: Member) => a.playedSeconds - b.playedSeconds,
 } as const
 const columns = [
@@ -70,8 +64,9 @@ const columns = [
 		key: 'name',
 		label: 'Игрок',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
-			collator.compare(
+			compareTableText(
 				a.displayName ?? a.user.login,
 				b.displayName ?? b.user.login,
 			),
@@ -80,6 +75,7 @@ const columns = [
 		key: 'status',
 		label: 'Статус',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
 			statusOrder[a.status] - statusOrder[b.status],
 	},
@@ -87,44 +83,33 @@ const columns = [
 		key: 'currentGame',
 		label: 'Текущая игра',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
-			collator.compare(a.currentGame ?? '', b.currentGame ?? ''),
+			compareTableText(a.currentGame ?? '', b.currentGame ?? ''),
 	},
 	playedColumn,
 	{
 		key: 'completedCount',
 		label: 'Пройдено',
 		direction: 'descending',
+		right: true,
 		compare: (a: Member, b: Member) => a.completedCount - b.completedCount,
 	},
 	{
 		key: 'spinsCount',
 		label: 'Прокруты',
 		direction: 'descending',
+		right: true,
 		compare: (a: Member, b: Member) => a.spinsCount - b.spinsCount,
 	},
 ] as const
 type Column = (typeof columns)[number]
 
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
-const sortColumn = shallowRef<Column>(initialColumn ?? playedColumn)
-const sortDirection = ref(
-	initialColumn &&
-		(route.query.direction === 'ascending' ||
-			route.query.direction === 'descending')
-		? route.query.direction
-		: sortColumn.value.direction,
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	initialColumn ?? playedColumn,
+	initialColumn ? route.query.direction : undefined,
 )
-
-function sortBy(column: Column) {
-	sortDirection.value =
-		column === sortColumn.value
-			? sortDirection.value === 'ascending'
-				? 'descending'
-				: 'ascending'
-			: column.direction
-	sortColumn.value = column
-}
 
 const members = computed(() => membersStore.list)
 const maxPlayed = computed(() =>
@@ -246,29 +231,15 @@ onMounted(() => {
 			</template>
 
 			<div class="row row--head" role="row">
-				<span
+				<UiSortableColumnHeader
 					v-for="column in columns"
 					:key="column.key"
-					role="columnheader"
-					:aria-sort="column.key === sortColumn.key ? sortDirection : undefined"
-					:class="{
-						right:
-							column.key === 'playedSeconds' ||
-							column.key === 'completedCount' ||
-							column.key === 'spinsCount',
-					}"
-				>
-					<button class="sort-button" type="button" @click="sortBy(column)">
-						{{ column.label }}
-						<UiIcon
-							class="sort-arrow"
-							:name="
-								sortDirection === 'ascending' ? 'chevron-up' : 'chevron-down'
-							"
-							:size="12"
-						/>
-					</button>
-				</span>
+					:label="column.label"
+					:direction="column === sortColumn ? sortDirection : undefined"
+					:class="{ right: column.right }"
+					:right="column.right"
+					@sort="sortBy(column)"
+				/>
 				<span
 					class="actions-heading"
 					role="columnheader"
@@ -360,47 +331,15 @@ onMounted(() => {
 .row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) minmax(126px, 1fr)
+		minmax(0, 1.5fr) 100px minmax(120px, 1.3fr) var(
+			--table-progress-column-width
+		)
 		repeat(2, var(--table-compact-column-width));
 	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
 	min-width: 812px;
 	padding: var(--space-3) 68px var(--space-3) var(--space-5);
-}
-
-.row--head {
-	min-height: 40px;
-	padding-block: 0;
-}
-
-.row--head > .right {
-	justify-self: end;
-}
-
-.sort-button {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-1);
-	min-height: 32px;
-	padding: 0;
-	font: inherit;
-	letter-spacing: inherit;
-	text-transform: inherit;
-	color: inherit;
-	background: none;
-	border: 0;
-	border-radius: var(--radius-xs);
-	cursor: pointer;
-}
-
-[role='columnheader']:not([aria-sort]) .sort-arrow {
-	visibility: hidden;
-}
-
-.sort-button:is(:hover, :focus-visible),
-[aria-sort] > .sort-button {
-	color: var(--text-strong);
 }
 
 .actions-heading {
@@ -442,11 +381,8 @@ onMounted(() => {
 }
 
 .right {
+	padding-inline-end: var(--participant-value-inset);
 	text-align: right;
-}
-
-.row--body > .right {
-	padding-inline-end: calc(12px + var(--space-1));
 }
 
 .status {

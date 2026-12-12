@@ -16,6 +16,7 @@ import UiDialog from '../../components/ui/UiDialog.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import UiPickList from '../../components/ui/UiPickList.vue'
+import UiRowMenu from '../../components/ui/UiRowMenu.vue'
 import { useExchangesStore } from '../../stores/exchangesStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -364,21 +365,30 @@ onMounted(() => exchangesStore.load())
 			</div>
 
 			<div class="dialog__table" role="table" aria-label="Что изменится">
-				<span class="label">Ресурс</span>
-				<span class="label dialog__right">Изменится</span>
-				<span class="label dialog__right">У тебя</span>
-				<template v-for="row in confirmRows" :key="row.name">
-					<span class="dialog__name">{{ row.name }}</span>
+				<div class="dialog__table-row" role="row">
+					<span class="label" role="columnheader">Ресурс</span>
+					<span class="label dialog__right" role="columnheader">Изменится</span>
+					<span class="label dialog__right" role="columnheader">У тебя</span>
+					<span role="columnheader" aria-label="Действия"></span>
+				</div>
+				<UiRowMenu
+					v-for="row in confirmRows"
+					:key="row.name"
+					class="dialog__table-row"
+					role="row"
+				>
+					<span class="dialog__name" role="cell">{{ row.name }}</span>
 					<span
 						class="dialog__right dialog__delta"
 						:class="row.gain ? 'dialog__delta--gain' : 'dialog__delta--loss'"
+						role="cell"
 						>{{ row.delta }}</span
 					>
-					<span class="dialog__right dialog__was"
+					<span class="dialog__right dialog__was" role="cell"
 						>{{ row.was }} →
 						<span class="dialog__now">{{ row.now }}</span></span
 					>
-				</template>
+				</UiRowMenu>
 			</div>
 		</div>
 
@@ -544,30 +554,31 @@ onMounted(() => exchangesStore.load())
 
 .dialog__table {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
-	align-items: center;
+	grid-template-columns: minmax(0, 1fr) auto auto 60px;
 }
 
-.dialog__table > * {
-	display: flex;
+.dialog__table-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	align-items: center;
 	min-height: 44px;
+}
+
+.dialog__table-row:not(:last-child) {
 	border-bottom: 1px solid var(--border-subtle);
 }
 
-/* the last row has nothing under it */
-.dialog__table > :nth-last-child(-n + 3) {
-	border-bottom: 0;
-}
-
 .dialog__right {
-	justify-content: flex-end;
+	display: flex;
+	justify-self: end;
 	padding-left: 24px;
 	white-space: nowrap;
 }
 
 .dialog__name {
 	font-weight: 600;
+	overflow-wrap: anywhere;
 	color: var(--text-strong);
 }
 

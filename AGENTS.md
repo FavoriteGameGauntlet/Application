@@ -64,7 +64,7 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 ### Design work
 
-When the user asks for a screen, form, table, or layout, do not implement it until the user explicitly approves the mockup.
+Use a private mockup and get explicit approval before implementing the initial design of a screen, form, table, or layout. After the initial design is approved, make requested revisions directly in the client. Steps 3 and 4 apply to the initial design.
 
 1. Walk through the task as the player and, when settings are involved, as the admin. Identify where each person starts, what they need to understand first, what they can do in each state, and how they get back. Use your own design judgment when proposing or revising an interface. Follow the whole task through realistic changes of state, even when the user asks about a single control. If a step is awkward, a label is misleading, or the layout breaks, identify when it happens, explain the effect on the user, and propose a concrete improvement. Resolve routine details within the agreed behavior yourself. Bring choices to the user when they materially change the experience.
 2. Start from the closest relevant screen and reuse the app's navigation, controls, forms, and tables. Keep only the parts that serve the task. Use the app's type styles for headings, body text, labels, and numbers. Compare sizes, line heights, spacing, and hierarchy with the rendered reference. Use the [Favorite Game Gauntlet DesignSystem](https://github.com/FavoriteGameGauntlet/DesignSystem) for brand assets and tokens. Agree on any new component or departure from the established style before implementing it.
@@ -75,7 +75,7 @@ When the user asks for a screen, form, table, or layout, do not implement it unt
 ## Working rules
 
 - One feature at a time.
-- Find the cause of a reported problem before making changes. Then check the proposed solution from the user's perspective in the affected states and compare its behavior with similar elements in the app. Revisit any workaround after addressing the cause.
+- Find the cause of a reported problem before making changes. Identify the nearby behavior and layout to preserve, including the order and placement of visible elements. Verify the requested change and those neighboring details separately against the pre-change view or an unaffected equivalent. For shared code, check each affected caller in the relevant states. Revisit any workaround after addressing the cause.
 - Written code does not make a feature complete; verification does.
 - Stay within the feature's scope unless a blocker requires a narrow fix.
 - Don't silently change the verification rules (`eslint.config.ts`, `tsconfig.json`, `.prettierrc`, "Checks", "Definition of Done").

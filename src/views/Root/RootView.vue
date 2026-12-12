@@ -222,6 +222,7 @@ onBeforeUnmount(() => {
 						'scroll--contained':
 							route.name === RouteName.AdminParameters ||
 							route.name === RouteName.Games ||
+							route.name === RouteName.Resources ||
 							route.name === RouteName.Users,
 					}"
 				>

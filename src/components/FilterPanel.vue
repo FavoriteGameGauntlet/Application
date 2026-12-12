@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import UiInput from './ui/UiInput.vue'
 
+const { searchLabel, searchDisabled } = defineProps<{
+	searchLabel?: string
+	searchDisabled?: boolean
+}>()
 const query = defineModel<string>('query')
 </script>
 
@@ -15,8 +19,9 @@ const query = defineModel<string>('query')
 				v-model="query"
 				compact
 				icon="search"
-				placeholder="Найти…"
-				aria-label="Поиск"
+				label="Поиск"
+				:aria-label="searchLabel"
+				:disabled="searchDisabled"
 			/>
 		</div>
 	</section>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { resourceInterface } from '../../../interface/application'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type {
 	Effect,
 	ItemUse,
@@ -16,6 +16,7 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
+import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
@@ -46,6 +47,8 @@ const emptyHints = {
 
 const query = ref('')
 const selected = ref(user ?? sessionStore.login)
+const selectedName = computed(() => membersStore.nameOf(selected.value))
+const inventory = useTemplateRef<InstanceType<typeof UiScrollArea>>('inventory')
 const ending = ref<{ login: string; name: string; effect: Effect }>()
 
 const confirmEnd = async () => {
@@ -214,24 +217,35 @@ const isEmpty = computed(
 	() => !!resources.value && resources.value[kind].length === 0,
 )
 
-const emptyText = computed(
-	() =>
-		`${isMine.value ? 'У тебя' : `У ${selected.value}`} пока нет ${emptyHints[kind]}.`,
+const emptyText = computed(() =>
+	isMine.value
+		? `У тебя пока нет ${emptyHints[kind]}`
+		: `Пока нет ${emptyHints[kind]}`,
 )
+
+watch(selected, () => inventory.value?.el?.scrollTo(0, 0), { flush: 'post' })
 </script>
 
 <template>
 	<div class="layout">
 		<div class="panel">
 			<span class="label">Игроки</span>
-			<UiInput v-model="query" placeholder="Найти…" icon="search" />
+			<UiInput
+				v-model="query"
+				compact
+				label="Поиск"
+				icon="search"
+				aria-label="Поиск по игрокам"
+			/>
 
-			<div class="users">
-				<div
+			<UiScrollArea class="users">
+				<button
 					v-for="p in users"
 					:key="p.login"
 					class="user"
-					:class="{ 'user--on': p.login === selected }"
+					type="button"
+					:title="p.label"
+					:aria-pressed="p.login === selected"
 					@click="selected = p.login"
 				>
 					<UiUserAvatar
@@ -242,19 +256,28 @@ const emptyText = computed(
 					/>
 					<span class="user__name">{{ p.label }}</span>
 					<span class="user__count">{{ p.count }}</span>
-				</div>
-			</div>
+				</button>
+				<p v-if="!users.length" class="user-empty" role="status">
+					Игроки не найдены
+				</p>
+			</UiScrollArea>
 		</div>
 
-		<div class="content">
+		<UiScrollArea
+			ref="inventory"
+			class="content"
+			role="region"
+			tabindex="0"
+			:aria-label="selectedName"
+		>
 			<div class="who">
 				<UiUserAvatar
-					:name="membersStore.nameOf(selected)"
+					:name="selectedName"
 					:color="membersStore.colorOf(selected)"
 					:src="membersStore.avatarOf(selected)"
 					:size="36"
 				/>
-				<span class="who__name">{{ selected }}</span>
+				<h2 class="who__name">{{ selectedName }}</h2>
 			</div>
 
 			<div v-if="kind === 'items'" class="cards">
@@ -419,8 +442,8 @@ const emptyText = computed(
 				</div>
 			</template>
 
-			<div v-if="isEmpty" class="empty">{{ emptyText }}</div>
-		</div>
+			<div v-if="isEmpty" class="empty" role="status">{{ emptyText }}</div>
+		</UiScrollArea>
 	</div>
 
 	<UseDialog
@@ -464,16 +487,20 @@ const emptyText = computed(
 <style scoped>
 .layout {
 	display: grid;
-	grid-template-columns: 240px minmax(0, 1fr);
-	gap: 20px;
+	flex: 1;
+	grid-template: minmax(0, 1fr) / 244px minmax(0, 1fr);
 	align-items: start;
+	gap: var(--space-4);
+	min-height: 0;
 }
 
 .panel {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	padding: 16px;
+	gap: var(--space-3);
+	min-height: 0;
+	max-height: 100%;
+	padding: var(--space-4);
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
@@ -494,28 +521,51 @@ const emptyText = computed(
 }
 
 .user {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	height: 40px;
-	padding: 0 10px;
+	flex: none;
+	gap: var(--space-2);
+	min-height: var(--form-control-height);
+	padding: var(--space-1) var(--space-3);
 	font: var(--type-body-sm);
+	text-align: left;
 	color: var(--text-strong);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
 }
 
-.user:hover,
-.user--on {
+.user:hover {
 	background: var(--surface-sunken);
 }
 
-.user--on {
-	font-weight: 600;
+.user[aria-pressed='true'] {
+	background: var(--accent-soft);
+	font-weight: var(--fw-semibold);
+}
+
+.user[aria-pressed='true']::before {
+	position: absolute;
+	inset: 20% auto 20% 0;
+	width: 3px;
+	border-radius: var(--radius-xs);
+	background: var(--accent);
+	content: '';
 }
 
 .user__name {
 	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.user-empty {
+	margin: 0;
+	padding: var(--space-2) var(--space-3);
+	font: var(--type-body-sm);
+	color: var(--text-muted);
 }
 
 .user__count {
@@ -526,33 +576,38 @@ const emptyText = computed(
 .content {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	align-self: stretch;
+	gap: var(--space-4);
 	min-width: 0;
 }
 
 .pending {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: var(--space-3);
 }
 
 .who {
 	display: flex;
+	flex: none;
 	align-items: center;
-	gap: 12px;
+	gap: var(--space-3);
+	min-height: var(--space-16);
+	padding-inline: var(--space-4);
 }
 
 .who__name {
+	margin: 0;
 	font: var(--type-h3);
 	letter-spacing: var(--tracking-display);
-	text-transform: uppercase;
 	color: var(--text-strong);
+	overflow-wrap: anywhere;
 }
 
 .cards {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-	gap: 16px;
+	grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr));
+	gap: var(--space-4);
 }
 
 .card {
@@ -575,9 +630,7 @@ const emptyText = computed(
 
 .card__title {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 	font: var(--type-h4);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
@@ -691,7 +744,7 @@ const emptyText = computed(
 }
 
 .empty {
-	padding: 24px 16px;
+	padding: var(--space-4) var(--space-5);
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 	background: var(--surface-card);

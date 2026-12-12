@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
 import UiPopover from './UiPopover.vue'
 
@@ -16,7 +16,7 @@ type RowMenuItem = {
 export type RowMenuItems = readonly [RowMenuItem, ...RowMenuItem[]]
 
 type Props = {
-	items: RowMenuItems
+	items?: RowMenuItems
 	/** the name of the button and of the menu for a screen reader */
 	label?: string
 	disabledReason?: string
@@ -34,8 +34,14 @@ const emit = defineEmits<{ open: [] }>()
 const kebab = useTemplateRef<HTMLButtonElement>('kebab')
 const menu = useTemplateRef<HTMLElement>('menu')
 const isOpen = ref(false)
+const disabled = computed(() => !items)
+
+watch(disabled, (value) => {
+	if (value) isOpen.value = false
+})
 
 async function openMenu() {
+	if (disabled.value) return
 	if (!isOpen.value) {
 		isOpen.value = true
 		emit('open')
@@ -62,7 +68,7 @@ function onContextMenu(event: MouseEvent) {
 }
 
 function pick(item: RowMenuItem) {
-	if (disabledReason || item.disabledReason) return
+	if (disabled.value || disabledReason || item.disabledReason) return
 	isOpen.value = false
 	kebab.value?.focus({ preventScroll: true })
 	item.select()
@@ -89,9 +95,10 @@ function pick(item: RowMenuItem) {
 				class="ui-row-menu__kebab"
 				type="button"
 				:aria-label="label"
-				:title="label"
-				aria-haspopup="menu"
-				:aria-expanded="isOpen"
+				:title="disabled ? 'Нет доступных действий' : label"
+				:disabled
+				:aria-haspopup="disabled ? undefined : 'menu'"
+				:aria-expanded="disabled ? undefined : isOpen"
 				@click.stop="toggleMenu"
 				@keydown.down.prevent="openMenu"
 			>
@@ -100,6 +107,7 @@ function pick(item: RowMenuItem) {
 		</div>
 
 		<UiPopover
+			v-if="items"
 			:open="isOpen"
 			:anchor="kebab"
 			:min-width="212"
@@ -167,6 +175,12 @@ function pick(item: RowMenuItem) {
 .ui-row-menu--show-trigger .ui-row-menu__kebab,
 .ui-row-menu--open .ui-row-menu__kebab,
 .ui-row-menu__kebab:focus-visible {
+	opacity: 1;
+}
+
+.ui-row-menu__kebab:disabled {
+	color: var(--text-muted);
+	cursor: default;
 	opacity: 1;
 }
 

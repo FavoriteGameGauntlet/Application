@@ -54,6 +54,10 @@ defineExpose({ scrollToTop })
 	position: sticky;
 	top: 0;
 	z-index: 1;
+	block-size: var(--space-10);
+	min-block-size: var(--space-10);
+	max-block-size: var(--space-10);
+	padding-block: 0;
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;

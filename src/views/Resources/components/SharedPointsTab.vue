@@ -1,18 +1,30 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { PointType } from '../../../api-facade/contracts'
+import FilterPanel from '../../../components/FilterPanel.vue'
+import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
+import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
+import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
+import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
+import {
+	compareTableBounds,
+	compareTableText,
+	useTableSort,
+} from '../../../composables/useTableSort'
+import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
-import { formatBounds } from '../../../utils/format'
+import { formatPointBound, formatPointValue } from '../../../utils/format'
 import { plural } from '../../../utils/plural'
 
 const resourcesStore = useResourcesStore()
 const journalStore = useJournalStore()
 
-const formatValue = (n: number) =>
-	`${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ru-RU')}`
+const location = resourceInterface.shared
+const title = location.label
+const query = ref('')
+const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-/** a bar needs both ends; an open side is written out as text */
 const meterOf = (type: PointType, value: number) => {
 	const { minimum, maximum } = type
 	if (minimum === null || maximum === null || maximum <= minimum) {
@@ -26,30 +38,77 @@ const meterOf = (type: PointType, value: number) => {
 
 	return {
 		width: `${share * 100}%`,
-		minimum: formatValue(minimum),
-		maximum: formatValue(maximum),
-		label: `${formatValue(value)} в диапазоне от ${formatValue(minimum)} до ${formatValue(maximum)}`,
+		label: `${formatPointValue(value)} в диапазоне от ${formatPointValue(minimum)} до ${formatPointValue(maximum)}`,
 	}
 }
 
-const rows = computed(() =>
+const balances = computed(() =>
 	resourcesStore.sharedTypes.map((type) => {
 		const value = resourcesStore.sharedPoints[type.id] ?? 0
 
 		return {
 			type,
-			value: formatValue(value),
+			value,
 			unit: plural(value, [
 				type.unitForms.one,
 				type.unitForms.several,
 				type.unitForms.many,
 			]),
 			meter: meterOf(type, value),
-			bounds: formatBounds(type.minimum, type.maximum),
 		}
 	}),
 )
 
+type Balance = (typeof balances.value)[number]
+
+const typeColumn = {
+	key: 'type',
+	label: 'Название',
+	direction: 'ascending',
+	right: false,
+	compare: (a: Balance, b: Balance, direction: number) =>
+		direction * compareTableText(a.type.name, b.type.name),
+} as const
+const columns = [
+	typeColumn,
+	{
+		key: 'minimum',
+		label: 'Минимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			compareTableBounds(a.type.minimum, b.type.minimum, direction),
+	},
+	{
+		key: 'maximum',
+		label: 'Максимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			compareTableBounds(a.type.maximum, b.type.maximum, direction),
+	},
+	{
+		key: 'value',
+		label: 'Значение',
+		direction: 'descending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			direction * (a.value - b.value),
+	},
+] as const
+type Column = (typeof columns)[number]
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(typeColumn)
+
+const rows = computed(() => {
+	const column = sortColumn.value
+	const direction = sortDirection.value === 'ascending' ? 1 : -1
+	const search = query.value.trim().toLowerCase()
+	return balances.value
+		.filter(({ type }) => type.name.toLowerCase().includes(search))
+		.sort((a, b) => column.compare(a, b, direction))
+})
+
+watch([query, sortColumn, sortDirection], () => table.value?.scrollToTop())
 watch(
 	() => journalStore.revision,
 	() => resourcesStore.loadSharedPoints(),
@@ -60,81 +119,120 @@ watch(
 </script>
 
 <template>
-	<div class="table" role="table" aria-label="Общие очки пати">
-		<div class="row row--head" role="row">
-			<span role="columnheader">Тип</span>
-			<span role="columnheader">Где значение между границами</span>
-			<span role="columnheader" class="right">Сейчас</span>
-		</div>
+	<div class="shared-points">
+		<FilterPanel
+			v-model:query="query"
+			class="filters"
+			:aria-label="location.children.filters.label"
+			search-label="Поиск по названию типа общих очков"
+		/>
 
-		<div
-			v-for="row in rows"
-			:key="row.type.id"
-			class="row row--body"
-			role="row"
-		>
-			<span class="col" role="cell">
-				<span class="name">{{ row.type.name }}</span>
-				<span v-if="row.type.description" class="text">{{
-					row.type.description
-				}}</span>
-			</span>
+		<UiScrollTable ref="table" label="Общие очки пати">
+			<template #header>
+				<UiTableHeader
+					:title
+					:count="rows.length"
+					count-label="Количество типов общих очков"
+					live-count
+				/>
+			</template>
 
-			<span v-if="row.meter" class="col col--meter" role="cell">
-				<span class="meter" role="img" :aria-label="row.meter.label"
-					><i class="meter__fill" :style="{ width: row.meter.width }"></i
+			<div class="row row--head" role="row">
+				<UiSortableColumnHeader
+					v-for="column in columns"
+					:key="column.key"
+					:label="column.label"
+					:direction="column === sortColumn ? sortDirection : undefined"
+					:right="column.right"
+					@sort="sortBy(column)"
+				/>
+				<span
+					class="actions-heading"
+					role="columnheader"
+					aria-label="Действия"
 				></span>
-				<span class="ends">
-					<span>{{ row.meter.minimum }}</span>
-					<span>{{ row.meter.maximum }}</span>
+			</div>
+
+			<UiRowMenu
+				v-for="row in rows"
+				:key="row.type.id"
+				class="row row--body"
+				role="row"
+				:label="`Действия с типом очков «${row.type.name}»`"
+			>
+				<span class="col" role="cell">
+					<span class="name">{{ row.type.name }}</span>
+					<span v-if="row.type.description" class="text">{{
+						row.type.description
+					}}</span>
 				</span>
-			</span>
-			<span v-else class="bounds" role="cell">{{ row.bounds }}</span>
 
-			<span class="col col--value" role="cell">
-				<span class="value">{{ row.value }}</span>
-				<span class="text">{{ row.unit }}</span>
-			</span>
-		</div>
+				<span class="bound" role="cell">{{
+					formatPointBound(row.type.minimum)
+				}}</span>
+				<span class="bound" role="cell">{{
+					formatPointBound(row.type.maximum)
+				}}</span>
 
-		<div v-if="!rows.length" class="empty">В пати нет общих очков.</div>
+				<span class="col col--value" role="cell">
+					<span class="value">{{ formatPointValue(row.value) }}</span>
+					<span class="text">{{ row.unit }}</span>
+					<span
+						v-if="row.meter"
+						class="meter"
+						role="img"
+						:aria-label="row.meter.label"
+					>
+						<i class="meter__fill" :style="{ width: row.meter.width }"></i>
+					</span>
+				</span>
+			</UiRowMenu>
+
+			<div v-if="!rows.length" class="empty" role="status">
+				{{
+					balances.length ? 'Типы очков не найдены' : 'В пати нет общих очков'
+				}}
+			</div>
+		</UiScrollTable>
 	</div>
 </template>
 
 <style scoped>
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
+.shared-points {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-4);
+	min-height: 0;
+}
+
+.filters {
+	flex-shrink: 0;
 }
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.6fr) 110px;
-	gap: 24px;
+	grid-template-columns: minmax(0, 1fr) repeat(
+			3,
+			var(--table-compact-column-width)
+		);
+	gap: var(--space-3);
 	align-items: center;
 	box-sizing: border-box;
-	padding: 12px 20px;
+	padding: var(--space-3) 60px var(--space-3) var(--space-5);
 }
 
-.row--head {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	white-space: nowrap;
-	background: var(--surface-sunken);
+.actions-heading {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 }
 
 .row--body {
 	min-height: 84px;
 	border-top: 1px solid var(--border-subtle);
-}
-
-.right {
-	text-align: right;
 }
 
 .col {
@@ -144,10 +242,6 @@ watch(
 	min-width: 0;
 }
 
-.col--meter {
-	gap: 8px;
-}
-
 .col--value {
 	align-items: flex-end;
 }
@@ -155,6 +249,7 @@ watch(
 .name {
 	font: 600 15px / 1.35 var(--font-body);
 	color: var(--text-strong);
+	overflow-wrap: anywhere;
 }
 
 .text {
@@ -164,6 +259,8 @@ watch(
 
 .meter {
 	display: block;
+	width: 100%;
+	margin-top: var(--space-1);
 	height: 8px;
 	overflow: hidden;
 	background: var(--border-subtle);
@@ -177,27 +274,23 @@ watch(
 	border-radius: 4px;
 }
 
-.ends {
-	display: flex;
-	justify-content: space-between;
-	font: 500 13px / 1 var(--font-mono);
-	font-variant-numeric: tabular-nums;
+.bound {
+	font: var(--type-mono);
 	color: var(--text-muted);
-}
-
-.bounds {
-	font: var(--type-body-sm);
-	color: var(--text-muted);
+	text-align: right;
+	overflow-wrap: anywhere;
 }
 
 .value {
 	font: 600 20px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-strong);
+	text-align: right;
+	overflow-wrap: anywhere;
 }
 
 .empty {
-	padding: 20px;
+	padding: var(--space-5);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
 }

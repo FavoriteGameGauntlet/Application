@@ -242,6 +242,8 @@ h1 {
 	align-items: center;
 	padding: 12px 60px 12px 16px;
 	border-bottom: 1px solid var(--border-subtle);
+}
+.row:not(.row--head) {
 	min-height: 62px;
 }
 .group {
@@ -250,9 +252,6 @@ h1 {
 	letter-spacing: var(--tracking-label);
 	color: var(--text-muted);
 	background: var(--surface-sunken);
-}
-.row--head {
-	min-height: 36px;
 }
 .group {
 	padding: 8px 16px;
