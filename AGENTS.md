@@ -85,7 +85,7 @@ Use a private mockup and get explicit approval before implementing the initial d
 - When the user tells you to start a feature, create its branch yourself and don't ask about it. If the working tree already has uncommitted changes at that moment, do nothing at all: don't switch or create a branch, don't stash, don't edit files. Ask the user whether those changes are needed and wait for the answer.
 - Any other request in the middle of a session (a feature list entry, a text fix, a question) is done in the current branch. Don't create or switch a branch for it and don't open a separate PR; it goes into the PR of the current work.
 - Commit titles carry no issue or PR links.
-- `AGENTS.md`, `CLAUDE.md` and the `harness/` files are tracked like the rest of the code: a change to them goes through a branch and a PR.
+- `AGENTS.md` and the `harness/` files are tracked like the rest of the code: a change to them goes through a branch and a PR.
 - Don't write anything about the project to the agent's memory. What a later session needs goes into this file or `harness/ARCHITECTURE.md`.
 - Think in English; reply to the user in Russian.
 - If a tool is missing from PATH or a daemon is not running, say so and stop. Don't search the system for it and don't start services yourself.
@@ -108,6 +108,7 @@ Use a private mockup and get explicit approval before implementing the initial d
 
 - Changes reach `master` through a PR (merge commit `Merge pull request #N …`).
 - Commit messages: English, imperative mood (`Add the free manual change to the admin sidebar`), no full stop in the title. A commit is a title and at most two lines of body; the diff already shows what changed.
+- End every new commit message you create, including merge and squash-merge commits, with exactly one Codex trailer in the form `Co-Authored-By: Codex MODEL <noreply@openai.com>`. Replace `MODEL` with the confirmed name of the model in use when you create the commit. If the exact model is unavailable, use `Co-Authored-By: Codex <noreply@openai.com>`. Leave a blank line before the trailer block. Preserve other trailers and use the repository's normal author and committer settings.
 - The version lives in three places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (+ `Cargo.lock`). Change it only with `npm version <x>`: the `scripts/bump-version.mjs` script syncs the others and runs `cargo update -p fgg`. Don't edit the version by hand.
 - `.github/workflows/release.yml` builds a release on a `v*` tag (Windows NSIS, Linux AppImage). Don't create or push tags without an explicit request.
 - `harness/PLAYBOOK.md` describes the release procedure and the format of the release description. Read it only when the user asks for a release.
@@ -144,4 +145,4 @@ Use a private mockup and get explicit approval before implementing the initial d
 - `.env` and `src/constants/apiUrl.ts` hold the backend address; there must be no secrets in the repository. Don't read `.env` without need and don't copy its contents into replies or commits.
 - Network access is restricted in two places: the CSP (`connect-src`) in `tauri.conf.json` and `ALLOWED_HOST` in `src-tauri/src/http.rs`; both currently allow only `https://api.fgg-challenge.com`. A new external address must be added to both.
 - The `Api` contract must match the real backend. If you change `contracts.ts`, check it against the API documentation, check the implementation in `api-facade/http/` and every place that uses it, not only what `vue-tsc` highlights.
-- `README.md` is the Tauri template, not a description of the project. Don't rely on it.
+- `README.md` introduces the client and covers installation and local startup. Use `harness/ARCHITECTURE.md` for implementation details.
