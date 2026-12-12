@@ -4,8 +4,8 @@
 			"id": "cloud-tauri-setup",
 			"title": "Prepare Tauri dependencies and startup instructions for Codex Cloud",
 			"priority": 132,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "item-optional-actions",
