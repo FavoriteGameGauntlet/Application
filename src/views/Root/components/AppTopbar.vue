@@ -7,6 +7,7 @@ import { RouteName } from '../../../router/routeNames'
 import { useMiniModeStore } from '../../../stores/miniModeStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { partyInterface } from '../../../interface/application'
+import { partyRoleLabel } from '../../../utils/partyRole'
 
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
@@ -24,8 +25,8 @@ const sessionStore = useSessionStore()
 			{{ sessionStore.season?.name }}
 		</button>
 
-		<UiBadge tone="navy">{{
-			sessionStore.isAdmin ? 'админ' : 'игрок'
+		<UiBadge v-if="sessionStore.season" tone="navy">{{
+			partyRoleLabel[sessionStore.season.role]
 		}}</UiBadge>
 
 		<div class="topbar__spacer"></div>

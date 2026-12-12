@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { memberDisplayNameMaxLength } from '../../constants/nameLimits'
 import { interfacePages as pages } from '../../interface/application'
-import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Login, PartyMember } from '../../api-facade/contracts'
 import ListBar from '../../components/ListBar.vue'
 import ListHead from '../../components/ListHead.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import TransferCreatorDialog from '../../components/TransferCreatorDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
@@ -23,6 +24,13 @@ import { useToastStore } from '../../stores/toastStore'
 import { AVATAR_ACCEPT, avatarFileError } from '../../utils/avatar'
 import { formatDate } from '../../utils/format'
 import { nextMemberColor } from '../../utils/memberColor'
+import {
+	creatorOnlyReason,
+	creatorRecipientReason,
+	hasPartyAdminRights,
+	leavePartyReason,
+	partyRoleLabel,
+} from '../../utils/partyRole'
 
 type Filter = 'all' | 'admins' | 'players' | 'left'
 
@@ -42,6 +50,8 @@ const avatarError = ref<string>()
 const avatarUpload = shallowRef<Promise<void>>()
 const saving = ref(false)
 const removing = ref<PartyMember>()
+const leaving = computed(() => removing.value?.login === sessionStore.login)
+const transferring = ref<PartyMember>()
 const isAdding = ref(false)
 /** the refusal of the last «Добавить», for the login that was typed */
 const addError = ref<string>()
@@ -53,7 +63,7 @@ const filter = ref<Filter>('all')
 const current = computed(() => store.members.filter((m) => !m.leftDate))
 
 const filters = computed(() => {
-	const admins = current.value.filter((m) => m.isAdmin).length
+	const admins = current.value.filter((m) => hasPartyAdminRights(m.role)).length
 
 	return [
 		{ value: 'all', label: 'Все', count: store.members.length },
@@ -71,7 +81,9 @@ const inFilter = (m: PartyMember) => {
 	if (filter.value === 'all') return true
 	if (filter.value === 'left') return !!m.leftDate
 
-	return !m.leftDate && m.isAdmin === (filter.value === 'admins')
+	return (
+		!m.leftDate && hasPartyAdminRights(m.role) === (filter.value === 'admins')
+	)
 }
 
 /** those who left stay in the list so that an admin can bring them back, they go last */
@@ -89,30 +101,57 @@ const rows = computed(() => {
 		.sort((a, b) => Number(!!a.leftDate) - Number(!!b.leftDate))
 })
 
-const menuOf = (member: PartyMember): RowMenuItems => [
-	{
-		label: 'Изменить',
-		icon: 'pencil',
-		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
-		select: () => {
-			avatarError.value = undefined
-			editingLogin.value = member.login
+function removeReason(member: PartyMember) {
+	if (member.login === sessionStore.login)
+		return leavePartyReason(sessionStore.season?.role ?? member.role)
+	if (member.leftDate) return 'Участник выбыл из пати'
+	if (member.role === 'creator') return 'Создателя нельзя исключить'
+	if (member.role === 'admin' && !sessionStore.isCreator)
+		return creatorOnlyReason
+	return sessionStore.readOnlyReason
+}
+
+function menuOf(member: PartyMember): RowMenuItems {
+	const ownRow = member.login === sessionStore.login
+	return [
+		{
+			label: 'Изменить',
+			icon: 'pencil',
+			disabledReason: member.leftDate
+				? 'Участник выбыл из пати'
+				: sessionStore.readOnlyReason,
+			select: () => {
+				avatarError.value = undefined
+				editingLogin.value = member.login
+			},
 		},
-	},
-	{
-		label: 'Вернуть в пати',
-		icon: 'rotate-ccw',
-		disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
-		select: () => store.restoreMember(member),
-	},
-	{
-		label: 'Удалить из пати',
-		icon: 'trash-2',
-		danger: true,
-		disabledReason: member.leftDate ? 'Участник выбыл из пати' : undefined,
-		select: () => startRemove(member),
-	},
-]
+		{
+			label: 'Вернуть в пати',
+			icon: 'rotate-ccw',
+			disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
+			select: () => store.restoreMember(member),
+		},
+		{
+			label: 'Передать роль Создателя',
+			icon: 'arrow-left-right',
+			disabledReason: sessionStore.isCreator
+				? creatorRecipientReason(member)
+				: creatorOnlyReason,
+			select: () => {
+				transferring.value = member
+			},
+		},
+		{
+			label: ownRow ? 'Выйти из партии' : 'Удалить из пати',
+			icon: ownRow ? 'log-out' : 'trash-2',
+			danger: true,
+			disabledReason: removeReason(member),
+			select: () => {
+				removing.value = member
+			},
+		},
+	]
+}
 
 const colorField: FormField = {
 	key: 'color',
@@ -126,19 +165,24 @@ const displayNameField = {
 	maxLength: memberDisplayNameMaxLength,
 } satisfies FormField
 
+const adminField: FormField = {
+	key: 'isAdmin',
+	label: 'Админ пати',
+	type: 'check',
+}
+
+const canSetAdmin = (member?: PartyMember) =>
+	sessionStore.isCreator &&
+	!!member &&
+	member.role !== 'creator' &&
+	!member.leftDate
+
 const fields = computed<FormField[]>(() => [
 	{
 		...displayNameField,
 		placeholder: editing.value?.login,
 	},
-	{
-		key: 'isAdmin',
-		label: 'Админ пати',
-		type: 'check',
-		...(editing.value?.login === sessionStore.login && {
-			disabledReason: 'Снять админа с себя нельзя',
-		}),
-	},
+	...(canSetAdmin(editing.value) ? [adminField] : []),
 	{
 		...colorField,
 		name: editing.value && membersStore.nameOf(editing.value.login),
@@ -148,7 +192,7 @@ const fields = computed<FormField[]>(() => [
 
 const initial = computed<FormValues>(() => ({
 	displayName: editing.value?.displayName ?? '',
-	isAdmin: editing.value?.isAdmin ?? false,
+	isAdmin: editing.value?.role === 'admin',
 	color: editing.value?.color ?? '',
 }))
 
@@ -159,12 +203,14 @@ const addFields = computed<FormField[]>(() => [
 		required: 'логин',
 		error: addError.value,
 	},
+	...(sessionStore.isCreator ? [adminField] : []),
 	colorField,
 ])
 
 /** a new member gets the palette color that the current members use least */
 const addInitial = computed<FormValues>(() => ({
 	login: '',
+	isAdmin: false,
 	color: nextMemberColor(current.value.map((m) => m.color)),
 }))
 
@@ -180,7 +226,11 @@ const onAddChange = (values: FormValues) => {
 
 const onAdd = async (values: FormValues) => {
 	const login = String(values.login).trim()
-	const result = await store.addMember(login, String(values.color))
+	const result = await store.addMember(
+		login,
+		String(values.color),
+		sessionStore.isCreator && values.isAdmin === true,
+	)
 
 	refusedLogin = login
 
@@ -204,9 +254,11 @@ const onSave = async (values: FormValues) => {
 	try {
 		await avatarUpload.value
 
+		const isAdmin = values.isAdmin === true
 		const ok = await store.updateMember(member, {
 			displayName: String(values.displayName).trim() || null,
-			isAdmin: values.isAdmin === true,
+			...(canSetAdmin(member) &&
+				isAdmin !== (member.role === 'admin') && { isAdmin }),
 			color: String(values.color),
 		})
 
@@ -246,42 +298,37 @@ const onAvatarFile = async (event: Event) => {
 	}
 }
 
-const removeText = ref('')
-
-const REMOVE_TEXT =
-	'Игрок пропадёт из участников. Его записи в журнале останутся.'
-
-const startRemove = async (member: PartyMember) => {
-	const partyId = sessionStore.season?.id
-	if (partyId === undefined) return
-	try {
-		const succession = await partiesStore.departureNote(member.login, partyId)
-
-		removeText.value = succession ? `${REMOVE_TEXT} ${succession}` : REMOVE_TEXT
-		removing.value = member
-	} catch (e) {
-		toastStore.error(e)
-	}
-}
-
 const onRemove = async () => {
 	const member = removing.value
-
-	removing.value = undefined
-
-	if (member?.login === sessionStore.login) {
+	if (!member || removeReason(member)) return
+	if (leaving.value) {
 		const season = sessionStore.season
-		if (!season?.access.canWrite) return
+		if (!season) return
 		try {
-			if (await partiesStore.leave({ id: season.id, current: true }))
+			if (
+				await partiesStore.leave({
+					id: season.id,
+					role: season.role,
+					current: true,
+				})
+			) {
+				removing.value = undefined
 				await router.replace({ name: RouteName.Parties })
+			}
 		} catch (error) {
 			toastStore.error(error)
 		}
-	} else if (member) await store.removeMember(member)
+	} else {
+		removing.value = undefined
+		await store.removeMember(member)
+	}
 }
 
-onMounted(() => store.loadMembers())
+watch(
+	() => sessionStore.season?.role,
+	() => store.loadMembers().catch(toastStore.error),
+	{ immediate: true },
+)
 </script>
 
 <template>
@@ -309,7 +356,7 @@ onMounted(() => store.loadMembers())
 			</div>
 
 			<UiRowMenu
-				:disabled-reason="sessionStore.readOnlyReason"
+				:disabled-reason="partiesStore.busy ? 'Выполняется запрос' : undefined"
 				v-for="member in rows"
 				:key="member.login"
 				class="row"
@@ -343,9 +390,7 @@ onMounted(() => store.loadMembers())
 				</div>
 
 				<div class="cell" role="cell">
-					<UiBadge tone="navy">{{
-						member.isAdmin ? 'админ' : 'игрок'
-					}}</UiBadge>
+					<UiBadge tone="navy">{{ partyRoleLabel[member.role] }}</UiBadge>
 				</div>
 			</UiRowMenu>
 
@@ -413,15 +458,36 @@ onMounted(() => store.loadMembers())
 	</FormDialog>
 
 	<ConfirmDialog
-		:location="pages['admin-members'].children.remove"
+		:location="
+			leaving
+				? pages['admin-members'].children.leave
+				: pages['admin-members'].children.remove
+		"
 		:open="!!removing"
 		:title="
-			removing ? `Удалить ${membersStore.nameOf(removing.login)} из пати?` : ''
+			removing && !leaving
+				? `Удалить ${membersStore.nameOf(removing.login)} из пати?`
+				: undefined
 		"
-		:text="removeText"
+		:text="
+			leaving
+				? `Ты выйдешь из партии «${sessionStore.season?.name ?? ''}».`
+				: 'Участник выйдет из пати. Его записи в журнале останутся.'
+		"
+		:ok-label="leaving ? 'Выйти' : undefined"
 		cancel-label="Оставить"
+		:busy="partiesStore.busy"
+		:confirm-disabled="!!removing && !!removeReason(removing)"
 		@close="removing = undefined"
 		@confirm="onRemove"
+	/>
+
+	<TransferCreatorDialog
+		v-if="transferring && sessionStore.season"
+		:location="pages['admin-members'].children.transferCreator"
+		:party-id="sessionStore.season.id"
+		:member="transferring"
+		@close="transferring = undefined"
 	/>
 </template>
 

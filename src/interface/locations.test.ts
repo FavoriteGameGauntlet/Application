@@ -103,11 +103,14 @@ test('Party parameters and membership actions have feedback locations', () => {
 	assert.ok(userLabels.includes('Фильтры участников'))
 	assert.ok(userLabels.includes('Список участников'))
 	assert.ok(!userLabels.includes('Выход из партии'))
-	assert.ok(
-		locationOptions(interfacePages.parties).some(
-			({ label }) => label === 'Выход из партии',
-		),
-	)
+	for (const page of [
+		interfacePages.parties,
+		interfacePages['admin-members'],
+	]) {
+		const actions = locationOptions(page).map(({ label }) => label)
+		assert.ok(actions.includes('Выход из партии'))
+		assert.ok(actions.includes('Передача роли Создателя'))
+	}
 })
 
 test('The points tab owns its filters and standings', () => {

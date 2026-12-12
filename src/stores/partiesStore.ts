@@ -6,7 +6,6 @@ import type {
 	Party,
 	PartyCreateInput,
 	PartyInput,
-	PartyRole,
 } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useCompletedStore } from './completedStore'
@@ -47,56 +46,8 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		wheel.pendingUse = undefined
 	}
 
-	const leavePermission = async (
-		partyId: number,
-	): Promise<{ role: PartyRole } | { disabledReason: string }> => {
-		const { role, access } = await api.session.getSeason(partyId)
-		if (!access.canWrite)
-			return {
-				disabledReason: access.beforeStart
-					? 'Изменения доступны после старта'
-					: 'Партия доступна только для просмотра',
-			}
-		if (role === 'admin') return { role }
-
-		const parameters = await api.parameters.list(partyId)
-		return parameters.some(
-			({ code, value }) => code === 'MemberLeaveAllowed' && value === 'true',
-		)
-			? { role }
-			: { disabledReason: 'Выход запрещён настройками партии' }
-	}
-
-	const departureNote = async (login: Login, partyId: number) => {
-		const members = await api.admin.members.list(partyId)
-		const active = members.filter((member) => !member.leftDate)
-		const others = active.filter((member) => member.login !== login)
-		if (
-			!active.find((member) => member.login === login)?.isAdmin ||
-			others.some((member) => member.isAdmin)
-		)
-			return ''
-
-		const noAdmin = 'В партии не останется администратора.'
-		if (!others.length) return noAdmin
-
-		const parameters = await api.parameters.list(partyId)
-		if (
-			!parameters.some(
-				({ code, value }) =>
-					code === 'AdminSuccessionEnabled' && value === 'true',
-			)
-		)
-			return noAdmin
-
-		const next = others.reduce((a, b) =>
-			Date.parse(a.joinedDate) <= Date.parse(b.joinedDate) ? a : b,
-		)
-		return `Админом станет ${next.displayName ?? next.login}.`
-	}
-
-	const leave = async (party: Pick<Party, 'id' | 'current'>) => {
-		if (busy.value) return false
+	const leave = async (party: Pick<Party, 'id' | 'current' | 'role'>) => {
+		if (busy.value || party.role === 'creator') return false
 		busy.value = true
 		try {
 			await api.parties.leave(party.id)
@@ -107,8 +58,26 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 			busy.value = false
 		}
 	}
+	const transferCreator = async (partyId: number, login: Login) => {
+		if (busy.value) return false
+		busy.value = true
+		try {
+			await api.parties.transferCreator(partyId, login)
+			const party = list.value.find((entry) => entry.id === partyId)
+			if (party) party.role = 'admin'
+			const session = useSessionStore()
+			if (session.season?.id === partyId) {
+				session.season.role = 'admin'
+				session.invalidateAccess()
+			}
+			return true
+		} finally {
+			busy.value = false
+		}
+	}
+
 	const remove = async (party: Party) => {
-		if (busy.value || party.role !== 'admin') return false
+		if (busy.value || party.role !== 'creator') return false
 		busy.value = true
 		try {
 			await api.parties.remove(party.id)
@@ -121,7 +90,7 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 	}
 
 	const reset = async (party: Party) => {
-		if (busy.value || party.role !== 'admin') return false
+		if (busy.value || party.role !== 'creator') return false
 		busy.value = true
 		try {
 			await api.parties.reset(party.id)
@@ -163,9 +132,8 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 	}
 
 	return {
-		leavePermission,
-		departureNote,
 		leave,
+		transferCreator,
 		list,
 		busy,
 		load,

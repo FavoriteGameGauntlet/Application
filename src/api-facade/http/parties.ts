@@ -15,7 +15,7 @@ const toPartyMember = (m: MemberDto): PartyMember => ({
 	displayName: m.displayName ?? null,
 	joinedDate: m.joinedDate,
 	leftDate: m.leftDate ?? null,
-	isAdmin: m.isAdmin,
+	role: m.role,
 })
 
 export const session: Pick<Api['session'], 'getMe' | 'getSeason'> = {
@@ -86,6 +86,9 @@ export const parties: Api['parties'] = {
 		if ((await persistentStorage.get(StoreKey.PartyId)) === id)
 			await persistentStorage.delete(StoreKey.PartyId)
 	},
+	transferCreator: async (id, login) => {
+		await http.post(`${await partyPath(id)}/creator`, { body: { login } })
+	},
 	remove: async (id) => {
 		await http.delete(`/parties/${id}`)
 		if ((await persistentStorage.get(StoreKey.PartyId)) === id)
@@ -128,22 +131,25 @@ export const parties: Api['parties'] = {
 export const adminMembers: Api['admin']['members'] = {
 	list: async (partyId) => (await getAllMembers(partyId)).map(toPartyMember),
 
-	add: async (login, color) =>
+	add: async (login, color, isAdmin) =>
 		toPartyMember(
 			(
 				await http.post<{ response: MemberDto }>(
 					`${await partyPath()}/members`,
 					{
-						body: { login, isAdmin: false, color },
+						body: { login, isAdmin, color },
 					},
 				)
 			).body,
 		),
 
-	update: async (login, { displayName, isAdmin, color }) => {
-		await http.patch(`${await partyPath()}/members/${login}`, {
-			body: { displayName, isAdmin, color },
-		})
+	update: async (login, input) => {
+		await http.patch(
+			`${await partyPath()}/members/${encodeURIComponent(login)}`,
+			{
+				body: input,
+			},
+		)
 
 		const member = (await getAllMembers()).find((m) => m.login === login)
 
