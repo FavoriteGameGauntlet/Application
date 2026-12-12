@@ -12,7 +12,7 @@
   <a href="https://github.com/FavoriteGameGauntlet/Application/releases/latest"><strong>Скачать последнюю версию</strong></a>
 </p>
 
-![Колесо с результатом «Крыса» и кнопками «Сбросить» и «Применить»](docs/images/wheel.png)
+![Колесо с результатом «Округление» и кнопками «Сбросить» и «Применить»](docs/images/wheel.png)
 
 ## Как проходит сезон
 
