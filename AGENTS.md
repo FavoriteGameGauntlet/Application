@@ -144,4 +144,4 @@ When the user asks for a screen, form, table, or layout, do not implement it unt
 - `.env` and `src/constants/apiUrl.ts` hold the backend address; there must be no secrets in the repository. Don't read `.env` without need and don't copy its contents into replies or commits.
 - Network access is restricted in two places: the CSP (`connect-src`) in `tauri.conf.json` and `ALLOWED_HOST` in `src-tauri/src/http.rs`; both currently allow only `https://api.fgg-challenge.com`. A new external address must be added to both.
 - The `Api` contract must match the real backend. If you change `contracts.ts`, check it against the API documentation, check the implementation in `api-facade/http/` and every place that uses it, not only what `vue-tsc` highlights.
-- `README.md` is the Tauri template, not a description of the project. Don't rely on it.
+- `README.md` introduces the client and covers installation and local startup. Use `harness/ARCHITECTURE.md` for implementation details.

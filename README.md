@@ -1,16 +1,37 @@
-# Tauri + Vue + TypeScript
+<p align="center">
+  <img src="src-tauri/icons/128x128.png" width="96" height="96" alt="">
+</p>
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+<h1 align="center">Favorite Game Gauntlet</h1>
 
-## Recommended IDE Setup
+<p align="center">
+  Приложение для игровых сезонов с друзьями. Крутите колесо, чтобы выбрать следующую игру, отмечайте прохождения и обменивайтесь заработанными предметами.
+</p>
 
-- [VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+<p align="center">
+  <a href="https://github.com/FavoriteGameGauntlet/Application/releases/latest"><strong>Скачать последнюю версию</strong></a>
+</p>
 
-## Type Support For `.vue` Imports in TS
+## Как проходит сезон
 
-Since TypeScript cannot handle type information for `.vue` imports, they are shimmed to be a generic Vue component type by default. In most cases this is fine if you don't really care about component prop types outside of templates. However, if you wish to get actual prop types in `.vue` imports (for example to get props validation when using manual `h(...)` calls), you can enable Volar's Take Over mode by following these steps:
+- **Соберите список желаемого.** Добавьте игры, которые хотите пройти. На колесе есть отдельная вкладка для этого списка и общий набор игр сезона.
+- **Отмечайте прогресс.** Таймер отсчитывает время текущей игры. Завершённые игры остаются в истории прохождений.
+- **Распоряжайтесь наградами.** Используйте предметы и перки, обменивайтесь ресурсами и следите за событиями сезона в журнале.
 
-1. Run `Extensions: Show Built-in Extensions` from VS Code's command palette, look for `TypeScript and JavaScript Language Features`, then right click and select `Disable (Workspace)`. By default, Take Over mode will enable itself if the default TypeScript extension is disabled.
-2. Reload the VS Code window by running `Developer: Reload Window` from the command palette.
+## Установка
 
-You can learn more about Take Over mode [here](https://github.com/johnsoncodehk/volar/discussions/471).
+- **Windows x64.** Скачайте и запустите `FavoriteGameGauntlet_x64-setup.exe`.
+- **Linux x86-64.** Скачайте `FavoriteGameGauntlet_amd64.AppImage`, разрешите запуск файла как программы и откройте его.
+
+## Локальный запуск
+
+Клиент использует Tauri 2, Rust, Vue 3, TypeScript и Pinia. Установите Node.js и npm версий, указанных в [`package.json`](package.json), а также Rust и [системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/) для своей ОС.
+
+Команды для запуска из корня репозитория
+
+```bash
+npm ci
+npm run tauri dev
+```
+
+Структура клиента и основные сценарии описаны в [документации по архитектуре](harness/ARCHITECTURE.md).
