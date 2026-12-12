@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
 import { applyModeLines, picksEntries } from '../utils/applyMode'
 import { formatSpan } from '../utils/format'
-import { itemConditionLabels } from '../utils/itemCondition'
+import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { plural } from '../utils/plural'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
 import { type CatalogView, changeTone, itemEntryTone } from './catalogTable'
@@ -56,6 +56,12 @@ const kindLabel = computed(() => {
 })
 
 const isPoints = computed(() => view === 'points' || view === 'shared')
+
+const itemApplyModeLine = computed(() =>
+	entry.applyMode === 'one' && entry.conditions?.includes(itemActionSkips)
+		? 'Игрок может выбрать одну строку'
+		: applyModeLines[entry.applyMode ?? 'all'],
+)
 
 /** perks put the modifier texts before the ability texts in `changes` */
 const modifiers = computed(() =>
@@ -134,7 +140,7 @@ const units = computed(() => {
 						:name="picksEntries(entry.applyMode) ? 'check-circle-2' : 'check'"
 						:size="18"
 					/>
-					{{ applyModeLines[entry.applyMode ?? 'all'] }}
+					{{ itemApplyModeLine }}
 				</span>
 				<span v-if="entry.isManualChange" class="hint">
 					<UiIcon name="pencil" :size="18" />

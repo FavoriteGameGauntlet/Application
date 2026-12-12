@@ -4,8 +4,8 @@
 			"id": "item-optional-actions",
 			"title": "Let item editors allow skipping missing perk and effect removals and using an item without choosing an action",
 			"priority": 130,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "release-0.18.0",

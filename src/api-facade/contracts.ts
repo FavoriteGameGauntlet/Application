@@ -526,12 +526,13 @@ export type ItemEntryRow = {
 	who: ItemEntryWho
 }
 
-/** What has to hold for an item to be used, otherwise the use is refused and not spent. */
+/** The checks and optional action policy of an item. */
 export type ItemCondition =
 	| 'target_not_self'
 	| 'target_online'
 	| 'target_offline'
 	| 'holder_not_playing'
+	| 'allow_action_skips'
 
 /** A point change an effect or a perk applies passively while it is active. */
 export type PointModifierRow = {
