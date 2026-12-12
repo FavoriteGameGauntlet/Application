@@ -14,6 +14,7 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { picksEntries, pickLimit } from '../utils/applyMode'
+import { itemActionSkips } from '../utils/itemCondition'
 import { formatUsesLeft } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
@@ -62,10 +63,16 @@ const current = ref<FormValues>({})
 const listOf = (values: FormValues, key: string) =>
 	(values[key] as string[] | undefined) ?? []
 
+const noActionChoice = 'none'
+
+const entryIdsOf = (values: FormValues) =>
+	listOf(values, 'entries')
+		.filter((value) => value !== noActionChoice)
+		.map(Number)
+
 const targets = computed(() => listOf(current.value, 'targets'))
-/** the `entryId`s picked when the subject doesn't apply all its entries */
-const pickedEntryIds = computed(() =>
-	listOf(current.value, 'entries').map(Number),
+const allowActionSkips = computed(
+	() => subject?.conditions.includes(itemActionSkips) ?? false,
 )
 
 const choosesEntries = computed(() => picksEntries(subject?.applyMode))
@@ -75,7 +82,7 @@ const entries = computed(() =>
 	appliedEntries(
 		subject?.entries ?? [],
 		subject?.applyMode ?? 'all',
-		pickedEntryIds.value,
+		entryIdsOf(current.value),
 	),
 )
 const transferProblem = () => {
@@ -244,11 +251,16 @@ const sections = computed<FormSection[]>(() => {
 					label: 'Что применить',
 					type: 'pick',
 					limit: pickLimit(subject?.applyMode),
-					required: 'пункт',
-					options: (subject?.entries ?? []).map((e) => ({
-						value: String(e.entryId),
-						label: e.text ?? '',
-					})),
+					required: allowActionSkips.value ? undefined : 'пункт',
+					options: [
+						...(subject?.entries ?? []).map((e) => ({
+							value: String(e.entryId),
+							label: e.text ?? '',
+						})),
+						...(allowActionSkips.value && subject?.applyMode === 'one'
+							? [{ value: noActionChoice, label: 'Без действий' }]
+							: []),
+					],
 				},
 			],
 		})
@@ -369,7 +381,7 @@ const onSave = (values: FormValues) => {
 
 	emit('confirm', {
 		...(choosesEntries.value && {
-			entryIds: listOf(values, 'entries').map(Number),
+			entryIds: entryIdsOf(values),
 		}),
 		...(withTargets.value && { targetLogins: listOf(values, 'targets') }),
 		...(userItemIds.length > 0 && { userItemIds }),

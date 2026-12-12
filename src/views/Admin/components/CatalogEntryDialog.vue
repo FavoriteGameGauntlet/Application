@@ -25,7 +25,10 @@ import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStor
 import { catalogEditors } from '../../../interface/application'
 import { applyModeOptions } from '../../../utils/applyMode'
 import { formatSpanExact, parseSpan } from '../../../utils/format'
-import { itemConditionLabels } from '../../../utils/itemCondition'
+import {
+	itemActionSkips,
+	itemConditionLabels,
+} from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
 	effectTriggersToForm,
@@ -129,6 +132,10 @@ const applies = (key: string, hasRows: boolean): FormField => ({
 	...(!hasRows && { forced: 'all' }),
 })
 
+const itemRequirements = Object.entries(itemConditionLabels)
+	.filter(([value]) => value !== itemActionSkips)
+	.map(([value, text]) => ({ value, ...text }))
+
 const sections = computed<FormSection[]>(() => {
 	const common: FormField[] = [
 		{
@@ -222,6 +229,12 @@ const sections = computed<FormSection[]>(() => {
 								problemOf(parseItemEntries(rowsOf(values, 'entries'))),
 						},
 						{
+							key: 'allowActionSkips',
+							type: 'check',
+							label: 'Разрешить пропуск действий',
+							hint: itemConditionLabels[itemActionSkips].hint,
+						},
+						{
 							key: 'isManualChange',
 							type: 'check',
 							label: 'Потом ручное изменение',
@@ -240,9 +253,7 @@ const sections = computed<FormSection[]>(() => {
 							key: 'conditions',
 							label: 'Условия',
 							type: 'chips',
-							options: (
-								Object.keys(itemConditionLabels) as ItemCondition[]
-							).map((c) => ({ value: c, ...itemConditionLabels[c] })),
+							options: itemRequirements,
 							addLabel: 'Условие',
 							check: (values) => {
 								const conditions = values.conditions as ItemCondition[]
@@ -530,7 +541,8 @@ const initial = computed<FormValues>(() => ({
 	entries: itemEntriesToForm(entry?.entries ?? []),
 	applies: entry?.applyMode ?? 'all',
 	isManualChange: entry?.isManualChange ?? false,
-	conditions: [...(entry?.conditions ?? [])],
+	allowActionSkips: entry?.conditions?.includes(itemActionSkips) ?? false,
+	conditions: (entry?.conditions ?? []).filter((c) => c !== itemActionSkips),
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
 	endEntries: itemEntriesToForm(entry?.endChange?.entries ?? []),
 	endApplies: entry?.endChange?.applyMode ?? 'all',
@@ -731,7 +743,11 @@ const onSave = async (values: FormValues) => {
 		input.applyMode = textOf(values, 'applies') as ApplyMode
 		input.isManualChange = values.isManualChange === true
 		input.usesMax = Number(textOf(values, 'usesMax'))
-		input.conditions = values.conditions as ItemCondition[]
+		const conditions = values.conditions as ItemCondition[]
+		input.conditions =
+			values.allowActionSkips === true
+				? [...conditions, itemActionSkips]
+				: conditions
 	}
 
 	if (kind === 'effects' || kind === 'perks') {
