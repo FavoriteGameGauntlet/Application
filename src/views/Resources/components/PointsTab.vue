@@ -120,23 +120,16 @@ type PointRow = {
 	diff: number
 }
 
-const valueColumn = {
-	key: 'value',
-	label: 'Значение',
-	direction: 'descending',
-	right: true,
+const placeColumn = {
+	key: 'place',
+	label: '№',
+	direction: 'ascending',
+	right: false,
 	compare: (a: PointRow, b: PointRow, direction: number) =>
-		direction * (a.value - b.value),
+		direction * (a.place - b.place),
 } as const
 const columns = [
-	{
-		key: 'place',
-		label: '№',
-		direction: 'ascending',
-		right: false,
-		compare: (a: PointRow, b: PointRow, direction: number) =>
-			direction * (a.place - b.place),
-	},
+	placeColumn,
 	{
 		key: 'name',
 		label: 'Игрок',
@@ -169,7 +162,14 @@ const columns = [
 		compare: (a: PointRow, b: PointRow, direction: number) =>
 			compareTableBounds(a.maximum, b.maximum, direction),
 	},
-	valueColumn,
+	{
+		key: 'value',
+		label: 'Значение',
+		direction: 'descending',
+		right: true,
+		compare: (a: PointRow, b: PointRow, direction: number) =>
+			direction * (a.value - b.value),
+	},
 	{
 		key: 'diff',
 		label: 'Разница со мной',
@@ -182,7 +182,7 @@ const columns = [
 type Column = (typeof columns)[number]
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
-	initialColumn ?? valueColumn,
+	initialColumn ?? placeColumn,
 	initialColumn ? route.query.direction : undefined,
 )
 

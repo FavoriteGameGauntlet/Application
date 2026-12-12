@@ -62,7 +62,7 @@ type Balance = (typeof balances.value)[number]
 
 const typeColumn = {
 	key: 'type',
-	label: 'Тип',
+	label: 'Название',
 	direction: 'ascending',
 	right: false,
 	compare: (a: Balance, b: Balance, direction: number) =>
@@ -88,7 +88,7 @@ const columns = [
 	},
 	{
 		key: 'value',
-		label: 'Сейчас',
+		label: 'Значение',
 		direction: 'descending',
 		right: true,
 		compare: (a: Balance, b: Balance, direction: number) =>
@@ -205,7 +205,7 @@ watch(
 
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 112px 112px minmax(140px, 26%);
+	grid-template-columns: minmax(0, 1fr) 112px 112px 160px;
 	gap: var(--space-4);
 	align-items: center;
 	box-sizing: border-box;
@@ -241,7 +241,7 @@ watch(
 
 .meter {
 	display: block;
-	width: min(160px, 100%);
+	width: 100%;
 	margin-top: var(--space-1);
 	height: 8px;
 	overflow: hidden;
