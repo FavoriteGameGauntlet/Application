@@ -9,7 +9,7 @@ export const compareTableText = new Intl.Collator('ru', {
 	sensitivity: 'base',
 }).compare
 
-export function useTableSort<Column extends SortableColumn | undefined>(
+export function useTableSort<Column extends SortableColumn>(
 	initialColumn: Column,
 	initialDirection?: unknown,
 ) {
@@ -17,10 +17,10 @@ export function useTableSort<Column extends SortableColumn | undefined>(
 	const sortDirection = ref<TableSortDirection>(
 		initialDirection === 'ascending' || initialDirection === 'descending'
 			? initialDirection
-			: (initialColumn?.direction ?? 'ascending'),
+			: initialColumn.direction,
 	)
 
-	function sortBy(column: NonNullable<Column>) {
+	function sortBy(column: Column) {
 		sortDirection.value =
 			column === sortColumn.value
 				? sortDirection.value === 'ascending'

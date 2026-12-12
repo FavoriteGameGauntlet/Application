@@ -23,7 +23,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
-import { formatBounds, formatPointValue } from '../../../utils/format'
+import { formatPointBound, formatPointValue } from '../../../utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,26 +87,28 @@ const ranking = computed(() => {
 	const type = selected.value
 	if (!type || failed.value) return []
 
-	return resourcesStore.standings.map(({ user, points }) => ({
-		user,
-		name: membersStore.nameOf(user.login),
-		value: points[type.id] ?? 0,
-		isMe: user.login === sessionStore.login,
-	}))
+	const sorted = resourcesStore.standings
+		.map(({ user, points }) => ({
+			user,
+			name: membersStore.nameOf(user.login),
+			value: points[type.id] ?? 0,
+			isMe: user.login === sessionStore.login,
+		}))
+		.sort((a, b) => b.value - a.value)
+
+	let place = 0
+	return sorted.map((row, index) => {
+		if (row.value !== sorted[index - 1]?.value) place = index + 1
+		return { ...row, place }
+	})
 })
 
-const leader = computed(() =>
-	ranking.value.reduce((max, row) => Math.max(max, row.value), 0),
-)
 const mine = computed(() => ranking.value.find((row) => row.isMe))
-const place = computed(() => {
-	const myRow = mine.value
-	return myRow
-		? 1 + ranking.value.filter((row) => row.value > myRow.value).length
-		: undefined
-})
+const minimum = computed(() => formatPointBound(selected.value?.minimum))
+const maximum = computed(() => formatPointBound(selected.value?.maximum))
 
 type PointRow = {
+	place: number
 	name: string
 	value: number
 	share: number
@@ -122,17 +124,28 @@ const valueColumn = {
 } as const
 const columns = [
 	{
+		key: 'place',
+		label: 'Место',
+		direction: 'ascending',
+		right: true,
+		compare: (a: PointRow, b: PointRow) => a.place - b.place,
+	},
+	{
 		key: 'name',
 		label: 'Игрок',
 		direction: 'ascending',
+		right: false,
 		compare: (a: PointRow, b: PointRow) => compareTableText(a.name, b.name),
 	},
 	{
 		key: 'share',
 		label: 'Доля от лидера',
 		direction: 'descending',
+		right: false,
 		compare: (a: PointRow, b: PointRow) => a.share - b.share,
 	},
+	{ key: 'minimum', label: 'Минимум', right: true },
+	{ key: 'maximum', label: 'Максимум', right: true },
 	valueColumn,
 	{
 		key: 'diff',
@@ -142,9 +155,12 @@ const columns = [
 		compare: (a: PointRow, b: PointRow) => a.diff - b.diff,
 	},
 ] as const
-type Column = (typeof columns)[number]
+const sortableColumns = columns.filter((column) => 'compare' in column)
+type Column = (typeof sortableColumns)[number]
 
-const initialColumn = columns.find(({ key }) => key === route.query.sort)
+const initialColumn = sortableColumns.find(
+	({ key }) => key === route.query.sort,
+)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
 	initialColumn ?? valueColumn,
 	initialColumn ? route.query.direction : undefined,
@@ -156,7 +172,7 @@ watch([query, pointType, sortColumn, sortDirection], () =>
 
 const rows = computed(() => {
 	const search = query.value.trim().toLowerCase()
-	const max = leader.value
+	const max = ranking.value[0]?.value ?? 0
 	const myValue = mine.value?.value ?? 0
 	const column = sortColumn.value
 	const direction = sortDirection.value === 'ascending' ? 1 : -1
@@ -173,13 +189,6 @@ const rows = computed(() => {
 			diff: row.value - myValue,
 		}))
 		.sort((a, b) => direction * column.compare(a, b))
-})
-
-const bounds = computed(() => {
-	const type = selected.value
-	return type && (type.minimum !== null || type.maximum !== null)
-		? formatBounds(type.minimum, type.maximum)
-		: undefined
 })
 
 const emptyText = computed(() => {
@@ -251,22 +260,25 @@ const formatDiff = (value: number) =>
 					count-label="Количество игроков"
 					live-count
 				>
-					<template v-if="place || bounds" #actions>
-						<span v-if="place" class="fact">{{ place }}-е место</span>
-						<span v-if="bounds" class="fact">Граница: {{ bounds }}</span>
+					<template v-if="mine" #actions>
+						<span class="fact">{{ mine.place }}-е место</span>
 					</template>
 				</UiTableHeader>
 			</template>
 
 			<div class="row row--head" role="row">
-				<UiSortableColumnHeader
-					v-for="column in columns"
-					:key="column.key"
-					:label="column.label"
-					:direction="column === sortColumn ? sortDirection : undefined"
-					:right="'right' in column"
-					@sort="sortBy(column)"
-				/>
+				<template v-for="column in columns" :key="column.key">
+					<UiSortableColumnHeader
+						v-if="'compare' in column"
+						:label="column.label"
+						:direction="column === sortColumn ? sortDirection : undefined"
+						:right="column.right"
+						@sort="sortBy(column)"
+					/>
+					<span v-else class="right" role="columnheader">{{
+						column.label
+					}}</span>
+				</template>
 				<span
 					class="actions-heading"
 					role="columnheader"
@@ -284,6 +296,7 @@ const formatDiff = (value: number) =>
 				role="row"
 				show-trigger
 			>
+				<span class="num num--muted right" role="cell">{{ row.place }}</span>
 				<span class="player" role="cell">
 					<RouterLink
 						class="user"
@@ -308,6 +321,8 @@ const formatDiff = (value: number) =>
 						<i class="meter__fill" :style="{ width: `${row.share}%` }"></i>
 					</span>
 				</span>
+				<span class="num num--muted right" role="cell">{{ minimum }}</span>
+				<span class="num num--muted right" role="cell">{{ maximum }}</span>
 				<span class="num num--value right" role="cell">{{
 					formatPointValue(row.value)
 				}}</span>
@@ -361,9 +376,9 @@ const formatDiff = (value: number) =>
 .row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1.4fr) minmax(0, 1fr) minmax(108px, 0.45fr)
-		minmax(144px, 0.6fr);
-	gap: var(--space-4);
+		60px minmax(0, 1.45fr) minmax(88px, 0.9fr) minmax(80px, 0.46fr)
+		minmax(90px, 0.46fr) minmax(92px, 0.55fr) minmax(104px, 0.7fr);
+	gap: var(--space-2);
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-2) 60px var(--space-2) var(--space-5);
@@ -371,6 +386,11 @@ const formatDiff = (value: number) =>
 
 .row--head {
 	min-height: 40px;
+	padding-block: var(--space-1);
+}
+
+.row--head > * {
+	white-space: normal;
 }
 
 .actions-heading {

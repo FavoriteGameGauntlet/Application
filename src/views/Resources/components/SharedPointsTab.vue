@@ -11,7 +11,7 @@ import {
 import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
-import { formatBounds, formatPointValue } from '../../../utils/format'
+import { formatPointBound, formatPointValue } from '../../../utils/format'
 import { plural } from '../../../utils/plural'
 
 const resourcesStore = useResourcesStore()
@@ -20,7 +20,6 @@ const journalStore = useJournalStore()
 const title = resourceInterface.shared.label
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-/** a bar needs both ends; an open side is written out as text */
 const meterOf = (type: PointType, value: number) => {
 	const { minimum, maximum } = type
 	if (minimum === null || maximum === null || maximum <= minimum) {
@@ -34,8 +33,6 @@ const meterOf = (type: PointType, value: number) => {
 
 	return {
 		width: `${share * 100}%`,
-		minimum: formatPointValue(minimum),
-		maximum: formatPointValue(maximum),
 		label: `${formatPointValue(value)} в диапазоне от ${formatPointValue(minimum)} до ${formatPointValue(maximum)}`,
 	}
 }
@@ -53,34 +50,59 @@ const balances = computed(() =>
 				type.unitForms.many,
 			]),
 			meter: meterOf(type, value),
-			bounds: formatBounds(type.minimum, type.maximum),
 		}
 	}),
 )
 
 type Balance = (typeof balances.value)[number]
+
+function compareBounds(a: number | null, b: number | null, direction: number) {
+	if (a === null || b === null) return Number(a === null) - Number(b === null)
+	return direction * (a - b)
+}
+
 const typeColumn = {
+	key: 'type',
 	label: 'Тип',
 	direction: 'ascending',
-	compare: (a: Balance, b: Balance) =>
-		compareTableText(a.type.name, b.type.name),
+	right: false,
+	compare: (a: Balance, b: Balance, direction: number) =>
+		direction * compareTableText(a.type.name, b.type.name),
 } as const
-const valueColumn = {
-	label: 'Сейчас',
-	direction: 'descending',
-	compare: (a: Balance, b: Balance) => a.value - b.value,
-} as const
-
-const { sortColumn, sortDirection, sortBy } = useTableSort<
-	typeof typeColumn | typeof valueColumn | undefined
->(undefined)
+const columns = [
+	typeColumn,
+	{
+		key: 'minimum',
+		label: 'Минимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			compareBounds(a.type.minimum, b.type.minimum, direction),
+	},
+	{
+		key: 'maximum',
+		label: 'Максимум',
+		direction: 'ascending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			compareBounds(a.type.maximum, b.type.maximum, direction),
+	},
+	{
+		key: 'value',
+		label: 'Сейчас',
+		direction: 'descending',
+		right: true,
+		compare: (a: Balance, b: Balance, direction: number) =>
+			direction * (a.value - b.value),
+	},
+] as const
+type Column = (typeof columns)[number]
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(typeColumn)
 
 const rows = computed(() => {
 	const column = sortColumn.value
 	const direction = sortDirection.value === 'ascending' ? 1 : -1
-	return column
-		? [...balances.value].sort((a, b) => direction * column.compare(a, b))
-		: balances.value
+	return [...balances.value].sort((a, b) => column.compare(a, b, direction))
 })
 
 watch([sortColumn, sortDirection], () => table.value?.scrollToTop())
@@ -105,16 +127,12 @@ watch(
 
 		<div class="row row--head" role="row">
 			<UiSortableColumnHeader
-				:label="typeColumn.label"
-				:direction="sortColumn === typeColumn ? sortDirection : undefined"
-				@sort="sortBy(typeColumn)"
-			/>
-			<span role="columnheader">Где значение между границами</span>
-			<UiSortableColumnHeader
-				:label="valueColumn.label"
-				:direction="sortColumn === valueColumn ? sortDirection : undefined"
-				right
-				@sort="sortBy(valueColumn)"
+				v-for="column in columns"
+				:key="column.key"
+				:label="column.label"
+				:direction="column === sortColumn ? sortDirection : undefined"
+				:right="column.right"
+				@sort="sortBy(column)"
 			/>
 		</div>
 
@@ -131,20 +149,24 @@ watch(
 				}}</span>
 			</span>
 
-			<span v-if="row.meter" class="col col--meter" role="cell">
-				<span class="meter" role="img" :aria-label="row.meter.label"
-					><i class="meter__fill" :style="{ width: row.meter.width }"></i
-				></span>
-				<span class="ends">
-					<span>{{ row.meter.minimum }}</span>
-					<span>{{ row.meter.maximum }}</span>
-				</span>
-			</span>
-			<span v-else class="bounds" role="cell">{{ row.bounds }}</span>
+			<span class="bound" role="cell">{{
+				formatPointBound(row.type.minimum)
+			}}</span>
+			<span class="bound" role="cell">{{
+				formatPointBound(row.type.maximum)
+			}}</span>
 
 			<span class="col col--value" role="cell">
 				<span class="value">{{ formatPointValue(row.value) }}</span>
 				<span class="text">{{ row.unit }}</span>
+				<span
+					v-if="row.meter"
+					class="meter"
+					role="img"
+					:aria-label="row.meter.label"
+				>
+					<i class="meter__fill" :style="{ width: row.meter.width }"></i>
+				</span>
 			</span>
 		</div>
 
@@ -157,8 +179,8 @@ watch(
 <style scoped>
 .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.6fr) 110px;
-	gap: var(--space-6);
+	grid-template-columns: minmax(0, 1fr) 112px 112px minmax(140px, 26%);
+	gap: var(--space-4);
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-3) var(--space-5);
@@ -180,10 +202,6 @@ watch(
 	min-width: 0;
 }
 
-.col--meter {
-	gap: 8px;
-}
-
 .col--value {
 	align-items: flex-end;
 }
@@ -201,6 +219,8 @@ watch(
 
 .meter {
 	display: block;
+	width: min(160px, 100%);
+	margin-top: var(--space-1);
 	height: 8px;
 	overflow: hidden;
 	background: var(--border-subtle);
@@ -214,23 +234,19 @@ watch(
 	border-radius: 4px;
 }
 
-.ends {
-	display: flex;
-	justify-content: space-between;
-	font: 500 13px / 1 var(--font-mono);
-	font-variant-numeric: tabular-nums;
+.bound {
+	font: var(--type-mono);
 	color: var(--text-muted);
-}
-
-.bounds {
-	font: var(--type-body-sm);
-	color: var(--text-muted);
+	text-align: right;
+	overflow-wrap: anywhere;
 }
 
 .value {
 	font: 600 20px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-strong);
+	text-align: right;
+	overflow-wrap: anywhere;
 }
 
 .empty {
