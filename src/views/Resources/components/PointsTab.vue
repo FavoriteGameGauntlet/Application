@@ -477,6 +477,7 @@ const formatDiff = (value: number) =>
 
 .meter {
 	display: block;
+	width: calc(100% - var(--participant-value-inset));
 	height: 6px;
 	overflow: hidden;
 	background: var(--border-subtle);

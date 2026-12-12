@@ -56,6 +56,7 @@ const playedColumn = {
 	key: 'playedSeconds',
 	label: 'Сыграно',
 	direction: 'descending',
+	right: true,
 	compare: (a: Member, b: Member) => a.playedSeconds - b.playedSeconds,
 } as const
 const columns = [
@@ -63,6 +64,7 @@ const columns = [
 		key: 'name',
 		label: 'Игрок',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
 			compareTableText(
 				a.displayName ?? a.user.login,
@@ -73,6 +75,7 @@ const columns = [
 		key: 'status',
 		label: 'Статус',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
 			statusOrder[a.status] - statusOrder[b.status],
 	},
@@ -80,6 +83,7 @@ const columns = [
 		key: 'currentGame',
 		label: 'Текущая игра',
 		direction: 'ascending',
+		right: false,
 		compare: (a: Member, b: Member) =>
 			compareTableText(a.currentGame ?? '', b.currentGame ?? ''),
 	},
@@ -88,12 +92,14 @@ const columns = [
 		key: 'completedCount',
 		label: 'Пройдено',
 		direction: 'descending',
+		right: true,
 		compare: (a: Member, b: Member) => a.completedCount - b.completedCount,
 	},
 	{
 		key: 'spinsCount',
 		label: 'Прокруты',
 		direction: 'descending',
+		right: true,
 		compare: (a: Member, b: Member) => a.spinsCount - b.spinsCount,
 	},
 ] as const
@@ -230,11 +236,8 @@ onMounted(() => {
 					:key="column.key"
 					:label="column.label"
 					:direction="column === sortColumn ? sortDirection : undefined"
-					:right="
-						column.key === 'playedSeconds' ||
-						column.key === 'completedCount' ||
-						column.key === 'spinsCount'
-					"
+					:class="{ right: column.right }"
+					:right="column.right"
 					@sort="sortBy(column)"
 				/>
 				<span
@@ -378,11 +381,8 @@ onMounted(() => {
 }
 
 .right {
+	padding-inline-end: var(--participant-value-inset);
 	text-align: right;
-}
-
-.row--body > .right {
-	padding-inline-end: calc(12px + var(--space-1));
 }
 
 .status {
