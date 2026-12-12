@@ -4,14 +4,18 @@ import { useRoute, useRouter } from 'vue-router'
 import type { Login } from '../../../api-facade/contracts'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
-import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
+import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
+import {
+	compareTableText,
+	useTableSort,
+} from '../../../composables/useTableSort'
 import { resourceInterface } from '../../../interface/application'
 import { RouteName } from '../../../router/routeNames'
 import { useJournalStore } from '../../../stores/journalStore'
@@ -78,22 +82,22 @@ onBeforeUnmount(() => {
 })
 
 watch(() => journalStore.revision, loadStandings, { immediate: true })
-watch([query, pointType], () => table.value?.scrollToTop())
 
 const ranking = computed(() => {
 	const type = selected.value
 	if (!type || failed.value) return []
 
-	return resourcesStore.standings
-		.map(({ user, points }) => ({
-			user,
-			name: membersStore.nameOf(user.login),
-			value: points[type.id] ?? 0,
-			isMe: user.login === sessionStore.login,
-		}))
-		.sort((a, b) => b.value - a.value)
+	return resourcesStore.standings.map(({ user, points }) => ({
+		user,
+		name: membersStore.nameOf(user.login),
+		value: points[type.id] ?? 0,
+		isMe: user.login === sessionStore.login,
+	}))
 })
 
+const leader = computed(() =>
+	ranking.value.reduce((max, row) => Math.max(max, row.value), 0),
+)
 const mine = computed(() => ranking.value.find((row) => row.isMe))
 const place = computed(() => {
 	const myRow = mine.value
@@ -102,10 +106,60 @@ const place = computed(() => {
 		: undefined
 })
 
+type PointRow = {
+	name: string
+	value: number
+	share: number
+	diff: number
+}
+
+const valueColumn = {
+	key: 'value',
+	label: 'Значение',
+	direction: 'descending',
+	right: true,
+	compare: (a: PointRow, b: PointRow) => a.value - b.value,
+} as const
+const columns = [
+	{
+		key: 'name',
+		label: 'Игрок',
+		direction: 'ascending',
+		compare: (a: PointRow, b: PointRow) => compareTableText(a.name, b.name),
+	},
+	{
+		key: 'share',
+		label: 'Доля от лидера',
+		direction: 'descending',
+		compare: (a: PointRow, b: PointRow) => a.share - b.share,
+	},
+	valueColumn,
+	{
+		key: 'diff',
+		label: 'Разница со мной',
+		direction: 'descending',
+		right: true,
+		compare: (a: PointRow, b: PointRow) => a.diff - b.diff,
+	},
+] as const
+type Column = (typeof columns)[number]
+
+const initialColumn = columns.find(({ key }) => key === route.query.sort)
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	initialColumn ?? valueColumn,
+	initialColumn ? route.query.direction : undefined,
+)
+
+watch([query, pointType, sortColumn, sortDirection], () =>
+	table.value?.scrollToTop(),
+)
+
 const rows = computed(() => {
 	const search = query.value.trim().toLowerCase()
-	const leader = ranking.value[0]?.value ?? 0
+	const max = leader.value
 	const myValue = mine.value?.value ?? 0
+	const column = sortColumn.value
+	const direction = sortDirection.value === 'ascending' ? 1 : -1
 
 	return ranking.value
 		.filter(
@@ -115,9 +169,10 @@ const rows = computed(() => {
 		)
 		.map((row) => ({
 			...row,
-			share: leader > 0 ? (Math.max(row.value, 0) / leader) * 100 : 0,
+			share: max > 0 ? (Math.max(row.value, 0) / max) * 100 : 0,
 			diff: row.value - myValue,
 		}))
+		.sort((a, b) => direction * column.compare(a, b))
 })
 
 const bounds = computed(() => {
@@ -141,6 +196,8 @@ function profileLink(login: Login) {
 			from: RouteName.Resources,
 			pointType: pointType.value,
 			q: query.value || undefined,
+			sort: sortColumn.value.key,
+			direction: sortDirection.value,
 		},
 	}
 }
@@ -202,16 +259,14 @@ const formatDiff = (value: number) =>
 			</template>
 
 			<div class="row row--head" role="row">
-				<span role="columnheader">Игрок</span>
-				<span role="columnheader">Доля от лидера</span>
-				<span
-					class="value-heading right"
-					role="columnheader"
-					aria-sort="descending"
-				>
-					Значение <UiIcon name="chevron-down" :size="12" />
-				</span>
-				<span class="right" role="columnheader">Разница со мной</span>
+				<UiSortableColumnHeader
+					v-for="column in columns"
+					:key="column.key"
+					:label="column.label"
+					:direction="column === sortColumn ? sortDirection : undefined"
+					:right="'right' in column"
+					@sort="sortBy(column)"
+				/>
 				<span
 					class="actions-heading"
 					role="columnheader"
@@ -316,13 +371,6 @@ const formatDiff = (value: number) =>
 
 .row--head {
 	min-height: 40px;
-}
-
-.value-heading {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--space-1);
 }
 
 .actions-heading {

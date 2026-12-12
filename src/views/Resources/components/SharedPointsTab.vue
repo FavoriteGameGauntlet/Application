@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import type { PointType } from '../../../api-facade/contracts'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
+import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
+import {
+	compareTableText,
+	useTableSort,
+} from '../../../composables/useTableSort'
 import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -13,6 +18,7 @@ const resourcesStore = useResourcesStore()
 const journalStore = useJournalStore()
 
 const title = resourceInterface.shared.label
+const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 /** a bar needs both ends; an open side is written out as text */
 const meterOf = (type: PointType, value: number) => {
@@ -34,13 +40,13 @@ const meterOf = (type: PointType, value: number) => {
 	}
 }
 
-const rows = computed(() =>
+const balances = computed(() =>
 	resourcesStore.sharedTypes.map((type) => {
 		const value = resourcesStore.sharedPoints[type.id] ?? 0
 
 		return {
 			type,
-			value: formatPointValue(value),
+			value,
 			unit: plural(value, [
 				type.unitForms.one,
 				type.unitForms.several,
@@ -52,6 +58,32 @@ const rows = computed(() =>
 	}),
 )
 
+type Balance = (typeof balances.value)[number]
+const typeColumn = {
+	label: 'Тип',
+	direction: 'ascending',
+	compare: (a: Balance, b: Balance) =>
+		compareTableText(a.type.name, b.type.name),
+} as const
+const valueColumn = {
+	label: 'Сейчас',
+	direction: 'descending',
+	compare: (a: Balance, b: Balance) => a.value - b.value,
+} as const
+
+const { sortColumn, sortDirection, sortBy } = useTableSort<
+	typeof typeColumn | typeof valueColumn | undefined
+>(undefined)
+
+const rows = computed(() => {
+	const column = sortColumn.value
+	const direction = sortDirection.value === 'ascending' ? 1 : -1
+	return column
+		? [...balances.value].sort((a, b) => direction * column.compare(a, b))
+		: balances.value
+})
+
+watch([sortColumn, sortDirection], () => table.value?.scrollToTop())
 watch(
 	() => journalStore.revision,
 	() => resourcesStore.loadSharedPoints(),
@@ -62,7 +94,7 @@ watch(
 </script>
 
 <template>
-	<UiScrollTable label="Общие очки пати">
+	<UiScrollTable ref="table" label="Общие очки пати">
 		<template #header>
 			<UiTableHeader
 				:title
@@ -72,9 +104,18 @@ watch(
 		</template>
 
 		<div class="row row--head" role="row">
-			<span role="columnheader">Тип</span>
+			<UiSortableColumnHeader
+				:label="typeColumn.label"
+				:direction="sortColumn === typeColumn ? sortDirection : undefined"
+				@sort="sortBy(typeColumn)"
+			/>
 			<span role="columnheader">Где значение между границами</span>
-			<span role="columnheader" class="right">Сейчас</span>
+			<UiSortableColumnHeader
+				:label="valueColumn.label"
+				:direction="sortColumn === valueColumn ? sortDirection : undefined"
+				right
+				@sort="sortBy(valueColumn)"
+			/>
 		</div>
 
 		<div
@@ -102,7 +143,7 @@ watch(
 			<span v-else class="bounds" role="cell">{{ row.bounds }}</span>
 
 			<span class="col col--value" role="cell">
-				<span class="value">{{ row.value }}</span>
+				<span class="value">{{ formatPointValue(row.value) }}</span>
 				<span class="text">{{ row.unit }}</span>
 			</span>
 		</div>
@@ -130,10 +171,6 @@ watch(
 .row--body {
 	min-height: 84px;
 	border-top: 1px solid var(--border-subtle);
-}
-
-.right {
-	text-align: right;
 }
 
 .col {
