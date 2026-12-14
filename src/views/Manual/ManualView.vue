@@ -733,7 +733,6 @@ watch(
 
 .manual__launcher {
 	justify-content: flex-end;
-	padding-inline-end: var(--space-5);
 }
 
 .manual__filters {
@@ -841,7 +840,7 @@ watch(
 	justify-content: flex-end;
 	align-items: center;
 	gap: var(--space-2);
-	padding: var(--space-3) var(--space-5);
+	padding: var(--space-3) var(--list-panel-inset);
 	border-top: 1px solid var(--border-subtle);
 }
 

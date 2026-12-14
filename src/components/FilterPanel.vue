@@ -33,7 +33,7 @@ const query = defineModel<string>('query')
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: var(--space-3);
-	padding: var(--space-4);
+	padding: var(--space-4) var(--list-panel-inset);
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
@@ -52,7 +52,7 @@ const query = defineModel<string>('query')
 	gap: var(--space-2);
 }
 .filter-panel__search {
-	width: min(210px, 100%);
+	width: min(var(--list-action-width), 100%);
 	margin-inline-start: auto;
 }
 </style>

@@ -73,7 +73,7 @@ const iconSizes = { sm: 16, md: 18, lg: 20 }
 }
 
 .ui-button--page-action {
-	inline-size: 200px;
+	inline-size: var(--list-action-width);
 	min-inline-size: max-content;
 }
 

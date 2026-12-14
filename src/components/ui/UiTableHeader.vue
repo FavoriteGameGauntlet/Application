@@ -76,7 +76,7 @@ const emit = defineEmits<{ add: [] }>()
 	block-size: var(--space-16);
 	min-block-size: var(--space-16);
 	max-block-size: var(--space-16);
-	padding: var(--space-3) var(--space-5);
+	padding: var(--space-3) var(--list-panel-inset);
 }
 
 .table-header--flush {
