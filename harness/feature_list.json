@@ -4,8 +4,8 @@
 			"id": "manual-clear-draft",
 			"title": "Clear a manual draft and its source without leaving the editor",
 			"priority": 138,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "list-create-action",
