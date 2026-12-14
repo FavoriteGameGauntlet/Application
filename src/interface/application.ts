@@ -46,6 +46,7 @@ export const partyInterface = {
 export const resourceInterface = {
 	points: {
 		label: 'Очки',
+		icon: 'coins',
 		children: {
 			filters: { label: 'Фильтры рейтинга' },
 			ranking: { label: 'Рейтинг по очкам' },
@@ -53,10 +54,12 @@ export const resourceInterface = {
 	},
 	shared: {
 		label: 'Общие очки',
+		icon: 'users',
 		children: { filters: { label: 'Фильтры общих очков' } },
 	},
 	items: {
 		label: 'Предметы',
+		icon: 'hexagon',
 		children: {
 			use: { label: 'Использование предмета' },
 			discard: { label: 'Сброс предмета', title: 'Сбросить предмет?' },
@@ -64,10 +67,12 @@ export const resourceInterface = {
 	},
 	perks: {
 		label: 'Перки',
+		icon: 'star',
 		children: { use: { label: 'Применение перка' } },
 	},
 	effects: {
 		label: 'Эффекты',
+		icon: 'sparkles',
 		children: {
 			end: { label: 'Завершение эффекта', title: 'Завершить эффект?' },
 			changes: { label: 'Изменения завершения эффекта' },

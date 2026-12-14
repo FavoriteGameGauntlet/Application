@@ -8,6 +8,7 @@ defineProps<{ location: InterfaceLocation; motif: string }>()
 <template>
 	<header class="page-header">
 		<h1><UiPageTitle :location /></h1>
+		<slot name="actions" />
 		<svg
 			class="page-header__motif"
 			width="216"

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { resourcePanelInterface } from '../interface/application'
+import {
+	resourceInterface,
+	resourcePanelInterface,
+} from '../interface/application'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { JournalEntry } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
@@ -32,13 +35,13 @@ const resourcesStore = useResourcesStore()
 
 const user = defineModel<string>('user', { required: true })
 
-type Category = 'items' | 'points' | 'perks' | 'effects'
-const categories: { value: Category; label: string; icon: string }[] = [
-	{ value: 'items', label: 'Предметы', icon: 'gift' },
-	{ value: 'points', label: 'Очки', icon: 'coins' },
-	{ value: 'perks', label: 'Перки', icon: 'star' },
-	{ value: 'effects', label: 'Эффекты', icon: 'sparkles' },
-]
+const kinds = ['items', 'points', 'perks', 'effects'] as const
+type Category = (typeof kinds)[number]
+const categories = kinds.map((value) => ({
+	value,
+	label: resourceInterface[value].label,
+	icon: resourceInterface[value].icon,
+}))
 
 const category = ref<Category>('items')
 const emptyLabels = {
@@ -48,6 +51,7 @@ const emptyLabels = {
 	effects: 'Нет эффектов',
 }
 const query = ref('')
+const results = useTemplateRef('results')
 const expanded = ref<number>()
 const history = ref<JournalEntry[]>([])
 const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
@@ -139,6 +143,8 @@ watch([user, category], () => {
 	query.value = ''
 })
 
+watch([user, category, query], () => results.value?.el?.scrollTo(0, 0))
+
 watch(
 	[expanded, user, () => journalStore.revision],
 	async ([id, login], _, onCleanup) => {
@@ -213,7 +219,7 @@ function toggleHistory(id: number) {
 						:aria-pressed="item.value === category"
 						@click="category = item.value"
 					>
-						<UiIcon :name="item.icon" :size="16" />
+						<UiIcon :name="item.icon" :size="18" />
 						{{ item.label }}
 					</button>
 				</div>
@@ -235,7 +241,7 @@ function toggleHistory(id: number) {
 			/>
 			<UiInput v-else v-model="query" label="Поиск" icon="search" />
 
-			<div class="rows">
+			<UiScrollArea ref="results" class="rows">
 				<div
 					v-for="row in rows"
 					:key="row.id"
@@ -336,7 +342,7 @@ function toggleHistory(id: number) {
 				<span v-if="!rows.length" class="rows__empty" role="status">{{
 					emptyLabel
 				}}</span>
-			</div>
+			</UiScrollArea>
 		</UiScrollArea>
 	</div>
 </template>
@@ -473,6 +479,10 @@ function toggleHistory(id: number) {
 	display: contents;
 }
 
+.panel:not(.panel--closable) .rows {
+	overflow: visible;
+}
+
 .panel--closable {
 	padding: 0;
 	gap: 0;
@@ -497,12 +507,19 @@ function toggleHistory(id: number) {
 .panel--closable .panel__body {
 	display: flex;
 	flex-direction: column;
-	padding: var(--space-3) var(--space-4) var(--space-4);
+	padding: var(--space-3) var(--space-4) var(--space-2);
 	gap: var(--space-3);
 }
 
-.panel--closable .panel__body > * {
+.panel--closable .panel__body > :not(.rows),
+.panel--closable .row {
 	flex: none;
+}
+
+.panel--closable .rows {
+	min-height: var(--space-16);
+	margin-inline: calc(-1 * var(--space-3));
+	padding: 0 var(--space-3) var(--space-2);
 }
 
 .panel--closable .panel__selects {

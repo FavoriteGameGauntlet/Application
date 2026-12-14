@@ -17,8 +17,9 @@ import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiInput from '../../components/ui/UiInput.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
+import UiScrollArea from '../../components/ui/UiScrollArea.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -28,6 +29,7 @@ import { formatMoment } from '../../utils/format'
 import { formatUsesLeft } from '../../utils/formatResource'
 import { plural } from '../../utils/plural'
 import { countItems } from '../../utils/userItems'
+import manualHeaderUrl from './manual-header.svg?no-inline'
 
 type RowType = Row['type']
 type RowError = {
@@ -49,6 +51,11 @@ const resourcesStore = useResourcesStore()
 const sessionStore = useSessionStore()
 
 const draft = computed(() => manualStore.draft)
+const page = computed(() =>
+	draft.value?.kind === 'fix'
+		? { ...pages.manual, title: 'Исправить запись' }
+		: pages.manual,
+)
 
 const parentLabel = computed(() => {
 	switch (draft.value?.kind) {
@@ -492,29 +499,31 @@ watch(
 		<div class="crumbs">
 			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
 			<span>/</span>
-			<span class="crumbs__current">{{ currentLabel }}</span>
+			<span class="crumbs__current" :title="currentLabel">{{
+				currentLabel
+			}}</span>
 		</div>
 
-		<div class="manual__heading">
-			<UiPageTitle :location="pages.manual">
-				{{ draft.kind === 'fix' ? 'Исправить запись' : pages.manual.label }}
-			</UiPageTitle>
-			<UiButton
-				v-if="!panelOpen"
-				ref="panelButton"
-				size="sm"
-				variant="outline"
-				aria-controls="manual-resources"
-				aria-expanded="false"
-				@click="setPanelOpen(true)"
-			>
-				<UiIcon class="manual__panel-icon" name="panel-left" :size="16" />
-				{{ pages.manual.children.resources.label }}
-			</UiButton>
-		</div>
+		<UiPageHeader :location="page" :motif="`${manualHeaderUrl}#manual-header`">
+			<template #actions>
+				<UiButton
+					v-if="!panelOpen"
+					class="manual__open"
+					ref="panelButton"
+					size="sm"
+					variant="outline"
+					aria-controls="manual-resources"
+					aria-expanded="false"
+					@click="setPanelOpen(true)"
+				>
+					<UiIcon class="manual__panel-icon" name="panel-left" :size="16" />
+					{{ pages.manual.children.resources.label }}
+				</UiButton>
+			</template>
+		</UiPageHeader>
 
 		<div class="layout">
-			<div class="main">
+			<UiScrollArea class="main">
 				<div v-if="draft.kind === 'fix'" class="card card--quiet">
 					<div class="card__label">Исходная запись</div>
 					<div class="entry entry--head">
@@ -678,7 +687,7 @@ watch(
 						</div>
 					</div>
 				</div>
-			</div>
+			</UiScrollArea>
 
 			<UserResourcesPanel
 				:open="panelOpen"
@@ -696,8 +705,10 @@ watch(
 <style scoped>
 .manual {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
-	gap: 16px;
+	min-height: 0;
+	gap: var(--space-4);
 }
 
 .crumbs {
@@ -711,15 +722,14 @@ watch(
 }
 
 .crumbs__current {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--text-strong);
 }
 
-.manual__heading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: var(--space-2);
+.manual__open {
+	margin-inline-start: auto;
 }
 
 .manual__panel-icon {
@@ -728,24 +738,29 @@ watch(
 
 .layout {
 	display: flex;
-	gap: var(--space-5);
-	align-items: flex-start;
+	flex: 1;
+	min-height: 0;
+	gap: var(--space-4);
 }
 
 .main {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 16px;
+	gap: var(--space-4);
 	min-width: 0;
+	padding-bottom: var(--space-1);
+}
+
+.main > * {
+	flex: none;
 }
 
 .side {
-	position: sticky;
-	top: var(--space-4);
+	align-self: flex-start;
 	flex: 0 0 280px;
-	max-height: calc(100dvh - var(--topbar-h) - 2 * var(--space-4));
-	box-sizing: border-box;
+	min-height: 0;
+	max-height: 100%;
 }
 
 .side--floating {
@@ -754,6 +769,7 @@ watch(
 	top: calc(var(--topbar-h) + var(--space-3));
 	right: var(--space-3);
 	width: min(298px, 100vw - var(--space-6));
+	max-height: calc(100% - var(--topbar-h) - var(--space-6));
 	box-shadow: var(--shadow-3);
 }
 
