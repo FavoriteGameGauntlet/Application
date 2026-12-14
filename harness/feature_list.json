@@ -459,7 +459,7 @@
 			"id": "ux-one-rows-editor",
 			"title": "Bad UX 2 of 12: four editors for one concept, the rows of resource changes. RowsEditor (catalogue, exchanges): «Кто / Действие / Кол-во / Ресурс», «Получает / Теряет». The manual change: «Кому / Тип / Ресурс / Действие / Сколько», «Добавить / Снять / Выдать / Забрать». Rewards: «Тип / Что / Сколько», the sign is typed into the number, no column heads. Keep one RowsEditor with variants: the existing change variant for rewards, a variant with «Кому» and «было → станет» for the manual form.",
 			"priority": 37,
-			"status": "todo",
+			"status": "in_progress",
 			"evidence": ""
 		},
 		{
