@@ -209,6 +209,8 @@ export const interfacePages = {
 	}),
 	[RouteName.Catalog]: partyPage('Каталог', catalogInterface),
 	[RouteName.Manual]: partyPage('Ручное изменение', {
+		actions: { label: 'Действия с ресурсами' },
+		changes: { label: 'Изменения' },
 		resources: resourcePanelInterface,
 	}),
 	[RouteName.Admin]: partyPage('Панель админа', {}),

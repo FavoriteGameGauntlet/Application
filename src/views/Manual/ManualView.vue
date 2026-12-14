@@ -11,6 +11,7 @@ import {
 } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
+import FilterPanel from '../../components/FilterPanel.vue'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -23,6 +24,7 @@ import ResourceFields, {
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -370,7 +372,14 @@ function onAction(row: Row, action: ResourceAction) {
 	setDirection(row, lose)
 }
 
-const addRow = () => rows.value.push(manualStore.newRow(panelUser.value))
+const editor = useTemplateRef('editor')
+
+async function addRow() {
+	rows.value.push(manualStore.newRow(panelUser.value))
+	await nextTick()
+	const list = editor.value?.el
+	list?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+}
 
 const toChange = (row: Row): ManualChange => {
 	const id = Number(row.resId)
@@ -464,73 +473,85 @@ watch(
 			}}</span>
 		</div>
 
-		<UiPageHeader :location="page" :motif="`${manualHeaderUrl}#manual-header`">
+		<UiPageHeader
+			:location="page"
+			:motif="`${manualHeaderUrl}#manual-header`"
+		/>
+
+		<FilterPanel :aria-label="pages.manual.children.actions.label">
 			<template #actions>
 				<UiButton
-					v-if="!panelOpen"
-					class="manual__open"
 					ref="panelButton"
-					size="sm"
 					variant="outline"
 					aria-controls="manual-resources"
-					aria-expanded="false"
-					@click="setPanelOpen(true)"
+					:aria-expanded="panelOpen"
+					@click="setPanelOpen(!panelOpen)"
 				>
-					<UiIcon class="manual__panel-icon" name="panel-left" :size="16" />
+					<UiIcon class="manual__panel-icon" name="panel-left" :size="18" />
 					{{ pages.manual.children.resources.label }}
 				</UiButton>
 			</template>
-		</UiPageHeader>
+		</FilterPanel>
 
 		<div class="layout">
-			<UiScrollArea class="main">
-				<div v-if="draft.kind === 'fix'" class="card card--quiet">
-					<div class="card__label">Исходная запись</div>
-					<div class="entry entry--head">
-						<span>Когда</span>
-						<span>Инициатор</span>
-						<span>Событие</span>
-					</div>
-					<div class="entry">
-						<span class="entry__time">{{
-							formatMoment(draft.entry.createdDate)
-						}}</span>
-						<span class="entry__who">
-							<span class="entry__actor-row">
-								<span class="entry__actor">{{
-									membersStore.nameOf(draft.entry.actorLogin)
-								}}</span>
+			<section class="card card--changes" aria-labelledby="changes-title">
+				<UiTableHeader
+					:title="pages.manual.children.changes.label"
+					title-id="changes-title"
+					:count="rows.length"
+					count-label="Количество изменений"
+					live-count
+				>
+					<template #actions>
+						<UiButton icon="plus" @click="addRow">Добавить</UiButton>
+					</template>
+				</UiTableHeader>
+
+				<UiScrollArea ref="editor" class="card__rows">
+					<div v-if="draft.kind === 'fix'" class="card card--quiet">
+						<div class="card__label">Исходная запись</div>
+						<div class="entry entry--head">
+							<span>Когда</span>
+							<span>Инициатор</span>
+							<span>Событие</span>
+						</div>
+						<div class="entry">
+							<span class="entry__time">{{
+								formatMoment(draft.entry.createdDate)
+							}}</span>
+							<span class="entry__who">
+								<span class="entry__actor-row">
+									<span class="entry__actor">{{
+										membersStore.nameOf(draft.entry.actorLogin)
+									}}</span>
+								</span>
 							</span>
-						</span>
-						<span class="entry__changes">
-							<HistoryEventSummary :entry="draft.entry" />
-						</span>
+							<span class="entry__changes">
+								<HistoryEventSummary :entry="draft.entry" />
+							</span>
+						</div>
 					</div>
-				</div>
 
-				<div v-else-if="draft.kind === 'wheel'" class="hero">
-					<span class="hero__accent"></span>
-					<span class="card__label">Выпало на колесе</span>
-					<span class="hero__group">{{ draft.group }}</span>
-					<span class="hero__name">{{ draft.name }}</span>
-					<span class="hero__desc">{{ draft.description }}</span>
-				</div>
+					<div v-else-if="draft.kind === 'wheel'" class="hero">
+						<span class="hero__accent"></span>
+						<span class="card__label">Выпало на колесе</span>
+						<span class="hero__group">{{ draft.group }}</span>
+						<span class="hero__name">{{ draft.name }}</span>
+						<span class="hero__desc">{{ draft.description }}</span>
+					</div>
 
-				<div v-else-if="draft.kind === 'use'" class="hero">
-					<span class="hero__accent"></span>
-					<span class="card__label">{{
-						draft.source === 'items'
-							? 'Использован предмет'
-							: 'Использован перк'
-					}}</span>
-					<span class="hero__name">{{ draft.name }}</span>
-					<span v-if="draft.description" class="hero__desc">{{
-						draft.description
-					}}</span>
-				</div>
-
-				<div class="card">
-					<div class="card__label">Изменения</div>
+					<div v-else-if="draft.kind === 'use'" class="hero">
+						<span class="hero__accent"></span>
+						<span class="card__label">{{
+							draft.source === 'items'
+								? 'Использован предмет'
+								: 'Использован перк'
+						}}</span>
+						<span class="hero__name">{{ draft.name }}</span>
+						<span v-if="draft.description" class="hero__desc">{{
+							draft.description
+						}}</span>
+					</div>
 
 					<div
 						v-for="(view, i) in views"
@@ -607,31 +628,22 @@ watch(
 						</p>
 					</div>
 
-					<div v-if="!rows.length" class="card__empty">
-						Изменений пока нет. Нажми «Добавить изменение».
-					</div>
+					<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
+				</UiScrollArea>
 
-					<div class="card__actions">
-						<UiButton variant="ghost" size="sm" icon="plus" @click="addRow">
-							Добавить изменение
-						</UiButton>
-						<div class="card__buttons">
-							<UiButton variant="outline" @click="manualStore.close()">
-								Отмена
-							</UiButton>
-							<UiButton
-								icon="check"
-								:disabled="!canApply || manualStore.applying"
-								@click="onApply"
-							>
-								{{
-									draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
-								}}
-							</UiButton>
-						</div>
-					</div>
+				<div class="card__actions">
+					<UiButton variant="outline" @click="manualStore.close()">
+						Отмена
+					</UiButton>
+					<UiButton
+						icon="check"
+						:disabled="!canApply || manualStore.applying"
+						@click="onApply"
+					>
+						{{ draft.kind === 'fix' ? 'Добавить исправление' : 'Применить' }}
+					</UiButton>
 				</div>
-			</UiScrollArea>
+			</section>
 
 			<UserResourcesPanel
 				:open="panelOpen"
@@ -681,10 +693,6 @@ watch(
 	margin-block: calc(-1 * var(--space-4));
 }
 
-.manual__open {
-	margin-inline-start: auto;
-}
-
 .manual__panel-icon {
 	transform: scaleX(-1);
 }
@@ -694,19 +702,6 @@ watch(
 	flex: 1;
 	min-height: 0;
 	gap: var(--space-5);
-}
-
-.main {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: var(--space-4);
-	min-width: 0;
-	padding-bottom: var(--space-1);
-}
-
-.main > * {
-	flex: none;
 }
 
 .side {
@@ -728,11 +723,29 @@ watch(
 
 .card {
 	container-type: inline-size;
-	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-1);
+}
+
+.card--changes {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.card__rows {
+	flex: 1;
+	scrollbar-gutter: stable;
+}
+
+.card--quiet,
+.hero {
+	margin: var(--space-4);
 }
 
 .card--quiet {
@@ -761,19 +774,13 @@ watch(
 
 .card__actions {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 16px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.card__buttons {
-	display: flex;
+	flex: none;
 	flex-wrap: wrap;
 	justify-content: flex-end;
-	gap: 8px;
-	margin-inline-start: auto;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-3) var(--space-5);
+	border-top: 1px solid var(--border-subtle);
 }
 
 .card__actions button {

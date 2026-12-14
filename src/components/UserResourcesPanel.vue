@@ -531,6 +531,14 @@ function toggleHistory(id: number) {
 	padding: 0 var(--space-3) var(--space-2);
 }
 
+/* In a short window the controls would leave room for only one line. */
+@media (max-height: 700px) {
+	.panel--closable .rows {
+		flex: none;
+		overflow: visible;
+	}
+}
+
 .panel--closable .panel__selects {
 	gap: var(--space-3);
 }

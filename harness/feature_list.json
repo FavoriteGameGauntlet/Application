@@ -2,10 +2,10 @@
 	"features": [
 		{
 			"id": "manual-changes-header",
-			"title": "Use the standard action panel and counted table header in manual changes. Keep the editor and resource list independently scrollable.",
+			"title": "Use the standard action panel and counted header for manual changes",
 			"priority": 135,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "fix-login-session",
