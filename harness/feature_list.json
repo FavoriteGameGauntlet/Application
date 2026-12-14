@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "fix-login-session",
+			"title": "Retry sign-in once after ending a conflicting session",
+			"priority": 134,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "cloud-tauri-setup",
 			"title": "Prepare Tauri dependencies and startup instructions for Codex Cloud",
 			"priority": 132,
