@@ -323,7 +323,6 @@ watch([results, () => open], async ([area]) => {
 }
 
 .panel--closable {
-	container-type: inline-size;
 	padding: 0;
 	gap: 0;
 	font: var(--type-body-sm);
@@ -333,7 +332,7 @@ watch([results, () => open], async ([area]) => {
 .panel--closable .rows {
 	flex: 1;
 	gap: 0;
-	padding: 0 0 var(--space-4) var(--space-4);
+	padding: 0 0 var(--space-4) var(--list-panel-inset);
 	border-top: 1px solid var(--border-subtle);
 }
 
@@ -341,7 +340,7 @@ watch([results, () => open], async ([area]) => {
 .panel--closable .rows__empty {
 	flex: none;
 	/* Keep the scrollbar inside the right inset. */
-	inline-size: min(100%, 100cqi - 2 * var(--space-4));
+	inline-size: min(100%, var(--resource-content-width));
 }
 
 .panel--closable .row + .row {

@@ -101,8 +101,8 @@ const panelButton = useTemplateRef('panelButton')
 
 function updatePanelLayout() {
 	narrow.value = needsFloatingPanel()
-	// The tabs need about 437px alongside the player, search and panel spacing.
-	if (form.value) compactCategories.value = form.value.offsetWidth < 940
+	// Reserve the resource column before fitting the player and the four tabs.
+	if (form.value) compactCategories.value = form.value.offsetWidth < 980
 }
 
 const panelResize = new ResizeObserver(updatePanelLayout)
@@ -471,7 +471,12 @@ watch(
 </script>
 
 <template>
-	<div v-if="draft && manualStore.canAccess" ref="form" class="manual">
+	<div
+		v-if="draft && manualStore.canAccess"
+		ref="form"
+		class="manual"
+		:class="{ 'manual--floating': narrow }"
+	>
 		<div class="crumbs">
 			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
 			<span>/</span>
@@ -487,6 +492,7 @@ watch(
 
 		<FilterPanel
 			v-if="draft.panel.open"
+			class="manual__filters"
 			v-model:query="draft.panel.query"
 			:aria-label="pages.manual.children.actions.label"
 			search-label="Поиск ресурсов"
@@ -695,7 +701,6 @@ watch(
 				v-model:query="draft.panel.query"
 				v-model:scroll-top="draft.panel.scrollTop"
 				class="side"
-				:class="{ 'side--floating': narrow }"
 				@close="setPanelOpen(false)"
 			/>
 		</div>
@@ -704,11 +709,20 @@ watch(
 
 <style scoped>
 .manual {
+	--resource-content-width: 238px;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
 	gap: var(--space-4);
+}
+
+.manual--floating {
+	--resource-content-width: 256px;
+}
+
+.manual__filters {
+	--list-action-width: var(--resource-content-width);
 }
 
 .crumbs {
@@ -763,17 +777,20 @@ watch(
 }
 
 .side {
-	flex: 0 0 280px;
+	box-sizing: content-box;
+	flex: none;
+	inline-size: calc(
+		var(--resource-content-width) + 2 * var(--list-panel-inset)
+	);
 	min-height: 0;
 	max-height: 100%;
 }
 
-.side--floating {
+.manual--floating .side {
 	position: absolute;
 	z-index: 90;
 	inset-block: 0;
 	right: 0;
-	width: min(298px, 100%);
 	box-shadow: var(--shadow-3);
 }
 
