@@ -51,6 +51,10 @@ After the startup steps and before the first edit of any file, write a plan of c
 
 A user choosing an offered option or agreeing to a described change approves that decision. Proceed without another plan confirmation. Resolve routine implementation details within the agreed scope yourself, including placing an existing control in its supported location. Ask again only when a new decision materially changes the agreed behaviour, scope, removals or consequences. When the user explicitly asks to change this approval rule, apply that instruction without asking them to approve the same rule change again.
 
+**A pending decision pauses the whole task.** Once you ask the user to decide how or whether to proceed, wait for their explicit answer, even if you asked asynchronously or the user already approved the original request. A question about a consequence can change the original decision. Do not split off a supposedly independent part of the same change to keep working. Until the user answers, only read. Do not edit files, implement or test a proposed option, commit, push or update a PR. Silence, elapsed time and a preselected option never count as approval.
+
+When the user points out a failure in your working process, correct the relevant instruction in `AGENTS.md` so the same mistake is less likely to recur. State the specific rule you changed. Keep the correction scoped to the failure.
+
 The user reads the architecture and the questions, not lists of items. The plan has three parts:
 
 1. **Design.** One or two paragraphs: what the feature does, which screen, store or `Api` layer owns each concept, how data moves between them. A flow of three to five lines is fine. No names of components, stores, `Api` methods, contract fields, routes or `StoreKey` keys.
@@ -61,7 +65,7 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 - Put nothing into the plan "for compatibility".
 - Name every helper, type or check that two or more sections use and put it where the concept it works on lives, not in one of its users for the other to call.
-- If a change to the plan materially affects the agreed behaviour, scope, removals or consequences, stop, explain it and wait for an answer. Routine implementation details and fixes inside the approved plan need no new answer.
+- If a change to the plan materially affects the agreed behaviour, scope, removals or consequences, explain it and ask for a decision before proceeding.
 - A one-line fix gets a one-line plan.
 
 ### Design work
