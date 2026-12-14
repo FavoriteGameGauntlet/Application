@@ -741,11 +741,14 @@ watch(
 .card__rows {
 	flex: 1;
 	scrollbar-gutter: stable;
+	/* The scrollbar takes space out of the end inset, not the field grid. */
+	--end-inset: max(0px, var(--space-4) - (100cqi - 100%));
 }
 
 .card--quiet,
 .hero {
 	margin: var(--space-4);
+	margin-inline-end: var(--end-inset);
 }
 
 .card--quiet {
@@ -767,6 +770,7 @@ watch(
 
 .card__empty {
 	padding: 20px 16px;
+	padding-inline-end: var(--end-inset);
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
@@ -884,6 +888,7 @@ watch(
 	gap: 10px var(--space-3);
 	align-items: end;
 	padding: var(--space-3) var(--space-4);
+	padding-inline-end: var(--end-inset);
 	border-top: 1px solid var(--border-subtle);
 }
 

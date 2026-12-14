@@ -492,6 +492,7 @@ function toggleHistory(id: number) {
 }
 
 .panel--closable {
+	container-type: inline-size;
 	padding: 0;
 	gap: 0;
 	font: var(--type-body-sm);
@@ -515,20 +516,23 @@ function toggleHistory(id: number) {
 .panel--closable .panel__body {
 	display: flex;
 	flex-direction: column;
-	padding: var(--space-3) var(--space-4) var(--space-2);
+	padding: var(--space-3) 0 var(--space-2) var(--space-4);
 	gap: var(--space-3);
 }
 
 .panel--closable .panel__body > :not(.rows),
-.panel--closable .row {
+.panel--closable .row,
+.panel--closable .rows__empty {
 	flex: none;
+	/* Both scroll areas share the panel's end inset. */
+	inline-size: min(100%, 100cqi - 2 * var(--space-4));
 }
 
 .panel--closable .rows {
 	gap: 0;
 	min-height: var(--space-12);
-	margin-inline: calc(-1 * var(--space-3));
-	padding: 0 var(--space-3) var(--space-2);
+	margin-inline-start: calc(-1 * var(--space-3));
+	padding: 0 0 var(--space-2) var(--space-3);
 }
 
 /* In a short window the controls would leave room for only one line. */
