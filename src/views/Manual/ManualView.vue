@@ -539,6 +539,9 @@ watch(
 					count-label="Количество изменений"
 					live-count
 					add-label="Добавить"
+					:add-disabled-reason="
+						manualStore.applying ? 'Изменения отправляются' : undefined
+					"
 					@add="addRow"
 				/>
 
@@ -593,6 +596,7 @@ watch(
 						:key="view.row.id"
 						class="row"
 						role="group"
+						:inert="manualStore.applying"
 						:aria-label="`Изменение ${i + 1}`"
 					>
 						<div class="row__who">

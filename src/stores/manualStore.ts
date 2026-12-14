@@ -245,17 +245,25 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		useJournalStore().bump()
 		if (draft.value !== current) return
 
+		draft.value = { kind: 'free', rows: [], panel: current.panel }
+
 		toast.show(
 			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
 			`${changes.length} ${plural(changes.length, ['изменение', 'изменения', 'изменений'])} в записи журнала.`,
 		)
 
 		try {
-			await close()
 			const resources = useResourcesStore()
 			const logins = new Set(
 				changes.flatMap((change) => ('user' in change ? [change.user] : [])),
 			)
+			// The visible inventory reloads its player on the journal revision.
+			if (
+				current.panel.open &&
+				router.currentRoute.value.name === RouteName.Manual
+			) {
+				logins.delete(current.panel.user)
+			}
 			const refresh = [...logins].map((login) => resources.loadUser(login))
 			if (changes.some((change) => change.kind === 'shared-points')) {
 				refresh.push(resources.loadSharedPoints())

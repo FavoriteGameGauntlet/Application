@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "manual-apply-in-place",
+			"title": "Keep the editor and resource filters open after applying manual changes",
+			"priority": 139,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "manual-clear-draft",
 			"title": "Clear a manual draft and its source without leaving the editor",
 			"priority": 138,
