@@ -23,9 +23,11 @@ The structure of `src/`, the domain (parties, wheel, resources, journal, admin) 
 - `harness/feature_list.json`: source of truth for feature state.
 - `harness/scripts/init.sh`: standard startup and verification path.
 
-`harness/feature_list.json` format: `{"features": [{"id", "title", "priority", "status", "evidence"}]}`. `status` is `todo`, `in_progress` or `done`. `evidence` is empty until the feature is verified.
+`harness/feature_list.json` format: `{"features": [{"id", "title", "priority", "status", "evidence"}]}`. `status` is `todo`, `in_progress`, `done` or `cancelled`. `evidence` is empty until the feature is verified.
 
 Status transitions: `todo` becomes `in_progress` when you start the feature (set it in the first commit of the branch). `in_progress` becomes `done` when the work is finished: the Definition of Done is met and the evidence is recorded. A check only the user can make does not hold the status back: the agent does not run the app, so `evidence` says what was checked and what was not, and a later word of the user ("Checked by the user") is added to it.
+
+When a feature is cancelled, keep its entry and set its status to `cancelled`.
 
 Keep `harness/archive/` locally. Git ignores this directory. Its `features-done.json` holds the full entries of done features and is not read at startup. When a feature is done, move its full entry there and leave in `feature_list.json` the `id`, a one-line `title`, the `priority`, `done` and an `evidence` like "Done <date>. Full record: harness/archive/features-done.json". Create the local archive with the first done feature.
 

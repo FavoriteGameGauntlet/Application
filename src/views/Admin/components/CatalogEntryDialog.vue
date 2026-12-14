@@ -82,23 +82,21 @@ const numberOf = (values: FormValues, key: string) => {
 	return Number.isInteger(number) ? number : NaN
 }
 
-/** a field that is either empty or a whole number of at least `min` */
-const wholeCheck =
-	(need: string, min = -Infinity) =>
-	(values: FormValues, key: string) => {
-		const number = numberOf(values, key)
-
-		return number !== undefined && !(number >= min) ? { text: need } : undefined
-	}
-
 const wholeField = (
 	field: Omit<FormField, 'check'>,
 	need: string,
-	min?: number,
+	min = -Infinity,
+	max = Infinity,
 ): FormField => ({
 	...field,
 	numeric: true,
-	check: (values) => wholeCheck(need, min)(values, field.key),
+	check: (values) => {
+		const number = numberOf(values, field.key)
+
+		return number === undefined || (number >= min && number <= max)
+			? undefined
+			: { text: need }
+	},
 })
 
 const rowsOf = (values: FormValues, key: string) =>
@@ -327,8 +325,9 @@ const sections = computed<FormSection[]>(() => {
 								width: 120,
 								required: 'число событий до завершения',
 							},
-							'Число событий до завершения должно быть целым и больше нуля',
+							'Число событий до завершения должно быть целым числом от 1 до 2 147 483 647',
 							1,
+							2147483647,
 						),
 						{
 							key: 'endTriggers',
