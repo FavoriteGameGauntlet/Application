@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "manual-resource-controls",
+			"title": "Open player resources from the right end of the manual toolbar and show the player, resource tabs and search there. Keep the close button in the resource header.",
+			"priority": 136,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "manual-changes-header",
 			"title": "Use the standard action panel and counted header for manual changes",
 			"priority": 135,
