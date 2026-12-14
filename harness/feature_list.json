@@ -1014,6 +1014,13 @@
 			"priority": 129,
 			"status": "done",
 			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-resources-panel",
+			"title": "Let players close the resource panel during manual changes, switch categories directly and compare remaining uses per copy",
+			"priority": 130,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
