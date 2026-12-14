@@ -106,12 +106,18 @@ const narrow = ref(needsFloatingPanel())
 const panelOpen = ref(false)
 const panelCategory = ref<ResourceCategory>('items')
 const panelQuery = ref('')
+const form = useTemplateRef('form')
+const compactCategories = ref(true)
 const panel = useTemplateRef('panel')
 const panelButton = useTemplateRef('panelButton')
 
-const panelResize = new ResizeObserver(() => {
+function updatePanelLayout() {
 	narrow.value = needsFloatingPanel()
-})
+	// The tabs need about 437px alongside the player, search and panel spacing.
+	if (form.value) compactCategories.value = form.value.offsetWidth < 940
+}
+
+const panelResize = new ResizeObserver(updatePanelLayout)
 watch(narrow, (floating) => {
 	if (floating) panelOpen.value = false
 })
@@ -137,6 +143,8 @@ function onPanelKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+	updatePanelLayout()
+	if (form.value) panelResize.observe(form.value)
 	panelResize.observe(document.body)
 	window.addEventListener('keydown', onPanelKeydown)
 })
@@ -471,7 +479,7 @@ watch(
 </script>
 
 <template>
-	<div v-if="draft && manualStore.canAccess" class="manual">
+	<div v-if="draft && manualStore.canAccess" ref="form" class="manual">
 		<div class="crumbs">
 			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
 			<span>/</span>
@@ -487,7 +495,6 @@ watch(
 
 		<FilterPanel
 			v-if="panelOpen"
-			class="manual__filters"
 			v-model:query="panelQuery"
 			:aria-label="pages.manual.children.actions.label"
 			search-label="Поиск ресурсов"
@@ -498,7 +505,13 @@ watch(
 				:options="userOptions"
 				:title="membersStore.nameOf(panelUser)"
 			/>
-			<template #actions>
+			<UiPicker
+				v-if="compactCategories"
+				v-model="panelCategory"
+				label="Тип ресурса"
+				:options="resourceCategories"
+			/>
+			<template v-if="!compactCategories" #actions>
 				<UiField group label="Тип ресурса">
 					<UiTabs
 						v-model="panelCategory"
@@ -733,14 +746,6 @@ watch(
 
 .manual__launcher {
 	justify-content: flex-end;
-}
-
-.manual__filters {
-	flex-wrap: nowrap;
-}
-
-.manual__filters :deep(.filter-panel__search) {
-	min-width: 0;
 }
 
 .manual__categories {
