@@ -819,9 +819,14 @@ watch(
 	min-height: 0;
 	margin-top: calc(-1 * var(--space-4));
 	padding-top: var(--space-4);
-	border-top-color: transparent;
+	border-top: 0;
 	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 	box-shadow: none;
+}
+
+.side::before {
+	content: '';
+	border-top: 1px solid var(--border-subtle);
 }
 
 .card {
