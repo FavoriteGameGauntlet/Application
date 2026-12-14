@@ -518,6 +518,7 @@ watch(
 			<template #actions>
 				<UiButton
 					ref="panelButton"
+					class="manual__action"
 					variant="outline"
 					aria-controls="manual-resources"
 					aria-expanded="false"
@@ -539,7 +540,9 @@ watch(
 					live-count
 				>
 					<template #actions>
-						<UiButton icon="plus" @click="addRow">Добавить</UiButton>
+						<UiButton class="manual__action" icon="plus" @click="addRow"
+							>Добавить</UiButton
+						>
 					</template>
 				</UiTableHeader>
 
@@ -668,10 +671,15 @@ watch(
 				</UiScrollArea>
 
 				<div class="card__actions">
-					<UiButton variant="outline" @click="manualStore.close()">
+					<UiButton
+						class="manual__action"
+						variant="outline"
+						@click="manualStore.close()"
+					>
 						Отмена
 					</UiButton>
 					<UiButton
+						class="manual__action"
 						icon="check"
 						:disabled="!canApply || manualStore.applying"
 						@click="onApply"
@@ -733,6 +741,12 @@ watch(
 
 .manual__launcher {
 	justify-content: flex-end;
+	padding-inline-end: var(--space-5);
+}
+
+.manual__action {
+	inline-size: 200px;
+	min-inline-size: max-content;
 }
 
 .manual__filters {
@@ -837,16 +851,11 @@ watch(
 .card__actions {
 	display: flex;
 	flex: none;
-	flex-wrap: wrap;
 	justify-content: flex-end;
 	align-items: center;
 	gap: var(--space-2);
 	padding: var(--space-3) var(--space-5);
 	border-top: 1px solid var(--border-subtle);
-}
-
-.card__actions button {
-	min-height: 44px;
 }
 
 .hero {
