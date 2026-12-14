@@ -960,11 +960,10 @@ watch(
 }
 
 .row__remove {
-	grid-column: 4;
+	grid-column: -2;
 	grid-row: 1 / 3;
-	align-self: center;
 	min-width: 44px;
-	min-height: 44px;
+	min-height: 100%;
 }
 
 .row__preview {
@@ -1023,7 +1022,6 @@ watch(
 		gap: var(--space-3) var(--space-2);
 	}
 	.row__remove {
-		grid-column: 3;
 		grid-row: 1 / 4;
 	}
 }
@@ -1033,12 +1031,7 @@ watch(
 		grid-template-columns: minmax(0, 1fr) 38px;
 	}
 	.row__remove {
-		grid-column: 2;
-		grid-row: 1;
-		align-self: end;
-	}
-	.row > :not(.row__who, .row__remove) {
-		grid-column: 1 / -1;
+		grid-row: 1 / 7;
 	}
 }
 </style>
