@@ -91,24 +91,17 @@ const currentLabel = computed(() => {
 
 const rows = computed(() => draft.value?.rows ?? [])
 
-// The app applies CSS zoom, so use the same layout units as the form.
-const needsFloatingPanel = () => document.body.offsetWidth <= 1090
-const narrow = ref(needsFloatingPanel())
 const form = useTemplateRef('form')
 const compactCategories = ref(true)
 const panel = useTemplateRef('panel')
 const panelButton = useTemplateRef('panelButton')
 
 function updatePanelLayout() {
-	narrow.value = needsFloatingPanel()
 	// Reserve the resource column before fitting the player and the four tabs.
 	if (form.value) compactCategories.value = form.value.offsetWidth < 980
 }
 
 const panelResize = new ResizeObserver(updatePanelLayout)
-watch(narrow, (floating) => {
-	if (floating && draft.value) draft.value.panel.open = false
-})
 
 async function setPanelOpen(open: boolean) {
 	if (!draft.value) return
@@ -134,7 +127,6 @@ function onPanelKeydown(event: KeyboardEvent) {
 onMounted(() => {
 	updatePanelLayout()
 	if (form.value) panelResize.observe(form.value)
-	panelResize.observe(document.body)
 	window.addEventListener('keydown', onPanelKeydown)
 })
 
@@ -471,12 +463,7 @@ watch(
 </script>
 
 <template>
-	<div
-		v-if="draft && manualStore.canAccess"
-		ref="form"
-		class="manual"
-		:class="{ 'manual--floating': narrow }"
-	>
+	<div v-if="draft && manualStore.canAccess" ref="form" class="manual">
 		<div class="crumbs">
 			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
 			<span>/</span>
@@ -492,6 +479,7 @@ watch(
 
 		<FilterPanel
 			v-if="draft.panel.open"
+			class="manual__filters"
 			v-model:query="draft.panel.query"
 			:aria-label="pages.manual.children.actions.label"
 			search-label="Поиск ресурсов"
@@ -709,15 +697,14 @@ watch(
 <style scoped>
 .manual {
 	--resource-content-width: var(--list-search-width);
+	--resource-panel-width: calc(
+		var(--resource-content-width) + 2 * var(--list-panel-inset)
+	);
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 	min-height: 0;
 	gap: var(--space-4);
-}
-
-.manual--floating {
-	--list-search-width: 256px;
 }
 
 .crumbs {
@@ -750,6 +737,36 @@ watch(
 	justify-content: flex-end;
 }
 
+.manual__filters {
+	position: relative;
+	border-bottom-right-radius: 0;
+}
+
+/* Continue the card through the gap and round its inside corner. */
+.manual__filters::before,
+.manual__filters::after {
+	content: '';
+	position: absolute;
+	top: 100%;
+	height: var(--space-4);
+	pointer-events: none;
+}
+
+.manual__filters::before {
+	right: 0;
+	width: calc(var(--resource-panel-width) + var(--radius-lg));
+	background: var(--surface-card);
+}
+
+.manual__filters::after {
+	right: var(--resource-panel-width);
+	width: var(--radius-lg);
+	background: var(--surface-page);
+	border-top: 1px solid var(--border-subtle);
+	border-right: 1px solid var(--border-subtle);
+	border-top-right-radius: var(--radius-lg);
+}
+
 .manual__categories {
 	min-inline-size: max-content;
 	padding-block: 3px;
@@ -764,7 +781,6 @@ watch(
 }
 
 .layout {
-	position: relative;
 	display: flex;
 	flex: 1;
 	min-height: 0;
@@ -774,19 +790,13 @@ watch(
 .side {
 	box-sizing: content-box;
 	flex: none;
-	inline-size: calc(
-		var(--resource-content-width) + 2 * var(--list-panel-inset)
-	);
+	inline-size: var(--resource-panel-width);
 	min-height: 0;
-	max-height: 100%;
-}
-
-.manual--floating .side {
-	position: absolute;
-	z-index: 90;
-	inset-block: 0;
-	right: 0;
-	box-shadow: var(--shadow-3);
+	margin-top: calc(-1 * var(--space-4));
+	padding-top: var(--space-4);
+	border-top-color: transparent;
+	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+	box-shadow: none;
 }
 
 .card {
