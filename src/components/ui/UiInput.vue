@@ -147,10 +147,7 @@ onMounted(() => {
 	padding: 0 10px;
 }
 
-.ui-input--numeric {
-	--input-font: 500 15px / 1 var(--font-mono);
-}
-
+.ui-input--numeric,
 .ui-input--dialog {
 	--input-font: var(--form-control-font);
 }
