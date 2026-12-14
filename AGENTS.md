@@ -23,9 +23,11 @@ The structure of `src/`, the domain (parties, wheel, resources, journal, admin) 
 - `harness/feature_list.json`: source of truth for feature state.
 - `harness/scripts/init.sh`: standard startup and verification path.
 
-`harness/feature_list.json` format: `{"features": [{"id", "title", "priority", "status", "evidence"}]}`. `status` is `todo`, `in_progress` or `done`. `evidence` is empty until the feature is verified.
+`harness/feature_list.json` format: `{"features": [{"id", "title", "priority", "status", "evidence"}]}`. `status` is `todo`, `in_progress`, `done` or `cancelled`. `evidence` is empty until the feature is verified.
 
 Status transitions: `todo` becomes `in_progress` when you start the feature (set it in the first commit of the branch). `in_progress` becomes `done` when the work is finished: the Definition of Done is met and the evidence is recorded. A check only the user can make does not hold the status back: the agent does not run the app, so `evidence` says what was checked and what was not, and a later word of the user ("Checked by the user") is added to it.
+
+When a feature is cancelled, keep its entry and set its status to `cancelled`.
 
 Keep `harness/archive/` locally. Git ignores this directory. Its `features-done.json` holds the full entries of done features and is not read at startup. When a feature is done, move its full entry there and leave in `feature_list.json` the `id`, a one-line `title`, the `priority`, `done` and an `evidence` like "Done <date>. Full record: harness/archive/features-done.json". Create the local archive with the first done feature.
 
@@ -108,7 +110,7 @@ Use a private mockup and get explicit approval before implementing the initial d
 
 - Changes reach `master` through a PR (merge commit `Merge pull request #N …`).
 - Commit messages: English, imperative mood (`Add the free manual change to the admin sidebar`), no full stop in the title. A commit is a title and at most two lines of body; the diff already shows what changed.
-- End every new commit message you create, including merge and squash-merge commits, with exactly one Codex trailer in the form `Co-Authored-By: Codex MODEL <noreply@openai.com>`. Replace `MODEL` with the confirmed name of the model in use when you create the commit. If the exact model is unavailable, use `Co-Authored-By: Codex <noreply@openai.com>`. Leave a blank line before the trailer block. Preserve other trailers and use the repository's normal author and committer settings.
+- End every new commit message you create, including merge and squash-merge commits, with exactly one Codex trailer in the form `Co-Authored-By: Codex MODEL <noreply@openai.com>`. Before creating the commit, check the active Codex chat's metadata for its exact model identifier. Use that identifier verbatim for `MODEL`. If the identifier cannot be confirmed after checking the metadata, use `Co-Authored-By: Codex <noreply@openai.com>`. Leave a blank line before the trailer block. Preserve other trailers and use the repository's normal author and committer settings.
 - The version lives in three places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (+ `Cargo.lock`). Change it only with `npm version <x>`: the `scripts/bump-version.mjs` script syncs the others and runs `cargo update -p fgg`. Don't edit the version by hand.
 - `.github/workflows/release.yml` builds a release on a `v*` tag (Windows NSIS, Linux AppImage). Don't create or push tags without an explicit request.
 - `harness/PLAYBOOK.md` describes the release procedure and the format of the release description. Read it only when the user asks for a release.
