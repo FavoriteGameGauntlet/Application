@@ -112,7 +112,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		const user = source.kind === 'fix' ? source.user : useSessionStore().login
 		draft.value = {
 			...source,
-			rows: source.kind === 'fix' ? [] : [newRow(user)],
+			rows: [],
 			panel: { open: false, user, category: 'items', query: '', scrollTop: 0 },
 		}
 	}

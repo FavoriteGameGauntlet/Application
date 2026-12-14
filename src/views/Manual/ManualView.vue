@@ -672,8 +672,13 @@ watch(
 				</UiScrollArea>
 
 				<div class="card__actions">
-					<UiButton page-action variant="outline" @click="manualStore.close()">
-						Отмена
+					<UiButton
+						page-action
+						variant="outline"
+						:disabled="!rows.length || manualStore.applying"
+						@click="draft.rows = []"
+					>
+						Очистить
 					</UiButton>
 					<UiButton
 						page-action
@@ -802,6 +807,10 @@ watch(
 	--end-inset: max(0px, var(--space-4) - (100cqi - 100%));
 }
 
+.card__rows:has(> .card__empty:only-child) {
+	scrollbar-gutter: auto;
+}
+
 .card--quiet,
 .hero {
 	margin: var(--space-4);
@@ -826,8 +835,7 @@ watch(
 }
 
 .card__empty {
-	padding: 20px 16px;
-	padding-inline-end: var(--end-inset);
+	padding: var(--space-5) var(--list-panel-inset);
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
