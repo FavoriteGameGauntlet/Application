@@ -95,9 +95,9 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		id: ++nextRowId,
 		who,
 		type: 'points',
-		resId: String(useResourcesStore().personalTypes[0]?.id ?? ''),
+		resId: '',
 		act: 'plus',
-		n: '',
+		n: '1',
 	})
 
 	const setDraft = (source: ManualSource) => {

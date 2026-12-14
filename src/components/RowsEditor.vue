@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CatalogOption, ChangeRow } from '../api-facade/contracts'
+import ResourceFields, {
+	type ResourceAction,
+	type ResourceType,
+} from './ResourceFields.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiFormSection from './ui/UiFormSection.vue'
 import UiIconButton from './ui/UiIconButton.vue'
-import UiInput from './ui/UiInput.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 import UiPicker from './ui/UiPicker.vue'
 
@@ -30,8 +32,6 @@ const rows = defineModel<FormRow[]>({ required: true })
 
 const store = useAdminCatalogStore()
 
-type TargetKind = ChangeRow['kind']
-
 const whoGroups: OptionGroup[] = [
 	{
 		options: [
@@ -51,140 +51,81 @@ const transferWhoGroups: OptionGroup[] = [
 	},
 ]
 
-type Action = 'get' | 'lose' | 'copy' | 'delete' | 'give'
-
-const catalogActions: OptionGroup = {
-	options: [
-		{ value: 'get', label: 'Получает' },
-		{ value: 'lose', label: 'Теряет' },
-	],
-}
-
-/** the copies these act on are picked by the player when the item is used */
-const pickedActions: OptionGroup = {
-	title: 'Предмет, выбранный игроком',
-	options: [
-		{ value: 'copy', label: 'Копирует' },
-		{ value: 'delete', label: 'Удаляет' },
-		{ value: 'give', label: 'Передаёт' },
-	],
-}
-
-const actionGroups = computed(() =>
-	variant === 'item-entry' ? [catalogActions, pickedActions] : [catalogActions],
-)
-
 const isTransfer = (row: FormRow) => row.kind === 'user-item-transfer'
-
-const isPicked = (row: FormRow) => row.kind === 'user-item' || isTransfer(row)
-
-const resourceOption = (kind: TargetKind, target: CatalogOption) => ({
-	value: `${kind}:${target.id}`,
-	label: target.name,
-	meta: { perk: 'перк', effect: 'эффект' }[kind as string],
-})
-
-const resourceGroups = computed<OptionGroup[]>(() => {
-	const t = store.targets
-
-	if (variant === 'modifier') {
-		return [{ options: t.points.map((o) => resourceOption('points', o)) }]
-	}
-
-	return [
-		{
-			title: 'Очки',
-			options: t.points.map((o) => resourceOption('points', o)),
-		},
-		{
-			title: 'Предметы',
-			options: t.item.map((o) => resourceOption('item', o)),
-		},
-		{
-			title: 'Перки и эффекты',
-			options: [
-				...t.perk.map((o) => resourceOption('perk', o)),
-				...t.effect.map((o) => resourceOption('effect', o)),
-			],
-		},
-	]
-})
-
-/** the sign of the amount is the action, so a cost has none */
-const hasAction = computed(() => variant !== 'cost')
-
 const isLose = (row: FormRow) => /^[-−]/.test(row.amount.trim())
-
 const absolute = (row: FormRow) => row.amount.trim().replace(/^[-−]/, '')
 
-const actionOf = (row: FormRow): Action => {
+function actionOf(row: FormRow): ResourceAction | undefined {
+	if (variant === 'cost') return
 	if (isTransfer(row)) return 'give'
 	if (row.kind === 'user-item') return isLose(row) ? 'delete' : 'copy'
-
 	return isLose(row) ? 'lose' : 'get'
 }
 
-const toneOf = (row: FormRow) =>
-	isPicked(row) ? undefined : isLose(row) ? 'lose' : 'get'
+function typeOf(row: FormRow): ResourceType {
+	if (row.kind === 'user-item-transfer') return 'user-item'
+	if (
+		row.kind === 'points' &&
+		store.targets.points.some(
+			(p) => p.isShared && String(p.id) === row.targetId,
+		)
+	)
+		return 'shared-points'
+	return row.kind
+}
 
-const resourceOf = (row: FormRow) =>
-	row.targetId ? `${row.kind}:${row.targetId}` : ''
+const options = computed(() => {
+	const { points, item, perk, effect } = store.targets
+	const option = ({ id, name }: { id: number; name: string }) => ({
+		value: String(id),
+		label: name,
+	})
+	return {
+		points: points.filter((p) => !p.isShared).map(option),
+		'shared-points': points.filter((p) => p.isShared).map(option),
+		item: item.map(option),
+		perk: perk.map(option),
+		effect: effect.map(option),
+		'user-item': [],
+	}
+})
 
-const firstTarget = (kind: string) => store.targets[kind as TargetKind]?.[0]?.id
-
-const addRow = () => {
+function addRow() {
 	const kind = variant === 'cost' ? 'item' : 'points'
-
 	rows.value.push({
 		kind,
-		targetId: variant === 'reward' ? '' : String(firstTarget(kind) ?? ''),
+		targetId:
+			variant === 'reward' ? '' : String(store.targets[kind][0]?.id ?? ''),
 		amount: '1',
 		who: 'self',
 	})
 }
 
-const setResource = (row: FormRow, value: string) => {
-	const [kind, id] = value.split(':')
-
-	row.kind = kind
-	row.targetId = id
-
-	// a perk or an effect is held once; a taken one keeps its minus
-	if (kind === 'perk' || (kind === 'effect' && variant !== 'reward')) {
+function setType(row: FormRow, type: ResourceType) {
+	if (type === typeOf(row)) return
+	row.kind = type
+	row.targetId = ''
+	if (type === 'perk' || (type === 'effect' && variant !== 'reward')) {
 		row.amount = isLose(row) ? '-1' : '1'
 	}
 }
 
-const setAction = (row: FormRow, action: Action) => {
-	const amount = absolute(row)
-
-	switch (action) {
-		case 'copy':
-		case 'delete':
-		case 'give':
-			row.kind = action === 'give' ? 'user-item-transfer' : 'user-item'
-			row.targetId = ''
-			row.amount = (action === 'delete' ? '-' : '') + amount
-			return
-	}
-
-	// back from a picked copy the row needs a catalogue resource again
-	if (isPicked(row)) {
-		row.kind = 'points'
-		row.targetId = String(firstTarget('points') ?? '')
-	}
-
-	row.amount = (action === 'lose' ? '-' : '') + amount
+function setTarget(row: FormRow, id: string) {
+	row.targetId = id
+	if (row.kind === 'shared-points') row.kind = 'points'
 }
 
-/** a typed sign is dropped: the sign belongs to the action */
-const stripAmountSign = (event: Event) => {
-	const input = event.currentTarget as HTMLInputElement
-	input.value = input.value.replace(/^[-−+\s]+/, '')
+function setAction(row: FormRow, action: ResourceAction) {
+	if (action === 'copy' || action === 'delete' || action === 'give') {
+		row.kind = action === 'give' ? 'user-item-transfer' : 'user-item'
+		row.targetId = ''
+	}
+	row.amount =
+		(action === 'delete' || action === 'lose' ? '-' : '') + absolute(row)
 }
 
-const setAmount = (row: FormRow, digits: string) => {
-	row.amount = (hasAction.value && isLose(row) ? '-' : '') + digits
+function setAmount(row: FormRow, digits: string) {
+	row.amount = (variant !== 'cost' && isLose(row) ? '-' : '') + digits
 }
 </script>
 
@@ -201,104 +142,107 @@ const setAmount = (row: FormRow, digits: string) => {
 		<template v-if="$slots.aside" #aside>
 			<slot name="aside" />
 		</template>
-		<div v-if="rows.length" class="rows" :class="`rows--${variant}`">
-			<span v-if="variant === 'item-entry'" class="rows__sub">Кто</span>
-			<span v-if="hasAction" class="rows__sub">Действие</span>
-			<span class="rows__sub">Кол-во</span>
-			<span class="rows__sub">{{
-				variant === 'modifier' ? 'Очки' : 'Ресурс'
-			}}</span>
-			<span></span>
-
-			<template v-for="(row, i) in rows" :key="i">
+		<div v-if="rows.length" class="collection">
+			<div
+				v-for="(row, i) in rows"
+				:key="i"
+				class="entry"
+				:class="`entry--${variant}`"
+			>
 				<UiPicker
 					v-if="variant === 'item-entry'"
+					:label="isTransfer(row) ? 'Кто' : 'Кому'"
+					sub
 					:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
 					:model-value="row.who"
-					aria-label="Кто"
 					@update:model-value="row.who = $event as FormRow['who']"
 				/>
-				<UiPicker
-					v-if="hasAction"
-					:groups="actionGroups"
-					:tone="toneOf(row)"
-					:model-value="actionOf(row)"
-					aria-label="Действие"
-					@update:model-value="setAction(row, $event as Action)"
-				/>
-				<UiInput
-					compact
-					numeric
-					:invalid="isWrong(i, 'amount')"
-					:aria-invalid="isWrong(i, 'amount')"
-					:model-value="hasAction ? absolute(row) : row.amount"
-					aria-label="Количество"
-					@input.capture="stripAmountSign"
-					@update:model-value="setAmount(row, $event)"
-				/>
-				<span v-if="isPicked(row)" class="rows__picked">Выбирает игрок</span>
-				<UiPicker
-					v-else
-					:panel-width="260"
-					:groups="resourceGroups"
-					:model-value="resourceOf(row)"
-					:invalid="isWrong(i, 'target')"
-					placeholder="Выбери ресурс"
-					aria-label="Ресурс"
-					@update:model-value="setResource(row, $event)"
+				<ResourceFields
+					:variant
+					:type="typeOf(row)"
+					:resources="options[typeOf(row)]"
+					:resource="row.targetId"
+					:action="actionOf(row)"
+					:amount="variant === 'cost' ? row.amount : absolute(row)"
+					:invalid-amount="isWrong(i, 'amount')"
+					:invalid-resource="isWrong(i, 'target')"
+					@kind="setType(row, $event)"
+					@target="setTarget(row, $event)"
+					@act="setAction(row, $event)"
+					@quantity="setAmount(row, $event)"
 				/>
 				<UiIconButton
+					class="entry__remove"
 					type="button"
 					icon="x"
 					size="sm"
 					label="Убрать"
 					@click="rows.splice(i, 1)"
 				/>
-			</template>
+			</div>
 		</div>
 	</UiFormSection>
 </template>
 
 <style scoped>
-.rows {
+.collection {
+	container-type: inline-size;
+}
+
+.entry {
 	display: grid;
-	align-items: center;
-	gap: 8px;
+	align-items: end;
+	gap: 10px var(--space-2);
+	grid-template-columns: 125px minmax(0, 1fr) 120px 90px 32px;
 }
 
-.rows--item-entry {
-	grid-template-columns: 192px 118px 52px minmax(0, 1fr) 32px;
+.entry + .entry {
+	padding-top: var(--space-3);
+	margin-top: var(--space-3);
+	border-top: 1px solid var(--border-subtle);
 }
 
-.rows--change,
-.rows--modifier {
-	grid-template-columns: 140px 64px minmax(0, 1fr) 32px;
+.entry__remove {
+	margin-bottom: var(--space-1);
 }
 
-.rows--reward {
-	grid-template-columns: minmax(110px, 0.6fr) 108px minmax(0, 1fr) 32px;
+.entry--cost {
+	grid-template-columns: 128px minmax(0, 1fr) 90px 32px;
 }
 
-.rows--cost {
-	grid-template-columns: 60px minmax(0, 1fr) 32px;
+.entry--item-entry {
+	grid-template-columns: repeat(3, minmax(0, 1fr)) 32px;
 }
 
-.rows__sub {
-	font: 600 13px / 1 var(--font-body);
-	color: var(--text-muted);
-	white-space: nowrap;
+.entry--item-entry .entry__remove {
+	grid-column: 4;
+	grid-row: 1 / 3;
+	align-self: center;
 }
 
-.rows__picked {
-	min-width: 0;
-	height: var(--form-control-height);
-	padding: 0 10px;
-	overflow: hidden;
-	font: 500 14px / var(--form-control-height) var(--font-body);
-	color: var(--text-muted);
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	background: var(--surface-sunken);
-	border-radius: var(--radius-sm);
+@container (width < 535px) {
+	.entry:not(.entry--cost) {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 32px;
+	}
+
+	.entry:not(.entry--cost) .entry__remove {
+		grid-column: 3;
+		grid-row: 1 / 3;
+		align-self: center;
+	}
+}
+
+@container (width < 425px) {
+	.entry--cost {
+		grid-template-columns: minmax(0, 1fr) 95px 32px;
+	}
+	.entry--cost > :first-child {
+		grid-column: 1 / 3;
+	}
+	.entry--cost .entry__remove {
+		grid-column: 3;
+		grid-row: 1 / 3;
+		align-self: center;
+	}
 }
 </style>

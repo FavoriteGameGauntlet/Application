@@ -16,7 +16,10 @@ import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
-import UiInput from '../../components/ui/UiInput.vue'
+import ResourceFields, {
+	type ResourceAction,
+	type ResourceType,
+} from '../../components/ResourceFields.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
@@ -91,7 +94,7 @@ const panelUser = computed({
 })
 
 // The app applies CSS zoom, so use the same layout units as the form.
-const needsFloatingPanel = () => document.body.offsetWidth < 1100
+const needsFloatingPanel = () => document.body.offsetWidth <= 1090
 const narrow = ref(needsFloatingPanel())
 const panelOpen = ref(!narrow.value)
 const panel = useTemplateRef('panel')
@@ -134,45 +137,7 @@ onBeforeUnmount(() => {
 	window.removeEventListener('keydown', onPanelKeydown)
 })
 
-const actionValue = (type: RowType, act: string) => `${type}:${act}`
-
-const actionGroup = (
-	type: RowType,
-	title: string,
-	actions: [string, string][],
-) => ({
-	title,
-	options: actions.map(([act, label]) => ({
-		value: actionValue(type, act),
-		label,
-		type,
-		act,
-	})),
-})
-
-const actionGroups = [
-	actionGroup('points', 'Очки', [
-		['plus', 'Добавить очки'],
-		['minus', 'Снять очки'],
-	]),
-	actionGroup('shared-points', 'Общие очки', [
-		['plus', 'Добавить общие очки'],
-		['minus', 'Снять общие очки'],
-	]),
-	actionGroup('item', 'Предметы', [
-		['plus', 'Добавить предмет'],
-		['minus', 'Забрать предмет'],
-	]),
-	actionGroup('perk', 'Перки', [
-		['grant', 'Выдать перк'],
-		['revoke', 'Забрать перк'],
-	]),
-	actionGroup('effect', 'Эффекты', [
-		['grant', 'Выдать эффект'],
-		['revoke', 'Забрать эффект'],
-	]),
-]
-const actions = actionGroups.flatMap((group) => group.options)
+const loses = (row: Row) => row.act === 'minus' || row.act === 'revoke'
 
 const isNumeric = (type: RowType) =>
 	type === 'points' || type === 'shared-points' || type === 'item'
@@ -351,41 +316,18 @@ const views = computed(() =>
 	rows.value.map((row) => {
 		const result = calc(row)
 		const removesItem = isItemRemoval(row)
-		const copies = removesItem ? itemsForRemoval(row) : []
-
 		return {
 			row,
 			result,
 			isShared: row.type === 'shared-points',
 			removesItem,
 			hasAmount: !removesItem && isNumeric(row.type),
-			resources: removesItem ? [] : resourceOptions(row.type),
-			copyGroups: [
-				{
-					options: copies.length
-						? [{ value: '', label: 'Выбрать' }, ...copies]
-						: [],
-				},
-			],
-			hasCopies: copies.length > 0,
-			action: actionValue(row.type, row.act),
+			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
+			action: loses(row) ? ('lose' as const) : ('get' as const),
 			errorId: result.error ? `manual-row-${row.id}-error` : undefined,
-			tone: result.error
-				? 'failed'
-				: result.was === result.now
-					? 'same'
-					: 'changed',
 		}
 	}),
 )
-
-const errorAttrs = (
-	view: (typeof views.value)[number],
-	field: RowError['field'],
-) =>
-	view.result.error?.field === field
-		? { invalid: true, 'aria-invalid': true, 'aria-describedby': view.errorId }
-		: {}
 
 const onWho = (row: Row, who: string) => {
 	row.who = who
@@ -393,21 +335,39 @@ const onWho = (row: Row, who: string) => {
 	panelUser.value = who
 }
 
-const onAction = (row: Row, value: string) => {
-	const action = actions.find((option) => option.value === value)
-	if (!action) return
+function setDirection(row: Row, lose: boolean) {
+	row.act = isNumeric(row.type)
+		? lose
+			? 'minus'
+			: 'plus'
+		: lose
+			? 'revoke'
+			: 'grant'
+	if (!isNumeric(row.type) || isItemRemoval(row)) row.n = '1'
+}
 
-	const typeChanged = row.type !== action.type
-	const wasItemRemoval = isItemRemoval(row)
-	row.type = action.type
-	row.act = action.act
+function onType(row: Row, type: ResourceType) {
+	if (type === 'user-item' || row.type === type) return
+	const lose = loses(row)
+	row.type = type
+	row.resId = ''
+	setDirection(row, lose)
+}
 
-	if (typeChanged) row.n = ''
-	if (typeChanged || wasItemRemoval !== isItemRemoval(row)) {
-		row.resId = isItemRemoval(row)
-			? ''
-			: (resourceOptions(row.type)[0]?.value ?? '')
+function onAction(row: Row, action: ResourceAction) {
+	const lose = action === 'lose'
+	if (row.type === 'item' && loses(row) !== lose) {
+		// Taking an item needs a copy ID, while granting one needs a catalogue ID.
+		const items = userItems(row)
+		if (lose) {
+			const copies = items.filter((item) => String(item.itemId) === row.resId)
+			row.resId = copies.length === 1 ? String(copies[0].id) : ''
+		} else {
+			const copy = items.find((item) => String(item.id) === row.resId)
+			row.resId = String(copy?.itemId ?? '')
+		}
 	}
+	setDirection(row, lose)
 }
 
 const addRow = () => rows.value.push(manualStore.newRow(panelUser.value))
@@ -576,7 +536,6 @@ watch(
 						v-for="(view, i) in views"
 						:key="view.row.id"
 						class="row"
-						:class="{ 'row--without-amount': !view.hasAmount }"
 						role="group"
 						:aria-label="`Изменение ${i + 1}`"
 					>
@@ -586,65 +545,50 @@ watch(
 								:options="view.isShared ? SHARED_WHO : userOptions"
 								:model-value="view.isShared ? '' : view.row.who"
 								:disabled="view.isShared"
-								v-bind="errorAttrs(view, 'who')"
+								:invalid="view.result.error?.field === 'who'"
+								:aria-describedby="
+									view.result.error?.field === 'who' ? view.errorId : undefined
+								"
 								@update:model-value="onWho(view.row, $event)"
 							/>
 						</div>
-						<div class="row__action">
-							<UiPicker
-								label="Действие"
-								:groups="actionGroups"
-								:model-value="view.action"
-								v-bind="errorAttrs(view, 'action')"
-								@update:model-value="onAction(view.row, $event)"
+						<ResourceFields
+							variant="manual"
+							:type="view.row.type"
+							:resources="view.resources"
+							:resource="view.row.resId"
+							:copy="view.removesItem"
+							:action="view.action"
+							:amount="view.hasAmount ? view.row.n : '1'"
+							:fixed="!view.hasAmount"
+							:invalid-resource="view.result.error?.field === 'resource'"
+							:invalid-amount="view.result.error?.field === 'amount'"
+							:invalid-action="view.result.error?.field === 'action'"
+							:error-id="view.errorId"
+							@kind="onType(view.row, $event)"
+							@target="view.row.resId = $event"
+							@act="onAction(view.row, $event)"
+							@quantity="view.row.n = $event"
+						/>
+						<output class="row__preview" aria-label="Результат изменения">
+							<span class="row__label">Сейчас</span>
+							<span class="row__label">Станет</span>
+							<span>{{ view.result.was || '—' }}</span>
+							<UiIcon
+								class="row__arrow"
+								aria-hidden="true"
+								name="arrow-right"
+								:size="16"
 							/>
-						</div>
-						<div v-if="view.removesItem" class="row__resource">
-							<UiPicker
-								v-model="view.row.resId"
-								label="Копия"
-								:groups="view.copyGroups"
-								:placeholder="view.hasCopies ? undefined : 'Нет копий'"
-								:disabled="!view.hasCopies"
-								show-selected-hint
-								v-bind="errorAttrs(view, 'resource')"
-							/>
-						</div>
-						<div v-else class="row__resource">
-							<UiPicker
-								v-model="view.row.resId"
-								label="Ресурс"
-								:placeholder="
-									view.resources.length ? undefined : 'Нет вариантов'
-								"
-								:options="
-									view.resources.length
-										? [{ value: '', label: 'Выбрать' }, ...view.resources]
-										: []
-								"
-							/>
-						</div>
-						<div v-if="view.hasAmount" class="row__amount">
-							<UiInput
-								v-model="view.row.n"
-								label="Сколько"
-								numeric
-								v-bind="errorAttrs(view, 'amount')"
-							/>
-						</div>
-						<div class="row__preview">
-							<span class="row__label">Сейчас → станет</span>
-							<span class="row__values">
-								<template v-if="view.result.was">
-									<span class="row__was">{{ view.result.was }}</span>
-									<span class="row__arrow" aria-hidden="true">→</span>
-									<span class="row__now" :class="`row__now--${view.tone}`">
-										{{ view.result.now }}
-									</span>
-								</template>
-								<span v-else class="row__was">—</span>
-							</span>
-						</div>
+							<span
+								class="row__now"
+								:class="{
+									'row__now--failed': view.result.error,
+									'row__now--same': view.result.was === view.result.now,
+								}"
+								>{{ view.result.complete ? view.result.now : '—' }}</span
+							>
+						</output>
 						<UiIconButton
 							class="row__remove"
 							icon="x"
@@ -728,6 +672,15 @@ watch(
 	color: var(--text-strong);
 }
 
+.manual :deep(.page-header h1) {
+	display: flex;
+}
+
+/* The SVG has transparent margins above and below the artwork. */
+.manual :deep(.page-header__motif) {
+	margin-block: calc(-1 * var(--space-4));
+}
+
 .manual__open {
 	margin-inline-start: auto;
 }
@@ -740,7 +693,7 @@ watch(
 	display: flex;
 	flex: 1;
 	min-height: 0;
-	gap: var(--space-4);
+	gap: var(--space-5);
 }
 
 .main {
@@ -920,90 +873,63 @@ watch(
 
 .row {
 	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr)) 44px;
-	gap: 12px 8px;
+	grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(180px, 1.35fr) 44px;
+	gap: 10px var(--space-3);
 	align-items: end;
-	padding: 12px 16px;
+	padding: var(--space-3) var(--space-4);
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row__who,
-.row__preview {
-	grid-column: span 2;
-}
-
-.row__action {
-	grid-column: span 5;
-}
-
-.row__resource {
-	grid-column: span 3;
-}
-
-.row--without-amount .row__resource {
-	grid-column: span 4;
-}
-
-.row__who,
-.row__action,
-.row__resource,
-.row__amount {
+.row__who {
 	min-width: 0;
 }
 
+.row__remove {
+	grid-column: 4;
+	grid-row: 1 / 3;
+	align-self: center;
+	min-width: 44px;
+	min-height: 44px;
+}
+
 .row__preview {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+	place-items: center;
 	min-width: 0;
+	min-height: calc(var(--form-control-height) + 18px);
+	padding: 7px var(--space-2);
+	row-gap: 2px;
+	font: var(--fw-medium) var(--fs-14) / 1.3 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-body);
+	background: var(--surface-page);
+	border-radius: var(--radius-sm);
+	overflow-wrap: anywhere;
+	text-align: center;
 }
 
 .row__label {
-	font: 700 12px / 1 var(--font-display);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.row__values {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	align-content: center;
-	gap: 0 6px;
-	min-height: 44px;
-	font: var(--type-mono);
-	font-variant-numeric: tabular-nums;
-	overflow-wrap: anywhere;
-}
-
-.row__was {
+	font: var(--type-caption);
 	color: var(--text-muted);
 }
 
 .row__arrow {
+	grid-column: 2;
+	grid-row: 1 / 3;
 	color: var(--text-subtle);
 }
 
 .row__now {
-	font-weight: 700;
+	color: var(--text-strong);
 }
 
 .row__now--same {
 	color: var(--text-muted);
 }
 
-.row__now--changed {
-	color: var(--text-strong);
-}
-
 .row__now--failed {
 	color: var(--danger-text);
-}
-
-.row__remove {
-	min-width: 44px;
-	min-height: 44px;
 }
 
 .row__error {
@@ -1016,26 +942,28 @@ watch(
 	color: var(--danger-text);
 }
 
-@container (width < 28rem) {
+@container (width < 590px) {
 	.row {
-		grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px;
+		gap: var(--space-3) var(--space-2);
 	}
-
-	.row__action {
-		grid-column: span 3;
+	.row__remove {
+		grid-column: 3;
+		grid-row: 1 / 4;
 	}
+}
 
-	.row__resource,
-	.row--without-amount .row__resource {
+@container (width < 414px) {
+	.row {
+		grid-template-columns: minmax(0, 1fr) 38px;
+	}
+	.row__remove {
+		grid-column: 2;
+		grid-row: 1;
+		align-self: end;
+	}
+	.row > :not(.row__who, .row__remove) {
 		grid-column: 1 / -1;
-	}
-
-	.row__preview {
-		grid-column: span 3;
-	}
-
-	.row--without-amount .row__preview {
-		grid-column: span 4;
 	}
 }
 </style>

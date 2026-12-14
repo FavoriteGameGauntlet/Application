@@ -219,7 +219,7 @@ function toggleHistory(id: number) {
 						:aria-pressed="item.value === category"
 						@click="category = item.value"
 					>
-						<UiIcon :name="item.icon" :size="18" />
+						<UiIcon :name="item.icon" :size="16" />
 						{{ item.label }}
 					</button>
 				</div>
@@ -303,6 +303,9 @@ function toggleHistory(id: number) {
 							class="row__toggle"
 							:aria-label="`История. ${row.name}`"
 							:aria-expanded="expanded === row.id"
+							:aria-controls="
+								expanded === row.id ? 'resource-history-' + row.id : undefined
+							"
 							@click="toggleHistory(row.id)"
 						>
 							История
@@ -313,7 +316,12 @@ function toggleHistory(id: number) {
 						</button>
 					</template>
 
-					<div v-if="expanded === row.id" class="row__history">
+					<div
+						v-if="expanded === row.id"
+						:id="closable ? 'resource-history-' + row.id : undefined"
+						role="status"
+						class="row__history"
+					>
 						<div v-for="h in history" :key="h.id" class="history">
 							<HistoryEventSummary :entry="h" />
 							<span class="history__when">
@@ -517,7 +525,8 @@ function toggleHistory(id: number) {
 }
 
 .panel--closable .rows {
-	min-height: var(--space-16);
+	gap: 0;
+	min-height: var(--space-12);
 	margin-inline: calc(-1 * var(--space-3));
 	padding: 0 var(--space-3) var(--space-2);
 }
@@ -547,7 +556,7 @@ function toggleHistory(id: number) {
 .row__toggle {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: 7px;
 	padding: 0 10px;
 	min-height: 36px;
 	cursor: pointer;
@@ -582,10 +591,14 @@ function toggleHistory(id: number) {
 .panel--closable .row {
 	border-top: 1px solid var(--border-subtle);
 	border-radius: 0;
+	padding: 10px 0;
+}
+
+.panel--closable .row:has(.copy) {
 	padding: var(--space-3) 0;
 }
 
-.panel--closable .row:last-child {
+.panel--closable .row:has(.copy):last-child {
 	padding-bottom: 0;
 }
 
@@ -605,18 +618,24 @@ function toggleHistory(id: number) {
 	font-weight: var(--fw-semibold);
 }
 
-.panel--closable .row__note,
 .row__caption {
 	font: var(--type-caption);
 	color: var(--text-muted);
-}
-
-.row__caption {
 	margin-top: 10px;
 }
 
+.panel--closable .row__note {
+	font: var(--type-body-sm);
+	color: var(--text-muted);
+}
+
+.panel--closable .row__value {
+	font: var(--type-mono);
+	font-weight: var(--fw-semibold);
+}
+
 .row__value--count {
-	padding: var(--space-1) var(--space-2);
+	padding: 2px 7px;
 	border-radius: var(--radius-sm);
 	background: var(--surface-sunken);
 }
@@ -631,6 +650,14 @@ function toggleHistory(id: number) {
 
 .copy > :first-child {
 	margin-right: auto;
+}
+
+.copy + .copy {
+	margin-top: 6px;
+}
+
+.panel--closable .copy .row__value {
+	font-weight: var(--fw-medium);
 }
 
 .copy__meter {
@@ -669,7 +696,7 @@ function toggleHistory(id: number) {
 }
 
 .panel--closable .rows__empty {
-	padding: var(--space-4) 0 var(--space-1);
+	padding: var(--space-4) 0 6px;
 	border-top: 1px solid var(--border-subtle);
 	text-align: center;
 	color: var(--text-muted);

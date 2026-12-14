@@ -1,5 +1,6 @@
 import type {
 	HistoryEventKind,
+	ItemEntryRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
 import type { OptionGroup } from './ui/UiOptionList.vue'
@@ -165,8 +166,8 @@ export type RowsVariant =
 
 /** a row of a `rows` field as the user types it */
 export type FormRow = {
-	/** `points`, `item`, `perk`, `effect`, `user-item` or `user-item-transfer` */
-	kind: string
+	/** Shared points use the points kind as soon as the player chooses a target. */
+	kind: ItemEntryRow['kind'] | 'shared-points'
 	/** the id of the point type, item, perk or effect */
 	targetId: string
 	/** the sign is the action: a minus takes away, no sign gives */

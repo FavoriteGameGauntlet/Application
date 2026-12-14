@@ -9,6 +9,7 @@ import type {
 	CatalogKind,
 	CatalogOption,
 	ChangeRow,
+	PointType,
 } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useResourcesStore } from './resourcesStore'
@@ -22,7 +23,11 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 	const showDeleted = ref(false)
 
 	/** what a row of a change can name, by the kind of the resource */
-	const targets = ref<Record<ChangeRow['kind'], CatalogOption[]>>({
+	const targets = ref<
+		Record<Exclude<ChangeRow['kind'], 'points'>, CatalogOption[]> & {
+			points: Pick<PointType, 'id' | 'name' | 'isShared'>[]
+		}
+	>({
 		points: [],
 		item: [],
 		perk: [],
@@ -51,7 +56,11 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 		])
 
 		targets.value = {
-			points: resources.pointTypes.map(({ id, name }) => ({ id, name })),
+			points: resources.pointTypes.map(({ id, name, isShared }) => ({
+				id,
+				name,
+				isShared,
+			})),
 			item: items,
 			perk: perks,
 			effect: effects,
