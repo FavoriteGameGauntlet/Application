@@ -189,10 +189,7 @@ const users = computed(() => {
 		)
 		.map((p) => ({
 			...p,
-			label:
-				p.login === sessionStore.login
-					? `${membersStore.nameOf(p.login)} (ты)`
-					: membersStore.nameOf(p.login),
+			label: membersStore.nameOf(p.login),
 			count: resourcesStore.summaries[kind]?.find((s) => s.login === p.login)
 				?.count,
 		}))
@@ -249,7 +246,7 @@ watch(selected, () => inventory.value?.el?.scrollTo(0, 0), { flush: 'post' })
 					@click="selected = p.login"
 				>
 					<UiUserAvatar
-						:name="membersStore.nameOf(p.login)"
+						:name="p.label"
 						:color="p.color"
 						:src="p.avatarUrl"
 						:size="22"

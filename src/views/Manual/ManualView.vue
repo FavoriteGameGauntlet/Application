@@ -180,10 +180,7 @@ const SHARED_WHO = [{ value: '', label: 'Вся пати' }]
 const userOptions = computed(() =>
 	membersStore.users.map((p) => ({
 		value: p.login,
-		label:
-			p.login === sessionStore.login
-				? `${membersStore.nameOf(p.login)} (ты)`
-				: membersStore.nameOf(p.login),
+		label: membersStore.nameOf(p.login),
 	})),
 )
 

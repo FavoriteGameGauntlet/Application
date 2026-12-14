@@ -7,7 +7,6 @@ import { useJournalStore } from '../stores/journalStore'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
-import { useSessionStore } from '../stores/sessionStore'
 import { formatMoment } from '../utils/format'
 import { groupItems } from '../utils/userItems'
 import HistoryEventSummary from './HistoryEventSummary.vue'
@@ -30,7 +29,6 @@ defineExpose({
 const journalStore = useJournalStore()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
-const sessionStore = useSessionStore()
 
 const user = defineModel<string>('user', { required: true })
 
@@ -60,10 +58,7 @@ const selected = computed(() => resourcesStore.byUser[user.value])
 const userOptions = computed(() =>
 	membersStore.users.map((p) => ({
 		value: p.login,
-		label:
-			p.login === sessionStore.login
-				? `${membersStore.nameOf(p.login)} (ты)`
-				: membersStore.nameOf(p.login),
+		label: membersStore.nameOf(p.login),
 	})),
 )
 
