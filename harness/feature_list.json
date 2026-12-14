@@ -1017,10 +1017,10 @@
 		},
 		{
 			"id": "manual-resources-panel",
-			"title": "Let players close the resource panel during manual changes, switch categories directly and compare remaining uses per copy",
-			"priority": 130,
-			"status": "in_progress",
-			"evidence": ""
+			"title": "Make the player resource panel collapsible in manual changes",
+			"priority": 133,
+			"status": "done",
+			"evidence": "Done 2026-12-14. Full record: harness/archive/features-done.json"
 		}
 	]
 }

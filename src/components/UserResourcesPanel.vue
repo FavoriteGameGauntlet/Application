@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { resourcePanelInterface } from '../interface/application'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { JournalEntry } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useJournalStore } from '../stores/journalStore'
@@ -11,10 +11,21 @@ import { useSessionStore } from '../stores/sessionStore'
 import { formatMoment } from '../utils/format'
 import { groupItems } from '../utils/userItems'
 import HistoryEventSummary from './HistoryEventSummary.vue'
+import UiIcon from './ui/UiIcon.vue'
+import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
+import UiScrollArea from './ui/UiScrollArea.vue'
 
-type Category = 'items' | 'points' | 'perks' | 'effects'
+// Only the manual form controls visibility. Exchanges omits open to use the compact layout.
+const { open = undefined } = defineProps<{ open?: boolean }>()
+const closable = computed(() => open !== undefined)
+defineEmits<{ close: [] }>()
+
+const closeButton = useTemplateRef('closeButton')
+defineExpose({
+	focusClose: () => closeButton.value?.$el.focus(),
+})
 
 const journalStore = useJournalStore()
 const membersStore = useMembersStore()
@@ -23,19 +34,27 @@ const sessionStore = useSessionStore()
 
 const user = defineModel<string>('user', { required: true })
 
-const categories = [
-	{ value: 'items', label: 'Предметы' },
-	{ value: 'points', label: 'Очки' },
-	{ value: 'perks', label: 'Перки' },
-	{ value: 'effects', label: 'Эффекты' },
+type Category = 'items' | 'points' | 'perks' | 'effects'
+const categories: { value: Category; label: string; icon: string }[] = [
+	{ value: 'items', label: 'Предметы', icon: 'gift' },
+	{ value: 'points', label: 'Очки', icon: 'coins' },
+	{ value: 'perks', label: 'Перки', icon: 'star' },
+	{ value: 'effects', label: 'Эффекты', icon: 'sparkles' },
 ]
 
 const category = ref<Category>('items')
+const emptyLabels = {
+	items: 'Нет предметов',
+	points: 'Нет очков',
+	perks: 'Нет перков',
+	effects: 'Нет эффектов',
+}
 const query = ref('')
 const expanded = ref<number>()
 const history = ref<JournalEntry[]>([])
 const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
 
+const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
 
 const userOptions = computed(() =>
@@ -47,6 +66,13 @@ const userOptions = computed(() =>
 				: membersStore.nameOf(p.login),
 	})),
 )
+
+const emptyLabel = computed(() => {
+	if (!closable.value) return 'Ничего не нашлось.'
+	if (loadFailed.value) return 'Не удалось загрузить ресурсы'
+	if (!selected.value) return 'Загрузка…'
+	return query.value.trim() ? 'Ничего не найдено' : emptyLabels[category.value]
+})
 
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
@@ -61,7 +87,7 @@ const rows = computed(() => {
 				name: item.name,
 				note: '',
 				value: `×${item.count}`,
-				expandable: true,
+				copies: item.copies,
 			})),
 		points: () =>
 			resourcesStore.personalTypes.map((type) => ({
@@ -69,7 +95,7 @@ const rows = computed(() => {
 				name: type.name,
 				note: '',
 				value: String(resources.points[type.id] ?? 0),
-				expandable: false,
+				copies: undefined,
 			})),
 		perks: () =>
 			resources.perks.map((perk) => ({
@@ -77,7 +103,7 @@ const rows = computed(() => {
 				name: perk.name,
 				note: perk.kind === 'active' ? 'активный' : 'пассивный',
 				value: '',
-				expandable: false,
+				copies: undefined,
 			})),
 		effects: () =>
 			resources.effects.map((effect) => ({
@@ -85,7 +111,7 @@ const rows = computed(() => {
 				name: effect.name,
 				note: '',
 				value: resourcesStore.effectTimeLeft(user.value, effect) ?? '',
-				expandable: false,
+				copies: undefined,
 			})),
 	}
 
@@ -96,7 +122,20 @@ const rows = computed(() => {
 
 watch(
 	[user, () => journalStore.revision],
-	() => resourcesStore.loadUser(user.value),
+	async ([login], _, onCleanup) => {
+		let active = true
+		onCleanup(() => {
+			active = false
+		})
+		loadFailed.value = false
+		try {
+			await resourcesStore.loadUser(login)
+		} catch (e) {
+			if (!active) return
+			loadFailed.value = true
+			useToastStore().error(e)
+		}
+	},
 	{ immediate: true },
 )
 
@@ -130,84 +169,180 @@ watch(
 	},
 )
 
-const toggleRow = (id: number, expandable: boolean) => {
-	if (!expandable) return
-
-	if (expanded.value === id) {
-		expanded.value = undefined
-		return
-	}
-
-	expanded.value = id
+function toggleHistory(id: number) {
+	expanded.value = expanded.value === id ? undefined : id
 }
 </script>
 
 <template>
-	<div class="panel">
-		<span class="label">{{ resourcePanelInterface.label }}</span>
-
-		<div class="panel__selects">
-			<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
-			<UiPicker
-				v-model="category"
-				:options="categories"
-				aria-label="Тип ресурса"
+	<div
+		v-show="open !== false"
+		:role="closable ? 'complementary' : undefined"
+		:aria-label="closable ? resourcePanelInterface.label : undefined"
+		class="panel"
+		:class="{ 'panel--closable': closable }"
+	>
+		<header v-if="closable" class="panel__header">
+			<h2>{{ resourcePanelInterface.label }}</h2>
+			<UiIconButton
+				ref="closeButton"
+				icon="x"
+				size="sm"
+				label="Закрыть ресурсы игрока"
+				@click="$emit('close')"
 			/>
-		</div>
-
-		<UiInput v-model="query" label="Поиск" icon="search" />
-
-		<div class="rows">
-			<div
-				v-for="row in rows"
-				:key="row.id"
-				class="row"
-				:class="{ 'row--open': expanded === row.id }"
-			>
+		</header>
+		<span v-else class="label">{{ resourcePanelInterface.label }}</span>
+		<UiScrollArea class="panel__body">
+			<div class="panel__selects">
+				<!-- Unmount the teleported options when resizing hides the panel. -->
+				<UiPicker
+					v-if="open !== false"
+					v-model="user"
+					:options="userOptions"
+					:aria-label="
+						closable ? 'Игрок. ' + membersStore.nameOf(user) : 'Игрок'
+					"
+				/>
 				<div
-					class="row__main"
-					:class="{ 'row__main--expandable': row.expandable }"
-					@click="toggleRow(row.id, row.expandable)"
+					v-if="closable"
+					class="categories"
+					role="group"
+					aria-label="Тип ресурса"
 				>
-					<span
-						class="row__name"
-						:class="{ 'row__name--open': expanded === row.id }"
-						:title="row.name"
+					<button
+						v-for="item in categories"
+						:key="item.value"
+						type="button"
+						class="categories__option"
+						:aria-pressed="item.value === category"
+						@click="category = item.value"
 					>
-						{{ row.name }}
-					</span>
-					<span class="row__note">{{ row.note }}</span>
-					<span class="row__value">{{ row.value }}</span>
+						<UiIcon :name="item.icon" :size="16" />
+						{{ item.label }}
+					</button>
 				</div>
-
-				<div v-if="expanded === row.id" class="row__history">
-					<div v-for="h in history" :key="h.id" class="history">
-						<HistoryEventSummary :entry="h" />
-						<span class="history__when">
-							<span>{{ formatMoment(h.createdDate) }}</span>
-						</span>
-					</div>
-					<span v-if="!history.length" class="history__empty">{{
-						historyState === 'failed'
-							? 'Не удалось загрузить изменения'
-							: historyState === 'loading'
-								? 'Загрузка изменений…'
-								: 'Изменений нет'
-					}}</span>
-					<RouterLink
-						class="row__link"
-						:to="{
-							name: RouteName.History,
-							query: { user },
-						}"
-					>
-						Все изменения
-					</RouterLink>
-				</div>
+				<UiPicker
+					v-else
+					v-model="category"
+					:options="categories"
+					aria-label="Тип ресурса"
+				/>
 			</div>
+			<UiInput
+				v-if="closable"
+				v-model="query"
+				list-search
+				type="search"
+				placeholder="Поиск"
+				aria-label="Поиск ресурсов"
+				icon="search"
+			/>
+			<UiInput v-else v-model="query" label="Поиск" icon="search" />
 
-			<span v-if="!rows.length" class="rows__empty">Ничего не нашлось.</span>
-		</div>
+			<div class="rows">
+				<div
+					v-for="row in rows"
+					:key="row.id"
+					class="row"
+					:class="{ 'row--open': expanded === row.id && !closable }"
+				>
+					<div
+						class="row__main"
+						:class="{ 'row__main--expandable': row.copies && !closable }"
+						@click="row.copies && !closable && toggleHistory(row.id)"
+					>
+						<span
+							class="row__name"
+							:class="{
+								'row__name--open':
+									expanded === row.id || (closable && row.copies),
+							}"
+							:title="row.name"
+						>
+							{{ row.name }}
+						</span>
+						<span v-if="row.note || !closable" class="row__note">{{
+							row.note
+						}}</span>
+						<span
+							v-if="row.value || !closable"
+							class="row__value"
+							:class="{ 'row__value--count': closable && row.copies }"
+							>{{ row.value }}</span
+						>
+					</div>
+
+					<template v-if="closable && row.copies">
+						<span class="row__caption">Осталось применений</span>
+						<div
+							v-for="(copy, index) in row.copies"
+							:key="copy.id"
+							class="copy"
+						>
+							<span>Копия {{ index + 1 }}</span>
+							<span
+								v-if="copy.usesMax <= 5"
+								class="copy__meter"
+								aria-hidden="true"
+							>
+								<span
+									v-for="n in copy.usesMax"
+									:key="n"
+									class="copy__step"
+									:class="{ 'copy__step--left': n <= copy.usesLeft }"
+								></span>
+							</span>
+							<span class="row__value"
+								>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
+							>
+						</div>
+						<button
+							type="button"
+							class="row__toggle"
+							:aria-label="`История. ${row.name}`"
+							:aria-expanded="expanded === row.id"
+							@click="toggleHistory(row.id)"
+						>
+							История
+							<UiIcon
+								:name="expanded === row.id ? 'chevron-up' : 'chevron-down'"
+								:size="16"
+							/>
+						</button>
+					</template>
+
+					<div v-if="expanded === row.id" class="row__history">
+						<div v-for="h in history" :key="h.id" class="history">
+							<HistoryEventSummary :entry="h" />
+							<span class="history__when">
+								<span>{{ formatMoment(h.createdDate) }}</span>
+							</span>
+						</div>
+						<span v-if="!history.length" class="history__empty">{{
+							historyState === 'failed'
+								? 'Не удалось загрузить изменения'
+								: historyState === 'loading'
+									? 'Загрузка изменений…'
+									: 'Изменений нет'
+						}}</span>
+						<RouterLink
+							class="row__link"
+							:to="{
+								name: RouteName.History,
+								query: { user },
+							}"
+						>
+							Все изменения
+						</RouterLink>
+					</div>
+				</div>
+
+				<span v-if="!rows.length" class="rows__empty" role="status">{{
+					emptyLabel
+				}}</span>
+			</div>
+		</UiScrollArea>
 	</div>
 </template>
 
@@ -337,5 +472,194 @@ const toggleRow = (id: number, expandable: boolean) => {
 	padding: 8px 10px;
 	font: var(--type-body-sm);
 	color: var(--text-subtle);
+}
+
+.panel__body {
+	display: contents;
+}
+
+.panel--closable {
+	padding: 0;
+	gap: 0;
+	font: var(--type-body-sm);
+	color: var(--text-strong);
+}
+
+.panel__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.panel__header h2 {
+	font: var(--fw-bold) var(--fs-14) / var(--lh-snug) var(--font-display);
+	text-transform: uppercase;
+	letter-spacing: var(--tracking-label);
+}
+
+.panel--closable .panel__body {
+	display: flex;
+	flex-direction: column;
+	padding: var(--space-3) var(--space-4) var(--space-4);
+	gap: var(--space-3);
+}
+
+.panel--closable .panel__body > * {
+	flex: none;
+}
+
+.panel--closable .panel__selects {
+	gap: var(--space-3);
+}
+
+.panel--closable :deep(.ui-picker) {
+	height: auto;
+	min-height: var(--form-control-height);
+	padding-block: 6px;
+}
+
+.panel--closable :deep(.ui-picker__label) {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.categories {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-1);
+}
+
+.categories__option,
+.row__toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 0 10px;
+	min-height: 36px;
+	cursor: pointer;
+	border-radius: var(--radius-sm);
+	font: var(--type-body-sm);
+	font-weight: var(--fw-medium);
+	color: var(--text-muted);
+}
+
+.categories__option:hover,
+.categories__option[aria-pressed='true'],
+.row__toggle:hover {
+	color: var(--text-strong);
+	background: var(--surface-sunken);
+}
+
+.categories__option[aria-pressed='true'] {
+	position: relative;
+	font-weight: var(--fw-semibold);
+}
+
+.categories__option[aria-pressed='true']::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	width: 3px;
+	height: var(--space-5);
+	border-radius: var(--radius-xs);
+	background: var(--accent);
+}
+
+.panel--closable .row {
+	border-top: 1px solid var(--border-subtle);
+	border-radius: 0;
+	padding: var(--space-3) 0;
+}
+
+.panel--closable .row:last-child {
+	padding-bottom: 0;
+}
+
+.panel--closable .row__main {
+	padding: 0;
+	min-height: 0;
+	background: transparent;
+}
+
+.panel--closable .row__name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.panel--closable .row__name--open {
+	font: var(--form-control-font);
+	font-weight: var(--fw-semibold);
+}
+
+.panel--closable .row__note,
+.row__caption {
+	font: var(--type-caption);
+	color: var(--text-muted);
+}
+
+.row__caption {
+	margin-top: 10px;
+}
+
+.row__value--count {
+	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.copy {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: var(--space-1);
+	color: var(--text-muted);
+}
+
+.copy > :first-child {
+	margin-right: auto;
+}
+
+.copy__meter {
+	display: flex;
+	gap: 3px;
+}
+
+.copy__step {
+	width: 14px;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--border-default);
+}
+
+.copy__step--left {
+	background: var(--accent);
+}
+
+.row__toggle {
+	align-self: flex-start;
+	padding: 0 6px;
+	margin: var(--space-1) 0 -6px -6px;
+	min-height: var(--space-8);
+	color: var(--text-body);
+}
+
+.panel--closable .row__history {
+	margin-top: 10px;
+	padding: var(--space-2) 10px;
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.panel--closable .history {
+	flex-wrap: wrap;
+}
+
+.panel--closable .rows__empty {
+	padding: var(--space-4) 0 var(--space-1);
+	border-top: 1px solid var(--border-subtle);
+	text-align: center;
+	color: var(--text-muted);
 }
 </style>

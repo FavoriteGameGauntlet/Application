@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { interfacePages as pages } from '../../interface/application'
-import { computed, onMounted, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
@@ -73,6 +81,50 @@ const panelUser = computed({
 	set: (login: Login) => {
 		if (draft.value) draft.value.panelUser = login
 	},
+})
+
+// The app applies CSS zoom, so use the same layout units as the form.
+const needsFloatingPanel = () => document.body.offsetWidth < 1100
+const narrow = ref(needsFloatingPanel())
+const panelOpen = ref(!narrow.value)
+const panel = useTemplateRef('panel')
+const panelButton = useTemplateRef('panelButton')
+
+const panelResize = new ResizeObserver(() => {
+	narrow.value = needsFloatingPanel()
+})
+watch(narrow, (floating) => {
+	if (floating) panelOpen.value = false
+})
+
+async function setPanelOpen(open: boolean) {
+	panelOpen.value = open
+	await nextTick()
+	if (open) panel.value?.focusClose()
+	else panelButton.value?.$el.focus({ preventScroll: true })
+}
+
+function onPanelKeydown(event: KeyboardEvent) {
+	if (
+		!panelOpen.value ||
+		event.key !== 'Escape' ||
+		event.defaultPrevented ||
+		event.isComposing
+	)
+		return
+	if (document.querySelector('[aria-modal="true"]')) return
+	event.preventDefault()
+	void setPanelOpen(false)
+}
+
+onMounted(() => {
+	panelResize.observe(document.body)
+	window.addEventListener('keydown', onPanelKeydown)
+})
+
+onBeforeUnmount(() => {
+	panelResize.disconnect()
+	window.removeEventListener('keydown', onPanelKeydown)
 })
 
 const actionValue = (type: RowType, act: string) => `${type}:${act}`
@@ -446,9 +498,23 @@ watch(
 			<span class="crumbs__current">{{ currentLabel }}</span>
 		</div>
 
-		<UiPageTitle :location="pages.manual">
-			{{ draft.kind === 'fix' ? 'Исправить запись' : pages.manual.label }}
-		</UiPageTitle>
+		<div class="manual__heading">
+			<UiPageTitle :location="pages.manual">
+				{{ draft.kind === 'fix' ? 'Исправить запись' : pages.manual.label }}
+			</UiPageTitle>
+			<UiButton
+				v-if="!panelOpen"
+				ref="panelButton"
+				size="sm"
+				variant="outline"
+				aria-controls="manual-resources"
+				aria-expanded="false"
+				@click="setPanelOpen(true)"
+			>
+				<UiIcon class="manual__panel-icon" name="panel-left" :size="16" />
+				{{ pages.manual.children.resources.label }}
+			</UiButton>
+		</div>
 
 		<div class="layout">
 			<div class="main">
@@ -617,7 +683,15 @@ watch(
 				</div>
 			</div>
 
-			<UserResourcesPanel v-model:user="panelUser" class="side" />
+			<UserResourcesPanel
+				:open="panelOpen"
+				id="manual-resources"
+				ref="panel"
+				v-model:user="panelUser"
+				class="side"
+				:class="{ 'side--floating': narrow }"
+				@close="setPanelOpen(false)"
+			/>
 		</div>
 	</div>
 </template>
@@ -643,24 +717,47 @@ watch(
 	color: var(--text-strong);
 }
 
+.manual__heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.manual__panel-icon {
+	transform: scaleX(-1);
+}
+
 .layout {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 20px;
+	gap: var(--space-5);
 	align-items: flex-start;
 }
 
 .main {
 	display: flex;
-	flex: 999 1 460px;
+	flex: 1;
 	flex-direction: column;
 	gap: 16px;
 	min-width: 0;
 }
 
 .side {
-	flex: 1 1 280px;
+	position: sticky;
+	top: var(--space-4);
+	flex: 0 0 280px;
+	max-height: calc(100dvh - var(--topbar-h) - 2 * var(--space-4));
 	box-sizing: border-box;
+}
+
+.side--floating {
+	position: fixed;
+	z-index: 90;
+	top: calc(var(--topbar-h) + var(--space-3));
+	right: var(--space-3);
+	width: min(298px, 100vw - var(--space-6));
+	box-shadow: var(--shadow-3);
 }
 
 .card {
