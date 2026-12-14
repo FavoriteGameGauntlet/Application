@@ -2,10 +2,10 @@
 	"features": [
 		{
 			"id": "manual-resource-controls",
-			"title": "Open player resources from the right end of the manual toolbar and show the player, resource tabs and search there. Keep the close button in the resource header.",
+			"title": "Move the player resource controls to the manual toolbar",
 			"priority": 136,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "manual-changes-header",

@@ -13,8 +13,12 @@ import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
 import FilterPanel from '../../components/FilterPanel.vue'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
-import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
+import UserResourcesPanel, {
+	resourceCategories,
+	type ResourceCategory,
+} from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiField from '../../components/ui/UiField.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import ResourceFields, {
@@ -25,6 +29,7 @@ import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
+import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -98,7 +103,9 @@ const panelUser = computed({
 // The app applies CSS zoom, so use the same layout units as the form.
 const needsFloatingPanel = () => document.body.offsetWidth <= 1090
 const narrow = ref(needsFloatingPanel())
-const panelOpen = ref(!narrow.value)
+const panelOpen = ref(false)
+const panelCategory = ref<ResourceCategory>('items')
+const panelQuery = ref('')
 const panel = useTemplateRef('panel')
 const panelButton = useTemplateRef('panelButton')
 
@@ -478,14 +485,43 @@ watch(
 			:motif="`${manualHeaderUrl}#manual-header`"
 		/>
 
-		<FilterPanel :aria-label="pages.manual.children.actions.label">
+		<FilterPanel
+			v-if="panelOpen"
+			class="manual__filters"
+			v-model:query="panelQuery"
+			:aria-label="pages.manual.children.actions.label"
+			search-label="Поиск ресурсов"
+		>
+			<UiPicker
+				v-model="panelUser"
+				label="Игрок"
+				:options="userOptions"
+				:title="membersStore.nameOf(panelUser)"
+			/>
+			<template #actions>
+				<UiField group label="Тип ресурса">
+					<UiTabs
+						v-model="panelCategory"
+						class="manual__categories"
+						variant="pill"
+						:items="resourceCategories"
+						aria-label="Тип ресурса"
+					/>
+				</UiField>
+			</template>
+		</FilterPanel>
+		<FilterPanel
+			v-else
+			class="manual__launcher"
+			:aria-label="pages.manual.children.actions.label"
+		>
 			<template #actions>
 				<UiButton
 					ref="panelButton"
 					variant="outline"
 					aria-controls="manual-resources"
-					:aria-expanded="panelOpen"
-					@click="setPanelOpen(!panelOpen)"
+					aria-expanded="false"
+					@click="setPanelOpen(true)"
 				>
 					<UiIcon class="manual__panel-icon" name="panel-left" :size="18" />
 					{{ pages.manual.children.resources.label }}
@@ -650,6 +686,8 @@ watch(
 				id="manual-resources"
 				ref="panel"
 				v-model:user="panelUser"
+				v-model:category="panelCategory"
+				v-model:query="panelQuery"
 				class="side"
 				:class="{ 'side--floating': narrow }"
 				@close="setPanelOpen(false)"
@@ -693,11 +731,33 @@ watch(
 	margin-block: calc(-1 * var(--space-4));
 }
 
+.manual__launcher {
+	justify-content: flex-end;
+}
+
+.manual__filters {
+	flex-wrap: nowrap;
+}
+
+.manual__filters :deep(.filter-panel__search) {
+	min-width: 0;
+}
+
+.manual__categories {
+	min-inline-size: max-content;
+	padding-block: 3px;
+}
+
+.manual__categories :deep(.ui-tabs__tab) {
+	padding-inline: 10px;
+}
+
 .manual__panel-icon {
 	transform: scaleX(-1);
 }
 
 .layout {
+	position: relative;
 	display: flex;
 	flex: 1;
 	min-height: 0;
@@ -705,19 +765,17 @@ watch(
 }
 
 .side {
-	align-self: flex-start;
 	flex: 0 0 280px;
 	min-height: 0;
 	max-height: 100%;
 }
 
 .side--floating {
-	position: fixed;
+	position: absolute;
 	z-index: 90;
-	top: calc(var(--topbar-h) + var(--space-3));
-	right: var(--space-3);
-	width: min(298px, 100vw - var(--space-6));
-	max-height: calc(100% - var(--topbar-h) - var(--space-6));
+	inset-block: 0;
+	right: 0;
+	width: min(298px, 100%);
 	box-shadow: var(--shadow-3);
 }
 

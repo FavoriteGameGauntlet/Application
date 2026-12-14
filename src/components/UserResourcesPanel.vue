@@ -1,8 +1,19 @@
-<script setup lang="ts">
+<script lang="ts">
 import {
 	resourceInterface,
 	resourcePanelInterface,
 } from '../interface/application'
+
+const kinds = ['items', 'points', 'perks', 'effects'] as const
+export type ResourceCategory = (typeof kinds)[number]
+export const resourceCategories = kinds.map((value) => ({
+	value,
+	label: resourceInterface[value].label,
+	icon: resourceInterface[value].icon,
+}))
+</script>
+
+<script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { JournalEntry } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
@@ -18,6 +29,7 @@ import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
+import UiTableHeader from './ui/UiTableHeader.vue'
 
 // Only the manual form controls visibility. Exchanges omits open to use the compact layout.
 const { open = undefined } = defineProps<{ open?: boolean }>()
@@ -34,23 +46,14 @@ const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
 
 const user = defineModel<string>('user', { required: true })
-
-const kinds = ['items', 'points', 'perks', 'effects'] as const
-type Category = (typeof kinds)[number]
-const categories = kinds.map((value) => ({
-	value,
-	label: resourceInterface[value].label,
-	icon: resourceInterface[value].icon,
-}))
-
-const category = ref<Category>('items')
+const category = defineModel<ResourceCategory>('category', { default: 'items' })
+const query = defineModel<string>('query', { default: '' })
 const emptyLabels = {
 	items: 'Нет предметов',
 	points: 'Нет очков',
 	perks: 'Нет перков',
 	effects: 'Нет эффектов',
 }
-const query = ref('')
 const results = useTemplateRef('results')
 const expanded = ref<number>()
 const history = ref<JournalEntry[]>([])
@@ -119,9 +122,11 @@ const rows = computed(() => {
 	)
 })
 
+const visibleUser = computed(() => (open === false ? undefined : user.value))
 watch(
-	[user, () => journalStore.revision],
+	[visibleUser, () => journalStore.revision],
 	async ([login], _, onCleanup) => {
+		if (!login) return
 		let active = true
 		onCleanup(() => {
 			active = false
@@ -183,174 +188,140 @@ function toggleHistory(id: number) {
 		class="panel"
 		:class="{ 'panel--closable': closable }"
 	>
-		<header v-if="closable" class="panel__header">
-			<h2>{{ resourcePanelInterface.label }}</h2>
-			<UiIconButton
-				ref="closeButton"
-				icon="x"
-				size="sm"
-				label="Закрыть ресурсы игрока"
-				@click="$emit('close')"
-			/>
-		</header>
-		<span v-else class="label">{{ resourcePanelInterface.label }}</span>
-		<UiScrollArea class="panel__body">
-			<div class="panel__selects">
-				<!-- Unmount the teleported options when resizing hides the panel. -->
-				<UiPicker
-					v-if="open !== false"
-					v-model="user"
-					:options="userOptions"
-					:aria-label="
-						closable ? 'Игрок. ' + membersStore.nameOf(user) : 'Игрок'
-					"
+		<UiTableHeader
+			v-if="closable"
+			:title="resourceInterface[category].label"
+			:count="rows.length"
+			count-label="Количество ресурсов"
+			live-count
+		>
+			<template #actions>
+				<UiIconButton
+					ref="closeButton"
+					icon="x"
+					size="sm"
+					label="Закрыть ресурсы игрока"
+					@click="$emit('close')"
 				/>
-				<div
-					v-if="closable"
-					class="categories"
-					role="group"
-					aria-label="Тип ресурса"
-				>
-					<button
-						v-for="item in categories"
-						:key="item.value"
-						type="button"
-						class="categories__option"
-						:aria-pressed="item.value === category"
-						@click="category = item.value"
-					>
-						<UiIcon :name="item.icon" :size="16" />
-						{{ item.label }}
-					</button>
-				</div>
+			</template>
+		</UiTableHeader>
+		<template v-else>
+			<span class="label">{{ resourcePanelInterface.label }}</span>
+			<div class="panel__selects">
+				<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
 				<UiPicker
-					v-else
 					v-model="category"
-					:options="categories"
+					:options="resourceCategories"
 					aria-label="Тип ресурса"
 				/>
 			</div>
-			<UiInput
-				v-if="closable"
-				v-model="query"
-				list-search
-				type="search"
-				placeholder="Поиск"
-				aria-label="Поиск ресурсов"
-				icon="search"
-			/>
-			<UiInput v-else v-model="query" label="Поиск" icon="search" />
-
-			<UiScrollArea ref="results" class="rows">
+			<UiInput v-model="query" label="Поиск" icon="search" />
+		</template>
+		<UiScrollArea ref="results" class="rows">
+			<div
+				v-for="row in rows"
+				:key="row.id"
+				class="row"
+				:class="{ 'row--open': expanded === row.id && !closable }"
+			>
 				<div
-					v-for="row in rows"
-					:key="row.id"
-					class="row"
-					:class="{ 'row--open': expanded === row.id && !closable }"
+					class="row__main"
+					:class="{ 'row__main--expandable': row.copies && !closable }"
+					@click="row.copies && !closable && toggleHistory(row.id)"
 				>
-					<div
-						class="row__main"
-						:class="{ 'row__main--expandable': row.copies && !closable }"
-						@click="row.copies && !closable && toggleHistory(row.id)"
+					<span
+						class="row__name"
+						:class="{
+							'row__name--open':
+								expanded === row.id || (closable && row.copies),
+						}"
+						:title="row.name"
 					>
-						<span
-							class="row__name"
-							:class="{
-								'row__name--open':
-									expanded === row.id || (closable && row.copies),
-							}"
-							:title="row.name"
-						>
-							{{ row.name }}
-						</span>
-						<span v-if="row.note || !closable" class="row__note">{{
-							row.note
-						}}</span>
-						<span
-							v-if="row.value || !closable"
-							class="row__value"
-							:class="{ 'row__value--count': closable && row.copies }"
-							>{{ row.value }}</span
-						>
-					</div>
-
-					<template v-if="closable && row.copies">
-						<span class="row__caption">Осталось применений</span>
-						<div
-							v-for="(copy, index) in row.copies"
-							:key="copy.id"
-							class="copy"
-						>
-							<span>Копия {{ index + 1 }}</span>
-							<span
-								v-if="copy.usesMax <= 5"
-								class="copy__meter"
-								aria-hidden="true"
-							>
-								<span
-									v-for="n in copy.usesMax"
-									:key="n"
-									class="copy__step"
-									:class="{ 'copy__step--left': n <= copy.usesLeft }"
-								></span>
-							</span>
-							<span class="row__value"
-								>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
-							>
-						</div>
-						<button
-							type="button"
-							class="row__toggle"
-							:aria-label="`История. ${row.name}`"
-							:aria-expanded="expanded === row.id"
-							:aria-controls="
-								expanded === row.id ? 'resource-history-' + row.id : undefined
-							"
-							@click="toggleHistory(row.id)"
-						>
-							История
-							<UiIcon
-								:name="expanded === row.id ? 'chevron-up' : 'chevron-down'"
-								:size="16"
-							/>
-						</button>
-					</template>
-
-					<div
-						v-if="expanded === row.id"
-						:id="closable ? 'resource-history-' + row.id : undefined"
-						role="status"
-						class="row__history"
+						{{ row.name }}
+					</span>
+					<span v-if="row.note || !closable" class="row__note">{{
+						row.note
+					}}</span>
+					<span
+						v-if="row.value || !closable"
+						class="row__value"
+						:class="{ 'row__value--count': closable && row.copies }"
+						>{{ row.value }}</span
 					>
-						<div v-for="h in history" :key="h.id" class="history">
-							<HistoryEventSummary :entry="h" />
-							<span class="history__when">
-								<span>{{ formatMoment(h.createdDate) }}</span>
-							</span>
-						</div>
-						<span v-if="!history.length" class="history__empty">{{
-							historyState === 'failed'
-								? 'Не удалось загрузить изменения'
-								: historyState === 'loading'
-									? 'Загрузка изменений…'
-									: 'Изменений нет'
-						}}</span>
-						<RouterLink
-							class="row__link"
-							:to="{
-								name: RouteName.History,
-								query: { user },
-							}"
-						>
-							Все изменения
-						</RouterLink>
-					</div>
 				</div>
 
-				<span v-if="!rows.length" class="rows__empty" role="status">{{
-					emptyLabel
-				}}</span>
-			</UiScrollArea>
+				<template v-if="closable && row.copies">
+					<span class="row__caption">Осталось применений</span>
+					<div v-for="(copy, index) in row.copies" :key="copy.id" class="copy">
+						<span>Копия {{ index + 1 }}</span>
+						<span
+							v-if="copy.usesMax <= 5"
+							class="copy__meter"
+							aria-hidden="true"
+						>
+							<span
+								v-for="n in copy.usesMax"
+								:key="n"
+								class="copy__step"
+								:class="{ 'copy__step--left': n <= copy.usesLeft }"
+							></span>
+						</span>
+						<span class="row__value"
+							>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
+						>
+					</div>
+					<button
+						type="button"
+						class="row__toggle"
+						:aria-label="`История. ${row.name}`"
+						:aria-expanded="expanded === row.id"
+						:aria-controls="
+							expanded === row.id ? 'resource-history-' + row.id : undefined
+						"
+						@click="toggleHistory(row.id)"
+					>
+						История
+						<UiIcon
+							:name="expanded === row.id ? 'chevron-up' : 'chevron-down'"
+							:size="16"
+						/>
+					</button>
+				</template>
+
+				<div
+					v-if="expanded === row.id"
+					:id="closable ? 'resource-history-' + row.id : undefined"
+					role="status"
+					class="row__history"
+				>
+					<div v-for="h in history" :key="h.id" class="history">
+						<HistoryEventSummary :entry="h" />
+						<span class="history__when">
+							<span>{{ formatMoment(h.createdDate) }}</span>
+						</span>
+					</div>
+					<span v-if="!history.length" class="history__empty">{{
+						historyState === 'failed'
+							? 'Не удалось загрузить изменения'
+							: historyState === 'loading'
+								? 'Загрузка изменений…'
+								: 'Изменений нет'
+					}}</span>
+					<RouterLink
+						class="row__link"
+						:to="{
+							name: RouteName.History,
+							query: { user },
+						}"
+					>
+						Все изменения
+					</RouterLink>
+				</div>
+			</div>
+
+			<span v-if="!rows.length" class="rows__empty" role="status">{{
+				emptyLabel
+			}}</span>
 		</UiScrollArea>
 	</div>
 </template>
@@ -483,10 +454,6 @@ function toggleHistory(id: number) {
 	color: var(--text-subtle);
 }
 
-.panel__body {
-	display: contents;
-}
-
 .panel:not(.panel--closable) .rows {
 	overflow: visible;
 }
@@ -499,109 +466,30 @@ function toggleHistory(id: number) {
 	color: var(--text-strong);
 }
 
-.panel__header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-	border-bottom: 1px solid var(--border-subtle);
+.panel--closable .rows {
+	flex: 1;
+	gap: 0;
+	padding: 0 0 var(--space-4) var(--space-4);
+	border-top: 1px solid var(--border-subtle);
 }
 
-.panel__header h2 {
-	font: var(--fw-bold) var(--fs-14) / var(--lh-snug) var(--font-display);
-	text-transform: uppercase;
-	letter-spacing: var(--tracking-label);
-}
-
-.panel--closable .panel__body {
-	display: flex;
-	flex-direction: column;
-	padding: var(--space-3) 0 var(--space-2) var(--space-4);
-	gap: var(--space-3);
-}
-
-.panel--closable .panel__body > :not(.rows),
 .panel--closable .row,
 .panel--closable .rows__empty {
 	flex: none;
-	/* Both scroll areas share the panel's end inset. */
+	/* Keep the scrollbar inside the right inset. */
 	inline-size: min(100%, 100cqi - 2 * var(--space-4));
 }
 
-.panel--closable .rows {
-	gap: 0;
-	min-height: var(--space-12);
-	margin-inline-start: calc(-1 * var(--space-3));
-	padding: 0 0 var(--space-2) var(--space-3);
-}
-
-/* In a short window the controls would leave room for only one line. */
-@media (max-height: 700px) {
-	.panel--closable .rows {
-		flex: none;
-		overflow: visible;
-	}
-}
-
-.panel--closable .panel__selects {
-	gap: var(--space-3);
-}
-
-.panel--closable :deep(.ui-picker) {
-	height: auto;
-	min-height: var(--form-control-height);
-	padding-block: 6px;
-}
-
-.panel--closable :deep(.ui-picker__label) {
-	white-space: normal;
-	overflow-wrap: anywhere;
-}
-
-.categories {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--space-1);
-}
-
-.categories__option,
-.row__toggle {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	padding: 0 10px;
-	min-height: 36px;
-	cursor: pointer;
-	border-radius: var(--radius-sm);
-	font: var(--type-body-sm);
-	font-weight: var(--fw-medium);
-	color: var(--text-muted);
-}
-
-.categories__option:hover,
-.categories__option[aria-pressed='true'],
 .row__toggle:hover {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
 }
 
-.categories__option[aria-pressed='true'] {
-	position: relative;
-	font-weight: var(--fw-semibold);
-}
-
-.categories__option[aria-pressed='true']::before {
-	content: '';
-	position: absolute;
-	left: 0;
-	width: 3px;
-	height: var(--space-5);
-	border-radius: var(--radius-xs);
-	background: var(--accent);
+.panel--closable .row + .row {
+	border-top: 1px solid var(--border-subtle);
 }
 
 .panel--closable .row {
-	border-top: 1px solid var(--border-subtle);
 	border-radius: 0;
 	padding: 10px 0;
 }
@@ -689,6 +577,13 @@ function toggleHistory(id: number) {
 }
 
 .row__toggle {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	cursor: pointer;
+	border-radius: var(--radius-sm);
+	font: var(--type-body-sm);
+	font-weight: var(--fw-medium);
 	align-self: flex-start;
 	padding: 0 6px;
 	margin: var(--space-1) 0 -6px -6px;
@@ -709,7 +604,6 @@ function toggleHistory(id: number) {
 
 .panel--closable .rows__empty {
 	padding: var(--space-4) 0 6px;
-	border-top: 1px solid var(--border-subtle);
 	text-align: center;
 	color: var(--text-muted);
 }
