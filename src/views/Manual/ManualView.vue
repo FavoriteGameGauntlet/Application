@@ -465,19 +465,40 @@ watch(
 </script>
 
 <template>
-	<div v-if="draft && manualStore.canAccess" ref="form" class="manual">
-		<div class="crumbs">
-			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
-			<span>/</span>
-			<span class="crumbs__current" :title="currentLabel">{{
-				currentLabel
-			}}</span>
-		</div>
+	<div
+		v-if="draft && manualStore.canAccess"
+		ref="form"
+		class="manual"
+		:class="{ 'manual--wheel': draft.kind === 'wheel' }"
+	>
+		<div class="manual__intro">
+			<div class="crumbs">
+				<a @click="manualStore.close(false)">{{ parentLabel }}</a>
+				<span>/</span>
+				<span class="crumbs__current" :title="currentLabel">{{
+					currentLabel
+				}}</span>
+			</div>
 
-		<UiPageHeader
-			:location="page"
-			:motif="`${manualHeaderUrl}#manual-header`"
-		/>
+			<UiPageHeader
+				:location="page"
+				:motif="`${manualHeaderUrl}#manual-header`"
+			/>
+
+			<UiScrollArea v-if="draft.kind === 'wheel'" class="hero hero--wheel">
+				<span class="hero__accent"></span>
+				<div class="hero__source">
+					<span class="card__label">Выпало на колесе</span>
+					<span class="hero__group">{{ draft.group }}</span>
+				</div>
+				<div class="hero__result">
+					<span class="hero__name">{{ draft.name }}</span>
+					<span v-if="draft.description" class="hero__desc">{{
+						draft.description
+					}}</span>
+				</div>
+			</UiScrollArea>
+		</div>
 
 		<FilterPanel
 			v-if="draft.panel.open"
@@ -568,14 +589,6 @@ watch(
 								<HistoryEventSummary :entry="draft.entry" />
 							</span>
 						</div>
-					</div>
-
-					<div v-else-if="draft.kind === 'wheel'" class="hero">
-						<span class="hero__accent"></span>
-						<span class="card__label">Выпало на колесе</span>
-						<span class="hero__group">{{ draft.group }}</span>
-						<span class="hero__name">{{ draft.name }}</span>
-						<span class="hero__desc">{{ draft.description }}</span>
 					</div>
 
 					<div v-else-if="draft.kind === 'use'" class="hero">
@@ -836,7 +849,7 @@ watch(
 }
 
 .card--quiet,
-.hero {
+.card__rows .hero {
 	margin: var(--space-4);
 	margin-inline-end: var(--end-inset);
 }
@@ -890,6 +903,77 @@ watch(
 
 .hero .card__label {
 	padding: 0;
+}
+
+.manual__intro {
+	display: contents;
+}
+
+.manual--wheel {
+	container: wheel / size;
+}
+
+.manual--wheel .layout {
+	flex: 1 0 200px;
+}
+
+.hero--wheel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+	column-gap: var(--space-5);
+	align-items: start;
+	min-height: 76px;
+	max-height: 180px;
+	padding-block: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+.hero__source,
+.hero__result {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.hero__source {
+	padding-top: var(--space-2);
+}
+
+/* Short windows need the title and wheel result on the same row. */
+@container wheel (height < 486px) {
+	.manual__intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+		gap: var(--space-3);
+	}
+	.manual--wheel :deep(.page-header h1) {
+		white-space: nowrap;
+	}
+	.manual__filters,
+	.manual__launcher {
+		margin-top: calc(-1 * var(--space-2));
+		padding-block: var(--space-2);
+	}
+	.hero--wheel {
+		grid-column: 2;
+		grid-row: 1 / 3;
+		grid-template-columns: minmax(0, 1fr);
+		height: 76px;
+		row-gap: var(--space-1);
+		padding-block: var(--space-1);
+	}
+	.hero__source {
+		flex-flow: row wrap;
+		align-items: center;
+		column-gap: var(--space-2);
+		padding-top: 0;
+	}
+	.hero--wheel .hero__name {
+		font: var(--type-h4);
+	}
+	.manual--wheel .layout {
+		flex: 1;
+	}
 }
 
 .hero__accent {

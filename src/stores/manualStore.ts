@@ -112,30 +112,25 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		n: '1',
 	})
 
-	const setDraft = (source: ManualSource, rows?: ManualRow[]) => {
+	const setDraft = (source: ManualSource) => {
 		const user = source.kind === 'fix' ? source.user : useSessionStore().login
 		draft.value = {
 			...source,
-			rows: rows ?? (source.kind === 'fix' ? [] : [newRow(user)]),
+			rows: source.kind === 'fix' ? [] : [newRow(user)],
 			panel: { open: false, user, category: 'items', query: '', scrollTop: 0 },
 		}
 	}
 
-	const canClear = computed(() => {
-		const panel = draft.value?.panel
-		if (!panel || applying.value || replacing.value) return false
-		return (
-			hasChanges.value ||
-			panel.open ||
-			panel.user !== useSessionStore().login ||
-			panel.category !== 'items' ||
-			panel.query !== '' ||
-			panel.scrollTop !== 0
-		)
-	})
+	const canClear = computed(
+		() => hasChanges.value && !applying.value && !replacing.value,
+	)
+
+	const resetChanges = (current: ManualDraft) => {
+		draft.value = { kind: 'free', rows: [], panel: current.panel }
+	}
 
 	const clear = () => {
-		if (canClear.value) setDraft({ kind: 'free' }, [])
+		if (canClear.value && draft.value) resetChanges(draft.value)
 	}
 
 	watch(
@@ -245,7 +240,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		useJournalStore().bump()
 		if (draft.value !== current) return
 
-		draft.value = { kind: 'free', rows: [], panel: current.panel }
+		resetChanges(current)
 
 		toast.show(
 			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
