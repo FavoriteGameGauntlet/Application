@@ -10,7 +10,7 @@ const query = defineModel<string>('query')
 
 <template>
 	<section class="filter-panel">
-		<div class="filter-panel__fields"><slot /></div>
+		<div v-if="$slots.default" class="filter-panel__fields"><slot /></div>
 		<div v-if="$slots.actions" class="filter-panel__actions">
 			<slot name="actions" />
 		</div>
@@ -50,6 +50,11 @@ const query = defineModel<string>('query')
 	align-items: center;
 	min-height: var(--form-control-height);
 	gap: var(--space-2);
+}
+.filter-panel__actions:only-child {
+	min-height: calc(
+		var(--form-label-size) + var(--form-label-gap) + var(--form-control-height)
+	);
 }
 .filter-panel__search {
 	width: min(var(--list-action-width), 100%);
