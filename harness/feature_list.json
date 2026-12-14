@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "manual-clear-draft",
+			"title": "Clear a manual draft and its source without leaving the editor",
+			"priority": 138,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "list-create-action",
 			"title": "Use a consistent button for adding entries in list headers",
 			"priority": 137,

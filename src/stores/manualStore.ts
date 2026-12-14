@@ -87,9 +87,14 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		answer?.(accepted)
 	}
 
+	const hasChanges = computed(() => {
+		const current = draft.value
+		return !!current && (current.kind !== 'free' || current.rows.length > 0)
+	})
+
 	const confirmReplacement = () => {
-		if (!draft.value) return Promise.resolve(true)
 		if (replacing.value) return Promise.resolve(false)
+		if (!hasChanges.value) return Promise.resolve(true)
 
 		replacing.value = true
 		return new Promise<boolean>((resolve) => {
@@ -107,13 +112,30 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		n: '1',
 	})
 
-	const setDraft = (source: ManualSource) => {
+	const setDraft = (source: ManualSource, rows?: ManualRow[]) => {
 		const user = source.kind === 'fix' ? source.user : useSessionStore().login
 		draft.value = {
 			...source,
-			rows: source.kind === 'fix' ? [] : [newRow(user)],
+			rows: rows ?? (source.kind === 'fix' ? [] : [newRow(user)]),
 			panel: { open: false, user, category: 'items', query: '', scrollTop: 0 },
 		}
+	}
+
+	const canClear = computed(() => {
+		const panel = draft.value?.panel
+		if (!panel || applying.value || replacing.value) return false
+		return (
+			hasChanges.value ||
+			panel.open ||
+			panel.user !== useSessionStore().login ||
+			panel.category !== 'items' ||
+			panel.query !== '' ||
+			panel.scrollTop !== 0
+		)
+	})
+
+	const clear = () => {
+		if (canClear.value) setDraft({ kind: 'free' }, [])
 	}
 
 	watch(
@@ -248,6 +270,8 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		draft,
 		applying,
 		canAccess,
+		canClear,
+		clear,
 		replacing,
 		confirmReplacement,
 		resolveReplacement,

@@ -422,6 +422,8 @@ const onApply = () => {
 /** an inventory in the store may be old, so each one is read once per opening */
 const refreshed = new Set<Login>()
 
+watch(draft, () => refreshed.clear())
+
 watch(
 	() => rows.value.map((r) => r.who),
 	(logins) => {
@@ -665,8 +667,14 @@ watch(
 				</UiScrollArea>
 
 				<div class="card__actions">
-					<UiButton page-action variant="outline" @click="manualStore.close()">
-						Отмена
+					<UiButton
+						page-action
+						variant="outline"
+						icon="rotate-ccw"
+						:disabled="!manualStore.canClear"
+						@click="manualStore.clear()"
+					>
+						Очистить
 					</UiButton>
 					<UiButton
 						page-action

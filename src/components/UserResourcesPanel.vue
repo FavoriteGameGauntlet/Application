@@ -151,7 +151,7 @@ function rememberScroll() {
 }
 
 watch([results, () => open], async ([area]) => {
-	if (!open || !scrollTop.value) return
+	if (!open) return
 	// v-show must reveal the list before the browser can restore its offset.
 	await nextTick()
 	area?.el?.scrollTo(0, scrollTop.value)
