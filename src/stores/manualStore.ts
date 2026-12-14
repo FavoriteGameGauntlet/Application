@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type { JournalEntry, Login, ManualChange } from '../api-facade/contracts'
+import type { ResourceCategory } from '../components/UserResourcesPanel.vue'
 import { StoreName } from '../enums/storeName'
 import { router } from '../router/router'
 import { RouteName } from '../router/routeNames'
@@ -56,7 +57,13 @@ type ManualSource = FixDraft | WheelDraft | UseDraft | FreeDraft
 /** Keep incomplete input as text so navigation preserves exactly what was entered. */
 export type ManualDraft = ManualSource & {
 	rows: ManualRow[]
-	panelUser: Login
+	panel: {
+		open: boolean
+		user: Login
+		category: ResourceCategory
+		query: string
+		scrollTop: number
+	}
 }
 
 export const useManualStore = defineStore(StoreName.Manual, () => {
@@ -80,9 +87,14 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		answer?.(accepted)
 	}
 
+	const hasChanges = computed(() => {
+		const current = draft.value
+		return !!current && (current.kind !== 'free' || current.rows.length > 0)
+	})
+
 	const confirmReplacement = () => {
-		if (!draft.value) return Promise.resolve(true)
 		if (replacing.value) return Promise.resolve(false)
+		if (!hasChanges.value) return Promise.resolve(true)
 
 		replacing.value = true
 		return new Promise<boolean>((resolve) => {
@@ -95,18 +107,30 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		id: ++nextRowId,
 		who,
 		type: 'points',
-		resId: String(useResourcesStore().personalTypes[0]?.id ?? ''),
+		resId: '',
 		act: 'plus',
-		n: '',
+		n: '1',
 	})
 
 	const setDraft = (source: ManualSource) => {
 		const user = source.kind === 'fix' ? source.user : useSessionStore().login
 		draft.value = {
 			...source,
-			rows: source.kind === 'fix' ? [] : [newRow(user)],
-			panelUser: user,
+			rows: [],
+			panel: { open: false, user, category: 'items', query: '', scrollTop: 0 },
 		}
+	}
+
+	const canClear = computed(
+		() => hasChanges.value && !applying.value && !replacing.value,
+	)
+
+	const resetChanges = (current: ManualDraft) => {
+		draft.value = { kind: 'free', rows: [], panel: current.panel }
+	}
+
+	const clear = () => {
+		if (canClear.value && draft.value) resetChanges(draft.value)
 	}
 
 	watch(
@@ -216,17 +240,25 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		useJournalStore().bump()
 		if (draft.value !== current) return
 
+		resetChanges(current)
+
 		toast.show(
 			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
 			`${changes.length} ${plural(changes.length, ['изменение', 'изменения', 'изменений'])} в записи журнала.`,
 		)
 
 		try {
-			await close()
 			const resources = useResourcesStore()
 			const logins = new Set(
 				changes.flatMap((change) => ('user' in change ? [change.user] : [])),
 			)
+			// The visible inventory reloads its player on the journal revision.
+			if (
+				current.panel.open &&
+				router.currentRoute.value.name === RouteName.Manual
+			) {
+				logins.delete(current.panel.user)
+			}
 			const refresh = [...logins].map((login) => resources.loadUser(login))
 			if (changes.some((change) => change.kind === 'shared-points')) {
 				refresh.push(resources.loadSharedPoints())
@@ -241,6 +273,8 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		draft,
 		applying,
 		canAccess,
+		canClear,
+		clear,
 		replacing,
 		confirmReplacement,
 		resolveReplacement,

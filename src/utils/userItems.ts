@@ -11,21 +11,31 @@ export const groupItems = (items: UserItem[]) => {
 		{
 			itemId: number
 			name: string
+			copies: UserItem[]
 			count: number
 			usesLeft: number
 			usesMax: number
 		}
 	>()
 
-	for (const { itemId, name, usesLeft, usesMax } of items) {
+	for (const item of items) {
+		const { itemId, name, usesLeft, usesMax } = item
 		const group = groups.get(itemId)
 
 		if (group) {
+			group.copies.push(item)
 			group.count += 1
 			group.usesLeft += usesLeft
 			group.usesMax += usesMax
 		} else {
-			groups.set(itemId, { itemId, name, count: 1, usesLeft, usesMax })
+			groups.set(itemId, {
+				itemId,
+				name,
+				copies: [item],
+				count: 1,
+				usesLeft,
+				usesMax,
+			})
 		}
 	}
 

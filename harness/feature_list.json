@@ -1,6 +1,41 @@
 {
 	"features": [
 		{
+			"id": "manual-apply-in-place",
+			"title": "Keep the editor and resource filters open after applying manual changes",
+			"priority": 139,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-clear-draft",
+			"title": "Clear a manual draft and its source without leaving the editor",
+			"priority": 138,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "list-create-action",
+			"title": "Use a consistent button for adding entries in list headers",
+			"priority": 137,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-resource-controls",
+			"title": "Move the player resource controls to the manual toolbar",
+			"priority": 136,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-changes-header",
+			"title": "Use the standard action panel and counted header for manual changes",
+			"priority": 135,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "fix-login-session",
 			"title": "Retry sign-in once after ending a conflicting session",
 			"priority": 134,
@@ -457,10 +492,10 @@
 		},
 		{
 			"id": "ux-one-rows-editor",
-			"title": "Bad UX 2 of 12: four editors for one concept, the rows of resource changes. RowsEditor (catalogue, exchanges): «Кто / Действие / Кол-во / Ресурс», «Получает / Теряет». The manual change: «Кому / Тип / Ресурс / Действие / Сколько», «Добавить / Снять / Выдать / Забрать». Rewards: «Тип / Что / Сколько», the sign is typed into the number, no column heads. Keep one RowsEditor with variants: the existing change variant for rewards, a variant with «Кому» and «было → станет» for the manual form.",
+			"title": "Use the same resource fields for manual changes and admin forms",
 			"priority": 37,
-			"status": "todo",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "ux-manual-change",
@@ -1021,6 +1056,13 @@
 			"priority": 129,
 			"status": "done",
 			"evidence": "Done 2026-12-12. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "manual-resources-panel",
+			"title": "Make the player resource panel collapsible in manual changes",
+			"priority": 133,
+			"status": "done",
+			"evidence": "Done 2026-12-14. Full record: harness/archive/features-done.json"
 		}
 	]
 }

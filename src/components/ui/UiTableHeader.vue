@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiButton from './UiButton.vue'
+
 const {
 	as = 'header',
 	heading = 'h2',
@@ -9,10 +11,14 @@ const {
 	countLabel?: string
 	titleId?: string
 	liveCount?: boolean
+	addLabel?: string
+	addDisabledReason?: string
 	as?: 'header' | 'button'
 	heading?: 'h1' | 'h2' | 'span'
 	flush?: boolean
 }>()
+
+const emit = defineEmits<{ add: [] }>()
 </script>
 
 <template>
@@ -43,9 +49,19 @@ const {
 		</component>
 		<component
 			:is="as === 'button' ? 'span' : 'div'"
-			v-if="$slots.actions"
+			v-if="addLabel || $slots.actions"
 			class="table-header__actions"
 		>
+			<UiButton
+				v-if="addLabel"
+				page-action
+				icon="plus"
+				:disabled="!!addDisabledReason"
+				:title="addDisabledReason"
+				@click="emit('add')"
+			>
+				{{ addLabel }}
+			</UiButton>
 			<slot name="actions" />
 		</component>
 	</component>
@@ -60,7 +76,7 @@ const {
 	block-size: var(--space-16);
 	min-block-size: var(--space-16);
 	max-block-size: var(--space-16);
-	padding: var(--space-3) var(--space-5);
+	padding: var(--space-3) var(--list-panel-inset);
 }
 
 .table-header--flush {

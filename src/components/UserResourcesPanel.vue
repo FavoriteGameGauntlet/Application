@@ -1,52 +1,73 @@
+<script lang="ts">
+import {
+	resourceInterface,
+	resourcePanelInterface,
+} from '../interface/application'
+
+const kinds = ['items', 'points', 'perks', 'effects'] as const
+export type ResourceCategory = (typeof kinds)[number]
+export const resourceCategories = kinds.map((value) => ({
+	value,
+	label: resourceInterface[value].label,
+	icon: resourceInterface[value].icon,
+}))
+</script>
+
 <script setup lang="ts">
-import { resourcePanelInterface } from '../interface/application'
-import { computed, ref, watch } from 'vue'
-import type { JournalEntry } from '../api-facade/contracts'
-import { RouteName } from '../router/routeNames'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useJournalStore } from '../stores/journalStore'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
-import { useSessionStore } from '../stores/sessionStore'
-import { formatMoment } from '../utils/format'
 import { groupItems } from '../utils/userItems'
-import HistoryEventSummary from './HistoryEventSummary.vue'
+import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
+import UiScrollArea from './ui/UiScrollArea.vue'
+import UiTableHeader from './ui/UiTableHeader.vue'
 
-type Category = 'items' | 'points' | 'perks' | 'effects'
+// Only the manual form controls visibility. Exchanges omits open to use the compact layout.
+const { open = undefined } = defineProps<{ open?: boolean }>()
+const closable = computed(() => open !== undefined)
+defineEmits<{ close: [] }>()
+
+const closeButton = useTemplateRef('closeButton')
+defineExpose({
+	focusClose: () => closeButton.value?.$el.focus(),
+})
 
 const journalStore = useJournalStore()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
-const sessionStore = useSessionStore()
 
 const user = defineModel<string>('user', { required: true })
+const category = defineModel<ResourceCategory>('category', { default: 'items' })
+const query = defineModel<string>('query', { default: '' })
+const emptyLabels = {
+	items: 'Нет предметов',
+	points: 'Нет очков',
+	perks: 'Нет перков',
+	effects: 'Нет эффектов',
+}
+const results = useTemplateRef('results')
+const scrollTop = defineModel<number>('scrollTop', { default: 0 })
 
-const categories = [
-	{ value: 'items', label: 'Предметы' },
-	{ value: 'points', label: 'Очки' },
-	{ value: 'perks', label: 'Перки' },
-	{ value: 'effects', label: 'Эффекты' },
-]
-
-const category = ref<Category>('items')
-const query = ref('')
-const expanded = ref<number>()
-const history = ref<JournalEntry[]>([])
-const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
-
+const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
 
 const userOptions = computed(() =>
 	membersStore.users.map((p) => ({
 		value: p.login,
-		label:
-			p.login === sessionStore.login
-				? `${membersStore.nameOf(p.login)} (ты)`
-				: membersStore.nameOf(p.login),
+		label: membersStore.nameOf(p.login),
 	})),
 )
+
+const emptyLabel = computed(() => {
+	if (!closable.value) return 'Ничего не нашлось.'
+	if (loadFailed.value) return 'Не удалось загрузить ресурсы'
+	if (!selected.value) return 'Загрузка…'
+	return query.value.trim() ? 'Ничего не найдено' : emptyLabels[category.value]
+})
 
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
@@ -61,7 +82,7 @@ const rows = computed(() => {
 				name: item.name,
 				note: '',
 				value: `×${item.count}`,
-				expandable: true,
+				copies: item.copies,
 			})),
 		points: () =>
 			resourcesStore.personalTypes.map((type) => ({
@@ -69,7 +90,7 @@ const rows = computed(() => {
 				name: type.name,
 				note: '',
 				value: String(resources.points[type.id] ?? 0),
-				expandable: false,
+				copies: undefined,
 			})),
 		perks: () =>
 			resources.perks.map((perk) => ({
@@ -77,7 +98,7 @@ const rows = computed(() => {
 				name: perk.name,
 				note: perk.kind === 'active' ? 'активный' : 'пассивный',
 				value: '',
-				expandable: false,
+				copies: undefined,
 			})),
 		effects: () =>
 			resources.effects.map((effect) => ({
@@ -85,7 +106,7 @@ const rows = computed(() => {
 				name: effect.name,
 				note: '',
 				value: resourcesStore.effectTimeLeft(user.value, effect) ?? '',
-				expandable: false,
+				copies: undefined,
 			})),
 	}
 
@@ -94,120 +115,130 @@ const rows = computed(() => {
 	)
 })
 
+const visibleUser = computed(() => (open === false ? undefined : user.value))
 watch(
-	[user, () => journalStore.revision],
-	() => resourcesStore.loadUser(user.value),
-	{ immediate: true },
-)
-
-watch([user, category], () => {
-	expanded.value = undefined
-	query.value = ''
-})
-
-watch(
-	[expanded, user, () => journalStore.revision],
-	async ([id, login], _, onCleanup) => {
+	[visibleUser, () => journalStore.revision],
+	async ([login], _, onCleanup) => {
+		if (!login) return
 		let active = true
 		onCleanup(() => {
 			active = false
 		})
-		history.value = []
-		if (id === undefined) return
-		historyState.value = 'loading'
+		loadFailed.value = false
 		try {
-			const rows = await resourcesStore.fetchHistory(login, 'items', id)
-			if (active) {
-				history.value = rows
-				historyState.value = 'ready'
-			}
+			await resourcesStore.loadUser(login)
 		} catch (e) {
-			if (active) {
-				historyState.value = 'failed'
-				useToastStore().error(e)
-			}
+			if (!active) return
+			loadFailed.value = true
+			useToastStore().error(e)
 		}
 	},
+	{ immediate: true },
 )
 
-const toggleRow = (id: number, expandable: boolean) => {
-	if (!expandable) return
+watch([user, category], () => {
+	query.value = ''
+})
 
-	if (expanded.value === id) {
-		expanded.value = undefined
-		return
-	}
+watch([user, category, query], () => {
+	scrollTop.value = 0
+	results.value?.el?.scrollTo(0, 0)
+})
 
-	expanded.value = id
+function rememberScroll() {
+	const el = results.value?.el
+	if (open && el?.clientHeight) scrollTop.value = el.scrollTop
 }
+
+watch([results, () => open], async ([area]) => {
+	if (!open) return
+	// v-show must reveal the list before the browser can restore its offset.
+	await nextTick()
+	area?.el?.scrollTo(0, scrollTop.value)
+})
 </script>
 
 <template>
-	<div class="panel">
-		<span class="label">{{ resourcePanelInterface.label }}</span>
-
-		<div class="panel__selects">
-			<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
-			<UiPicker
-				v-model="category"
-				:options="categories"
-				aria-label="Тип ресурса"
-			/>
-		</div>
-
-		<UiInput v-model="query" label="Поиск" icon="search" />
-
-		<div class="rows">
-			<div
-				v-for="row in rows"
-				:key="row.id"
-				class="row"
-				:class="{ 'row--open': expanded === row.id }"
-			>
-				<div
-					class="row__main"
-					:class="{ 'row__main--expandable': row.expandable }"
-					@click="toggleRow(row.id, row.expandable)"
-				>
-					<span
-						class="row__name"
-						:class="{ 'row__name--open': expanded === row.id }"
-						:title="row.name"
-					>
+	<div
+		v-show="open !== false"
+		:role="closable ? 'complementary' : undefined"
+		:aria-label="closable ? resourcePanelInterface.label : undefined"
+		class="panel"
+		:class="{ 'panel--closable': closable }"
+	>
+		<UiTableHeader
+			v-if="closable"
+			:title="resourceInterface[category].label"
+			:count="rows.length"
+			count-label="Количество ресурсов"
+			live-count
+		>
+			<template #actions>
+				<UiIconButton
+					ref="closeButton"
+					icon="x"
+					size="sm"
+					label="Закрыть ресурсы игрока"
+					@click="$emit('close')"
+				/>
+			</template>
+		</UiTableHeader>
+		<template v-else>
+			<span class="label">{{ resourcePanelInterface.label }}</span>
+			<div class="panel__selects">
+				<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
+				<UiPicker
+					v-model="category"
+					:options="resourceCategories"
+					aria-label="Тип ресурса"
+				/>
+			</div>
+			<UiInput v-model="query" label="Поиск" icon="search" />
+		</template>
+		<UiScrollArea ref="results" class="rows" @scroll="rememberScroll">
+			<div v-for="row in rows" :key="row.id" class="row">
+				<div class="row__main">
+					<span class="row__name" :title="row.name">
 						{{ row.name }}
 					</span>
-					<span class="row__note">{{ row.note }}</span>
-					<span class="row__value">{{ row.value }}</span>
+					<span v-if="row.note || !closable" class="row__note">{{
+						row.note
+					}}</span>
+					<span
+						v-if="row.value || !closable"
+						class="row__value"
+						:class="{ 'row__value--count': closable && row.copies }"
+						>{{ row.value }}</span
+					>
 				</div>
 
-				<div v-if="expanded === row.id" class="row__history">
-					<div v-for="h in history" :key="h.id" class="history">
-						<HistoryEventSummary :entry="h" />
-						<span class="history__when">
-							<span>{{ formatMoment(h.createdDate) }}</span>
+				<template v-if="closable && row.copies">
+					<span class="row__caption">Осталось применений</span>
+					<div v-for="(copy, index) in row.copies" :key="copy.id" class="copy">
+						<span>Копия {{ index + 1 }}</span>
+						<span
+							v-if="copy.usesMax <= 5"
+							class="copy__meter"
+							aria-hidden="true"
+						>
+							<span
+								v-for="n in copy.usesMax"
+								:key="n"
+								class="copy__step"
+								:class="{ 'copy__step--left': n <= copy.usesLeft }"
+							></span>
 						</span>
+						<span class="row__value"
+							>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
+						>
 					</div>
-					<span v-if="!history.length" class="history__empty">{{
-						historyState === 'failed'
-							? 'Не удалось загрузить изменения'
-							: historyState === 'loading'
-								? 'Загрузка изменений…'
-								: 'Изменений нет'
-					}}</span>
-					<RouterLink
-						class="row__link"
-						:to="{
-							name: RouteName.History,
-							query: { user },
-						}"
-					>
-						Все изменения
-					</RouterLink>
-				</div>
+				</template>
 			</div>
 
-			<span v-if="!rows.length" class="rows__empty">Ничего не нашлось.</span>
-		</div>
+			<span v-if="!rows.length" class="rows__empty" role="status">{{
+				emptyLabel
+			}}</span>
+		</UiScrollArea>
 	</div>
 </template>
 
@@ -250,10 +281,6 @@ const toggleRow = (id: number, expandable: boolean) => {
 	border-radius: var(--radius-sm);
 }
 
-.row--open {
-	background: var(--surface-sunken);
-}
-
 .row__main {
 	display: flex;
 	align-items: center;
@@ -265,24 +292,12 @@ const toggleRow = (id: number, expandable: boolean) => {
 	border-radius: var(--radius-sm);
 }
 
-.row__main:hover {
-	background: var(--surface-sunken);
-}
-
-.row__main--expandable {
-	cursor: pointer;
-}
-
 .row__name {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.row__name--open {
-	font-weight: 600;
 }
 
 .row__note {
@@ -297,45 +312,130 @@ const toggleRow = (id: number, expandable: boolean) => {
 	color: var(--text-strong);
 }
 
-.row__history {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 4px 10px 10px;
-}
-
-.history {
-	display: flex;
-	justify-content: space-between;
-	gap: 8px;
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.history__when {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	align-items: flex-end;
-	gap: 2px;
-}
-
-.history__empty {
-	font: var(--type-caption);
-	color: var(--text-subtle);
-}
-
-.row__link {
-	align-self: flex-start;
-	margin-top: 2px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
 .rows__empty {
 	padding: 8px 10px;
 	font: var(--type-body-sm);
 	color: var(--text-subtle);
+}
+
+.panel:not(.panel--closable) .rows {
+	overflow: visible;
+}
+
+.panel--closable {
+	padding: 0;
+	gap: 0;
+	font: var(--type-body-sm);
+	color: var(--text-strong);
+}
+
+.panel--closable .rows {
+	flex: 1;
+	gap: 0;
+	padding: 0 0 var(--space-4) var(--list-panel-inset);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.panel--closable .row,
+.panel--closable .rows__empty {
+	flex: none;
+	/* Keep the scrollbar inside the right inset. */
+	inline-size: min(100%, var(--resource-content-width));
+}
+
+.panel--closable .row + .row {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.panel--closable .row {
+	border-radius: 0;
+	padding: 10px 0;
+}
+
+.panel--closable .row:has(.copy) {
+	padding: var(--space-3) 0;
+}
+
+.panel--closable .row:has(.copy):last-child {
+	padding-bottom: 0;
+}
+
+.panel--closable .row__main {
+	padding: 0;
+	min-height: 0;
+}
+
+.panel--closable .row__name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.panel--closable .row:has(.copy) .row__name {
+	font: var(--form-control-font);
+	font-weight: var(--fw-semibold);
+}
+
+.row__caption {
+	font: var(--type-caption);
+	color: var(--text-muted);
+	margin-top: 10px;
+}
+
+.panel--closable .row__note {
+	font: var(--type-body-sm);
+	color: var(--text-muted);
+}
+
+.panel--closable .row__value {
+	font: var(--type-mono);
+	font-weight: var(--fw-semibold);
+}
+
+.row__value--count {
+	padding: 2px 7px;
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.copy {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: var(--space-1);
+	color: var(--text-muted);
+}
+
+.copy > :first-child {
+	margin-right: auto;
+}
+
+.copy + .copy {
+	margin-top: 6px;
+}
+
+.panel--closable .copy .row__value {
+	font-weight: var(--fw-medium);
+}
+
+.copy__meter {
+	display: flex;
+	gap: 3px;
+}
+
+.copy__step {
+	width: 14px;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--border-default);
+}
+
+.copy__step--left {
+	background: var(--accent);
+}
+
+.panel--closable .rows__empty {
+	padding: var(--space-4) 0 6px;
+	text-align: center;
+	color: var(--text-muted);
 }
 </style>

@@ -40,13 +40,13 @@ defineProps<Props>()
 .ui-field {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: var(--form-label-gap);
 	min-width: 0;
 	font: var(--type-body-sm);
 }
 
 .ui-field__label {
-	font: 700 12px / 1 var(--font-display);
+	font: 700 var(--form-label-size) / 1 var(--font-display);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);

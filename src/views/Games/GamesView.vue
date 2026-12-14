@@ -4,7 +4,6 @@ import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
-import UiButton from '../../components/ui/UiButton.vue'
 import gamesHeaderUrl from './games-header.svg?no-inline'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
@@ -103,17 +102,16 @@ const onAdd = async (values: FormValues) => {
 
 		<component :is="isWishlistTab ? WishlistTab : CompletedTab" :user :mine>
 			<template #header="{ count }">
-				<UiTableHeader :title="tab" :count count-label="Количество игр">
-					<template v-if="isWishlistTab" #actions>
-						<UiButton
-							icon="plus"
-							:disabled="!!wishlistStore.addReason(user)"
-							:title="wishlistStore.addReason(user)"
-							@click="openAdd"
-							>Добавить</UiButton
-						>
-					</template>
-				</UiTableHeader>
+				<UiTableHeader
+					:title="tab"
+					:count
+					count-label="Количество игр"
+					:add-label="isWishlistTab ? 'Добавить' : undefined"
+					:add-disabled-reason="
+						isWishlistTab ? wishlistStore.addReason(user) : undefined
+					"
+					@add="openAdd"
+				/>
 			</template>
 			<UiPicker
 				v-model="user"

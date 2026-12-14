@@ -23,7 +23,7 @@ const query = defineModel<string>('query', { default: '' })
 }
 
 .list-bar__search {
-	width: min(260px, 100%);
+	width: min(var(--list-search-width), 100%);
 }
 
 .list-bar__filters {

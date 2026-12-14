@@ -1040,16 +1040,6 @@ export type Api = {
 			id: number,
 			use?: ItemUse,
 		) => Promise<void>
-		/**
-		 * Backend: GET {party}/history of the user filtered by `resource[kind]`
-		 * and `resource[id]`, the same endpoint as `journal.list`
-		 */
-		history: (
-			login: Login,
-			kind: ResourceKind,
-			id: number,
-			limit?: number,
-		) => Promise<JournalEntry[]>
 	}
 	journal: {
 		list: (query: JournalQuery) => Promise<JournalPage>

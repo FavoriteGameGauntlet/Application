@@ -7,7 +7,10 @@ import { RouteName } from '../../../router/routeNames'
 import { useManualStore } from '../../../stores/manualStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useSidebarStore } from '../../../stores/sidebarStore'
-import { interfacePages as pages } from '../../../interface/application'
+import {
+	interfacePages as pages,
+	resourceInterface,
+} from '../../../interface/application'
 import { locationTitle } from '../../../interface/locations'
 
 type NavItem = {
@@ -41,11 +44,11 @@ const items: NavItem[] = [
 ]
 
 const adminCatalogs: NavItem[] = [
-	{ icon: 'coins', name: RouteName.AdminCatalogPoints },
-	{ icon: 'users', name: RouteName.AdminCatalogShared },
-	{ icon: 'hexagon', name: RouteName.AdminCatalogItems },
-	{ icon: 'star', name: RouteName.AdminCatalogPerks },
-	{ icon: 'sparkles', name: RouteName.AdminCatalogEffects },
+	{ icon: resourceInterface.points.icon, name: RouteName.AdminCatalogPoints },
+	{ icon: resourceInterface.shared.icon, name: RouteName.AdminCatalogShared },
+	{ icon: resourceInterface.items.icon, name: RouteName.AdminCatalogItems },
+	{ icon: resourceInterface.perks.icon, name: RouteName.AdminCatalogPerks },
+	{ icon: resourceInterface.effects.icon, name: RouteName.AdminCatalogEffects },
 	{ icon: 'arrow-left-right', name: RouteName.AdminExchanges },
 	{ icon: 'refresh-cw', name: RouteName.AdminWheel },
 	{ icon: 'gift', name: RouteName.AdminRewards },

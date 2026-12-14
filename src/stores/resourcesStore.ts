@@ -179,9 +179,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		return catalogEntries.value[kind]?.find((e) => e.id === id)
 	}
 
-	const fetchHistory = (login: Login, kind: ResourceKind, id: number) =>
-		api.resources.history(login, kind, id, 4)
-
 	const refreshUse = (holder: Login, use?: ItemUse) =>
 		Promise.all(
 			[
@@ -360,7 +357,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		loadCatalog,
 		loadCatalogEntries,
 		catalogEntryOf,
-		fetchHistory,
 		canDiscard,
 		discardItem,
 		useItem,

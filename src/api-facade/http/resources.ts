@@ -9,7 +9,6 @@ import type {
 	PendingEffectEndChange,
 	Perk,
 	PointType,
-	ResourceKind,
 	UserItem,
 } from '../contracts'
 import { http } from '../http'
@@ -27,7 +26,6 @@ import {
 	toSeconds,
 	userRefOf,
 } from './context'
-import { journal } from './journal'
 import { toUseEntries } from './rows'
 
 type PointValueDto = { pointType: PointType; value: number }
@@ -122,12 +120,6 @@ const toUserEffect = (dto: UserEffectDto): Effect => ({
 	remainingTime:
 		dto.remainingTime === undefined ? null : toSeconds(dto.remainingTime),
 })
-
-const refKind = {
-	items: 'item',
-	perks: 'perk',
-	effects: 'effect',
-} as const satisfies Record<ResourceKind, string>
 
 export const resources: Api['resources'] = {
 	pointTypes: getPointTypes,
@@ -266,14 +258,5 @@ export const resources: Api['resources'] = {
 			`${await partyPath()}/effects/${login}/end-changes/${id}/apply`,
 			{ body: use ?? {} },
 		)
-	},
-
-	history: async (login, kind, id, limit = 4) => {
-		const { items } = await journal.list({
-			user: login,
-			resource: { kind: refKind[kind], id },
-			limit,
-		})
-		return items
 	},
 }

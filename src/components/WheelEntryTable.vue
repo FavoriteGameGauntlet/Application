@@ -154,7 +154,7 @@ const hoveredCard = computed(
 
 <style scoped>
 .table-search {
-	width: 240px;
+	width: min(var(--list-search-width), 100%);
 }
 
 .table {

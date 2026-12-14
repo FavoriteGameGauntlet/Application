@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import UiButton from './ui/UiButton.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 import { locationTitle, type InterfaceLocation } from '../interface/locations'
 
@@ -18,15 +17,13 @@ const emit = defineEmits<{ add: [] }>()
 </script>
 
 <template>
-	<UiTableHeader :title="locationTitle(location)" :count heading="h1" flush>
-		<template v-if="!noAdd" #actions>
-			<UiButton
-				icon="plus"
-				:disabled="!!addDisabledReason"
-				:title="addDisabledReason"
-				@click="emit('add')"
-				>{{ addLabel }}</UiButton
-			>
-		</template>
-	</UiTableHeader>
+	<UiTableHeader
+		:title="locationTitle(location)"
+		:count
+		heading="h1"
+		flush
+		:add-label="noAdd ? undefined : addLabel"
+		:add-disabled-reason="addDisabledReason"
+		@add="emit('add')"
+	/>
 </template>

@@ -1,25 +1,43 @@
 <script setup lang="ts">
 import { interfacePages as pages } from '../../interface/application'
-import { computed, onMounted, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
+import FilterPanel from '../../components/FilterPanel.vue'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
-import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
+import UserResourcesPanel, {
+	resourceCategories,
+} from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiField from '../../components/ui/UiField.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
-import UiInput from '../../components/ui/UiInput.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import ResourceFields, {
+	type ResourceAction,
+	type ResourceType,
+} from '../../components/ResourceFields.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
+import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
+import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { useSessionStore } from '../../stores/sessionStore'
 import { formatMoment } from '../../utils/format'
 import { formatUsesLeft } from '../../utils/formatResource'
 import { plural } from '../../utils/plural'
 import { countItems } from '../../utils/userItems'
+import manualHeaderUrl from './manual-header.svg?no-inline'
 
 type RowType = Row['type']
 type RowError = {
@@ -38,9 +56,13 @@ const router = useRouter()
 const manualStore = useManualStore()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
-const sessionStore = useSessionStore()
 
 const draft = computed(() => manualStore.draft)
+const page = computed(() =>
+	draft.value?.kind === 'fix'
+		? { ...pages.manual, title: 'Исправить запись' }
+		: pages.manual,
+)
 
 const parentLabel = computed(() => {
 	switch (draft.value?.kind) {
@@ -68,52 +90,52 @@ const currentLabel = computed(() => {
 })
 
 const rows = computed(() => draft.value?.rows ?? [])
-const panelUser = computed({
-	get: () => draft.value?.panelUser ?? sessionStore.login,
-	set: (login: Login) => {
-		if (draft.value) draft.value.panelUser = login
-	},
+
+const form = useTemplateRef('form')
+const compactCategories = ref(true)
+const panel = useTemplateRef('panel')
+const panelButton = useTemplateRef('panelButton')
+
+function updatePanelLayout() {
+	// Reserve the resource column before fitting the player and the four tabs.
+	if (form.value) compactCategories.value = form.value.offsetWidth < 980
+}
+
+const panelResize = new ResizeObserver(updatePanelLayout)
+
+async function setPanelOpen(open: boolean) {
+	if (!draft.value) return
+	draft.value.panel.open = open
+	await nextTick()
+	if (open) panel.value?.focusClose()
+	else panelButton.value?.$el.focus({ preventScroll: true })
+}
+
+function onPanelKeydown(event: KeyboardEvent) {
+	if (
+		!draft.value?.panel.open ||
+		event.key !== 'Escape' ||
+		event.defaultPrevented ||
+		event.isComposing
+	)
+		return
+	if (document.querySelector('[aria-modal="true"]')) return
+	event.preventDefault()
+	void setPanelOpen(false)
+}
+
+onMounted(() => {
+	updatePanelLayout()
+	if (form.value) panelResize.observe(form.value)
+	window.addEventListener('keydown', onPanelKeydown)
 })
 
-const actionValue = (type: RowType, act: string) => `${type}:${act}`
-
-const actionGroup = (
-	type: RowType,
-	title: string,
-	actions: [string, string][],
-) => ({
-	title,
-	options: actions.map(([act, label]) => ({
-		value: actionValue(type, act),
-		label,
-		type,
-		act,
-	})),
+onBeforeUnmount(() => {
+	panelResize.disconnect()
+	window.removeEventListener('keydown', onPanelKeydown)
 })
 
-const actionGroups = [
-	actionGroup('points', 'Очки', [
-		['plus', 'Добавить очки'],
-		['minus', 'Снять очки'],
-	]),
-	actionGroup('shared-points', 'Общие очки', [
-		['plus', 'Добавить общие очки'],
-		['minus', 'Снять общие очки'],
-	]),
-	actionGroup('item', 'Предметы', [
-		['plus', 'Добавить предмет'],
-		['minus', 'Забрать предмет'],
-	]),
-	actionGroup('perk', 'Перки', [
-		['grant', 'Выдать перк'],
-		['revoke', 'Забрать перк'],
-	]),
-	actionGroup('effect', 'Эффекты', [
-		['grant', 'Выдать эффект'],
-		['revoke', 'Забрать эффект'],
-	]),
-]
-const actions = actionGroups.flatMap((group) => group.options)
+const loses = (row: Row) => row.act === 'minus' || row.act === 'revoke'
 
 const isNumeric = (type: RowType) =>
 	type === 'points' || type === 'shared-points' || type === 'item'
@@ -128,10 +150,7 @@ const SHARED_WHO = [{ value: '', label: 'Вся пати' }]
 const userOptions = computed(() =>
 	membersStore.users.map((p) => ({
 		value: p.login,
-		label:
-			p.login === sessionStore.login
-				? `${membersStore.nameOf(p.login)} (ты)`
-				: membersStore.nameOf(p.login),
+		label: membersStore.nameOf(p.login),
 	})),
 )
 
@@ -295,66 +314,69 @@ const views = computed(() =>
 	rows.value.map((row) => {
 		const result = calc(row)
 		const removesItem = isItemRemoval(row)
-		const copies = removesItem ? itemsForRemoval(row) : []
-
 		return {
 			row,
 			result,
 			isShared: row.type === 'shared-points',
 			removesItem,
 			hasAmount: !removesItem && isNumeric(row.type),
-			resources: removesItem ? [] : resourceOptions(row.type),
-			copyGroups: [
-				{
-					options: copies.length
-						? [{ value: '', label: 'Выбрать' }, ...copies]
-						: [],
-				},
-			],
-			hasCopies: copies.length > 0,
-			action: actionValue(row.type, row.act),
+			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
+			action: loses(row) ? ('lose' as const) : ('get' as const),
 			errorId: result.error ? `manual-row-${row.id}-error` : undefined,
-			tone: result.error
-				? 'failed'
-				: result.was === result.now
-					? 'same'
-					: 'changed',
 		}
 	}),
 )
 
-const errorAttrs = (
-	view: (typeof views.value)[number],
-	field: RowError['field'],
-) =>
-	view.result.error?.field === field
-		? { invalid: true, 'aria-invalid': true, 'aria-describedby': view.errorId }
-		: {}
-
 const onWho = (row: Row, who: string) => {
 	row.who = who
 	if (isItemRemoval(row)) row.resId = ''
-	panelUser.value = who
+	if (draft.value) draft.value.panel.user = who
 }
 
-const onAction = (row: Row, value: string) => {
-	const action = actions.find((option) => option.value === value)
-	if (!action) return
+function setDirection(row: Row, lose: boolean) {
+	row.act = isNumeric(row.type)
+		? lose
+			? 'minus'
+			: 'plus'
+		: lose
+			? 'revoke'
+			: 'grant'
+	if (!isNumeric(row.type) || isItemRemoval(row)) row.n = '1'
+}
 
-	const typeChanged = row.type !== action.type
-	const wasItemRemoval = isItemRemoval(row)
-	row.type = action.type
-	row.act = action.act
+function onType(row: Row, type: ResourceType) {
+	if (type === 'user-item' || row.type === type) return
+	const lose = loses(row)
+	row.type = type
+	row.resId = ''
+	setDirection(row, lose)
+}
 
-	if (typeChanged) row.n = ''
-	if (typeChanged || wasItemRemoval !== isItemRemoval(row)) {
-		row.resId = isItemRemoval(row)
-			? ''
-			: (resourceOptions(row.type)[0]?.value ?? '')
+function onAction(row: Row, action: ResourceAction) {
+	const lose = action === 'lose'
+	if (row.type === 'item' && loses(row) !== lose) {
+		// Taking an item needs a copy ID, while granting one needs a catalogue ID.
+		const items = userItems(row)
+		if (lose) {
+			const copies = items.filter((item) => String(item.itemId) === row.resId)
+			row.resId = copies.length === 1 ? String(copies[0].id) : ''
+		} else {
+			const copy = items.find((item) => String(item.id) === row.resId)
+			row.resId = String(copy?.itemId ?? '')
+		}
 	}
+	setDirection(row, lose)
 }
 
-const addRow = () => rows.value.push(manualStore.newRow(panelUser.value))
+const editor = useTemplateRef('editor')
+
+async function addRow() {
+	if (!draft.value) return
+	draft.value.rows.push(manualStore.newRow(draft.value.panel.user))
+	await nextTick()
+	const list = editor.value?.el
+	list?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+}
 
 const toChange = (row: Row): ManualChange => {
 	const id = Number(row.resId)
@@ -400,6 +422,8 @@ const onApply = () => {
 /** an inventory in the store may be old, so each one is read once per opening */
 const refreshed = new Set<Login>()
 
+watch(draft, () => refreshed.clear())
+
 watch(
 	() => rows.value.map((r) => r.who),
 	(logins) => {
@@ -407,6 +431,8 @@ watch(
 			if (refreshed.has(login)) continue
 
 			refreshed.add(login)
+			// An open inventory refreshes its own player on mount.
+			if (draft.value?.panel.open && draft.value.panel.user === login) continue
 			resourcesStore.loadUser(login)
 		}
 	},
@@ -439,73 +465,151 @@ watch(
 </script>
 
 <template>
-	<div v-if="draft && manualStore.canAccess" class="manual">
-		<div class="crumbs">
-			<a @click="manualStore.close(false)">{{ parentLabel }}</a>
-			<span>/</span>
-			<span class="crumbs__current">{{ currentLabel }}</span>
-		</div>
+	<div
+		v-if="draft && manualStore.canAccess"
+		ref="form"
+		class="manual"
+		:class="{ 'manual--wheel': draft.kind === 'wheel' }"
+	>
+		<div class="manual__intro">
+			<div class="crumbs">
+				<a @click="manualStore.close(false)">{{ parentLabel }}</a>
+				<span>/</span>
+				<span class="crumbs__current" :title="currentLabel">{{
+					currentLabel
+				}}</span>
+			</div>
 
-		<UiPageTitle :location="pages.manual">
-			{{ draft.kind === 'fix' ? 'Исправить запись' : pages.manual.label }}
-		</UiPageTitle>
+			<UiPageHeader
+				:location="page"
+				:motif="`${manualHeaderUrl}#manual-header`"
+			/>
 
-		<div class="layout">
-			<div class="main">
-				<div v-if="draft.kind === 'fix'" class="card card--quiet">
-					<div class="card__label">Исходная запись</div>
-					<div class="entry entry--head">
-						<span>Когда</span>
-						<span>Инициатор</span>
-						<span>Событие</span>
-					</div>
-					<div class="entry">
-						<span class="entry__time">{{
-							formatMoment(draft.entry.createdDate)
-						}}</span>
-						<span class="entry__who">
-							<span class="entry__actor-row">
-								<span class="entry__actor">{{
-									membersStore.nameOf(draft.entry.actorLogin)
-								}}</span>
-							</span>
-						</span>
-						<span class="entry__changes">
-							<HistoryEventSummary :entry="draft.entry" />
-						</span>
-					</div>
-				</div>
-
-				<div v-else-if="draft.kind === 'wheel'" class="hero">
-					<span class="hero__accent"></span>
+			<UiScrollArea v-if="draft.kind === 'wheel'" class="hero hero--wheel">
+				<span class="hero__accent"></span>
+				<div class="hero__source">
 					<span class="card__label">Выпало на колесе</span>
 					<span class="hero__group">{{ draft.group }}</span>
-					<span class="hero__name">{{ draft.name }}</span>
-					<span class="hero__desc">{{ draft.description }}</span>
 				</div>
-
-				<div v-else-if="draft.kind === 'use'" class="hero">
-					<span class="hero__accent"></span>
-					<span class="card__label">{{
-						draft.source === 'items'
-							? 'Использован предмет'
-							: 'Использован перк'
-					}}</span>
+				<div class="hero__result">
 					<span class="hero__name">{{ draft.name }}</span>
 					<span v-if="draft.description" class="hero__desc">{{
 						draft.description
 					}}</span>
 				</div>
+			</UiScrollArea>
+		</div>
 
-				<div class="card">
-					<div class="card__label">Изменения</div>
+		<FilterPanel
+			v-if="draft.panel.open"
+			class="manual__filters"
+			v-model:query="draft.panel.query"
+			:aria-label="pages.manual.children.actions.label"
+			search-label="Поиск ресурсов"
+		>
+			<UiPicker
+				v-model="draft.panel.user"
+				label="Игрок"
+				:options="userOptions"
+				:title="membersStore.nameOf(draft.panel.user)"
+			/>
+			<UiPicker
+				v-if="compactCategories"
+				v-model="draft.panel.category"
+				label="Тип ресурса"
+				:options="resourceCategories"
+			/>
+			<template v-if="!compactCategories" #actions>
+				<UiField group label="Тип ресурса">
+					<UiTabs
+						v-model="draft.panel.category"
+						class="manual__categories"
+						variant="pill"
+						:items="resourceCategories"
+						aria-label="Тип ресурса"
+					/>
+				</UiField>
+			</template>
+		</FilterPanel>
+		<FilterPanel
+			v-else
+			class="manual__launcher"
+			:aria-label="pages.manual.children.actions.label"
+		>
+			<template #actions>
+				<UiButton
+					ref="panelButton"
+					page-action
+					variant="outline"
+					aria-controls="manual-resources"
+					aria-expanded="false"
+					@click="setPanelOpen(true)"
+				>
+					<UiIcon class="manual__panel-icon" name="panel-left" :size="18" />
+					{{ pages.manual.children.resources.label }}
+				</UiButton>
+			</template>
+		</FilterPanel>
+
+		<div class="layout">
+			<section class="card card--changes" aria-labelledby="changes-title">
+				<UiTableHeader
+					:title="pages.manual.children.changes.label"
+					title-id="changes-title"
+					:count="rows.length"
+					count-label="Количество изменений"
+					live-count
+					add-label="Добавить"
+					:add-disabled-reason="
+						manualStore.applying ? 'Изменения отправляются' : undefined
+					"
+					@add="addRow"
+				/>
+
+				<UiScrollArea ref="editor" class="card__rows">
+					<div v-if="draft.kind === 'fix'" class="card card--quiet">
+						<div class="card__label">Исходная запись</div>
+						<div class="entry entry--head">
+							<span>Когда</span>
+							<span>Инициатор</span>
+							<span>Событие</span>
+						</div>
+						<div class="entry">
+							<span class="entry__time">{{
+								formatMoment(draft.entry.createdDate)
+							}}</span>
+							<span class="entry__who">
+								<span class="entry__actor-row">
+									<span class="entry__actor">{{
+										membersStore.nameOf(draft.entry.actorLogin)
+									}}</span>
+								</span>
+							</span>
+							<span class="entry__changes">
+								<HistoryEventSummary :entry="draft.entry" />
+							</span>
+						</div>
+					</div>
+
+					<div v-else-if="draft.kind === 'use'" class="hero">
+						<span class="hero__accent"></span>
+						<span class="card__label">{{
+							draft.source === 'items'
+								? 'Использован предмет'
+								: 'Использован перк'
+						}}</span>
+						<span class="hero__name">{{ draft.name }}</span>
+						<span v-if="draft.description" class="hero__desc">{{
+							draft.description
+						}}</span>
+					</div>
 
 					<div
 						v-for="(view, i) in views"
 						:key="view.row.id"
 						class="row"
-						:class="{ 'row--without-amount': !view.hasAmount }"
 						role="group"
+						:inert="manualStore.applying"
 						:aria-label="`Изменение ${i + 1}`"
 					>
 						<div class="row__who">
@@ -514,65 +618,50 @@ watch(
 								:options="view.isShared ? SHARED_WHO : userOptions"
 								:model-value="view.isShared ? '' : view.row.who"
 								:disabled="view.isShared"
-								v-bind="errorAttrs(view, 'who')"
+								:invalid="view.result.error?.field === 'who'"
+								:aria-describedby="
+									view.result.error?.field === 'who' ? view.errorId : undefined
+								"
 								@update:model-value="onWho(view.row, $event)"
 							/>
 						</div>
-						<div class="row__action">
-							<UiPicker
-								label="Действие"
-								:groups="actionGroups"
-								:model-value="view.action"
-								v-bind="errorAttrs(view, 'action')"
-								@update:model-value="onAction(view.row, $event)"
+						<ResourceFields
+							variant="manual"
+							:type="view.row.type"
+							:resources="view.resources"
+							:resource="view.row.resId"
+							:copy="view.removesItem"
+							:action="view.action"
+							:amount="view.hasAmount ? view.row.n : '1'"
+							:fixed="!view.hasAmount"
+							:invalid-resource="view.result.error?.field === 'resource'"
+							:invalid-amount="view.result.error?.field === 'amount'"
+							:invalid-action="view.result.error?.field === 'action'"
+							:error-id="view.errorId"
+							@kind="onType(view.row, $event)"
+							@target="view.row.resId = $event"
+							@act="onAction(view.row, $event)"
+							@quantity="view.row.n = $event"
+						/>
+						<output class="row__preview" aria-label="Результат изменения">
+							<span class="row__label">Сейчас</span>
+							<span class="row__label">Станет</span>
+							<span>{{ view.result.was || '—' }}</span>
+							<UiIcon
+								class="row__arrow"
+								aria-hidden="true"
+								name="arrow-right"
+								:size="16"
 							/>
-						</div>
-						<div v-if="view.removesItem" class="row__resource">
-							<UiPicker
-								v-model="view.row.resId"
-								label="Копия"
-								:groups="view.copyGroups"
-								:placeholder="view.hasCopies ? undefined : 'Нет копий'"
-								:disabled="!view.hasCopies"
-								show-selected-hint
-								v-bind="errorAttrs(view, 'resource')"
-							/>
-						</div>
-						<div v-else class="row__resource">
-							<UiPicker
-								v-model="view.row.resId"
-								label="Ресурс"
-								:placeholder="
-									view.resources.length ? undefined : 'Нет вариантов'
-								"
-								:options="
-									view.resources.length
-										? [{ value: '', label: 'Выбрать' }, ...view.resources]
-										: []
-								"
-							/>
-						</div>
-						<div v-if="view.hasAmount" class="row__amount">
-							<UiInput
-								v-model="view.row.n"
-								label="Сколько"
-								numeric
-								v-bind="errorAttrs(view, 'amount')"
-							/>
-						</div>
-						<div class="row__preview">
-							<span class="row__label">Сейчас → станет</span>
-							<span class="row__values">
-								<template v-if="view.result.was">
-									<span class="row__was">{{ view.result.was }}</span>
-									<span class="row__arrow" aria-hidden="true">→</span>
-									<span class="row__now" :class="`row__now--${view.tone}`">
-										{{ view.result.now }}
-									</span>
-								</template>
-								<span v-else class="row__was">—</span>
-							</span>
-						</div>
+							<span
+								class="row__now"
+								:class="{
+									'row__now--failed': view.result.error,
+									'row__now--same': view.result.was === view.result.now,
+								}"
+								>{{ view.result.complete ? view.result.now : '—' }}</span
+							>
+						</output>
 						<UiIconButton
 							class="row__remove"
 							icon="x"
@@ -591,42 +680,56 @@ watch(
 						</p>
 					</div>
 
-					<div v-if="!rows.length" class="card__empty">
-						Изменений пока нет. Нажми «Добавить изменение».
-					</div>
+					<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
+				</UiScrollArea>
 
-					<div class="card__actions">
-						<UiButton variant="ghost" size="sm" icon="plus" @click="addRow">
-							Добавить изменение
-						</UiButton>
-						<div class="card__buttons">
-							<UiButton variant="outline" @click="manualStore.close()">
-								Отмена
-							</UiButton>
-							<UiButton
-								icon="check"
-								:disabled="!canApply || manualStore.applying"
-								@click="onApply"
-							>
-								{{
-									draft.kind === 'fix' ? 'Добавить исправление' : 'Применить'
-								}}
-							</UiButton>
-						</div>
-					</div>
+				<div class="card__actions">
+					<UiButton
+						page-action
+						variant="outline"
+						icon="rotate-ccw"
+						:disabled="!manualStore.canClear"
+						@click="manualStore.clear()"
+					>
+						Очистить
+					</UiButton>
+					<UiButton
+						page-action
+						icon="check"
+						:disabled="!canApply || manualStore.applying"
+						@click="onApply"
+					>
+						{{ draft.kind === 'fix' ? 'Добавить исправление' : 'Применить' }}
+					</UiButton>
 				</div>
-			</div>
+			</section>
 
-			<UserResourcesPanel v-model:user="panelUser" class="side" />
+			<UserResourcesPanel
+				:open="draft.panel.open"
+				id="manual-resources"
+				ref="panel"
+				v-model:user="draft.panel.user"
+				v-model:category="draft.panel.category"
+				v-model:query="draft.panel.query"
+				v-model:scroll-top="draft.panel.scrollTop"
+				class="side"
+				@close="setPanelOpen(false)"
+			/>
 		</div>
 	</div>
 </template>
 
 <style scoped>
 .manual {
+	--resource-content-width: var(--list-search-width);
+	--resource-panel-width: calc(
+		var(--resource-content-width) + 2 * var(--list-panel-inset)
+	);
 	display: flex;
+	flex: 1;
 	flex-direction: column;
-	gap: 16px;
+	min-height: 0;
+	gap: var(--space-4);
 }
 
 .crumbs {
@@ -640,36 +743,120 @@ watch(
 }
 
 .crumbs__current {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--text-strong);
+}
+
+.manual :deep(.page-header h1) {
+	display: flex;
+}
+
+/* The SVG has transparent margins above and below the artwork. */
+.manual :deep(.page-header__motif) {
+	margin-block: calc(-1 * var(--space-4));
+}
+
+.manual__launcher {
+	justify-content: flex-end;
+}
+
+.manual__filters {
+	position: relative;
+	border-bottom-right-radius: 0;
+}
+
+/* Continue the card through the gap and round its inside corner. */
+.manual__filters::before,
+.manual__filters::after {
+	content: '';
+	position: absolute;
+	top: 100%;
+	height: var(--space-4);
+	pointer-events: none;
+}
+
+.manual__filters::before {
+	right: 0;
+	width: calc(var(--resource-panel-width) + var(--radius-lg));
+	background: var(--surface-card);
+}
+
+.manual__filters::after {
+	right: var(--resource-panel-width);
+	width: var(--radius-lg);
+	background: var(--surface-page);
+	border-top: 1px solid var(--border-subtle);
+	border-right: 1px solid var(--border-subtle);
+	border-top-right-radius: var(--radius-lg);
+}
+
+.manual__categories {
+	min-inline-size: max-content;
+	padding-block: 3px;
+}
+
+.manual__categories :deep(.ui-tabs__tab) {
+	padding-inline: 10px;
+}
+
+.manual__panel-icon {
+	transform: scaleX(-1);
 }
 
 .layout {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 20px;
-	align-items: flex-start;
-}
-
-.main {
-	display: flex;
-	flex: 999 1 460px;
-	flex-direction: column;
-	gap: 16px;
-	min-width: 0;
+	flex: 1;
+	min-height: 0;
+	gap: var(--space-5);
 }
 
 .side {
-	flex: 1 1 280px;
-	box-sizing: border-box;
+	box-sizing: content-box;
+	flex: none;
+	inline-size: var(--resource-panel-width);
+	min-height: 0;
+	margin-top: calc(-1 * var(--space-4));
+	padding-top: var(--space-4);
+	border-top: 0;
+	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+	box-shadow: none;
+}
+
+.side::before {
+	content: '';
+	border-top: 1px solid var(--border-subtle);
 }
 
 .card {
 	container-type: inline-size;
-	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-1);
+}
+
+.card--changes {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.card__rows {
+	flex: 1;
+	scrollbar-gutter: stable;
+	/* The scrollbar takes space out of the end inset, not the field grid. */
+	--end-inset: max(0px, var(--space-4) - (100cqi - 100%));
+}
+
+.card--quiet,
+.card__rows .hero {
+	margin: var(--space-4);
+	margin-inline-end: var(--end-inset);
 }
 
 .card--quiet {
@@ -691,6 +878,7 @@ watch(
 
 .card__empty {
 	padding: 20px 16px;
+	padding-inline-end: var(--end-inset);
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
@@ -698,23 +886,12 @@ watch(
 
 .card__actions {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 16px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.card__buttons {
-	display: flex;
-	flex-wrap: wrap;
+	flex: none;
 	justify-content: flex-end;
-	gap: 8px;
-	margin-inline-start: auto;
-}
-
-.card__actions button {
-	min-height: 44px;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-3) var(--list-panel-inset);
+	border-top: 1px solid var(--border-subtle);
 }
 
 .hero {
@@ -731,6 +908,77 @@ watch(
 
 .hero .card__label {
 	padding: 0;
+}
+
+.manual__intro {
+	display: contents;
+}
+
+.manual--wheel {
+	container: wheel / size;
+}
+
+.manual--wheel .layout {
+	flex: 1 0 200px;
+}
+
+.hero--wheel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+	column-gap: var(--space-5);
+	align-items: start;
+	min-height: 76px;
+	max-height: 180px;
+	padding-block: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+.hero__source,
+.hero__result {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.hero__source {
+	padding-top: var(--space-2);
+}
+
+/* Short windows need the title and wheel result on the same row. */
+@container wheel (height < 486px) {
+	.manual__intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+		gap: var(--space-3);
+	}
+	.manual--wheel :deep(.page-header h1) {
+		white-space: nowrap;
+	}
+	.manual__filters,
+	.manual__launcher {
+		margin-top: calc(-1 * var(--space-2));
+		padding-block: var(--space-2);
+	}
+	.hero--wheel {
+		grid-column: 2;
+		grid-row: 1 / 3;
+		grid-template-columns: minmax(0, 1fr);
+		height: 76px;
+		row-gap: var(--space-1);
+		padding-block: var(--space-1);
+	}
+	.hero__source {
+		flex-flow: row wrap;
+		align-items: center;
+		column-gap: var(--space-2);
+		padding-top: 0;
+	}
+	.hero--wheel .hero__name {
+		font: var(--type-h4);
+	}
+	.manual--wheel .layout {
+		flex: 1;
+	}
 }
 
 .hero__accent {
@@ -810,90 +1058,63 @@ watch(
 
 .row {
 	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr)) 44px;
-	gap: 12px 8px;
+	grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(180px, 1.35fr) 44px;
+	gap: 10px var(--space-3);
 	align-items: end;
-	padding: 12px 16px;
+	padding: var(--space-3) var(--space-4);
+	padding-inline-end: var(--end-inset);
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row__who,
-.row__preview {
-	grid-column: span 2;
-}
-
-.row__action {
-	grid-column: span 5;
-}
-
-.row__resource {
-	grid-column: span 3;
-}
-
-.row--without-amount .row__resource {
-	grid-column: span 4;
-}
-
-.row__who,
-.row__action,
-.row__resource,
-.row__amount {
+.row__who {
 	min-width: 0;
 }
 
+.row__remove {
+	grid-column: -2;
+	grid-row: 1 / 3;
+	min-width: 44px;
+	min-height: 100%;
+}
+
 .row__preview {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+	place-items: center;
 	min-width: 0;
+	min-height: calc(var(--form-control-height) + 18px);
+	padding: 7px var(--space-2);
+	row-gap: 2px;
+	font: var(--fw-medium) var(--fs-14) / 1.3 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-body);
+	background: var(--surface-page);
+	border-radius: var(--radius-sm);
+	overflow-wrap: anywhere;
+	text-align: center;
 }
 
 .row__label {
-	font: 700 12px / 1 var(--font-display);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.row__values {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	align-content: center;
-	gap: 0 6px;
-	min-height: 44px;
-	font: var(--type-mono);
-	font-variant-numeric: tabular-nums;
-	overflow-wrap: anywhere;
-}
-
-.row__was {
+	font: var(--type-caption);
 	color: var(--text-muted);
 }
 
 .row__arrow {
+	grid-column: 2;
+	grid-row: 1 / 3;
 	color: var(--text-subtle);
 }
 
 .row__now {
-	font-weight: 700;
+	color: var(--text-strong);
 }
 
 .row__now--same {
 	color: var(--text-muted);
 }
 
-.row__now--changed {
-	color: var(--text-strong);
-}
-
 .row__now--failed {
 	color: var(--danger-text);
-}
-
-.row__remove {
-	min-width: 44px;
-	min-height: 44px;
 }
 
 .row__error {
@@ -906,26 +1127,22 @@ watch(
 	color: var(--danger-text);
 }
 
-@container (width < 28rem) {
+@container (width < 590px) {
 	.row {
-		grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px;
+		gap: var(--space-3) var(--space-2);
 	}
-
-	.row__action {
-		grid-column: span 3;
+	.row__remove {
+		grid-row: 1 / 4;
 	}
+}
 
-	.row__resource,
-	.row--without-amount .row__resource {
-		grid-column: 1 / -1;
+@container (width < 414px) {
+	.row {
+		grid-template-columns: minmax(0, 1fr) 38px;
 	}
-
-	.row__preview {
-		grid-column: span 3;
-	}
-
-	.row--without-amount .row__preview {
-		grid-column: span 4;
+	.row__remove {
+		grid-row: 1 / 7;
 	}
 }
 </style>
