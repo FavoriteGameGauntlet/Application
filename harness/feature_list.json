@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "list-create-action",
+			"title": "Use a consistent button for adding entries in list headers",
+			"priority": 137,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "manual-resource-controls",
 			"title": "Move the player resource controls to the manual toolbar",
 			"priority": 136,
