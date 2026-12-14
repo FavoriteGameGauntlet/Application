@@ -3,7 +3,6 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { api } from '../api-facade/api'
 import type { Credentials, SignUpData } from '../api-facade/contracts'
-import { isSessionExpired } from '../api-facade/sessionExpired'
 import { StoreName } from '../enums/storeName'
 import { RouteName } from '../router/routeNames'
 import { router } from '../router/router'
@@ -150,9 +149,7 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 			await setRememberedCredentials()
 			// A sign-in already in flight can set a new cookie. End that session too.
 			await current?.recovery
-			await api.auth.logOut().catch((error: unknown) => {
-				if (!isSessionExpired(error)) throw error
-			})
+			await api.auth.logOut()
 			status.value = LoadingStatus.LOADED
 		} catch (error) {
 			status.value = LoadingStatus.ERROR
