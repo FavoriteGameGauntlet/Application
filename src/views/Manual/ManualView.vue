@@ -15,7 +15,6 @@ import FilterPanel from '../../components/FilterPanel.vue'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UserResourcesPanel, {
 	resourceCategories,
-	type ResourceCategory,
 } from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiField from '../../components/ui/UiField.vue'
@@ -34,7 +33,6 @@ import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { useSessionStore } from '../../stores/sessionStore'
 import { formatMoment } from '../../utils/format'
 import { formatUsesLeft } from '../../utils/formatResource'
 import { plural } from '../../utils/plural'
@@ -58,7 +56,6 @@ const router = useRouter()
 const manualStore = useManualStore()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
-const sessionStore = useSessionStore()
 
 const draft = computed(() => manualStore.draft)
 const page = computed(() =>
@@ -93,19 +90,10 @@ const currentLabel = computed(() => {
 })
 
 const rows = computed(() => draft.value?.rows ?? [])
-const panelUser = computed({
-	get: () => draft.value?.panelUser ?? sessionStore.login,
-	set: (login: Login) => {
-		if (draft.value) draft.value.panelUser = login
-	},
-})
 
 // The app applies CSS zoom, so use the same layout units as the form.
 const needsFloatingPanel = () => document.body.offsetWidth <= 1090
 const narrow = ref(needsFloatingPanel())
-const panelOpen = ref(false)
-const panelCategory = ref<ResourceCategory>('items')
-const panelQuery = ref('')
 const form = useTemplateRef('form')
 const compactCategories = ref(true)
 const panel = useTemplateRef('panel')
@@ -119,11 +107,12 @@ function updatePanelLayout() {
 
 const panelResize = new ResizeObserver(updatePanelLayout)
 watch(narrow, (floating) => {
-	if (floating) panelOpen.value = false
+	if (floating && draft.value) draft.value.panel.open = false
 })
 
 async function setPanelOpen(open: boolean) {
-	panelOpen.value = open
+	if (!draft.value) return
+	draft.value.panel.open = open
 	await nextTick()
 	if (open) panel.value?.focusClose()
 	else panelButton.value?.$el.focus({ preventScroll: true })
@@ -131,7 +120,7 @@ async function setPanelOpen(open: boolean) {
 
 function onPanelKeydown(event: KeyboardEvent) {
 	if (
-		!panelOpen.value ||
+		!draft.value?.panel.open ||
 		event.key !== 'Escape' ||
 		event.defaultPrevented ||
 		event.isComposing
@@ -349,7 +338,7 @@ const views = computed(() =>
 const onWho = (row: Row, who: string) => {
 	row.who = who
 	if (isItemRemoval(row)) row.resId = ''
-	panelUser.value = who
+	if (draft.value) draft.value.panel.user = who
 }
 
 function setDirection(row: Row, lose: boolean) {
@@ -390,7 +379,8 @@ function onAction(row: Row, action: ResourceAction) {
 const editor = useTemplateRef('editor')
 
 async function addRow() {
-	rows.value.push(manualStore.newRow(panelUser.value))
+	if (!draft.value) return
+	draft.value.rows.push(manualStore.newRow(draft.value.panel.user))
 	await nextTick()
 	const list = editor.value?.el
 	list?.lastElementChild?.scrollIntoView({ block: 'nearest' })
@@ -447,6 +437,8 @@ watch(
 			if (refreshed.has(login)) continue
 
 			refreshed.add(login)
+			// An open inventory refreshes its own player on mount.
+			if (draft.value?.panel.open && draft.value.panel.user === login) continue
 			resourcesStore.loadUser(login)
 		}
 	},
@@ -494,27 +486,27 @@ watch(
 		/>
 
 		<FilterPanel
-			v-if="panelOpen"
-			v-model:query="panelQuery"
+			v-if="draft.panel.open"
+			v-model:query="draft.panel.query"
 			:aria-label="pages.manual.children.actions.label"
 			search-label="Поиск ресурсов"
 		>
 			<UiPicker
-				v-model="panelUser"
+				v-model="draft.panel.user"
 				label="Игрок"
 				:options="userOptions"
-				:title="membersStore.nameOf(panelUser)"
+				:title="membersStore.nameOf(draft.panel.user)"
 			/>
 			<UiPicker
 				v-if="compactCategories"
-				v-model="panelCategory"
+				v-model="draft.panel.category"
 				label="Тип ресурса"
 				:options="resourceCategories"
 			/>
 			<template v-if="!compactCategories" #actions>
 				<UiField group label="Тип ресурса">
 					<UiTabs
-						v-model="panelCategory"
+						v-model="draft.panel.category"
 						class="manual__categories"
 						variant="pill"
 						:items="resourceCategories"
@@ -695,12 +687,14 @@ watch(
 			</section>
 
 			<UserResourcesPanel
-				:open="panelOpen"
+				:open="draft.panel.open"
 				id="manual-resources"
 				ref="panel"
-				v-model:user="panelUser"
-				v-model:category="panelCategory"
-				v-model:query="panelQuery"
+				v-model:user="draft.panel.user"
+				v-model:category="draft.panel.category"
+				v-model:query="draft.panel.query"
+				v-model:expanded="draft.panel.expanded"
+				v-model:scroll-top="draft.panel.scrollTop"
 				class="side"
 				:class="{ 'side--floating': narrow }"
 				@close="setPanelOpen(false)"

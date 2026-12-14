@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type { JournalEntry, Login, ManualChange } from '../api-facade/contracts'
+import type { ResourceCategory } from '../components/UserResourcesPanel.vue'
 import { StoreName } from '../enums/storeName'
 import { router } from '../router/router'
 import { RouteName } from '../router/routeNames'
@@ -56,7 +57,14 @@ type ManualSource = FixDraft | WheelDraft | UseDraft | FreeDraft
 /** Keep incomplete input as text so navigation preserves exactly what was entered. */
 export type ManualDraft = ManualSource & {
 	rows: ManualRow[]
-	panelUser: Login
+	panel: {
+		open: boolean
+		user: Login
+		category: ResourceCategory
+		query: string
+		expanded?: number
+		scrollTop: number
+	}
 }
 
 export const useManualStore = defineStore(StoreName.Manual, () => {
@@ -105,7 +113,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		draft.value = {
 			...source,
 			rows: source.kind === 'fix' ? [] : [newRow(user)],
-			panelUser: user,
+			panel: { open: false, user, category: 'items', query: '', scrollTop: 0 },
 		}
 	}
 

@@ -14,7 +14,7 @@ export const resourceCategories = kinds.map((value) => ({
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { JournalEntry } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useJournalStore } from '../stores/journalStore'
@@ -55,7 +55,8 @@ const emptyLabels = {
 	effects: 'Нет эффектов',
 }
 const results = useTemplateRef('results')
-const expanded = ref<number>()
+const expanded = defineModel<number>('expanded')
+const scrollTop = defineModel<number>('scrollTop', { default: 0 })
 const history = ref<JournalEntry[]>([])
 const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
 
@@ -148,11 +149,27 @@ watch([user, category], () => {
 	query.value = ''
 })
 
-watch([user, category, query], () => results.value?.el?.scrollTo(0, 0))
+watch([user, category, query], () => {
+	scrollTop.value = 0
+	results.value?.el?.scrollTo(0, 0)
+})
+
+function rememberScroll() {
+	const el = results.value?.el
+	if (open && el?.clientHeight) scrollTop.value = el.scrollTop
+}
+
+watch([results, () => open], async ([area]) => {
+	if (!open || !scrollTop.value) return
+	// v-show must reveal the list before the browser can restore its offset.
+	await nextTick()
+	area?.el?.scrollTo(0, scrollTop.value)
+})
 
 watch(
-	[expanded, user, () => journalStore.revision],
+	[expanded, visibleUser, () => journalStore.revision],
 	async ([id, login], _, onCleanup) => {
+		if (!login) return
 		let active = true
 		onCleanup(() => {
 			active = false
@@ -173,6 +190,7 @@ watch(
 			}
 		}
 	},
+	{ immediate: true },
 )
 
 function toggleHistory(id: number) {
@@ -217,7 +235,7 @@ function toggleHistory(id: number) {
 			</div>
 			<UiInput v-model="query" label="Поиск" icon="search" />
 		</template>
-		<UiScrollArea ref="results" class="rows">
+		<UiScrollArea ref="results" class="rows" @scroll="rememberScroll">
 			<div
 				v-for="row in rows"
 				:key="row.id"
