@@ -7,6 +7,7 @@ type Props = {
 	icon?: string
 	iconRight?: string
 	fullWidth?: boolean
+	pageAction?: boolean
 	disabled?: boolean
 }
 
@@ -21,7 +22,7 @@ const iconSizes = { sm: 16, md: 18, lg: 20 }
 		:class="[
 			`ui-button--${variant}`,
 			`ui-button--${size}`,
-			{ 'ui-button--full': fullWidth },
+			{ 'ui-button--full': fullWidth, 'ui-button--page-action': pageAction },
 		]"
 		:disabled
 	>
@@ -69,6 +70,11 @@ const iconSizes = { sm: 16, md: 18, lg: 20 }
 
 .ui-button--full {
 	width: 100%;
+}
+
+.ui-button--page-action {
+	inline-size: 200px;
+	min-inline-size: max-content;
 }
 
 .ui-button--sm {

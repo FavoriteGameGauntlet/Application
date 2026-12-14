@@ -518,7 +518,7 @@ watch(
 			<template #actions>
 				<UiButton
 					ref="panelButton"
-					class="manual__action"
+					page-action
 					variant="outline"
 					aria-controls="manual-resources"
 					aria-expanded="false"
@@ -538,13 +538,9 @@ watch(
 					:count="rows.length"
 					count-label="Количество изменений"
 					live-count
-				>
-					<template #actions>
-						<UiButton class="manual__action" icon="plus" @click="addRow"
-							>Добавить</UiButton
-						>
-					</template>
-				</UiTableHeader>
+					add-label="Добавить"
+					@add="addRow"
+				/>
 
 				<UiScrollArea ref="editor" class="card__rows">
 					<div v-if="draft.kind === 'fix'" class="card card--quiet">
@@ -671,15 +667,11 @@ watch(
 				</UiScrollArea>
 
 				<div class="card__actions">
-					<UiButton
-						class="manual__action"
-						variant="outline"
-						@click="manualStore.close()"
-					>
+					<UiButton page-action variant="outline" @click="manualStore.close()">
 						Отмена
 					</UiButton>
 					<UiButton
-						class="manual__action"
+						page-action
 						icon="check"
 						:disabled="!canApply || manualStore.applying"
 						@click="onApply"
@@ -742,11 +734,6 @@ watch(
 .manual__launcher {
 	justify-content: flex-end;
 	padding-inline-end: var(--space-5);
-}
-
-.manual__action {
-	inline-size: 200px;
-	min-inline-size: max-content;
 }
 
 .manual__filters {
