@@ -492,7 +492,6 @@ watch(
 
 		<FilterPanel
 			v-if="draft.panel.open"
-			class="manual__filters"
 			v-model:query="draft.panel.query"
 			:aria-label="pages.manual.children.actions.label"
 			search-label="Поиск ресурсов"
@@ -709,7 +708,7 @@ watch(
 
 <style scoped>
 .manual {
-	--resource-content-width: 238px;
+	--resource-content-width: var(--list-search-width);
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -718,11 +717,7 @@ watch(
 }
 
 .manual--floating {
-	--resource-content-width: 256px;
-}
-
-.manual__filters {
-	--list-action-width: var(--resource-content-width);
+	--list-search-width: 256px;
 }
 
 .crumbs {

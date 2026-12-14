@@ -11,6 +11,7 @@
 	--form-label-size: var(--space-3);
 	--form-label-gap: 6px;
 	--list-panel-inset: var(--space-5);
+	--list-search-width: 238px;
 	--list-action-width: 200px;
 	--table-compact-column-width: 96px;
 	--participant-value-inset: var(--space-4);

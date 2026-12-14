@@ -57,7 +57,7 @@ const query = defineModel<string>('query')
 	);
 }
 .filter-panel__search {
-	width: min(var(--list-action-width), 100%);
+	width: min(var(--list-search-width), 100%);
 	margin-inline-start: auto;
 }
 </style>
