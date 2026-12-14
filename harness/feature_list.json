@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "manual-changes-header",
+			"title": "Use the standard action panel and counted table header in manual changes. Keep the editor and resource list independently scrollable.",
+			"priority": 135,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "fix-login-session",
 			"title": "Retry sign-in once after ending a conflicting session",
 			"priority": 134,
