@@ -15,16 +15,11 @@ export const resourceCategories = kinds.map((value) => ({
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import type { JournalEntry } from '../api-facade/contracts'
-import { RouteName } from '../router/routeNames'
 import { useJournalStore } from '../stores/journalStore'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
-import { formatMoment } from '../utils/format'
 import { groupItems } from '../utils/userItems'
-import HistoryEventSummary from './HistoryEventSummary.vue'
-import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
@@ -55,10 +50,7 @@ const emptyLabels = {
 	effects: 'Нет эффектов',
 }
 const results = useTemplateRef('results')
-const expanded = defineModel<number>('expanded')
 const scrollTop = defineModel<number>('scrollTop', { default: 0 })
-const history = ref<JournalEntry[]>([])
-const historyState = ref<'loading' | 'ready' | 'failed'>('ready')
 
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
@@ -145,7 +137,6 @@ watch(
 )
 
 watch([user, category], () => {
-	expanded.value = undefined
 	query.value = ''
 })
 
@@ -165,37 +156,6 @@ watch([results, () => open], async ([area]) => {
 	await nextTick()
 	area?.el?.scrollTo(0, scrollTop.value)
 })
-
-watch(
-	[expanded, visibleUser, () => journalStore.revision],
-	async ([id, login], _, onCleanup) => {
-		if (!login) return
-		let active = true
-		onCleanup(() => {
-			active = false
-		})
-		history.value = []
-		if (id === undefined) return
-		historyState.value = 'loading'
-		try {
-			const rows = await resourcesStore.fetchHistory(login, 'items', id)
-			if (active) {
-				history.value = rows
-				historyState.value = 'ready'
-			}
-		} catch (e) {
-			if (active) {
-				historyState.value = 'failed'
-				useToastStore().error(e)
-			}
-		}
-	},
-	{ immediate: true },
-)
-
-function toggleHistory(id: number) {
-	expanded.value = expanded.value === id ? undefined : id
-}
 </script>
 
 <template>
@@ -236,25 +196,9 @@ function toggleHistory(id: number) {
 			<UiInput v-model="query" label="Поиск" icon="search" />
 		</template>
 		<UiScrollArea ref="results" class="rows" @scroll="rememberScroll">
-			<div
-				v-for="row in rows"
-				:key="row.id"
-				class="row"
-				:class="{ 'row--open': expanded === row.id && !closable }"
-			>
-				<div
-					class="row__main"
-					:class="{ 'row__main--expandable': row.copies && !closable }"
-					@click="row.copies && !closable && toggleHistory(row.id)"
-				>
-					<span
-						class="row__name"
-						:class="{
-							'row__name--open':
-								expanded === row.id || (closable && row.copies),
-						}"
-						:title="row.name"
-					>
+			<div v-for="row in rows" :key="row.id" class="row">
+				<div class="row__main">
+					<span class="row__name" :title="row.name">
 						{{ row.name }}
 					</span>
 					<span v-if="row.note || !closable" class="row__note">{{
@@ -288,53 +232,7 @@ function toggleHistory(id: number) {
 							>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
 						>
 					</div>
-					<button
-						type="button"
-						class="row__toggle"
-						:aria-label="`История. ${row.name}`"
-						:aria-expanded="expanded === row.id"
-						:aria-controls="
-							expanded === row.id ? 'resource-history-' + row.id : undefined
-						"
-						@click="toggleHistory(row.id)"
-					>
-						История
-						<UiIcon
-							:name="expanded === row.id ? 'chevron-up' : 'chevron-down'"
-							:size="16"
-						/>
-					</button>
 				</template>
-
-				<div
-					v-if="expanded === row.id"
-					:id="closable ? 'resource-history-' + row.id : undefined"
-					role="status"
-					class="row__history"
-				>
-					<div v-for="h in history" :key="h.id" class="history">
-						<HistoryEventSummary :entry="h" />
-						<span class="history__when">
-							<span>{{ formatMoment(h.createdDate) }}</span>
-						</span>
-					</div>
-					<span v-if="!history.length" class="history__empty">{{
-						historyState === 'failed'
-							? 'Не удалось загрузить изменения'
-							: historyState === 'loading'
-								? 'Загрузка изменений…'
-								: 'Изменений нет'
-					}}</span>
-					<RouterLink
-						class="row__link"
-						:to="{
-							name: RouteName.History,
-							query: { user },
-						}"
-					>
-						Все изменения
-					</RouterLink>
-				</div>
 			</div>
 
 			<span v-if="!rows.length" class="rows__empty" role="status">{{
@@ -383,10 +281,6 @@ function toggleHistory(id: number) {
 	border-radius: var(--radius-sm);
 }
 
-.row--open {
-	background: var(--surface-sunken);
-}
-
 .row__main {
 	display: flex;
 	align-items: center;
@@ -398,24 +292,12 @@ function toggleHistory(id: number) {
 	border-radius: var(--radius-sm);
 }
 
-.row__main:hover {
-	background: var(--surface-sunken);
-}
-
-.row__main--expandable {
-	cursor: pointer;
-}
-
 .row__name {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.row__name--open {
-	font-weight: 600;
 }
 
 .row__note {
@@ -428,42 +310,6 @@ function toggleHistory(id: number) {
 	flex-shrink: 0;
 	font: 600 13px / 1 var(--font-mono);
 	color: var(--text-strong);
-}
-
-.row__history {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 4px 10px 10px;
-}
-
-.history {
-	display: flex;
-	justify-content: space-between;
-	gap: 8px;
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.history__when {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	align-items: flex-end;
-	gap: 2px;
-}
-
-.history__empty {
-	font: var(--type-caption);
-	color: var(--text-subtle);
-}
-
-.row__link {
-	align-self: flex-start;
-	margin-top: 2px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
 }
 
 .rows__empty {
@@ -498,11 +344,6 @@ function toggleHistory(id: number) {
 	inline-size: min(100%, 100cqi - 2 * var(--space-4));
 }
 
-.row__toggle:hover {
-	color: var(--text-strong);
-	background: var(--surface-sunken);
-}
-
 .panel--closable .row + .row {
 	border-top: 1px solid var(--border-subtle);
 }
@@ -523,7 +364,6 @@ function toggleHistory(id: number) {
 .panel--closable .row__main {
 	padding: 0;
 	min-height: 0;
-	background: transparent;
 }
 
 .panel--closable .row__name {
@@ -531,7 +371,7 @@ function toggleHistory(id: number) {
 	overflow-wrap: anywhere;
 }
 
-.panel--closable .row__name--open {
+.panel--closable .row:has(.copy) .row__name {
 	font: var(--form-control-font);
 	font-weight: var(--fw-semibold);
 }
@@ -592,32 +432,6 @@ function toggleHistory(id: number) {
 
 .copy__step--left {
 	background: var(--accent);
-}
-
-.row__toggle {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	cursor: pointer;
-	border-radius: var(--radius-sm);
-	font: var(--type-body-sm);
-	font-weight: var(--fw-medium);
-	align-self: flex-start;
-	padding: 0 6px;
-	margin: var(--space-1) 0 -6px -6px;
-	min-height: var(--space-8);
-	color: var(--text-body);
-}
-
-.panel--closable .row__history {
-	margin-top: 10px;
-	padding: var(--space-2) 10px;
-	border-radius: var(--radius-sm);
-	background: var(--surface-sunken);
-}
-
-.panel--closable .history {
-	flex-wrap: wrap;
 }
 
 .panel--closable .rows__empty {

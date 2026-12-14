@@ -62,7 +62,6 @@ export type ManualDraft = ManualSource & {
 		user: Login
 		category: ResourceCategory
 		query: string
-		expanded?: number
 		scrollTop: number
 	}
 }

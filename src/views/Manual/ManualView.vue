@@ -693,7 +693,6 @@ watch(
 				v-model:user="draft.panel.user"
 				v-model:category="draft.panel.category"
 				v-model:query="draft.panel.query"
-				v-model:expanded="draft.panel.expanded"
 				v-model:scroll-top="draft.panel.scrollTop"
 				class="side"
 				:class="{ 'side--floating': narrow }"
