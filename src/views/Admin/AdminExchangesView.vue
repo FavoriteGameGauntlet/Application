@@ -255,7 +255,7 @@ watch(
 								>{{ applyModeFacts[row.exchange.sourceApplyMode] }}</UiBadge
 							>
 						</span>
-						<span class="pills">
+						<span class="table-cell-list">
 							<span v-for="(pill, i) in row.give" :key="i" class="pill">{{
 								pill
 							}}</span>
@@ -275,7 +275,7 @@ watch(
 								>{{ applyModeFacts[row.exchange.targetApplyMode] }}</UiBadge
 							>
 						</span>
-						<span class="pills">
+						<span class="table-cell-list">
 							<span
 								v-for="(pill, i) in row.get"
 								:key="i"
@@ -414,12 +414,6 @@ watch(
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);
-}
-
-.pills {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
 }
 
 .pill {

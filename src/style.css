@@ -38,3 +38,16 @@ body,
 #app {
 	block-size: 100%;
 }
+
+.table-cell-list {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.table-cell-list > * {
+	max-width: 100%;
+}

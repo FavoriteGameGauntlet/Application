@@ -172,7 +172,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 							? [row.modifiers, row.abilityChanges]
 							: [row.modifiers]"
 						:key="column"
-						class="tags"
+						class="table-cell-list"
 						role="cell"
 					>
 						<span
@@ -271,10 +271,9 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	min-width: 770px;
 }
 .row.perks {
-	grid-template-columns: minmax(0, 1.3fr) minmax(144px, 1fr) minmax(
-			150px,
-			1.2fr
-		) 200px;
+	grid-template-columns:
+		minmax(0, 1fr) clamp(144px, 16%, 180px)
+		clamp(160px, 22%, 240px) 176px;
 }
 .row.effects {
 	grid-template-columns:
@@ -321,11 +320,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	grid-template-columns: subgrid;
 	row-gap: var(--space-1);
 	align-items: center;
-}
-.tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-1);
 }
 .change {
 	display: inline-flex;

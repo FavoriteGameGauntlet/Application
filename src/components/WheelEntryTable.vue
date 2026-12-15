@@ -109,7 +109,7 @@ const hoveredCard = computed(
 			</div>
 
 			<template v-if="isChanges">
-				<div class="cell cell--wrap" role="cell">
+				<div class="cell table-cell-list" role="cell">
 					<span
 						v-for="(tag, i) in tagsOf(entry)"
 						:key="i"
@@ -127,7 +127,7 @@ const hoveredCard = computed(
 					<span v-if="!entry.changes.length" class="muted">—</span>
 				</div>
 
-				<div class="cell cell--wrap" role="cell">
+				<div class="cell table-cell-list" role="cell">
 					<span v-if="entry.isManualChange" class="fact">ручное изменение</span>
 					<span v-if="applyModeFacts[entry.applyMode]" class="fact">{{
 						applyModeFacts[entry.applyMode]
@@ -202,12 +202,6 @@ const hoveredCard = computed(
 	gap: 4px;
 }
 
-.cell--wrap {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
 .name {
 	font: 600 15px / 1.45 var(--font-body);
 	color: var(--text-strong);
@@ -224,11 +218,10 @@ const hoveredCard = computed(
 .fact {
 	display: inline-flex;
 	align-items: center;
-	height: 26px;
-	padding: 0 10px;
-	font: 500 12px / 1 var(--font-body);
+	min-height: 26px;
+	padding: 4px 10px;
+	font: 500 12px / 1.3 var(--font-body);
 	color: var(--text-body);
-	white-space: nowrap;
 	border-radius: var(--radius-pill);
 }
 
