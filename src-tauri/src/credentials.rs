@@ -1,5 +1,4 @@
 use crate::http::Http;
-use crate::session_recovery_trace::RecoveryTrace;
 use hex::FromHex;
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
@@ -50,8 +49,7 @@ fn get_or_create_key(entry: &Entry) -> Result<[u8; 32], String> {
     Ok(key)
 }
 
-fn read_credentials(app: &AppHandle, trace: RecoveryTrace) -> Result<Option<Credentials>, String> {
-    trace.mark("storage worker started");
+fn read_credentials(app: &AppHandle) -> Result<Option<Credentials>, String> {
     let path = credential_dir(app)?.join(SNAPSHOT);
     if !path
         .try_exists()
@@ -59,16 +57,10 @@ fn read_credentials(app: &AppHandle, trace: RecoveryTrace) -> Result<Option<Cred
     {
         return Ok(None);
     }
-    trace.mark("system key read started");
-    let key = key_entry(app).and_then(|entry| read_key(&entry));
-    trace.mark("system key read finished");
-    let Some(key) = key? else {
+    let Some(key) = read_key(&key_entry(app)?)? else {
         return Ok(None);
     };
-    trace.mark("Stronghold snapshot open started");
-    let stronghold = Stronghold::new(&path, key.into()).map_err(|_| "Could not open Stronghold");
-    trace.mark("Stronghold snapshot open finished");
-    let stronghold = stronghold?;
+    let stronghold = Stronghold::new(&path, key.into()).map_err(|_| "Could not open Stronghold")?;
     let client = stronghold
         .load_client(CLIENT)
         .map_err(|_| "Could not load the Stronghold client")?;
@@ -76,11 +68,9 @@ fn read_credentials(app: &AppHandle, trace: RecoveryTrace) -> Result<Option<Cred
         .store()
         .get(RECORD)
         .map_err(|_| "Could not read saved credentials")?;
-    let credentials = record
+    record
         .map(|bytes| serde_json::from_slice(&bytes).map_err(|_| "Invalid saved credentials".into()))
-        .transpose();
-    trace.mark("saved credential record read finished");
-    credentials
+        .transpose()
 }
 
 #[tauri::command]
@@ -132,19 +122,15 @@ pub async fn restore_session(
     http: State<'_, Http>,
     login: String,
 ) -> Result<bool, String> {
-    let trace = RecoveryTrace::new();
-    trace.mark("session recovery started");
-    let saved = spawn_blocking(move || read_credentials(&app, trace)).await;
-    trace.mark("storage worker finished");
-    let saved = saved.map_err(|_| "Credential storage task failed")??;
+    let saved = spawn_blocking(move || read_credentials(&app))
+        .await
+        .map_err(|_| "Credential storage task failed")??;
     let Some(credentials) = saved.filter(|credentials| credentials.login == login) else {
         return Ok(false);
     };
 
     let body = serde_json::to_string(&credentials).map_err(|_| "Could not encode credentials")?;
-    let result = http.sign_in_saved(body, trace).await;
-    trace.mark("session recovery finished");
-    result
+    http.sign_in_saved(body).await
 }
 
 #[cfg(test)]

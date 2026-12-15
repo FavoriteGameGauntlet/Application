@@ -2,7 +2,7 @@
 	"features": [
 		{
 			"id": "trace-session-recovery",
-			"title": "Trace and speed up saved session recovery in dev",
+			"title": "Speed up saved session recovery in dev",
 			"priority": 141,
 			"status": "done",
 			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"

@@ -45,6 +45,8 @@ npx prettier -w <files> # format only the changed files
 
 Run manual checks and checks with mocked data only when the user explicitly requests them.
 
+After the last check that needs temporary probes, timing logs, debug routes, flags, or patched values, remove them from the working tree. Keep the measurements and observations in the verification evidence. Before committing, rerun the required checks and inspect the full PR diff for test-only code and files. Retain diagnostic code only when the user explicitly requests it as part of the deliverable.
+
 ## Plan before edits
 
 After the startup steps and before the first edit of any file, write a plan of changes in the reply and wait until the user has read it and answered. Until then only read, no edits.
