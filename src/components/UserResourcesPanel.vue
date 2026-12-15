@@ -213,10 +213,11 @@ watch([results, () => open], async ([area]) => {
 					>
 				</div>
 
-				<template v-if="closable && row.copies">
-					<span class="row__caption">Осталось применений</span>
-					<ItemUses class="copies" :copies="row.copies" />
-				</template>
+				<ItemUses
+					v-if="closable && row.copies"
+					class="copies"
+					:copies="row.copies"
+				/>
 			</div>
 
 			<span v-if="!rows.length" class="rows__empty" role="status">{{
@@ -357,12 +358,6 @@ watch([results, () => open], async ([area]) => {
 .panel--closable .row:has(.copies) .row__name {
 	font: var(--form-control-font);
 	font-weight: var(--fw-semibold);
-}
-
-.row__caption {
-	font: var(--type-caption);
-	color: var(--text-muted);
-	margin-top: 10px;
 }
 
 .panel--closable .row__note {
