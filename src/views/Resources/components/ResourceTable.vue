@@ -95,15 +95,16 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 					<span v-if="view === 'items' && slotsLeft !== undefined" class="slots"
 						>Свободно мест <b>{{ slotsLeft }}</b></span
 					>
-					<button
+					<UiButton
 						v-else-if="view === 'effects' && pendingCount"
 						type="button"
-						class="waiting-link"
+						variant="outline"
+						page-action
 						@click="$emit('pending')"
 					>
 						{{ effects.pending.label }}
 						<UiBadge tone="accent">{{ pendingCount }}</UiBadge>
-					</button>
+					</UiButton>
 				</template>
 			</UiTableHeader>
 		</template>
@@ -335,20 +336,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 .minus {
 	background: var(--danger-soft);
 	color: var(--danger-text);
-}
-.waiting-link {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	font: var(--type-body-sm);
-	font-weight: var(--fw-medium);
-	cursor: pointer;
-	color: var(--text-strong);
-	padding: 6px;
-	border-radius: var(--radius-sm);
-}
-.waiting-link:hover {
-	background: var(--surface-sunken);
 }
 .col {
 	display: flex;
