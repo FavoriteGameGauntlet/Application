@@ -82,7 +82,7 @@ export const resourceInterface = {
 		children: {
 			...inventoryBlocks,
 			active: { label: 'Активные эффекты' },
-			pending: { label: 'Ожидают применения' },
+			pending: { label: 'Ожидают' },
 			end: { label: 'Завершение эффекта', title: 'Завершить эффект?' },
 			changes: { label: 'Изменения завершения эффекта' },
 		},

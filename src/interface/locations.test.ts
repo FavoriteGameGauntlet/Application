@@ -40,7 +40,7 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 		'Фильтры ресурсов',
 		'Карточка ресурса',
 		'Активные эффекты',
-		'Ожидают применения',
+		'Ожидают',
 	])
 		assert.equal(
 			resources.filter((option) => option === label).length,
