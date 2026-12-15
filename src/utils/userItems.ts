@@ -4,39 +4,22 @@ import type { UserItem } from '../api-facade/contracts'
 export const countItems = (items: UserItem[], itemId: number) =>
 	items.filter((i) => i.itemId === itemId).length
 
-/** the copies of the same item in one row, for the compact lists; the uses are summed over the copies */
+/** Keep the inventory order within each group so the numbers match the item picker. */
 export const groupItems = (items: UserItem[]) => {
 	const groups = new Map<
 		number,
-		{
-			itemId: number
-			name: string
-			copies: UserItem[]
-			count: number
-			usesLeft: number
-			usesMax: number
-		}
+		{ itemId: number; name: string; copies: UserItem[] }
 	>()
 
 	for (const item of items) {
-		const { itemId, name, usesLeft, usesMax } = item
-		const group = groups.get(itemId)
-
-		if (group) {
-			group.copies.push(item)
-			group.count += 1
-			group.usesLeft += usesLeft
-			group.usesMax += usesMax
-		} else {
-			groups.set(itemId, {
-				itemId,
-				name,
+		const group = groups.get(item.itemId)
+		if (group) group.copies.push(item)
+		else
+			groups.set(item.itemId, {
+				itemId: item.itemId,
+				name: item.name,
 				copies: [item],
-				count: 1,
-				usesLeft,
-				usesMax,
 			})
-		}
 	}
 
 	return [...groups.values()]

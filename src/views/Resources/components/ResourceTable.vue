@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import ItemUses from '../../../components/ItemUses.vue'
 import JournalSourceLabel from '../../../components/JournalSourceLabel.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -14,7 +15,6 @@ import { useTableSort } from '../../../composables/useTableSort'
 import { resourceInterface } from '../../../interface/application'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { formatMoment } from '../../../utils/format'
-import { usesCounter } from '../../../utils/formatResource'
 import {
 	columns,
 	sortedRows,
@@ -136,7 +136,13 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				v-for="row in visible"
 				:key="row.id"
 				class="row row--body"
-				:class="[view, { chosen: row.id === selectedId }]"
+				:class="[
+					view,
+					{
+						chosen: row.id === selectedId,
+						'row--multiple': row.kind === 'items' && row.copies.length > 1,
+					},
+				]"
 				show-trigger
 				role="row"
 				:items="menu(row)"
@@ -160,13 +166,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				<template v-if="row.kind === 'items'">
 					<span class="qty" role="cell">×{{ row.copies.length }}</span>
 					<div class="copies" role="cell">
-						<span
-							class="copy"
-							v-for="(item, index) in row.copies"
-							:key="item.id"
-						>
-							{{ index + 1 }} <UiCounter v-bind="usesCounter(item)" />
-						</span>
+						<ItemUses :copies="row.copies" />
 					</div>
 				</template>
 				<template v-else-if="row.kind === 'perks'">
@@ -240,8 +240,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 .row--body {
 	font: var(--type-body-sm);
 }
-.slots,
-.copy {
+.slots {
 	color: var(--text-muted);
 }
 .slots b,
@@ -347,24 +346,18 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 .waiting-link:hover {
 	background: var(--surface-sunken);
 }
-.col,
-.copies {
+.row--multiple {
+	align-items: start;
+}
+.col {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 	gap: var(--space-1);
-}
-.col {
 	align-items: flex-start;
 }
 .copies {
-	gap: 6px;
-	align-items: flex-end;
-}
-.copy {
-	display: flex;
-	align-items: center;
-	gap: 10px;
+	justify-self: end;
 }
 .name {
 	font: var(--form-control-font);

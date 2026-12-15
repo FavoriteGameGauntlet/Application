@@ -31,7 +31,7 @@ export type ResourceRow = {
 	description: string
 	entry?: CatalogEntry
 } & (
-	| { kind: 'items'; copies: UserItem[]; usesLeft: number }
+	| { kind: 'items'; copies: UserItem[] }
 	| { kind: 'perks'; perk: Perk }
 	| { kind: 'effects'; effect: Effect; modifiers: CatalogTag[] }
 	| {
@@ -68,7 +68,6 @@ export function resourceRows(
 					description: item.description,
 					entry,
 					copies: group.copies,
-					usesLeft: group.usesLeft,
 				}
 			})
 		case 'perks':
@@ -162,7 +161,7 @@ const uses: Column = {
 	right: true,
 	value: (r) =>
 		r.kind === 'items'
-			? r.usesLeft
+			? r.copies.reduce((sum, item) => sum + item.usesLeft, 0)
 			: r.kind === 'perks'
 				? (r.perk.usesLeft ?? null)
 				: null,

@@ -5,6 +5,7 @@ import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { groupItems } from '../utils/userItems'
+import ItemUses from './ItemUses.vue'
 import CatalogHoverCard from './CatalogHoverCard.vue'
 import type { CatalogView } from './catalogTable'
 import UiCounter from './ui/UiCounter.vue'
@@ -87,17 +88,13 @@ const hoveredEntry = computed(
 					v-for="item in items"
 					:key="item.itemId"
 					class="row"
+					:class="{ 'row--multiple': item.copies.length > 1 }"
 					@mouseenter="hover('items', item.itemId, $event)"
 					@mouseleave="hovered = undefined"
 				>
 					<span class="row__name">{{ item.name }}</span>
-					<UiCounter
-						label="Осталось применений"
-						:value="item.usesLeft"
-						:max="item.usesMax"
-						show-meter
-					/>
-					<span class="row__value">{{ item.count }}</span>
+					<ItemUses :copies="item.copies" />
+					<span class="row__value">{{ item.copies.length }}</span>
 				</div>
 			</UiScrollArea>
 			<span v-else class="tile__empty">Пусто</span>
@@ -231,6 +228,10 @@ const hoveredEntry = computed(
 	font: var(--type-body-sm);
 	border-radius: var(--radius-md);
 	transition: background var(--dur-fast) var(--ease-out);
+}
+
+.row--multiple {
+	align-items: flex-start;
 }
 
 .row:hover {
