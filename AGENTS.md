@@ -79,6 +79,7 @@ While a mockup is under review, apply requests to change or remove elements only
 3. Build the interactive mockup as a private Site using Sites. Give the separate design agent the role, states, neighboring screens, and realistic data, including long names, empty states, and errors. Walk through the rendered mockup yourself before sharing it: check navigation, forms, unavailable actions, and scrolling. Do not run the app or its dev server for design review: the user may have `npm run tauri dev` open on port 1420. Never stop a process you did not start.
 4. Share the link to the working private Site and ask for approval. Until approval, do not edit client code or open, update, or merge the client PR for the design. Backend approval, positive feedback, and requests for revisions are not design approval. Design approval is not deployment approval.
 5. When the user flags a problem, address what they saw. Say what was wrong, what changed, and what you verified. Do not answer feedback about the design with an explanation of how you delivered it.
+6. When the same label appears on several screens, use the user's named screen and screenshots to identify the target. A screenshot supplied for comparison is a reference. Preserve its layout unless the user asks to change it.
 
 ## Working rules
 

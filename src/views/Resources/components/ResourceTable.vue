@@ -136,13 +136,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				v-for="row in visible"
 				:key="row.id"
 				class="row row--body"
-				:class="[
-					view,
-					{
-						chosen: row.id === selectedId,
-						'row--multiple': row.kind === 'items' && row.copies.length > 1,
-					},
-				]"
+				:class="[view, { chosen: row.id === selectedId }]"
 				show-trigger
 				role="row"
 				:items="menu(row)"
@@ -164,7 +158,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 					>
 				</div>
 				<template v-if="row.kind === 'items'">
-					<span class="value" role="cell">{{ row.copies.length }}</span>
+					<span class="qty" role="cell">×{{ row.copies.length }}</span>
 					<div class="copies" role="cell">
 						<ItemUses :copies="row.copies" />
 					</div>
@@ -244,6 +238,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	color: var(--text-muted);
 }
 .slots b,
+.qty,
 .value {
 	font: var(--type-mono);
 	font-weight: var(--fw-semibold);
@@ -345,9 +340,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 .waiting-link:hover {
 	background: var(--surface-sunken);
 }
-.row--multiple {
-	align-items: start;
-}
 .col {
 	display: flex;
 	flex-direction: column;
@@ -379,6 +371,12 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	font: var(--type-caption);
 	color: var(--text-muted);
 	max-width: 100%;
+}
+.qty {
+	padding: 2px 7px;
+	background: var(--surface-sunken);
+	border-radius: var(--radius-sm);
+	justify-self: end;
 }
 .value {
 	text-align: right;
