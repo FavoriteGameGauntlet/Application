@@ -32,9 +32,9 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 		useTimerSoundStore().stop()
 		const resources = useResourcesStore()
 		resources.byUser = {}
+		resources.catalogEntries = {}
 		resources.sharedPoints = {}
 		resources.standings = []
-		resources.summaries = {}
 		resources.pendingEndChanges = {}
 		useCompletedStore().lists = {}
 		useWishlistStore().lists = {}

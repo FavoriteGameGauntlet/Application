@@ -3,6 +3,7 @@ import type {
 	ItemEntryRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
+import type { PickOption } from './ui/UiPickList.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 
 export type FormField = {
@@ -57,16 +58,7 @@ export type FormField = {
 	 * under it in the menu, `meta` is the quiet text at the end of a `pick` row,
 	 * `color` makes a `pick` row start with the avatar of a player
 	 */
-	options?: {
-		value: string
-		label: string
-		hint?: string
-		meta?: string
-		color?: string
-		avatarUrl?: string | null
-		/** shown but cannot be picked in `select` or `pick` */
-		disabled?: boolean
-	}[]
+	options?: (PickOption & { hint?: string })[]
 	groups?: OptionGroup[]
 	/** A select whose new choice makes another field's value invalid. */
 	clearOnSelect?: string

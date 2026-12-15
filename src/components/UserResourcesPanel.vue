@@ -20,6 +20,7 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
 import { groupItems } from '../utils/userItems'
+import UiCounter from './ui/UiCounter.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
@@ -215,22 +216,13 @@ watch([results, () => open], async ([area]) => {
 				<template v-if="closable && row.copies">
 					<span class="row__caption">Осталось применений</span>
 					<div v-for="(copy, index) in row.copies" :key="copy.id" class="copy">
-						<span>Копия {{ index + 1 }}</span>
-						<span
-							v-if="copy.usesMax <= 5"
-							class="copy__meter"
-							aria-hidden="true"
-						>
-							<span
-								v-for="n in copy.usesMax"
-								:key="n"
-								class="copy__step"
-								:class="{ 'copy__step--left': n <= copy.usesLeft }"
-							></span>
-						</span>
-						<span class="row__value"
-							>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
-						>
+						<span>{{ index + 1 }}</span>
+						<UiCounter
+							label="Осталось применений"
+							:value="copy.usesLeft"
+							:max="copy.usesMax"
+							show-meter
+						/>
 					</div>
 				</template>
 			</div>
@@ -411,26 +403,6 @@ watch([results, () => open], async ([area]) => {
 
 .copy + .copy {
 	margin-top: 6px;
-}
-
-.panel--closable .copy .row__value {
-	font-weight: var(--fw-medium);
-}
-
-.copy__meter {
-	display: flex;
-	gap: 3px;
-}
-
-.copy__step {
-	width: 14px;
-	height: 6px;
-	border-radius: 2px;
-	background: var(--border-default);
-}
-
-.copy__step--left {
-	background: var(--accent);
 }
 
 .panel--closable .rows__empty {

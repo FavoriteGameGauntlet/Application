@@ -67,7 +67,7 @@ const sections = computed<FormSection[]>(() =>
 					options: r.choice.options.map((o) => ({
 						value: String(o.id),
 						label: o.label,
-						meta: o.meta,
+						counter: o.counter,
 					})),
 				},
 			],

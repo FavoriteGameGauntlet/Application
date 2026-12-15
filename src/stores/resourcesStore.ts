@@ -15,7 +15,6 @@ import type {
 	PointsStanding,
 	PointType,
 	ResourceKind,
-	ResourceSummary,
 } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { useJournalStore } from './journalStore'
@@ -35,7 +34,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	const sharedPoints = ref<Record<number, number>>({})
 	const byUser = ref<Record<Login, UserResources>>({})
 	const standings = ref<PointsStanding[]>([])
-	const summaries = ref<Partial<Record<ResourceKind, ResourceSummary[]>>>({})
 	const catalogs = ref<Partial<Record<ResourceKind, CatalogOption[]>>>({})
 	const catalogEntries = ref<Partial<Record<ResourceKind, CatalogEntry[]>>>({})
 	const endingEffect = ref(false)
@@ -136,22 +134,32 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			standings.value = result
 	}
 
-	const loadSummary = async (kind: ResourceKind) => {
-		summaries.value[kind] = await api.resources.summary(kind)
-	}
-
 	const loadCatalog = async (kind: ResourceKind) => {
 		const entries = await api.resources.catalog(kind)
 		catalogs.value[kind] = entries
 		return entries
 	}
 
+	const catalogReads = new Map<ResourceKind, symbol>()
 	const loadCatalogEntries = async (kind: ResourceKind) => {
-		catalogEntries.value[kind] = await api.resources.catalogEntries(kind)
+		const request = Symbol()
+		catalogReads.set(kind, request)
+		const session = useSessionStore()
+		const party = session.season?.id
+		const entries = await api.resources.catalogEntries(kind)
+		if (session.season?.id === party && catalogReads.get(kind) === request)
+			catalogEntries.value[kind] = entries
 	}
 
+	const pendingReads = new Map<Login, symbol>()
 	const loadPendingEndChanges = async (login: Login) => {
-		pendingEndChanges.value[login] = await api.resources.effectEndChanges(login)
+		const request = Symbol()
+		pendingReads.set(login, request)
+		const session = useSessionStore()
+		const party = session.season?.id
+		const changes = await api.resources.effectEndChanges(login)
+		if (session.season?.id === party && pendingReads.get(login) === request)
+			pendingEndChanges.value[login] = changes
 	}
 
 	/** the kinds asked for by `catalogEntryOf`, so a kind is read once */
@@ -173,7 +181,9 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 		if (!catalogEntries.value[kind] && !requestedEntries.has(kind)) {
 			requestedEntries.add(kind)
-			loadCatalogEntries(kind).catch(() => requestedEntries.delete(kind))
+			loadCatalogEntries(kind)
+				.catch((e) => useToastStore().error(e))
+				.finally(() => requestedEntries.delete(kind))
 		}
 
 		return catalogEntries.value[kind]?.find((e) => e.id === id)
@@ -211,7 +221,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 				await useManualStore().startUse({
 					source: 'items',
 					name: item.name,
-					description: item.description,
+					description: item.useText,
 				})
 			} else {
 				toast.show('Использован предмет', item.name)
@@ -228,7 +238,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 		try {
 			if (
-				perk.abilityIsManualChange &&
+				perk.ability?.isManualChange &&
 				useManualStore().canAccess &&
 				!(await useManualStore().confirmReplacement())
 			)
@@ -238,7 +248,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			await refreshUse(login, use)
 			useJournalStore().bump()
 
-			if (perk.abilityIsManualChange) {
+			if (perk.ability?.isManualChange) {
 				await useManualStore().startUse({
 					source: 'perks',
 					name: perk.name,
@@ -261,22 +271,14 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			return
 
 		endingEffect.value = true
-		const session = useSessionStore()
-		const { me, season } = session
-		const refresh = async () => {
-			useJournalStore().bump()
-			await Promise.all([loadUser(login), loadSharedPoints()])
-		}
-
+		const inventory = byUser.value[login]
 		try {
 			await api.resources.endEffect(login, effect.id)
 			useToastStore().show('Эффект завершён', effect.name)
-			await refresh()
-
-			// Completion changes arrive through the event bus after the removal response.
-			await new Promise((resolve) => setTimeout(resolve, 1500))
-			if (session.me === me && session.season?.id === season?.id)
-				await refresh()
+			// Only natural completion can grant an end change.
+			if (inventory && byUser.value[login] === inventory)
+				inventory.effects = inventory.effects.filter((e) => e.id !== effect.id)
+			useJournalStore().bump()
 		} catch (e) {
 			useToastStore().error(e)
 		} finally {
@@ -343,7 +345,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		sharedPoints,
 		byUser,
 		standings,
-		summaries,
 		catalogs,
 		catalogEntries,
 		loadPointTypes,
@@ -353,7 +354,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		itemSlotsLeft,
 		loadMine,
 		loadStandings,
-		loadSummary,
 		loadCatalog,
 		loadCatalogEntries,
 		catalogEntryOf,

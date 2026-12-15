@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiIcon from './UiIcon.vue'
 import UiUserAvatar from './UiUserAvatar.vue'
 
@@ -7,6 +8,7 @@ export type PickOption = {
 	label: string
 	/** the quiet text at the end of the row */
 	meta?: string
+	counter?: CounterProps
 	/** a player: the row starts with an avatar of this color */
 	color?: string
 	avatarUrl?: string | null
@@ -84,7 +86,12 @@ const toggle = (option: PickOption) => {
 				:size="26"
 			/>
 			<span class="ui-pick-list__label">{{ o.label }}</span>
-			<span v-if="o.meta" class="ui-pick-list__meta">{{ o.meta }}</span>
+			<UiCounter
+				v-if="o.counter"
+				class="ui-pick-list__counter"
+				v-bind="o.counter"
+			/>
+			<span v-else-if="o.meta" class="ui-pick-list__meta">{{ o.meta }}</span>
 		</button>
 	</div>
 </template>
@@ -154,6 +161,10 @@ const toggle = (option: PickOption) => {
 	min-width: 0;
 }
 
+.ui-pick-list__counter {
+	margin-left: auto;
+	--counter-width: 48px;
+}
 .ui-pick-list__meta {
 	margin-left: auto;
 	font: 500 13px / 1 var(--font-mono);

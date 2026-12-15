@@ -120,7 +120,10 @@ export const toCatalogEntry = <K extends ResourceKind>(
 					ability: {
 						applyMode: ability.applyMode,
 						isManualChange: ability.isManualChange,
-						entries: ability.entries.map(toItemEntryRow),
+						entries: ability.entries.map((entry, i) => ({
+							...toItemEntryRow(entry),
+							text: abilityChanges[i],
+						})),
 						changes: abilityChanges,
 						...(ability.uses && { uses: ability.uses }),
 						chargesMax: ability.chargesMax,

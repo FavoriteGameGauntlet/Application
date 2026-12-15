@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSessionStore } from '../../../stores/sessionStore'
 import type { CatalogEntry } from '../../../api-facade/contracts'
+import EntryDrawer from '../../../components/CatalogEntryDrawer.vue'
 import CatalogEntryCard from '../../../components/CatalogEntryCard.vue'
 import type { CatalogView } from '../../../components/catalogTable'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -25,8 +26,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<aside class="drawer" :aria-label="catalogCardInterface.label">
-		<div class="drawer__bar">
+	<EntryDrawer :location="catalogCardInterface" @close="emit('close')">
+		<template #toolbar>
 			<template v-if="!entry.deleted && !sessionStore.isReadOnly">
 				<UiButton
 					variant="outline"
@@ -50,49 +51,7 @@ const emit = defineEmits<{
 				@click="emit('restore')"
 				>Вернуть</UiButton
 			>
-			<div class="drawer__spacer"></div>
-			<UiIconButton icon="x" size="sm" label="Закрыть" @click="emit('close')" />
-		</div>
-
-		<div class="drawer__body">
-			<CatalogEntryCard :key="entry.id" :view :entry />
-		</div>
-	</aside>
+		</template>
+		<CatalogEntryCard :key="entry.id" :view :entry />
+	</EntryDrawer>
 </template>
-
-<style scoped>
-/* above the page, under the dialogs (100) that its buttons open */
-.drawer {
-	position: fixed;
-	top: var(--topbar-h);
-	right: 0;
-	bottom: 0;
-	z-index: 5;
-	display: flex;
-	flex-direction: column;
-	box-sizing: border-box;
-	width: 460px;
-	background: var(--surface-card);
-	border-left: 1px solid var(--border-subtle);
-	box-shadow: var(--shadow-3);
-}
-
-.drawer__bar {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 16px;
-	border-bottom: 1px solid var(--border-subtle);
-}
-
-.drawer__spacer {
-	flex: 1;
-}
-
-.drawer__body {
-	flex: 1;
-	min-height: 0;
-	overflow: auto;
-}
-</style>

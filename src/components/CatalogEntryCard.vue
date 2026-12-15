@@ -6,7 +6,12 @@ import { formatSpan } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { plural } from '../utils/plural'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
-import { type CatalogView, changeTone, itemEntryTone } from './catalogTable'
+import {
+	type CatalogView,
+	changeTone,
+	itemEntryTone,
+	entryRecipient,
+} from './catalogTable'
 import UiBadge from './ui/UiBadge.vue'
 import UiIcon from './ui/UiIcon.vue'
 
@@ -22,7 +27,7 @@ const { view, entry, compact } = defineProps<Props>()
 /** `texts[i]` is the text the facade built for `rows[i]` */
 const toLines = (rows: ItemEntryRow[], texts: string[]) =>
 	rows.map((row, i) => ({
-		who: row.who === 'chosen' ? 'Выбранный игрок' : 'Владелец',
+		who: entryRecipient(row),
 		text: texts[i] ?? '',
 		tone: itemEntryTone(row),
 	}))
@@ -148,7 +153,7 @@ const units = computed(() => {
 				</span>
 			</section>
 
-			<div class="stats">
+			<div v-if="entry.usesMax !== null" class="stats">
 				<div class="stat">
 					<span class="stat__label">Использований</span>
 					<span class="stat__num">×{{ entry.usesMax ?? 1 }}</span>
@@ -278,7 +283,7 @@ const units = computed(() => {
 		</template>
 
 		<div v-if="view === 'effects'" class="stats">
-			<div class="stat">
+			<div v-if="entry.duration || !entry.endCondition" class="stat">
 				<span class="stat__label">Сколько действует</span>
 				<span class="stat__text">{{
 					entry.duration ? formatSpan(entry.duration) : 'Пока не снимут'
@@ -393,6 +398,7 @@ const units = computed(() => {
 }
 
 .card__name {
+	overflow-wrap: anywhere;
 	font: 700 22px / 1.2 var(--font-body);
 	color: var(--text-strong);
 	text-wrap: balance;

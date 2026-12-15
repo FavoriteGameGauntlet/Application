@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { ResourceKind } from '../../api-facade/contracts'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
+import { useSessionStore } from '../../stores/sessionStore'
 import { RouteName } from '../../router/routeNames'
 import UserResourcesTab from './components/UserResourcesTab.vue'
 import PointsTab from './components/PointsTab.vue'
@@ -30,7 +31,19 @@ const tab = computed(() => {
 
 const resourceKind = computed(() => tab.value as ResourceKind)
 
-const user = computed(() => route.query.user as string | undefined)
+const session = useSessionStore()
+const user = computed({
+	get: () =>
+		(typeof route.query.user === 'string' && route.query.user) || session.login,
+	set: (login: string) => {
+		void router.replace({
+			query: {
+				...route.query,
+				user: login === session.login ? undefined : login,
+			},
+		})
+	},
+})
 
 const setTab = (value: string | undefined) =>
 	router.push({
@@ -51,7 +64,12 @@ const setTab = (value: string | undefined) =>
 
 		<PointsTab v-if="tab === 'points'" />
 		<SharedPointsTab v-else-if="tab === 'shared'" />
-		<UserResourcesTab v-else :key="tab" :kind="resourceKind" :user />
+		<UserResourcesTab
+			v-else
+			:key="tab"
+			:kind="resourceKind"
+			v-model:user="user"
+		/>
 	</div>
 </template>
 

@@ -7,6 +7,7 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { groupItems } from '../utils/userItems'
 import CatalogHoverCard from './CatalogHoverCard.vue'
 import type { CatalogView } from './catalogTable'
+import UiCounter from './ui/UiCounter.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import { interfacePages as pages } from '../interface/application'
@@ -90,7 +91,12 @@ const hoveredEntry = computed(
 					@mouseleave="hovered = undefined"
 				>
 					<span class="row__name">{{ item.name }}</span>
-					<UiBadge>{{ item.usesLeft }} из {{ item.usesMax }}</UiBadge>
+					<UiCounter
+						label="Осталось применений"
+						:value="item.usesLeft"
+						:max="item.usesMax"
+						show-meter
+					/>
 					<span class="row__value">{{ item.count }}</span>
 				</div>
 			</UiScrollArea>
@@ -111,9 +117,13 @@ const hoveredEntry = computed(
 					@mouseleave="hovered = undefined"
 				>
 					<span class="row__name">{{ perk.name }}</span>
-					<UiBadge v-if="perk.usesMax !== undefined"
-						>{{ perk.usesLeft ?? 0 }} из {{ perk.usesMax }}</UiBadge
-					>
+					<UiCounter
+						v-if="perk.usesMax !== undefined"
+						label="Осталось применений"
+						:value="perk.usesLeft ?? 0"
+						:max="perk.usesMax"
+						show-meter
+					/>
 				</div>
 			</UiScrollArea>
 			<span v-else class="tile__empty">Пусто</span>
@@ -202,6 +212,7 @@ const hoveredEntry = computed(
 
 /* the rows reach into the tile padding for their hover plate, the bar sits in the right padding */
 .tile__list {
+	--counter-width: 44px;
 	display: flex;
 	flex: 1;
 	flex-direction: column;

@@ -15,7 +15,7 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { picksEntries, pickLimit } from '../utils/applyMode'
 import { itemActionSkips } from '../utils/itemCondition'
-import { formatUsesLeft } from '../utils/formatResource'
+import { usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
@@ -44,6 +44,7 @@ export type UseSubject = {
 type Props = {
 	location: InterfaceLocation
 	subject?: UseSubject
+	submitDisabled?: boolean
 }
 
 const { subject } = defineProps<Props>()
@@ -132,7 +133,7 @@ const copiesOf = (login: Login, itemId?: number) =>
 		.map((i) => ({
 			value: String(i.id),
 			label: i.name,
-			meta: formatUsesLeft(i),
+			counter: usesCounter(i),
 		}))
 
 /** `login` holds the copy that is being used, and an entry for `itemId` would offer it if it were allowed */
@@ -441,6 +442,8 @@ watch(
 		:width="480"
 		@close="emit('close')"
 		@save="onSave"
+		:submit-disabled
 		@change="onChange"
-	/>
+		><slot
+	/></FormDialog>
 </template>
