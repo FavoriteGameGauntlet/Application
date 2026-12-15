@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "trace-session-recovery",
+			"title": "Measure the stages of saved session recovery",
+			"priority": 141,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "player-resource-tables",
 			"title": "Remove the shared points meter and show player items, perks and effects in tables with a detail drawer",
 			"priority": 140,
