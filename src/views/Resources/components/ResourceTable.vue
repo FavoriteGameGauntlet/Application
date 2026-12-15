@@ -28,13 +28,12 @@ const { view, user, query, rows, menu } = defineProps<{
 	user: string
 	rows: ResourceRow[]
 	selectedId?: number
-	pendingCount: number
 	query: string
 	failed: boolean
 	loading: boolean
 	menu: (row: ResourceRow) => RowMenuItems
 }>()
-defineEmits<{ open: [row: ResourceRow]; pending: []; retry: [] }>()
+defineEmits<{ open: [row: ResourceRow]; retry: [] }>()
 const store = useResourcesStore()
 const effects = resourceInterface.effects.children
 const title = computed(() =>
@@ -91,20 +90,15 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				:count="failed || loading ? 0 : visible.length"
 				live-count
 			>
-				<template v-if="!failed && !loading" #actions>
-					<span v-if="view === 'items' && slotsLeft !== undefined" class="slots"
+				<template
+					v-if="
+						!failed && !loading && view === 'items' && slotsLeft !== undefined
+					"
+					#actions
+				>
+					<span class="slots"
 						>Свободно мест <b>{{ slotsLeft }}</b></span
 					>
-					<UiButton
-						v-else-if="view === 'effects' && pendingCount"
-						type="button"
-						variant="outline"
-						page-action
-						@click="$emit('pending')"
-					>
-						{{ effects.pending.label }}
-						<UiBadge tone="accent">{{ pendingCount }}</UiBadge>
-					</UiButton>
 				</template>
 			</UiTableHeader>
 		</template>

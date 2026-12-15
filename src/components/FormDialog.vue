@@ -341,7 +341,9 @@ const tabItems = computed(() =>
 			label: t.label,
 			mark:
 				missingIn(inTab).length > 0 ||
-				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key)),
+				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key))
+					? 'Нужно заполнить'
+					: undefined,
 		}
 	}),
 )

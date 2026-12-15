@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { ResourceKind } from '../../../api-facade/contracts'
+import { computed, reactive, ref, watch } from 'vue'
+import type { Login, ResourceKind } from '../../../api-facade/contracts'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UseDialog from '../../../components/UseDialog.vue'
+import UiField from '../../../components/ui/UiField.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
+import UiTabs from '../../../components/ui/UiTabs.vue'
 import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
 import ItemSelection from './ItemSelection.vue'
 import ResourceDrawer from './ResourceDrawer.vue'
@@ -20,6 +23,7 @@ import { useResourceActions } from './useResourceActions'
 const { kind } = defineProps<{ kind: ResourceKind }>()
 const user = defineModel<string>('user', { required: true })
 const store = useResourcesStore()
+const session = useSessionStore()
 const members = useMembersStore()
 const journal = useJournalStore()
 const users = computed(() =>
@@ -29,35 +33,43 @@ const users = computed(() =>
 	})),
 )
 const query = ref('')
-const state = ref('effects')
+const effectStates = reactive(new Map<Login, 'effects' | 'pending'>())
 const view = computed(() =>
-	kind === 'effects' && state.value === 'pending' ? 'pending' : kind,
+	kind === 'effects' ? (effectStates.get(user.value) ?? 'effects') : kind,
 )
+function selectState(value: string | undefined) {
+	if (value === 'effects' || value === 'pending')
+		effectStates.set(user.value, value)
+}
 const inventory = computed(() => store.byUser[user.value])
 const pending = computed(() => store.pendingEndChanges[user.value])
 const catalog = computed(() =>
 	kind === 'effects' ? store.catalogEntries.effects : undefined,
 )
 const effects = resourceInterface.effects.children
-const states = computed(() => [
-	{
-		value: 'effects',
-		label: 'Активные',
-		meta: inventory.value?.effects.length.toString(),
-	},
-	{
-		value: 'pending',
-		label: effects.pending.label,
-		meta: pending.value?.length.toString(),
-	},
-])
 const retry = ref(0)
 const failed = ref(false)
 const loading = computed(
 	() =>
 		!inventory.value ||
-		(kind === 'effects' && (!catalog.value || !pending.value)),
+		(kind === 'effects' &&
+			(!catalog.value || !pending.value || !effectStates.has(user.value))),
 )
+const states = computed(() => [
+	{ value: 'effects', label: 'Активные' },
+	{
+		value: 'pending',
+		label: effects.pending.label,
+		mark:
+			!failed.value &&
+			!loading.value &&
+			pending.value?.length &&
+			!session.isReadOnly &&
+			store.canApplyEndChange(user.value)
+				? 'Есть изменения, которые можно применить'
+				: undefined,
+	},
+])
 watch(
 	[user, () => journal.revision, retry],
 	async ([login], _, onCleanup) => {
@@ -72,6 +84,11 @@ watch(
 				kind === 'effects' && store.loadPendingEndChanges(login),
 				kind === 'effects' && store.loadCatalogEntries(kind),
 			])
+			if (active && kind === 'effects' && !effectStates.has(login)) {
+				const onlyPending =
+					!inventory.value?.effects.length && pending.value?.length
+				effectStates.set(login, onlyPending ? 'pending' : 'effects')
+			}
 		} catch (e) {
 			if (!active) return
 			failed.value = true
@@ -145,10 +162,10 @@ function menu(row: ResourceRow): RowMenuItems {
 		),
 	]
 }
-watch([user, view], () => {
+watch(user, () => {
 	query.value = ''
-	closeDialog()
 })
+watch([user, view], closeDialog)
 watch([user, view, query, failed], () => {
 	selectedId.value = undefined
 	itemId.value = undefined
@@ -167,6 +184,7 @@ watch(selected, (row) => {
 	<FilterPanel
 		v-model:query="query"
 		class="filters"
+		:class="{ 'filters--effects': kind === 'effects' }"
 		:aria-label="resourceInterface[kind].children.filters.label"
 		search-label="Поиск по названию ресурса"
 	>
@@ -176,14 +194,19 @@ watch(selected, (row) => {
 			:options="users"
 			:title="members.nameOf(user)"
 		/>
-		<UiPicker
-			v-if="kind === 'effects'"
-			v-model="state"
-			label="Состояние"
-			:options="states"
-			:active="view === 'pending'"
-			:panel-width="254"
-		/>
+		<template v-if="kind === 'effects'" #actions>
+			<UiField group label="Состояние">
+				<UiTabs
+					class="effect-states"
+					variant="pill"
+					arrow-navigation
+					:model-value="view"
+					:items="states"
+					aria-label="Состояние эффектов"
+					@update:model-value="selectState"
+				/>
+			</UiField>
+		</template>
 	</FilterPanel>
 	<ResourceTable
 		:key="view"
@@ -195,9 +218,7 @@ watch(selected, (row) => {
 		:selected-id
 		:loading
 		:failed
-		:pending-count="pending?.length ?? 0"
 		@open="open"
-		@pending="state = 'pending'"
 		@retry="retry++"
 	/>
 	<ResourceDrawer
@@ -261,6 +282,22 @@ watch(selected, (row) => {
 <style scoped>
 .filters {
 	flex-shrink: 0;
+}
+.filters.filters--effects {
+	flex-wrap: nowrap;
+}
+.filters--effects :deep(.filter-panel__actions) {
+	flex: none;
+}
+.filters--effects :deep(.filter-panel__search) {
+	min-width: 0;
+}
+.effect-states {
+	padding-block: 3px;
+	white-space: nowrap;
+}
+.effect-states :deep(.ui-tabs__tab:hover) {
+	color: var(--text-strong);
 }
 .caption {
 	font: var(--type-label);
