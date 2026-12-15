@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "trace-session-recovery",
+			"title": "Speed up saved session recovery in dev",
+			"priority": 141,
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "player-resource-tables",
 			"title": "Remove the shared points meter and show player items, perks and effects in tables with a detail drawer",
 			"priority": 140,

@@ -50,3 +50,7 @@ windows = { version = "0.62", features = [
 # Stronghold 2.0.1 ships a Windows import library that can bind WaitOnAddress to vertdll.dll.
 stronghold-runtime = { path = "vendor/stronghold-runtime" }
 
+[profile.dev.package.scrypt]
+# Opening the Stronghold snapshot on session recovery is CPU-bound in unoptimized builds.
+opt-level = 3
+
