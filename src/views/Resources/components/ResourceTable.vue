@@ -18,7 +18,7 @@ import { formatMoment } from '../../../utils/format'
 import {
 	columns,
 	sortedRows,
-	thresholdText,
+	thresholdEventName,
 	type InventoryView,
 	type ResourceRow,
 } from './resourceRows'
@@ -199,7 +199,11 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						>
 						<span v-if="!row.modifiers.length">—</span>
 					</div>
-					<span role="cell">{{ thresholdText(row.entry?.endCondition) }}</span>
+					<span v-if="row.entry?.endCondition" class="threshold" role="cell">
+						<span>{{ row.entry.endCondition.eventCount }}</span>
+						<span>{{ thresholdEventName(row.entry.endCondition) }}</span>
+					</span>
+					<span v-else role="cell">—</span>
 					<span class="effect-end" role="cell">{{
 						store.effectTimeLeft(user, row.effect) ?? '—'
 					}}</span>
@@ -277,6 +281,11 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 }
 .row--body:is(.effects, .pending):hover {
 	background: var(--surface-sunken);
+}
+.threshold {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--space-2);
 }
 .effect-end {
 	text-align: right;

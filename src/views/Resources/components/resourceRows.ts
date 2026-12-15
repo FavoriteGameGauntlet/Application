@@ -128,8 +128,7 @@ export function resourceRows(
 	}
 }
 
-export function thresholdText(condition?: EffectEndCondition | null) {
-	if (!condition) return '—'
+export function thresholdEventName(condition: EffectEndCondition) {
 	const { eventCount, triggers } = condition
 	const trigger = triggers.length === 1 ? triggers[0] : undefined
 	let forms: [string, string, string] = ['событие', 'события', 'событий']
@@ -141,7 +140,7 @@ export function thresholdText(condition?: EffectEndCondition | null) {
 				? ['прохождение', 'прохождения', 'прохождений']
 				: ['завершение игры', 'завершения игры', 'завершений игры']
 	}
-	return eventCount + ' ' + plural(eventCount, forms)
+	return plural(eventCount, forms)
 }
 
 type Column = {
