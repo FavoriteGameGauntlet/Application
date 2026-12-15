@@ -82,6 +82,7 @@ While a mockup is under review, apply requests to change or remove elements only
 6. When the same label appears on several screens, use the user's named screen and screenshots to identify the target. A screenshot supplied for comparison is a reference. Preserve its layout unless the user asks to change it.
 7. For visual feedback, review the whole interaction before choosing a fix. If a control duplicates another one or obscures the next action, propose a design that resolves that problem and name the controls it would replace. Get approval for changes to navigation or removals.
 8. Before pushing a visual revision, check the rendered layout with its parent containers, adjacent controls and the reported data state. Compare the edges and spacing with the user's screenshot. A standalone Chrome render cannot verify a Tauri layout that differs in the user's window. Report that discrepancy and what remains unverified. Keep the restrictions on running the app, its dev server and manual or mocked checks.
+9. When unifying indicators across the app, look for local styles and CSS pseudo-elements as well as shared component callers. Check what each indicator means before changing its appearance.
 
 ## Working rules
 

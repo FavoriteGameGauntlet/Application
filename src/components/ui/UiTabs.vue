@@ -95,7 +95,7 @@ function onKeydown(event: KeyboardEvent) {
 			}}</span>
 			<span
 				v-if="item.mark"
-				class="ui-tabs__mark"
+				class="attention-dot"
 				role="img"
 				:aria-label="item.mark"
 			></span>
@@ -188,19 +188,7 @@ function onKeydown(event: KeyboardEvent) {
 	height: 40px;
 }
 
-.ui-tabs__mark {
-	position: absolute;
-	top: -3px;
-	right: -3px;
-	width: 8px;
-	height: 8px;
-	background: var(--danger);
-	border-radius: 50%;
-	box-shadow: 0 0 0 2px var(--surface-card);
-	pointer-events: none;
-}
-
-.ui-tabs--underline .ui-tabs__mark {
+.ui-tabs--underline .attention-dot {
 	top: 7px;
 	right: -9px;
 }

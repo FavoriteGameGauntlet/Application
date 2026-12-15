@@ -39,6 +39,18 @@ body,
 	block-size: 100%;
 }
 
+.attention-dot {
+	position: absolute;
+	top: -3px;
+	right: -3px;
+	width: 8px;
+	height: 8px;
+	background: var(--danger);
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--surface-card);
+	pointer-events: none;
+}
+
 .table-cell-list {
 	display: flex;
 	flex-direction: column;
