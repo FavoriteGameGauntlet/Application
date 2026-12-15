@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "player-resource-tables",
+			"title": "Remove the shared points meter and show player items, perks and effects in tables with a detail drawer",
+			"priority": 140,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "manual-apply-in-place",
 			"title": "Keep the editor and resource filters open after applying manual changes",
 			"priority": 139,
