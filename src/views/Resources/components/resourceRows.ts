@@ -32,7 +32,12 @@ export type ResourceRow = {
 	entry?: CatalogEntry
 } & (
 	| { kind: 'items'; copies: UserItem[] }
-	| { kind: 'perks'; perk: Perk }
+	| {
+			kind: 'perks'
+			perk: Perk
+			modifiers: CatalogTag[]
+			abilityChanges: CatalogTag[]
+	  }
 	| { kind: 'effects'; effect: Effect; modifiers: CatalogTag[] }
 	| {
 			kind: 'pending'
@@ -71,14 +76,27 @@ export function resourceRows(
 				}
 			})
 		case 'perks':
-			return (resources?.perks ?? []).map((perk) => ({
-				kind: 'perks',
-				id: perk.id,
-				name: perk.name,
-				description: perk.description,
-				entry: { ...perk, perkKind: perk.kind, deleted: false },
-				perk,
-			}))
+			return (resources?.perks ?? []).map((perk) => {
+				const entry = { ...perk, perkKind: perk.kind, deleted: false }
+				const { ability } = perk
+				const abilityChanges: CatalogTag[] =
+					ability?.entries.map((action, i) => ({
+						text: ability.changes?.[i] ?? action.text ?? '',
+						tone: itemEntryTone(action),
+					})) ?? []
+				if (ability?.isManualChange)
+					abilityChanges.push({ text: 'Ручное изменение', tone: 'plain' })
+				return {
+					kind: 'perks',
+					id: perk.id,
+					name: perk.name,
+					description: perk.description,
+					entry,
+					perk,
+					modifiers: catalogTags('perks', entry),
+					abilityChanges,
+				}
+			})
 		case 'effects':
 			return (resources?.effects ?? []).map((effect) => {
 				const entry: CatalogEntry = {
@@ -165,6 +183,14 @@ const uses: Column = {
 				? (r.perk.usesLeft ?? null)
 				: null,
 }
+const modifiers: Column = {
+	label: 'Модификаторы',
+	direction: 'ascending',
+	value: (r) =>
+		r.kind === 'perks' || r.kind === 'effects'
+			? r.modifiers.map((m) => m.text).join(' ')
+			: null,
+}
 export const columns: Record<InventoryView, Column[]> = {
 	items: [
 		name,
@@ -178,10 +204,14 @@ export const columns: Record<InventoryView, Column[]> = {
 	],
 	perks: [
 		name,
+		modifiers,
 		{
-			label: 'Тип',
+			label: 'Способность',
 			direction: 'ascending',
-			value: (r) => (r.kind === 'perks' ? r.perk.kind : null),
+			value: (r) =>
+				r.kind === 'perks'
+					? r.abilityChanges.map((a) => a.text).join(' ')
+					: null,
 		},
 		uses,
 	],
@@ -197,12 +227,7 @@ export const columns: Record<InventoryView, Column[]> = {
 				return kind + ' ' + (name ?? '')
 			},
 		},
-		{
-			label: 'Модификаторы',
-			direction: 'ascending',
-			value: (r) =>
-				r.kind === 'effects' ? r.modifiers.map((m) => m.text).join(' ') : null,
-		},
+		modifiers,
 		{
 			label: 'Порог событий',
 			direction: 'ascending',

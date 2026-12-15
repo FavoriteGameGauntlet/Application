@@ -157,6 +157,33 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						>Ручное изменение</UiBadge
 					>
 				</div>
+				<template v-if="row.kind === 'effects'">
+					<JournalSourceLabel
+						v-if="row.effect.source"
+						:source="row.effect.source"
+						role="cell"
+					/><span role="cell" v-else>{{
+						row.effect.sourceUnavailable ? 'Скрыт' : '—'
+					}}</span>
+				</template>
+				<template v-if="row.kind === 'perks' || row.kind === 'effects'">
+					<div
+						v-for="(tags, column) in row.kind === 'perks'
+							? [row.modifiers, row.abilityChanges]
+							: [row.modifiers]"
+						:key="column"
+						class="tags"
+						role="cell"
+					>
+						<span
+							v-for="(tag, i) in tags"
+							:key="i"
+							:class="['change', tag.tone]"
+							>{{ tag.text }}</span
+						>
+						<span v-if="!tags.length">—</span>
+					</div>
+				</template>
 				<template v-if="row.kind === 'items'">
 					<span class="value" role="cell">{{ row.copies.length }}</span>
 					<div class="copies" role="cell">
@@ -164,11 +191,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 					</div>
 				</template>
 				<template v-else-if="row.kind === 'perks'">
-					<span role="cell"
-						><UiBadge :tone="row.perk.kind === 'active' ? 'info' : 'neutral'">{{
-							row.perk.kind === 'active' ? 'Активный' : 'Пассивный'
-						}}</UiBadge></span
-					>
 					<span role="cell" class="value">
 						<UiCounter
 							v-if="row.perk.usesMax !== undefined"
@@ -183,22 +205,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 					</span>
 				</template>
 				<template v-else-if="row.kind === 'effects'">
-					<JournalSourceLabel
-						v-if="row.effect.source"
-						:source="row.effect.source"
-						role="cell"
-					/><span role="cell" v-else>{{
-						row.effect.sourceUnavailable ? 'Скрыт' : '—'
-					}}</span>
-					<div class="tags" role="cell">
-						<span
-							v-for="(modifier, i) in row.modifiers"
-							:key="i"
-							:class="['change', modifier.tone]"
-							>{{ modifier.text }}</span
-						>
-						<span v-if="!row.modifiers.length">—</span>
-					</div>
 					<span v-if="row.entry?.endCondition" class="threshold" role="cell">
 						<span>{{ row.entry.endCondition.eventCount }}</span>
 						<span>{{ thresholdEventName(row.entry.endCondition) }}</span>
@@ -258,13 +264,17 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	padding: var(--space-3) 60px var(--space-3) var(--list-panel-inset);
 	min-width: 610px;
 }
-.row.perks {
-	grid-template-columns: minmax(0, 1fr) 144px 200px;
-}
+.row.perks,
 .row.effects,
 .row.pending {
 	gap: var(--space-4);
 	min-width: 770px;
+}
+.row.perks {
+	grid-template-columns: minmax(0, 1.3fr) minmax(144px, 1fr) minmax(
+			150px,
+			1.2fr
+		) 200px;
 }
 .row.effects {
 	grid-template-columns:
