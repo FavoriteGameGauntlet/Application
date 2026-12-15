@@ -271,9 +271,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	min-width: 770px;
 }
 .row.perks {
-	grid-template-columns:
-		minmax(0, 1fr) clamp(144px, 16%, 180px)
-		clamp(160px, 22%, 240px) 176px;
+	grid-template-columns: minmax(0, 1fr) repeat(2, 170px) 176px;
 }
 .row.effects {
 	grid-template-columns:
