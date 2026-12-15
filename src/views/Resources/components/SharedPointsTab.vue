@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import type { PointType } from '../../../api-facade/contracts'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
@@ -25,23 +24,6 @@ const title = location.label
 const query = ref('')
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-const meterOf = (type: PointType, value: number) => {
-	const { minimum, maximum } = type
-	if (minimum === null || maximum === null || maximum <= minimum) {
-		return undefined
-	}
-
-	const share = Math.min(
-		Math.max((value - minimum) / (maximum - minimum), 0),
-		1,
-	)
-
-	return {
-		width: `${share * 100}%`,
-		label: `${formatPointValue(value)} в диапазоне от ${formatPointValue(minimum)} до ${formatPointValue(maximum)}`,
-	}
-}
-
 const balances = computed(() =>
 	resourcesStore.sharedTypes.map((type) => {
 		const value = resourcesStore.sharedPoints[type.id] ?? 0
@@ -54,7 +36,6 @@ const balances = computed(() =>
 				type.unitForms.several,
 				type.unitForms.many,
 			]),
-			meter: meterOf(type, value),
 		}
 	}),
 )
@@ -177,14 +158,6 @@ watch(
 				<span class="col col--value" role="cell">
 					<span class="value">{{ formatPointValue(row.value) }}</span>
 					<span class="text">{{ row.unit }}</span>
-					<span
-						v-if="row.meter"
-						class="meter"
-						role="img"
-						:aria-label="row.meter.label"
-					>
-						<i class="meter__fill" :style="{ width: row.meter.width }"></i>
-					</span>
 				</span>
 			</UiRowMenu>
 
@@ -255,23 +228,6 @@ watch(
 .text {
 	font: var(--type-caption);
 	color: var(--text-muted);
-}
-
-.meter {
-	display: block;
-	width: 100%;
-	margin-top: var(--space-1);
-	height: 8px;
-	overflow: hidden;
-	background: var(--border-subtle);
-	border-radius: 4px;
-}
-
-.meter__fill {
-	display: block;
-	height: 100%;
-	background: var(--accent);
-	border-radius: 4px;
 }
 
 .bound {

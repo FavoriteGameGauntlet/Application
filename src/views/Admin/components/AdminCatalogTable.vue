@@ -67,12 +67,6 @@ const entries = computed((): CatalogEntry[] | undefined => {
 
 const holdersHead = computed(() => catalogHolders[view])
 
-/** the unit forms of a point type carry a prefix each, a line apiece */
-const stacksTags = computed(() => view === 'points' || view === 'shared')
-
-/** the facts of a point type and of an item carry a prefix each, a line apiece */
-const stacksFacts = computed(() => stacksTags.value || view === 'items')
-
 const heads = computed(() => [
 	...catalogHeads[view],
 	...(holdersHead.value ? [holdersHead.value] : []),
@@ -212,11 +206,7 @@ watch(
 					}}</span>
 				</div>
 
-				<div
-					class="cell cell--wrap"
-					:class="{ 'cell--stack': stacksTags }"
-					role="cell"
-				>
+				<div class="cell table-cell-list" role="cell">
 					<span
 						v-for="(tag, i) in row.tags"
 						:key="i"
@@ -228,11 +218,7 @@ watch(
 					<span v-if="!row.tags.length" class="muted">—</span>
 				</div>
 
-				<div
-					class="cell cell--wrap"
-					:class="{ 'cell--stack': stacksFacts }"
-					role="cell"
-				>
+				<div class="cell table-cell-list" role="cell">
 					<span v-for="fact in row.facts" :key="fact" class="fact">{{
 						fact
 					}}</span>
@@ -340,17 +326,6 @@ watch(
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
-}
-
-.cell--wrap {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.cell--stack {
-	flex-direction: column;
-	align-items: flex-start;
 }
 
 .name {

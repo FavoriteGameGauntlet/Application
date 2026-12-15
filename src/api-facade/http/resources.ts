@@ -3,7 +3,6 @@ import type {
 	Api,
 	Effect,
 	ISODate,
-	ItemCondition,
 	JournalSource,
 	Login,
 	PendingEffectEndChange,
@@ -14,11 +13,10 @@ import type {
 import { http } from '../http'
 import {
 	type NamedItemEntryDto,
-	type NamedPointModifierDto,
+	toChangeText,
 	toItemEntryText,
-	toModifierText,
 } from './changeEntry'
-import { type CatalogDto, countHolders, toCatalogEntry } from './catalogEntries'
+import { type CatalogDto, toCatalogEntry } from './catalogEntries'
 import {
 	getMembers,
 	getPointTypes,
@@ -30,41 +28,18 @@ import { toUseEntries } from './rows'
 
 type PointValueDto = { pointType: PointType; value: number }
 
-type UserItemDto = {
-	id: number
-	itemId: number
-	name: string
-	description: string
-	usesMax: number
-	usesLeft: number
-	applyMode: ApplyMode
-	isManualChange: boolean
-	entries: NamedItemEntryDto[]
-	conditions: ItemCondition[]
-}
+type UserItemDto = CatalogDto['items'] & { itemId: number; usesLeft: number }
 
-type UserPerkDto = {
+type UserPerkDto = Omit<CatalogDto['perks'], 'id' | 'ability'> & {
 	perkId: number
-	name: string
-	description: string
-	modifiers: NamedPointModifierDto[]
-	ability?: {
-		applyMode: ApplyMode
-		isManualChange: boolean
-		entries: NamedItemEntryDto[]
-		uses?: { max: number; start: number }
-		usesLeft?: number
-	}
+	ability?: NonNullable<CatalogDto['perks']['ability']> & { usesLeft?: number }
 }
 
-type UserEffectDto = {
-	id: number
+type UserEffectDto = Omit<CatalogDto['effects'], 'endCondition'> & {
 	effectId: number
-	name: string
-	description: string
-	/** ISO 8601 duration, left out for a copy that lasts until it is ended */
 	remainingTime?: string
-	source: JournalSource
+	source?: JournalSource
+	sourceUnavailable?: boolean
 }
 
 type PendingEffectEndChangeDto = {
@@ -77,49 +52,60 @@ type PendingEffectEndChangeDto = {
 	entries: NamedItemEntryDto[]
 }
 
-const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => ({
-	id: dto.id,
-	itemId: dto.itemId,
-	name: dto.name,
-	description:
-		dto.entries.map((e) => toItemEntryText(e, pointTypes)).join(', ') ||
-		dto.description,
-	usesLeft: dto.usesLeft,
-	usesMax: dto.usesMax,
-	applyMode: dto.applyMode,
-	isManualChange: dto.isManualChange,
-	entries: toUseEntries(dto.entries, pointTypes),
-	conditions: dto.conditions,
-})
-
-const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
-	const { ability } = dto
-
+const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
+	const entries = toUseEntries(dto.entries, pointTypes)
 	return {
-		id: dto.perkId,
+		id: dto.id,
+		itemId: dto.itemId,
 		name: dto.name,
 		description: dto.description,
-		modifiers: dto.modifiers.map((m) => toModifierText(m, pointTypes)),
-		kind: ability ? 'active' : 'passive',
-		...(ability?.uses && { usesMax: ability.uses.max }),
-		...(ability?.usesLeft !== undefined && { usesLeft: ability.usesLeft }),
-		...(ability && {
-			abilityEntries: toUseEntries(ability.entries, pointTypes),
-			abilityApplyMode: ability.applyMode,
-			abilityIsManualChange: ability.isManualChange,
-		}),
+		useText: entries.map((e) => e.text).join(', ') || dto.description,
+		usesLeft: dto.usesLeft,
+		usesMax: dto.usesMax,
+		applyMode: dto.applyMode,
+		isManualChange: dto.isManualChange,
+		entries,
+		conditions: dto.conditions,
 	}
 }
 
-const toUserEffect = (dto: UserEffectDto): Effect => ({
-	id: dto.id,
-	effectId: dto.effectId,
-	name: dto.name,
-	description: dto.description,
-	source: dto.source,
-	remainingTime:
-		dto.remainingTime === undefined ? null : toSeconds(dto.remainingTime),
-})
+const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
+	const { id, name, description, modifiers, changes, ability } = toCatalogEntry(
+		'perks',
+		{ ...dto, id: dto.perkId },
+		pointTypes,
+	)
+	return {
+		id,
+		name,
+		description,
+		modifiers,
+		changes,
+		ability,
+		kind: ability ? 'active' : 'passive',
+		usesMax: ability?.uses?.max,
+		usesLeft: dto.ability?.usesLeft,
+	}
+}
+
+const toUserEffect = (dto: UserEffectDto, pointTypes: PointType[]): Effect => {
+	const { name, description, modifiers, changes, duration, endChange } =
+		toCatalogEntry('effects', dto, pointTypes)
+	return {
+		id: dto.id,
+		effectId: dto.effectId,
+		name,
+		description,
+		modifiers,
+		changes,
+		duration,
+		endChange,
+		source: dto.source,
+		sourceUnavailable: dto.sourceUnavailable,
+		remainingTime:
+			dto.remainingTime === undefined ? null : toSeconds(dto.remainingTime),
+	}
+}
 
 export const resources: Api['resources'] = {
 	pointTypes: getPointTypes,
@@ -170,21 +156,8 @@ export const resources: Api['resources'] = {
 			),
 			items: items.body.map((i) => toUserItem(i, pointTypes)),
 			perks: perks.body.map((p) => toUserPerk(p, pointTypes)),
-			effects: effects.body.map(toUserEffect),
+			effects: effects.body.map((e) => toUserEffect(e, pointTypes)),
 		}
-	},
-
-	summary: async (kind) => {
-		const path = await partyPath()
-
-		return Promise.all(
-			(await getMembers()).map(async ({ login }) => ({
-				login,
-				count: (
-					await http.get<{ response: unknown[] }>(`${path}/${kind}/${login}`)
-				).body.length,
-			})),
-		)
 	},
 
 	catalog: async (kind) =>
@@ -195,20 +168,16 @@ export const resources: Api['resources'] = {
 		).body.map(({ id, name }) => ({ id, name })),
 
 	catalogEntries: async (kind) => {
-		const [{ body }, pointTypes, holders] = await Promise.all([
+		const [{ body }, pointTypes] = await Promise.all([
 			partyPath().then((path) =>
 				http.get<{ response: CatalogDto[typeof kind][] }>(
 					`${path}/${kind}/catalog`,
 				),
 			),
 			getPointTypes(),
-			countHolders(kind),
 		])
 
-		return body.map((dto) => ({
-			...toCatalogEntry(kind, dto, pointTypes),
-			holdersTotal: holders.get(dto.id) ?? 0,
-		}))
+		return body.map((dto) => toCatalogEntry(kind, dto, pointTypes))
 	},
 
 	discardItem: async (login, id) => {
@@ -249,6 +218,12 @@ export const resources: Api['resources'] = {
 				applyMode: dto.applyMode,
 				isManualChange: dto.isManualChange,
 				entries: toUseEntries(dto.entries, pointTypes),
+				// The table and drawer state the recipient separately. The picker needs the full text.
+				changes: dto.entries.map((e) =>
+					e.kind === 'catalog'
+						? toChangeText(e, pointTypes)
+						: toItemEntryText(e, pointTypes),
+				),
 			}),
 		)
 	},

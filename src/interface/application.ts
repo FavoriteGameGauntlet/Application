@@ -43,6 +43,11 @@ export const partyInterface = {
 	},
 }
 
+const inventoryBlocks = {
+	filters: { label: 'Фильтры ресурсов' },
+	card: { label: 'Карточка ресурса' },
+}
+
 export const resourceInterface = {
 	points: {
 		label: 'Очки',
@@ -61,6 +66,7 @@ export const resourceInterface = {
 		label: 'Предметы',
 		icon: 'hexagon',
 		children: {
+			...inventoryBlocks,
 			use: { label: 'Использование предмета' },
 			discard: { label: 'Сброс предмета', title: 'Сбросить предмет?' },
 		},
@@ -68,12 +74,15 @@ export const resourceInterface = {
 	perks: {
 		label: 'Перки',
 		icon: 'star',
-		children: { use: { label: 'Применение перка' } },
+		children: { ...inventoryBlocks, use: { label: 'Применение перка' } },
 	},
 	effects: {
 		label: 'Эффекты',
 		icon: 'sparkles',
 		children: {
+			...inventoryBlocks,
+			active: { label: 'Активные эффекты' },
+			pending: { label: 'Ожидают' },
 			end: { label: 'Завершение эффекта', title: 'Завершить эффект?' },
 			changes: { label: 'Изменения завершения эффекта' },
 		},

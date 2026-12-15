@@ -303,7 +303,7 @@ const remove = async () => {
 				}}</span>
 				<span class="filter" role="cell">{{ filterLabel(rule.trigger) }}</span>
 				<template v-if="rule.entries.length">
-					<div class="changes" role="cell">
+					<div class="table-cell-list" role="cell">
 						<UiChange
 							v-for="(change, index) in rule.entries.map(rewardChange)"
 							:key="index"
@@ -396,16 +396,11 @@ const remove = async () => {
 	color: var(--text-muted);
 }
 
-.changes,
 .state {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 6px;
 	min-width: 0;
-}
-
-.state {
 	justify-content: center;
 	gap: 12px;
 	padding: 24px 16px;

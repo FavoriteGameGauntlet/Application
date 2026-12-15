@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
+import UiCounter, { counterDescription } from './UiCounter.vue'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
 import UiOptionList, { type OptionGroup } from './UiOptionList.vue'
@@ -62,6 +63,9 @@ function onSelect(value: string) {
 							label,
 							chosen?.label ?? placeholder,
 							showSelectedHint && chosen?.hint,
+							showSelectedHint &&
+								chosen?.counter &&
+								counterDescription(chosen.counter),
 						]
 							.filter(Boolean)
 							.join('. ')
@@ -76,7 +80,15 @@ function onSelect(value: string) {
 		>
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
 				<span class="ui-picker__label">{{ chosen?.label ?? placeholder }}</span>
-				<small v-if="showSelectedHint && chosen?.hint" class="ui-picker__hint">
+				<UiCounter
+					v-if="showSelectedHint && chosen?.counter"
+					v-bind="chosen.counter"
+					class="ui-picker__counter"
+				/>
+				<small
+					v-else-if="showSelectedHint && chosen?.hint"
+					class="ui-picker__hint"
+				>
 					{{ chosen.hint }}
 				</small>
 			</span>
@@ -172,6 +184,11 @@ function onSelect(value: string) {
 	color: var(--text-muted);
 }
 
+.ui-picker__counter {
+	display: flex;
+	--counter-font: var(--type-caption);
+	--counter-width: 44px;
+}
 .ui-picker__text--ph {
 	color: var(--text-muted);
 }

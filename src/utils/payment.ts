@@ -1,10 +1,14 @@
 import type { CostRef, Payment, UserResources } from '../api-facade/contracts'
-import { formatUsesLeft } from './formatResource'
+import { usesCounter } from './formatResource'
 
 export type PaymentChoice = {
 	cost: CostRef
 	/** the copies the user holds that can pay the row; points have none, they are not chosen */
-	options: { id: number; label: string; meta?: string }[]
+	options: {
+		id: number
+		label: string
+		counter?: ReturnType<typeof usesCounter>
+	}[]
 }
 
 const optionsOf = (
@@ -15,7 +19,7 @@ const optionsOf = (
 		case 'item':
 			return res.items
 				.filter((i) => i.itemId === cost.id)
-				.map((i) => ({ id: i.id, label: i.name, meta: formatUsesLeft(i) }))
+				.map((i) => ({ id: i.id, label: i.name, counter: usesCounter(i) }))
 		case 'perk':
 			return res.perks
 				.filter((p) => p.id === cost.id)

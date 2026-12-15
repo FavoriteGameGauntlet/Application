@@ -153,7 +153,6 @@ watch(
 				<UiIconButton
 					type="button"
 					icon="sliders-horizontal"
-					:class="{ filters__applied: hasExtraFilters }"
 					:aria-labelledby="extraLabelId"
 					:aria-description="
 						hasExtraFilters
@@ -163,6 +162,11 @@ watch(
 					:aria-expanded="open"
 					@click="toggleExtra"
 				/>
+				<span
+					v-if="hasExtraFilters"
+					class="attention-dot"
+					aria-hidden="true"
+				></span>
 				<span :id="extraLabelId" class="filters__tooltip" aria-hidden="true"
 					>Дополнительные фильтры</span
 				>
@@ -213,20 +217,9 @@ watch(
 	position: relative;
 	display: inline-flex;
 }
-.filters__applied {
-	position: relative;
-}
-.filters__applied::after {
-	content: '';
-	position: absolute;
-	inset-block-start: var(--space-1);
-	inset-inline-end: var(--space-1);
-	width: var(--space-2);
-	height: var(--space-2);
-	border: 1px solid var(--text-strong);
-	border-radius: 50%;
-	background: var(--accent);
-	pointer-events: none;
+.filters__action .attention-dot {
+	top: var(--space-1);
+	right: var(--space-1);
 }
 .filters__tooltip {
 	display: none;

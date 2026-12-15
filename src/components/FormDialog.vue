@@ -9,6 +9,7 @@ import UiChoiceChips from './ui/UiChoiceChips.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiField from './ui/UiField.vue'
 import UiFormSection from './ui/UiFormSection.vue'
+import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
@@ -58,6 +59,7 @@ type Props = {
 	/** the width in px; by default the rows and the columns get more room than a single line */
 	width?: number
 	busy?: boolean
+	submitDisabled?: boolean
 }
 
 const {
@@ -69,6 +71,7 @@ const {
 	submitLabel = 'Сохранить',
 	width: fixedWidth,
 	busy = false,
+	submitDisabled = false,
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -321,7 +324,11 @@ const problems = computed(() => {
 })
 
 const isBlocked = computed(
-	() => busy || missing.value.length > 0 || problems.value.size > 0,
+	() =>
+		busy ||
+		submitDisabled ||
+		missing.value.length > 0 ||
+		problems.value.size > 0,
 )
 
 /** the tabs with something still to fill or to fix, as the bar shows them */
@@ -334,7 +341,9 @@ const tabItems = computed(() =>
 			label: t.label,
 			mark:
 				missingIn(inTab).length > 0 ||
-				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key)),
+				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key))
+					? 'Нужно заполнить'
+					: undefined,
 		}
 	}),
 )
@@ -415,13 +424,13 @@ const setSelection = (field: FormField, value: string) => {
 	texts[field.key] = value
 }
 
-/** «1 из 2» at the end of the title of a section whose list takes a set number of picks */
 const countOf = (section: FormSection) => {
 	const field = section.fields.find(
 		(f) => f.type === 'pick' && f.limit !== undefined && isShown(f),
 	)
 
-	return field ? `${pickedOf(field).length} из ${field.limit}` : ''
+	if (field?.limit !== undefined)
+		return { value: pickedOf(field).length, max: field.limit }
 }
 
 const ratingOf = (key: string) => Number(texts[key]) || 0
@@ -457,6 +466,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		</template>
 
 		<fieldset class="form__sections" :disabled="busy" :aria-busy="busy">
+			<slot />
 			<template v-for="(section, i) in sections" :key="i">
 				<UiFormSection v-if="isSectionShown(section)" :title="section.title">
 					<template v-if="section.aside || countOf(section)" #aside>
@@ -470,7 +480,12 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								section.aside.disabled || section.aside.forced !== undefined
 							"
 						/>
-						<span v-else class="form__count">{{ countOf(section) }}</span>
+						<UiCounter
+							v-else
+							class="form__count"
+							label="Выбрано"
+							v-bind="countOf(section)!"
+						/>
 					</template>
 
 					<div
@@ -833,7 +848,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 }
 
 .form__count {
-	font: 500 13px / 1 var(--font-mono);
+	--counter-font: 500 13px / 1 var(--font-mono);
 	color: var(--text-muted);
 }
 </style>
