@@ -4,6 +4,7 @@
 //! every request opened a new connection and went through the TLS handshake
 //! again. One shared client keeps the connection (HTTP/2) between requests.
 
+use crate::session_recovery_trace::RecoveryTrace;
 use reqwest::{header, redirect, Method, RequestBuilder, Url};
 use reqwest_cookie_store::CookieStoreMutex;
 use serde::{Deserialize, Serialize};
@@ -89,14 +90,18 @@ impl Http {
         Ok(())
     }
 
-    pub(crate) async fn sign_in_saved(&self, body: String) -> Result<bool, String> {
+    pub(crate) async fn sign_in_saved(
+        &self,
+        body: String,
+        trace: RecoveryTrace,
+    ) -> Result<bool, String> {
         let request = self
             .client
             .post(format!("https://{ALLOWED_HOST}/auth/login"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(body)
             .timeout(Duration::from_secs(30));
-        let response = self.send(request).await?;
+        let response = self.send(request, trace).await?;
         if (200..300).contains(&response.status) {
             return Ok(true);
         }
@@ -107,8 +112,15 @@ impl Http {
         Err("Could not restore the session".into())
     }
 
-    async fn send(&self, request: RequestBuilder) -> Result<HttpResponse, String> {
-        let response = request.send().await.map_err(|e| e.to_string())?;
+    async fn send(
+        &self,
+        request: RequestBuilder,
+        trace: RecoveryTrace,
+    ) -> Result<HttpResponse, String> {
+        trace.mark("login HTTP request started");
+        let response = request.send().await;
+        trace.mark("login HTTP response headers finished");
+        let response = response.map_err(|e| e.to_string())?;
         let status = response.status();
 
         // the backend sets the session cookie on login; save it as soon as it arrives
@@ -116,12 +128,15 @@ impl Http {
             if let Err(e) = self.save_cookies() {
                 eprintln!("failed to save the cookies: {e}");
             }
+            trace.mark("session cookie write finished");
         }
 
+        let body = response.text().await;
+        trace.mark("login HTTP response body finished");
         Ok(HttpResponse {
             status: status.as_u16(),
             status_text: status.canonical_reason().unwrap_or_default().to_string(),
-            body: response.text().await.map_err(|e| e.to_string())?,
+            body: body.map_err(|e| e.to_string())?,
         })
     }
 }
@@ -151,5 +166,5 @@ pub async fn http_request(
             None => request,
         }
     };
-    state.send(request).await
+    state.send(request, RecoveryTrace::default()).await
 }

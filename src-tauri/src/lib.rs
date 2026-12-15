@@ -1,6 +1,7 @@
 mod aspect_ratio;
 mod credentials;
 mod http;
+mod session_recovery_trace;
 mod timer_sound;
 mod wheel_sound;
 

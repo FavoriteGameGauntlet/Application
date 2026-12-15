@@ -4,8 +4,8 @@
 			"id": "trace-session-recovery",
 			"title": "Measure the stages of saved session recovery",
 			"priority": 141,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "player-resource-tables",
