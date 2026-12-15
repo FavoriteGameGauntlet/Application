@@ -4,8 +4,8 @@
 			"id": "reduce-startup-js",
 			"title": "Load non-startup views on first navigation",
 			"priority": 140,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "manual-apply-in-place",
