@@ -94,9 +94,9 @@ export function useExchangeSide(
 							.reduce((sum, r) => sum + amountOf(r), 0)
 					: 0
 			const needed = amount + others
+			const spendable = minimum == null ? before : Math.max(0, before - minimum)
 			const missing =
-				giving && minimum != null ? Math.max(0, needed + minimum - before) : 0
-			const hint = missing && minimum ? 'Минимум ' + minimum : ''
+				giving && minimum != null ? Math.max(0, needed - spendable) : 0
 			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
 			const label =
@@ -111,14 +111,16 @@ export function useExchangeSide(
 				label,
 				amount,
 				maximum,
-				meta: reason || hint || (!giving ? was + ' → ' + now : ''),
+				meta: reason || (!giving ? was + ' → ' + now : ''),
 				needed,
+				minimum,
+				spendable,
 				before,
 				missing,
 				unavailable,
 				disabled: !available || (unavailable && !picked.value.includes(value)),
-				focusableWhenDisabled: !!missing && !hint,
-				reason: reason || hint,
+				focusableWhenDisabled: !!missing,
+				reason,
 			}
 		}),
 	)

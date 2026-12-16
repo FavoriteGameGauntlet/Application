@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
 import UiCounter from '../../../components/ui/UiCounter.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
 import type { ExchangeRow } from '../exchange'
@@ -8,6 +8,18 @@ const { row, inList } = defineProps<{
 	row: ExchangeRow
 	inList?: boolean
 }>()
+const hint = computed(() =>
+	row.minimum
+		? `Минимальный остаток после обмена — ${row.minimum}`
+		: row.missing
+			? `Не хватает ${row.missing}`
+			: '',
+)
+const description = computed(
+	() =>
+		`Доступно для списания ${row.spendable}, нужно ${row.needed}` +
+		(hint.value ? '. ' + hint.value : ''),
+)
 const anchor = useTemplateRef<HTMLElement>('anchor')
 const open = ref(false)
 const show = () => (open.value = true)
@@ -34,37 +46,27 @@ onBeforeUnmount(() => {
 		v-else
 		ref="anchor"
 		class="stock"
-		:class="{ 'stock--short': row.missing }"
-		:tabindex="row.missing && !inList ? 0 : undefined"
+		:class="{ 'stock--short': row.missing, 'stock--hint': hint }"
+		:tabindex="hint && !inList ? 0 : undefined"
 		@mouseenter="show"
 		@mouseleave="hide"
 	>
 		<UiCounter
-			label="В наличии"
-			:value="row.before"
+			label="Доступно для списания"
+			:value="row.spendable"
 			:max="row.needed"
-			:title="
-				row.missing
-					? undefined
-					: 'В наличии ' + row.before + ', нужно ' + row.needed
-			"
-			:aria-label="
-				'В наличии ' +
-				row.before +
-				', нужно ' +
-				row.needed +
-				(row.missing ? '. Не хватает ' + row.missing : '')
-			"
+			:title="hint ? undefined : description"
+			:aria-label="description"
 		/>
 		<UiPopover
-			v-if="row.missing"
+			v-if="hint"
 			:open
 			:anchor
-			:min-width="146"
+			:min-width="row.minimum ? 264 : 146"
 			passive
 			@close="hide"
 		>
-			<span role="tooltip" class="hint">Не хватает {{ row.missing }}</span>
+			<span role="tooltip" class="hint">{{ hint }}</span>
 		</UiPopover>
 	</span>
 </template>
@@ -76,7 +78,7 @@ onBeforeUnmount(() => {
 	min-height: 28px;
 	border-radius: var(--radius-xs);
 }
-.stock--short {
+.stock--hint {
 	cursor: help;
 }
 .stock--short :deep(strong),
