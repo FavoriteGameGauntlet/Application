@@ -27,7 +27,7 @@ import UiPicker from './ui/UiPicker.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 
-// Only the manual form controls visibility. Exchanges omits open to use the compact layout.
+// The manual form controls visibility and keeps the selected resource category.
 const { open = undefined } = defineProps<{ open?: boolean }>()
 const closable = computed(() => open !== undefined)
 defineEmits<{ close: [] }>()

@@ -11,9 +11,39 @@ import { useToastStore } from './toastStore'
 
 export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 	const list = ref<ExchangeOffer[]>([])
+	const loading = ref(false)
+	const failed = ref(false)
 
+	let latestRead: symbol | undefined
 	const load = async () => {
-		list.value = await api.exchanges.list()
+		const request = Symbol()
+		latestRead = request
+		const resources = useResourcesStore()
+		loading.value = true
+		failed.value = false
+		try {
+			const [offers] = await Promise.all([
+				api.exchanges.list(),
+				resources.loadMine(),
+			])
+			if (latestRead !== request) return
+			const shared = new Set(resources.sharedTypes.map((type) => type.id))
+			if (
+				offers.some((offer) =>
+					[...offer.sourceEntries, ...offer.targetEntries].some(
+						(entry) => entry.kind === 'points' && shared.has(entry.id),
+					),
+				)
+			)
+				await resources.loadSharedPoints()
+			if (latestRead === request) list.value = offers
+		} catch (e) {
+			if (latestRead !== request) return
+			failed.value = true
+			useToastStore().error(e)
+		} finally {
+			if (latestRead === request) loading.value = false
+		}
 	}
 
 	const execute = async (exchange: ExchangeOffer, use?: ExchangeUse) => {
@@ -38,12 +68,11 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 				received.map((r) => formatResource(r, resources.pointTypes)).join(', '),
 			)
 
-			await Promise.all([load(), resources.loadMine()])
 			useJournalStore().bump()
 		} catch (e) {
 			toast.error(e)
 		}
 	}
 
-	return { list, load, execute }
+	return { list, loading, failed, load, execute }
 })

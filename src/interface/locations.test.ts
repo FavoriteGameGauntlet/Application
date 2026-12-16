@@ -137,3 +137,23 @@ test('The points tabs own their filters and standings', () => {
 		),
 	)
 })
+
+test('Player exchanges expose the preview and payment without the resource panel', () => {
+	const labels = locationOptions(interfacePages.exchanges).map(
+		(option) => option.label,
+	)
+	for (const label of [
+		'Фильтры обменов',
+		'Список обменов',
+		'Предпросмотр обмена',
+		'Обмен',
+		'Чем заплатить',
+	])
+		assert.ok(labels.includes(label), label)
+	assert.ok(!labels.includes('Ресурсы игрока'))
+	assert.ok(
+		locationOptions(interfacePages.manual).some(
+			(option) => option.label === 'Ресурсы игрока',
+		),
+	)
+})

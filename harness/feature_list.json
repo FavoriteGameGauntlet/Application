@@ -543,8 +543,8 @@
 			"id": "ux-exchange-window",
 			"title": "Let players choose costs and rewards in the exchange preview and review the result before paying",
 			"priority": 42,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "ux-color-picker",
