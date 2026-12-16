@@ -1,30 +1,8 @@
 import type { RouteRecordRaw } from 'vue-router'
-import AdminCatalogEffectsView from '../views/Admin/AdminCatalogEffectsView.vue'
-import AdminCatalogItemsView from '../views/Admin/AdminCatalogItemsView.vue'
-import AdminCatalogPerksView from '../views/Admin/AdminCatalogPerksView.vue'
-import AdminCatalogPointsView from '../views/Admin/AdminCatalogPointsView.vue'
-import AdminCatalogSharedView from '../views/Admin/AdminCatalogSharedView.vue'
-import AdminConditionsView from '../views/Admin/AdminConditionsView.vue'
-import AdminConditionalGrantsView from '../views/Admin/AdminConditionalGrantsView.vue'
-import AdminExchangesView from '../views/Admin/AdminExchangesView.vue'
-import AdminMembersView from '../views/Admin/AdminMembersView.vue'
-import AdminParametersView from '../views/Admin/AdminParametersView.vue'
-import AdminRewardsView from '../views/Admin/AdminRewardsView.vue'
-import AdminWheelView from '../views/Admin/AdminWheelView.vue'
 import AuthView from '../views/Auth/AuthView.vue'
-import CatalogView from '../views/Catalog/CatalogView.vue'
-import ExchangesView from '../views/Exchanges/ExchangesView.vue'
-import FeedbackView from '../views/Feedback/FeedbackView.vue'
-import GamesView from '../views/Games/GamesView.vue'
-import HistoryView from '../views/History/HistoryView.vue'
 import HomeView from '../views/Home/HomeView.vue'
-import ManualView from '../views/Manual/ManualView.vue'
 import PartiesView from '../views/Parties/PartiesView.vue'
-import ResourcesView from '../views/Resources/ResourcesView.vue'
 import RootView from '../views/Root/RootView.vue'
-import UserProfileView from '../views/Users/UserProfileView.vue'
-import UsersView from '../views/Users/UsersView.vue'
-import WheelView from '../views/Wheel/WheelView.vue'
 import { RouteName } from './routeNames'
 import { interfacePages } from '../interface/application'
 import type { InterfaceLocation } from '../interface/locations'
@@ -50,54 +28,54 @@ const definitions: RouteRecordRaw[] = [
 
 			{
 				path: 'games',
-				component: GamesView,
+				component: () => import('../views/Games/GamesView.vue'),
 				name: RouteName.Games,
 			},
 
 			{
 				path: 'wheel',
-				component: WheelView,
+				component: () => import('../views/Wheel/WheelView.vue'),
 				name: RouteName.Wheel,
 			},
 
 			{
 				path: 'users',
-				component: UsersView,
+				component: () => import('../views/Users/UsersView.vue'),
 				name: RouteName.Users,
 			},
 
 			{
 				path: 'users/:login',
-				component: UserProfileView,
+				component: () => import('../views/Users/UserProfileView.vue'),
 				name: RouteName.UserDetail,
 			},
 
 			{
 				path: 'resources/:tab?',
-				component: ResourcesView,
+				component: () => import('../views/Resources/ResourcesView.vue'),
 				name: RouteName.Resources,
 			},
 
 			{
 				path: 'history',
-				component: HistoryView,
+				component: () => import('../views/History/HistoryView.vue'),
 				name: RouteName.History,
 			},
 			{
 				path: 'exchanges',
-				component: ExchangesView,
+				component: () => import('../views/Exchanges/ExchangesView.vue'),
 				name: RouteName.Exchanges,
 			},
 
 			{
 				path: 'catalog',
-				component: CatalogView,
+				component: () => import('../views/Catalog/CatalogView.vue'),
 				name: RouteName.Catalog,
 			},
 
 			{
 				path: 'manual',
-				component: ManualView,
+				component: () => import('../views/Manual/ManualView.vue'),
 				name: RouteName.Manual,
 			},
 
@@ -114,62 +92,66 @@ const definitions: RouteRecordRaw[] = [
 					},
 					{
 						path: 'catalog/points',
-						component: AdminCatalogPointsView,
+						component: () =>
+							import('../views/Admin/AdminCatalogPointsView.vue'),
 						name: RouteName.AdminCatalogPoints,
 					},
 					{
 						path: 'catalog/shared',
-						component: AdminCatalogSharedView,
+						component: () =>
+							import('../views/Admin/AdminCatalogSharedView.vue'),
 						name: RouteName.AdminCatalogShared,
 					},
 					{
 						path: 'catalog/items',
-						component: AdminCatalogItemsView,
+						component: () => import('../views/Admin/AdminCatalogItemsView.vue'),
 						name: RouteName.AdminCatalogItems,
 					},
 					{
 						path: 'catalog/perks',
-						component: AdminCatalogPerksView,
+						component: () => import('../views/Admin/AdminCatalogPerksView.vue'),
 						name: RouteName.AdminCatalogPerks,
 					},
 					{
 						path: 'catalog/effects',
-						component: AdminCatalogEffectsView,
+						component: () =>
+							import('../views/Admin/AdminCatalogEffectsView.vue'),
 						name: RouteName.AdminCatalogEffects,
 					},
 					{
 						path: 'exchanges',
-						component: AdminExchangesView,
+						component: () => import('../views/Admin/AdminExchangesView.vue'),
 						name: RouteName.AdminExchanges,
 					},
 					{
 						path: 'wheel',
-						component: AdminWheelView,
+						component: () => import('../views/Admin/AdminWheelView.vue'),
 						name: RouteName.AdminWheel,
 					},
 					{
 						path: 'rewards',
-						component: AdminRewardsView,
+						component: () => import('../views/Admin/AdminRewardsView.vue'),
 						name: RouteName.AdminRewards,
 					},
 					{
 						path: 'conditions',
-						component: AdminConditionsView,
+						component: () => import('../views/Admin/AdminConditionsView.vue'),
 						name: RouteName.AdminConditions,
 					},
 					{
 						path: 'grants',
-						component: AdminConditionalGrantsView,
+						component: () =>
+							import('../views/Admin/AdminConditionalGrantsView.vue'),
 						name: RouteName.AdminConditionalGrants,
 					},
 					{
 						path: 'members',
-						component: AdminMembersView,
+						component: () => import('../views/Admin/AdminMembersView.vue'),
 						name: RouteName.AdminMembers,
 					},
 					{
 						path: 'parameters',
-						component: AdminParametersView,
+						component: () => import('../views/Admin/AdminParametersView.vue'),
 						name: RouteName.AdminParameters,
 					},
 				],
@@ -190,7 +172,7 @@ const definitions: RouteRecordRaw[] = [
 	},
 	{
 		path: '/feedback',
-		component: FeedbackView,
+		component: () => import('../views/Feedback/FeedbackView.vue'),
 		name: RouteName.Feedback,
 	},
 
