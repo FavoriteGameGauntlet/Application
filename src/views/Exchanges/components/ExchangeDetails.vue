@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import type { ExchangeOffer, ExchangeUse } from '../../../api-facade/contracts'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
 import UiPickList from '../../../components/ui/UiPickList.vue'
@@ -128,12 +127,7 @@ async function pay(picked: Record<number, number[]>) {
 			</p>
 			<div class="sections">
 				<section v-for="side in sides" :key="side.label" class="options">
-					<div class="side-head">
-						<span class="label">{{ side.label }}</span>
-						<UiBadge v-if="side.chooses" tone="info">{{
-							side.modeLabel
-						}}</UiBadge>
-					</div>
+					<span class="label side-head">{{ side.label }}</span>
 					<UiScrollArea class="option-scroll">
 						<UiPickList
 							v-if="side.chooses"
@@ -268,10 +262,8 @@ h2 {
 .side-head {
 	display: flex;
 	align-items: center;
-	gap: 8px;
 	flex: none;
 	min-height: 22px;
-	flex-wrap: wrap;
 }
 .option-scroll {
 	padding-inline: 10px;

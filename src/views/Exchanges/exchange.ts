@@ -140,7 +140,6 @@ export function useExchangeSide(
 		giving,
 		chooses,
 		limit: pickLimit(mode),
-		modeLabel: mode === 'one' ? 'Один на выбор' : 'Один или несколько',
 		options,
 		picked,
 		selected,
