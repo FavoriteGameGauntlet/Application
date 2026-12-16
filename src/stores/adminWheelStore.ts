@@ -38,18 +38,11 @@ export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 		}
 	}
 
-	/** runs the request, shows the toast and refreshes the groups */
-	const run = async (
-		request: () => Promise<unknown>,
-		toast?: { title: string; text: string; tone?: 'success' | 'info' },
-	) => {
+	const run = async (request: () => Promise<unknown>) => {
 		const toastStore = useToastStore()
 
 		try {
 			await request()
-
-			if (toast) toastStore.show(toast.title, toast.text, toast.tone)
-
 			await load()
 			return true
 		} catch (e) {
@@ -59,10 +52,7 @@ export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 	}
 
 	const addGroup = async (name: string) => {
-		const ok = await run(() => api.admin.wheel.createGroup(kind.value, name), {
-			title: 'Добавлено',
-			text: name,
-		})
+		const ok = await run(() => api.admin.wheel.createGroup(kind.value, name))
 
 		if (ok) groupId.value = groups.value.find((g) => g.name === name)?.id
 
@@ -70,17 +60,10 @@ export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 	}
 
 	const renameGroup = (target: WheelCatalogGroup, name: string) =>
-		run(() => api.admin.wheel.renameGroup(target.id, name), {
-			title: 'Сохранено',
-			text: name,
-		})
+		run(() => api.admin.wheel.renameGroup(target.id, name))
 
 	const removeGroup = (target: WheelCatalogGroup) =>
-		run(() => api.admin.wheel.removeGroup(target.id), {
-			title: 'Группа удалена',
-			text: target.name,
-			tone: 'info',
-		})
+		run(() => api.admin.wheel.removeGroup(target.id))
 
 	const setNoRepeat = (target: WheelCatalogGroup, value: boolean) =>
 		run(() => api.admin.wheel.setNoRepeat(target.id, value))
@@ -92,25 +75,13 @@ export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 			WheelCatalogEntry,
 			'name' | 'description' | 'entries' | 'isManualChange' | 'applyMode'
 		>,
-	) =>
-		run(() => api.admin.wheel.saveEntry(target.id, entry?.id, input), {
-			title: entry ? 'Сохранено' : 'Добавлено',
-			text: input.name,
-		})
+	) => run(() => api.admin.wheel.saveEntry(target.id, entry?.id, input))
 
 	const removeEntry = (target: WheelCatalogGroup, entry: WheelCatalogEntry) =>
-		run(() => api.admin.wheel.removeEntry(target.id, entry.id), {
-			title: 'Пункт удалён',
-			text: entry.name,
-			tone: 'info',
-		})
+		run(() => api.admin.wheel.removeEntry(target.id, entry.id))
 
 	const saveSpinCost = (target: WheelCatalogGroup, rows: SpinCostRow[]) =>
-		run(() => api.admin.wheel.saveSpinCost(target.id, rows), {
-			title: rows.length ? 'Цена сохранена' : 'Прокрут бесплатный',
-			text: target.name,
-			tone: rows.length ? 'success' : 'info',
-		})
+		run(() => api.admin.wheel.saveSpinCost(target.id, rows))
 
 	return {
 		kind,

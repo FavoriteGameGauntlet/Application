@@ -70,16 +70,11 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 		if (addReason(login)) return 'failed'
 
 		const toast = useToastStore()
-		const owner =
-			login === useSessionStore().login
-				? ''
-				: ` ${useMembersStore().nameOf(login)}`
 
 		try {
 			const game = await api.wishlist.add(login, name)
 
 			lists.value[login] = [...(lists.value[login] ?? []), game]
-			toast.show(`Добавлено в список желаемого${owner}`, name)
 			return 'added'
 		} catch (e) {
 			const code = (e as HttpErrorResponse).body?.code
@@ -121,11 +116,6 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 				...(removed.value[login] ?? []),
 				{ ...game, removalKind: 'removed' },
 			]
-			useToastStore().show(
-				'Игра убрана из списка желаемого и с колеса',
-				game.name,
-				'info',
-			)
 		} catch (e) {
 			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_REMOVE_DISABLED')
 				session.invalidateAccess()
@@ -144,7 +134,6 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 
 		try {
 			await api.wishlist.restore(login, game.id)
-			toast.show('Игра вернулась в список желаемого', game.name)
 			await Promise.all([load(login), loadRemoved(login)])
 		} catch (e) {
 			toast.error(e)

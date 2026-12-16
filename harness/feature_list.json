@@ -2,7 +2,7 @@
 	"features": [
 		{
 			"id": "notification-history",
-			"title": "Show the last 100 notifications for each account beside the profile",
+			"title": "Keep the last 100 errors and warnings beside the profile for each account",
 			"priority": 150,
 			"status": "done",
 			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"

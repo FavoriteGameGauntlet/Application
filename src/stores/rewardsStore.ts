@@ -63,10 +63,8 @@ export const useRewardsStore = defineStore(StoreName.Rewards, () => {
 				const index = list.value.findIndex((entry) => entry.id === rule.id)
 				if (index < 0) list.value.push(rule)
 				else list.value.splice(index, 1, rule)
-				toast.show(id === undefined ? 'Правило создано' : 'Правило сохранено')
 			} else {
 				list.value = list.value.filter((entry) => entry.id !== id)
-				toast.show('Правило удалено', undefined, 'info')
 			}
 			return true
 		} catch (e) {

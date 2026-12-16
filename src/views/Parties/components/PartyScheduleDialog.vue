@@ -91,7 +91,6 @@ const save = async () => {
 	try {
 		if (party) await store.update(party.id, input)
 		else await store.create({ ...input, creatorColor: color.value })
-		toast.show(party ? 'Сохранено' : 'Пати создана', input.name)
 		emit('close')
 	} catch (e) {
 		toast.error(e)

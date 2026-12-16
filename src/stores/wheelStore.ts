@@ -522,11 +522,6 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 					useJournalStore().bump()
 				}
 
-				toast.show(
-					`Новая игра: ${applied.result.name}`,
-					'Выпала на колесе. Таймер с нуля.',
-				)
-
 				await Promise.all([
 					useCurrentGameStore().load(),
 					useWishlistStore().loadMine(),
@@ -543,8 +538,6 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 						description:
 							applied.result.description ?? `Эффект из группы «${group}».`,
 					})
-				} else {
-					toast.show('Применено', applied.result.name)
 				}
 			}
 		} catch (e) {

@@ -9,7 +9,6 @@ import UiInput from '../../components/ui/UiInput.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAuthStore } from '../../stores/authStore'
-import { useToastStore } from '../../stores/toastStore'
 import { interfacePages as pages } from '../../interface/application'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -17,7 +16,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const router = useRouter()
 const authStore = useAuthStore()
-const toastStore = useToastStore()
 
 const tabs = Object.values(pages.login.children).map(
 	(location) => location.label,
@@ -100,13 +98,6 @@ const onSubmit = async () => {
 	}
 
 	await router.push({ name: RouteName.Parties })
-
-	if (registering) {
-		toastStore.show(
-			'Ты в игре',
-			'Добавь пару игр в список желаемого, чтобы крутить колесо.',
-		)
-	}
 }
 </script>
 

@@ -52,7 +52,6 @@ export const useAdminSettingsStore = defineStore(
 
 			try {
 				await api.admin.members.add(login, color, isAdmin)
-				toast.show('Участник добавлен', login)
 				await loadMembers()
 				return 'added'
 			} catch (e) {
@@ -75,8 +74,6 @@ export const useAdminSettingsStore = defineStore(
 			try {
 				await api.admin.members.update(member.login, input)
 				await Promise.all([loadMembers(), useMembersStore().load()])
-				// after the reload, so a renamed member is named by the new name
-				toast.show('Сохранено', useMembersStore().nameOf(member.login))
 				return true
 			} catch (e) {
 				toast.error(e)
@@ -89,11 +86,6 @@ export const useAdminSettingsStore = defineStore(
 
 			try {
 				await api.admin.members.remove(member.login)
-				toast.show(
-					'Удалён из пати',
-					useMembersStore().nameOf(member.login),
-					'info',
-				)
 				await Promise.all([loadMembers(), useMembersStore().load()])
 			} catch (e) {
 				toast.error(e)
@@ -106,7 +98,6 @@ export const useAdminSettingsStore = defineStore(
 			try {
 				await api.admin.members.changeAvatar(login, file)
 				await Promise.all([loadMembers(), useMembersStore().load()])
-				toast.show('Аватар обновлён', useMembersStore().nameOf(login))
 			} catch (e) {
 				toast.error(e)
 			}
@@ -118,10 +109,6 @@ export const useAdminSettingsStore = defineStore(
 
 			try {
 				await api.admin.members.restore(member.login)
-				toast.show(
-					'Игрок вернулся в пати',
-					useMembersStore().nameOf(member.login),
-				)
 				await Promise.all([loadMembers(), useMembersStore().load()])
 			} catch (e) {
 				toast.error(e)
