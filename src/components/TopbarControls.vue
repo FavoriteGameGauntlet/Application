@@ -4,6 +4,7 @@ import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
 import { useAuthStore } from '../stores/authStore'
 import { useMembersStore } from '../stores/membersStore'
+import NotificationBell from './NotificationBell.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
 import UserSettingsDialog from './UserSettingsDialog.vue'
@@ -46,6 +47,7 @@ const onLogOut = () => {
 </script>
 
 <template>
+	<NotificationBell @open="menuOpen = false" />
 	<div ref="userMenu" class="user-menu">
 		<button
 			ref="userTrigger"
@@ -60,7 +62,7 @@ const onLogOut = () => {
 				:src="inParty ? membersStore.avatarOf(login) : undefined"
 				:size="28"
 			/>
-			{{ name }}
+			<span class="user-menu__name" :title="name">{{ name }}</span>
 			<UiIcon name="chevron-down" :size="16" />
 		</button>
 
@@ -108,6 +110,14 @@ const onLogOut = () => {
 
 .user-menu__trigger {
 	padding: 0 10px 0 6px;
+}
+
+.user-menu__name {
+	max-width: min(24vw, 255px);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	line-height: 1.35;
 }
 
 .user-menu__trigger:hover,

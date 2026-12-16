@@ -22,7 +22,7 @@ const sessionStore = useSessionStore()
 			title="Сменить пати"
 			@click="router.push({ name: RouteName.Parties })"
 		>
-			{{ sessionStore.season?.name }}
+			<span>{{ sessionStore.season?.name }}</span>
 		</button>
 
 		<UiBadge v-if="sessionStore.season" tone="navy">{{
@@ -64,7 +64,7 @@ const sessionStore = useSessionStore()
 .season {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	min-width: 0;
 	height: 40px;
 	padding: 0 10px;
 	margin-left: -10px;
@@ -76,6 +76,12 @@ const sessionStore = useSessionStore()
 	border-radius: var(--radius-sm);
 	cursor: pointer;
 	transition: background 120ms ease-out;
+}
+
+.season span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .season:hover {

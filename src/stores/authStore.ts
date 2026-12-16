@@ -25,6 +25,7 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 	const ready = Promise.all([
 		persistentStorage.get(StoreKey.Login),
 		persistentStorage.get(StoreKey.RememberPassword),
+		toast.loadHistory(),
 	]).then(([login, rememberPassword]) => {
 		if (login !== undefined) {
 			session.value = {
@@ -40,7 +41,10 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 		return isLoggedIn.value
 	}
 
-	const setRememberedCredentials = async (credentials?: Credentials) => {
+	const setRememberedCredentials = async (
+		owner: string | undefined,
+		credentials?: Credentials,
+	) => {
 		await persistentStorage.delete(StoreKey.RememberPassword)
 		try {
 			if (credentials) {
@@ -56,6 +60,7 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 					: 'Не удалось удалить сохранённый пароль',
 				undefined,
 				'danger',
+				owner,
 			)
 		}
 		return false
@@ -74,6 +79,7 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 				if ('email' in data) await api.auth.signUp(data)
 				await api.auth.logIn(data)
 				const remembered = await setRememberedCredentials(
+					data.login,
 					rememberPassword ? data : undefined,
 				)
 				await persistentStorage.set(StoreKey.Login, data.login)
@@ -99,10 +105,12 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 		rememberForRestart: boolean,
 	) => {
 		if (session.value !== current) return
+		toast.close()
 		session.value = undefined
 		if (!rememberForRestart) {
 			await persistentStorage.delete(StoreKey.Login)
-			if (current.rememberPassword) await setRememberedCredentials()
+			if (current.rememberPassword)
+				await setRememberedCredentials(current.login)
 		}
 		await router.push({ name: RouteName.Login })
 	}
@@ -143,17 +151,18 @@ export const useAuthStore = defineStore(StoreName.Auth, () => {
 		if (status.value === LoadingStatus.LOADING) return
 		status.value = LoadingStatus.LOADING
 		const current = session.value
+		toast.close()
 		session.value = undefined
 		try {
 			await persistentStorage.delete(StoreKey.Login)
-			await setRememberedCredentials()
+			await setRememberedCredentials(current?.login)
 			// A sign-in already in flight can set a new cookie. End that session too.
 			await current?.recovery
 			await api.auth.logOut()
 			status.value = LoadingStatus.LOADED
 		} catch (error) {
 			status.value = LoadingStatus.ERROR
-			toast.error(error)
+			toast.error(error, current?.login)
 		} finally {
 			await router.push({ name: RouteName.Login })
 		}

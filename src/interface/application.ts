@@ -4,6 +4,7 @@ import type { InterfaceLocation } from './locations'
 export const accountInterface = {
 	label: 'Меню пользователя',
 	children: {
+		notifications: { label: 'Уведомления' },
 		settings: {
 			label: 'Настройки пользователя',
 			children: {

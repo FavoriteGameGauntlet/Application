@@ -4,8 +4,8 @@
 			"id": "notification-history",
 			"title": "Show the last 100 notifications for each account beside the profile",
 			"priority": 150,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "rulemma-ui-quantities",

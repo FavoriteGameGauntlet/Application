@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import bellUrl from './bell.svg?url'
 import pinUrl from './pin.svg?no-inline'
 
 type Props = {
@@ -16,9 +17,11 @@ const iconUrls = import.meta.glob<string>('../../assets/icons/*.svg', {
 	import: 'default',
 })
 
-const iconUrl = computed(() =>
-	name === 'pin' ? pinUrl : iconUrls[`../../assets/icons/${name}.svg`],
-)
+const iconUrl = computed(() => {
+	if (name === 'bell') return bellUrl
+	if (name === 'pin') return pinUrl
+	return iconUrls[`../../assets/icons/${name}.svg`]
+})
 
 const iconStyle = computed(() => ({
 	width: `${size}px`,

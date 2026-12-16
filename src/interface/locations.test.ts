@@ -60,7 +60,7 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 	}
 })
 
-test('Every page has unambiguous options and shared settings appear once', () => {
+test('Every signed-in page exposes settings and notifications once', () => {
 	for (const page of Object.values(interfacePages)) {
 		const options = locationOptions(page)
 		assert.equal(
@@ -68,11 +68,11 @@ test('Every page has unambiguous options and shared settings appear once', () =>
 			options.length,
 		)
 		assert.ok(options.every((option) => option.label.trim() && option.value))
-		if (page !== interfacePages.login)
+		for (const label of ['Настройки пользователя', 'Уведомления'])
 			assert.equal(
-				options.filter((option) => option.label === 'Настройки пользователя')
-					.length,
-				1,
+				options.filter((option) => option.label === label).length,
+				page === interfacePages.login ? 0 : 1,
+				page.label,
 			)
 	}
 	assert.equal(locationTitle(interfacePages['admin-conditions']), 'Условия')
