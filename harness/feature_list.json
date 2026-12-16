@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "notification-history",
+			"title": "Show the last 100 notifications for each account beside the profile",
+			"priority": 150,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "rulemma-ui-quantities",
 			"title": "Generate Russian quantity forms for interface labels with RuLemma",
 			"priority": 149,
