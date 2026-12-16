@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "structured-api-errors",
+			"title": "Explain API errors in Russian using structured server details",
+			"priority": 151,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "notification-history",
 			"title": "Keep the last 100 errors and warnings beside the profile for each account",
 			"priority": 150,
