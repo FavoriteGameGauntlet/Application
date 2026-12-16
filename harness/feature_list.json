@@ -4,8 +4,8 @@
 			"id": "party-resource-panel",
 			"title": "Open player resources from every party page",
 			"priority": 142,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "trace-session-recovery",
