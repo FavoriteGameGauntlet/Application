@@ -105,6 +105,7 @@ watch(
 		>
 			<section class="card list">
 				<UiTableHeader
+					class="list__header"
 					:title="location.children.list.label"
 					:count="current ? offers.length : 0"
 					count-label="Количество обменов"
@@ -164,7 +165,6 @@ watch(
 
 <style scoped>
 .card {
-	container-type: inline-size;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
@@ -178,6 +178,10 @@ watch(
 	flex-direction: column;
 	min-height: 0;
 	overflow: hidden;
+}
+
+.list__header {
+	white-space: nowrap;
 }
 
 .exchanges {
@@ -257,7 +261,7 @@ watch(
 }
 @container (max-width:940px) {
 	.layout {
-		grid-template-columns: 31% minmax(0, 1fr);
+		grid-template-columns: minmax(min-content, 31%) minmax(0, 1fr);
 		gap: 16px;
 	}
 }
