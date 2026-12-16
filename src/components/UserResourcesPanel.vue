@@ -595,8 +595,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 }
 .headline strong {
 	font: var(--type-mono);
-	font-size: 15px;
-	font-weight: 700;
 	white-space: nowrap;
 	flex: none;
 }
@@ -612,7 +610,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 }
 .headline .quantity {
 	background: var(--surface-sunken);
-	font-size: 13px;
+	font-weight: var(--fw-bold);
 	padding: 2px 7px;
 	border-radius: var(--radius-sm);
 }
