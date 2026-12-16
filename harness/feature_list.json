@@ -1112,6 +1112,13 @@
 			"priority": 146,
 			"status": "todo",
 			"evidence": ""
+		},
+		{
+			"id": "hidden-points-visibility",
+			"title": "Hide personal and shared point balances and history from everyone while keeping party configuration available to admins",
+			"priority": 147,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }
