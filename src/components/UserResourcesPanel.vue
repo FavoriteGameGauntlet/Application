@@ -452,7 +452,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	height: 100%;
 	display: flex;
 	flex-direction: column;
-	background: var(--surface-card);
+	background: var(--surface-page);
 	font: var(--type-body-sm);
 	color: var(--text-strong);
 	border-left: 1px solid var(--border-subtle);
@@ -525,13 +525,14 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	right: var(--space-1);
 }
 
-.player-panel__header {
+.player-panel__header,
+.rows {
+	background: var(--surface-card);
 	border-top: 1px solid var(--border-subtle);
 }
 
 .rows {
 	flex: 1;
-	border-top: 1px solid var(--border-subtle);
 	scrollbar-gutter: stable;
 	padding: 0 0 16px 10px;
 }
