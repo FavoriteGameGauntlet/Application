@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "party-resource-panel",
+			"title": "Open player resources from every party page",
+			"priority": 142,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "trace-session-recovery",
 			"title": "Speed up saved session recovery in dev",
 			"priority": 141,

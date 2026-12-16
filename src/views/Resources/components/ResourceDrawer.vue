@@ -32,6 +32,7 @@ function onKeydown(event: KeyboardEvent) {
 		document.querySelector('[aria-modal="true"]')
 	)
 		return
+	event.preventDefault()
 	emit('close')
 }
 onMounted(() => {
@@ -42,6 +43,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 <template>
 	<CatalogEntryDrawer
+		@keydown.esc="onKeydown"
 		:location="
 			resourceInterface[row.kind === 'pending' ? 'effects' : row.kind].children
 				.card

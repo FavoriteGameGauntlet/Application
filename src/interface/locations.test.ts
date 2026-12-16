@@ -138,7 +138,7 @@ test('The points tabs own their filters and standings', () => {
 	)
 })
 
-test('Player exchanges expose the preview and payment without the resource panel', () => {
+test('Player exchanges expose the preview and payment', () => {
 	const labels = locationOptions(interfacePages.exchanges).map(
 		(option) => option.label,
 	)
@@ -150,10 +150,17 @@ test('Player exchanges expose the preview and payment without the resource panel
 		'Чем заплатить',
 	])
 		assert.ok(labels.includes(label), label)
-	assert.ok(!labels.includes('Ресурсы игрока'))
-	assert.ok(
-		locationOptions(interfacePages.manual).some(
-			(option) => option.label === 'Ресурсы игрока',
-		),
-	)
+})
+
+test('Only party pages expose the shared player resources panel', () => {
+	for (const [name, page] of Object.entries(interfacePages)) {
+		const labels = locationOptions(page).map((option) => option.label)
+		const outside = ['login', 'parties', 'feedback'].includes(name)
+		assert.equal(
+			labels.filter((label) => label === 'Ресурсы игрока').length,
+			outside ? 0 : 1,
+			name,
+		)
+		assert.ok(!labels.includes('Действия с ресурсами'), name)
+	}
 })

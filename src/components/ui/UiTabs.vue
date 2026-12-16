@@ -18,6 +18,7 @@ type Props = {
 	items?: Item[]
 	variant?: 'underline' | 'pill' | 'vertical'
 	arrowNavigation?: boolean
+	iconsOnly?: boolean
 	/** 40px high instead of 44, for the tabs of a dialog */
 	compact?: boolean
 }
@@ -27,6 +28,7 @@ const {
 	variant = 'underline',
 	compact,
 	arrowNavigation,
+	iconsOnly,
 } = defineProps<Props>()
 const useArrows = computed(() => variant === 'vertical' || arrowNavigation)
 
@@ -71,7 +73,10 @@ function onKeydown(event: KeyboardEvent) {
 <template>
 	<div
 		class="ui-tabs"
-		:class="[`ui-tabs--${variant}`, { 'ui-tabs--compact': compact }]"
+		:class="[
+			`ui-tabs--${variant}`,
+			{ 'ui-tabs--compact': compact, 'ui-tabs--icons': iconsOnly },
+		]"
 		role="tablist"
 		:aria-orientation="variant === 'vertical' ? 'vertical' : undefined"
 		@keydown="onKeydown"
@@ -83,13 +88,15 @@ function onKeydown(event: KeyboardEvent) {
 			:class="{ 'ui-tabs__tab--on': item.value === model }"
 			type="button"
 			role="tab"
+			:aria-label="iconsOnly ? item.label : undefined"
+			:data-tooltip="iconsOnly ? item.label : undefined"
 			:aria-selected="item.value === model"
 			:aria-controls="item.panel"
 			:tabindex="useArrows && item.value !== model ? -1 : undefined"
 			@click="model = item.value"
 		>
 			<UiIcon v-if="item.icon" :name="item.icon" :size="18" />
-			{{ item.label }}
+			<template v-if="!iconsOnly">{{ item.label }}</template>
 			<span v-if="item.count != null" class="ui-tabs__count">{{
 				item.count
 			}}</span>
@@ -220,5 +227,30 @@ function onKeydown(event: KeyboardEvent) {
 	font-weight: 500;
 	letter-spacing: 0;
 	color: var(--text-subtle);
+}
+
+.ui-tabs--icons .ui-tabs__tab {
+	flex: 1;
+	justify-content: center;
+	padding: 0;
+}
+.ui-tabs--icons .ui-tabs__tab:hover {
+	color: var(--text-strong);
+}
+.ui-tabs--icons .ui-tabs__tab:focus-visible::after,
+.ui-tabs--icons:not(:has(:focus-visible)) .ui-tabs__tab:hover::after {
+	content: attr(data-tooltip);
+	position: absolute;
+	z-index: 1;
+	bottom: 100%;
+	padding: 2px var(--space-2);
+	color: var(--text-on-floating);
+	background: var(--surface-floating);
+	border-radius: var(--radius-sm);
+	font: var(--type-caption);
+	text-transform: none;
+	letter-spacing: normal;
+	white-space: nowrap;
+	pointer-events: none;
 }
 </style>

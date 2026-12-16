@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLogo from '../../../components/AppLogo.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
@@ -19,13 +19,32 @@ type NavItem = {
 	alsoActiveOn?: RouteName[]
 }
 
+const { compact } = defineProps<{ compact: boolean }>()
+
 const route = useRoute()
 const manualStore = useManualStore()
 const sessionStore = useSessionStore()
 const sidebarStore = useSidebarStore()
 
+// A narrow workspace must not change the saved navigation preference.
+const expanded = ref(false)
+const collapsed = computed(() =>
+	compact ? !expanded.value : sidebarStore.isCollapsed,
+)
+watch(
+	() => compact,
+	() => {
+		expanded.value = false
+	},
+)
+
+function toggle() {
+	if (compact) expanded.value = !expanded.value
+	else sidebarStore.toggle()
+}
+
 /** without the label next to it, the icon needs one on hover */
-const hint = (label: string) => (sidebarStore.isCollapsed ? label : undefined)
+const hint = (label: string) => (collapsed.value ? label : undefined)
 const labelOf = (item: NavItem) => locationTitle(pages[item.name])
 
 const items: NavItem[] = [
@@ -77,15 +96,8 @@ const isActive = (item: NavItem) =>
 </script>
 
 <template>
-	<nav
-		class="sidebar"
-		:class="{ 'sidebar--collapsed': sidebarStore.isCollapsed }"
-	>
-		<AppLogo
-			class="sidebar__logo"
-			:height="32"
-			:symbol="sidebarStore.isCollapsed"
-		/>
+	<nav class="sidebar" :class="{ 'sidebar--collapsed': collapsed }">
+		<AppLogo class="sidebar__logo" :height="32" :symbol="collapsed" />
 
 		<template v-if="isAdminArea">
 			<RouterLink
@@ -169,7 +181,7 @@ const isActive = (item: NavItem) =>
 			class="nav-item nav-item--bottom"
 			type="button"
 			:title="hint('Развернуть меню')"
-			@click="sidebarStore.toggle()"
+			@click="toggle"
 		>
 			<UiIcon name="panel-left" :size="18" />
 			<span class="label">Свернуть меню</span>

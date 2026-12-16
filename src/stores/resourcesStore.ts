@@ -66,7 +66,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		try {
 			await api.resources.discardItem(login, item.id)
 			useJournalStore().bump()
-			await loadUser(login)
+			await refreshUser(login)
 			useToastStore().show('Предмет сброшен', item.name)
 		} catch (e) {
 			useToastStore().error(e)
@@ -92,18 +92,54 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		return formatSpan(effect.remainingTime - elapsed / 1000)
 	}
 
-	const latestRead = new Map<Login, symbol>()
-	const loadUser = async (login: Login) => {
-		const request = Symbol()
-		latestRead.set(login, request)
+	// The page and the panel can request the same inventory on a journal update.
+	const inventoryReads = new Map<
+		Login,
+		{
+			party: number | undefined
+			viewer: Login
+			revision: number
+			request: Promise<void>
+		}
+	>()
+	const requestUser = (login: Login, refresh: boolean) => {
 		const session = useSessionStore()
 		const party = session.season?.id
-		const resources = await api.resources.user(login)
-		if (session.season?.id !== party || latestRead.get(login) !== request)
-			return
-		sampledAt.value[login] = session.gameTimeAt(Date.now())
-		byUser.value[login] = resources
+		const viewer = session.login
+		const revision = useJournalStore().revision
+		const pending = inventoryReads.get(login)
+		if (
+			!refresh &&
+			pending &&
+			pending.party === party &&
+			pending.viewer === viewer &&
+			pending.revision === revision
+		)
+			return pending.request
+
+		const request = api.resources
+			.user(login)
+			.then((resources) => {
+				if (
+					session.season?.id !== party ||
+					session.login !== viewer ||
+					inventoryReads.get(login)?.request !== request
+				)
+					return
+				sampledAt.value[login] = session.gameTimeAt(Date.now())
+				byUser.value[login] = resources
+			})
+			.finally(() => {
+				if (inventoryReads.get(login)?.request === request)
+					inventoryReads.delete(login)
+			})
+		inventoryReads.set(login, { party, viewer, revision, request })
+		return request
 	}
+
+	const loadUser = (login: Login) => requestUser(login, false)
+	// Writes can finish before the journal revision changes.
+	const refreshUser = (login: Login) => requestUser(login, true)
 
 	const itemSlotsLeft = (
 		login: Login,
@@ -115,7 +151,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			: Math.max(0, maximum - held)
 	}
 
-	const loadMine = () => loadUser(useSessionStore().login)
+	const loadMine = () => refreshUser(useSessionStore().login)
 
 	let latestStandingsRead: symbol | undefined
 	const loadStandings = async () => {
@@ -197,7 +233,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 					useSessionStore().login,
 					...(use?.targetLogins ?? []),
 				]),
-			].map(loadUser),
+			].map(refreshUser),
 		)
 
 	const useItem = async (login: Login, item: UserItem, use?: ItemUse) => {
@@ -314,7 +350,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			await api.resources.applyEffectEndChange(login, change.id, use)
 			await Promise.all([
 				loadPendingEndChanges(login),
-				loadUser(login),
+				refreshUser(login),
 				loadSharedPoints(),
 			])
 			useJournalStore().bump()
