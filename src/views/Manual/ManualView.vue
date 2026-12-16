@@ -621,11 +621,6 @@ watch(
 	display: flex;
 }
 
-/* The SVG has transparent margins above and below the artwork. */
-.manual :deep(.page-header__motif) {
-	margin-block: calc(-1 * var(--space-4));
-}
-
 .card {
 	container-type: inline-size;
 	background: var(--surface-card);
@@ -741,20 +736,13 @@ watch(
 	padding-top: var(--space-2);
 }
 
-/* Short windows need the title and wheel result on the same row. */
 @container wheel (height < 486px) {
 	.manual__intro {
 		display: grid;
-		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-		gap: var(--space-3);
-	}
-	.manual--wheel :deep(.page-header h1) {
-		white-space: nowrap;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
 	}
 	.hero--wheel {
-		grid-column: 2;
-		grid-row: 1 / 3;
-		grid-template-columns: minmax(0, 1fr);
 		height: 76px;
 		row-gap: var(--space-1);
 		padding-block: var(--space-1);
@@ -770,6 +758,22 @@ watch(
 	}
 	.manual--wheel .card--changes {
 		flex: 1;
+	}
+}
+
+/* Keep the result beside the full title and artwork only when both fit. */
+@container wheel (height < 486px) and (width >= 860px) {
+	.manual__intro {
+		grid-template-columns: minmax(min-content, 1.2fr) minmax(0, 1fr);
+		gap: var(--space-3);
+	}
+	.manual--wheel :deep(.page-header h1) {
+		white-space: nowrap;
+	}
+	.hero--wheel {
+		grid-column: 2;
+		grid-row: 1 / 3;
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
