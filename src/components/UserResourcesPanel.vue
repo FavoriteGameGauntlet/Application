@@ -601,7 +601,8 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	flex: none;
 }
 .item-count {
-	display: inline-flex;
+	display: inline-grid;
+	grid-template-columns: max-content var(--space-4);
 	align-items: center;
 	gap: var(--space-1);
 	flex: none;
