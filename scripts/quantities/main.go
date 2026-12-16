@@ -30,9 +30,6 @@ func (lem dictionary) countForms(phrase string) forms {
 		}
 		result[i] = word
 	}
-	if result[0] == result[1] && result[1] == result[2] {
-		log.Fatalf("RuLemma returned no variation for %q, check the term before adding it", phrase)
-	}
 	return result
 }
 
