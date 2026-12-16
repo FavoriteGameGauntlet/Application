@@ -83,13 +83,17 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const sampledAt = ref<Record<Login, number>>({})
-	const effectTimeLeft = (login: Login, effect: Effect) => {
+	const effectTimeLeft = (
+		login: Login,
+		effect: Effect,
+		minuteUnit?: 'м' | 'мин',
+	) => {
 		if (effect.remainingTime === null) return undefined
 		const elapsed = Math.max(
 			0,
 			useSessionStore().gameTime - sampledAt.value[login],
 		)
-		return formatSpan(effect.remainingTime - elapsed / 1000)
+		return formatSpan(effect.remainingTime - elapsed / 1000, minuteUnit)
 	}
 
 	// The page and the panel can request the same inventory on a journal update.
@@ -182,9 +186,13 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		catalogReads.set(kind, request)
 		const session = useSessionStore()
 		const party = session.season?.id
-		const entries = await api.resources.catalogEntries(kind)
-		if (session.season?.id === party && catalogReads.get(kind) === request)
-			catalogEntries.value[kind] = entries
+		try {
+			const entries = await api.resources.catalogEntries(kind)
+			if (session.season?.id === party && catalogReads.get(kind) === request)
+				catalogEntries.value[kind] = entries
+		} finally {
+			if (catalogReads.get(kind) === request) catalogReads.delete(kind)
+		}
 	}
 
 	const pendingReads = new Map<Login, symbol>()
@@ -197,9 +205,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		if (session.season?.id === party && pendingReads.get(login) === request)
 			pendingEndChanges.value[login] = changes
 	}
-
-	/** the kinds asked for by `catalogEntryOf`, so a kind is read once */
-	const requestedEntries = new Set<ResourceKind>()
 
 	/**
 	 * The catalogue entry of a point type, an item, a perk or an effect, for its card.
@@ -215,11 +220,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			return type && { ...type, deleted: false }
 		}
 
-		if (!catalogEntries.value[kind] && !requestedEntries.has(kind)) {
-			requestedEntries.add(kind)
-			loadCatalogEntries(kind)
-				.catch((e) => useToastStore().error(e))
-				.finally(() => requestedEntries.delete(kind))
+		if (!catalogEntries.value[kind] && !catalogReads.has(kind)) {
+			loadCatalogEntries(kind).catch((e) => useToastStore().error(e))
 		}
 
 		return catalogEntries.value[kind]?.find((e) => e.id === id)

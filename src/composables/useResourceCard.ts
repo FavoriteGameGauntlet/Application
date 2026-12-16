@@ -1,12 +1,15 @@
-import type {
-	CatalogEntry,
-	ItemEntryRow,
-	ResourceRef,
-} from '../api-facade/contracts'
+import { computed, onBeforeUnmount, shallowRef, useId, type VNode } from 'vue'
+import type { ItemEntryRow, ResourceRef } from '../api-facade/contracts'
 import type { CatalogView } from '../components/catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 
-export type ResourceCard = { view: CatalogView; entry: CatalogEntry }
+type Resource = Pick<ResourceRef, 'kind' | 'id'>
+type Target = {
+	resource: Resource
+	anchor: HTMLElement
+	focus: boolean
+	key: string
+}
 
 const resourceViews = {
 	points: 'points',
@@ -15,24 +18,109 @@ const resourceViews = {
 	effect: 'effects',
 } as const satisfies Record<ResourceRef['kind'], CatalogView>
 
-/** The hover card of a point type, an item, a perk or an effect, once its catalogue is read. */
+/** The anchor and the teleported card share the delay while the pointer crosses the gap. */
 export const useResourceCard = () => {
 	const resourcesStore = useResourcesStore()
-
-	return (kind: ResourceRef['kind'], id: number): ResourceCard | undefined => {
-		const view = resourceViews[kind]
-		const found = resourcesStore.catalogEntryOf(view, id)
-
-		if (!found) return undefined
-
-		return { view: found.isShared ? 'shared' : view, entry: found }
+	const id = useId()
+	const target = shallowRef<Target>()
+	let pointed: Target | undefined
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const keep = () => clearTimeout(timer)
+	function close() {
+		keep()
+		target.value = undefined
 	}
+	function leave() {
+		keep()
+		timer = setTimeout(close, 300)
+	}
+	onBeforeUnmount(close)
+
+	const card = computed(() => {
+		if (!target.value) return
+		const { resource, anchor, focus, key } = target.value
+		const view = resourceViews[resource.kind]
+		const entry = resourcesStore.catalogEntryOf(view, resource.id)
+		if (!entry) return
+		return {
+			id,
+			anchor,
+			focus,
+			key,
+			view: entry.isShared ? ('shared' as const) : view,
+			entry,
+			onKeep: keep,
+			onLeave: leave,
+			onClose: close,
+		}
+	})
+
+	function scrollList() {
+		close()
+		const row = pointed
+		if (row)
+			timer = setTimeout(() => {
+				if (row.anchor.isConnected && row.anchor.matches(':hover'))
+					target.value = row
+			}, 260)
+	}
+	function trigger(row?: Resource, rowId?: number) {
+		if (!row) return {}
+		const resource = { kind: row.kind, id: row.id }
+		const key = resource.kind + (rowId ?? resource.id)
+		const show = (event: Event, focus = false) => {
+			keep()
+			target.value = {
+				resource,
+				anchor: event.currentTarget as HTMLElement,
+				focus,
+				key,
+			}
+		}
+		const expanded = rowId !== undefined && card.value?.key === key
+		return {
+			tabindex: 0,
+			role: rowId === undefined ? 'button' : undefined,
+			'aria-expanded': rowId === undefined ? undefined : expanded,
+			'aria-controls': expanded ? id : undefined,
+			onMouseenter: (event: MouseEvent) => {
+				keep()
+				const anchor = event.currentTarget as HTMLElement
+				pointed = { resource, anchor, focus: false, key }
+				timer = setTimeout(
+					() => {
+						if (anchor.isConnected) target.value = pointed
+					},
+					target.value ? 105 : 205,
+				)
+			},
+			onMouseleave: () => {
+				pointed = undefined
+				leave()
+			},
+			onFocus: (event: FocusEvent) => {
+				if ((event.currentTarget as HTMLElement).matches(':focus-visible'))
+					show(event)
+			},
+			onBlur: leave,
+			onClick: (event: MouseEvent) => show(event),
+			onKeydown: (event: KeyboardEvent) => {
+				if (event.key !== 'Enter' && event.key !== ' ') return
+				event.preventDefault()
+				show(event, true)
+			},
+			onVnodeBeforeUnmount: (node: VNode) => {
+				if (node.el === pointed?.anchor) pointed = undefined
+				if (node.el === target.value?.anchor) close()
+			},
+		}
+	}
+
+	return { card, trigger, close, scrollList }
 }
 
 /** The resource an item entry changes; an action on a picked copy names none. */
-export const resourceOfEntry = (
-	row: ItemEntryRow,
-): { kind: ResourceRef['kind']; id: number } | undefined => {
+export const resourceOfEntry = (row: ItemEntryRow): Resource | undefined => {
 	if (row.targetId === undefined) return undefined
 	if (row.kind === 'user-item' || row.kind === 'user-item-transfer') {
 		return undefined

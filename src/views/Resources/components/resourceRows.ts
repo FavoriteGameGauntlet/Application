@@ -1,7 +1,6 @@
 import type {
 	CatalogEntry,
 	Effect,
-	EffectEndCondition,
 	PendingEffectEndChange,
 	Perk,
 	ResourceKind,
@@ -20,7 +19,6 @@ import {
 	type TableSortDirection,
 } from '../../../composables/useTableSort'
 import { journalSourceParts } from '../../../utils/journalSource'
-import { plural } from '../../../utils/plural'
 import { groupItems } from '../../../utils/userItems'
 import { Temporal } from '@js-temporal/polyfill'
 
@@ -144,21 +142,6 @@ export function resourceRows(
 				}
 			})
 	}
-}
-
-export function thresholdEventName(condition: EffectEndCondition) {
-	const { eventCount, triggers } = condition
-	const trigger = triggers.length === 1 ? triggers[0] : undefined
-	let forms: [string, string, string] = ['событие', 'события', 'событий']
-	if (trigger?.eventKind === 'exchange_used')
-		forms = ['обмен', 'обмена', 'обменов']
-	if (trigger?.eventKind === 'game_ended') {
-		forms =
-			trigger.gameEndState === 'completed'
-				? ['прохождение', 'прохождения', 'прохождений']
-				: ['завершение игры', 'завершения игры', 'завершений игры']
-	}
-	return plural(eventCount, forms)
 }
 
 type Column = {

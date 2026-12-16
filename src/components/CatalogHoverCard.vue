@@ -1,33 +1,206 @@
 <script setup lang="ts">
+import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import type { CatalogEntry } from '../api-facade/contracts'
-import type { CatalogView } from './catalogTable'
-import CatalogEntryCard from './CatalogEntryCard.vue'
+import { resourceInterface } from '../interface/application'
+import { formatPointValue } from '../utils/format'
+import { catalogKindLabel, type CatalogView } from './catalogTable'
+import { catalogSections } from './catalogDetails'
+import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
+import UiScrollArea from './ui/UiScrollArea.vue'
 
-type Props = {
-	/** the hovered row; no anchor or no entry hides the card */
-	anchor?: HTMLElement
+const { anchor, entry, view, focus } = defineProps<{
+	id: string
+	anchor: HTMLElement
+	focus: boolean
 	view: CatalogView
-	entry?: CatalogEntry
+	entry: CatalogEntry
 	side: 'left' | 'right'
+}>()
+const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
+const scroll = useTemplateRef('scroll')
+watchPostEffect(() => {
+	if (focus) scroll.value?.el?.focus({ preventScroll: true })
+})
+function returnFocus() {
+	anchor.focus({ preventScroll: true })
+	emit('close')
 }
-
-const { anchor, entry } = defineProps<Props>()
-
-const emit = defineEmits<{ close: [] }>()
-
-const WIDTH = 360
+const sections = computed(() => catalogSections(view, entry))
+const limits = computed(() =>
+	[
+		{ label: 'Минимум', value: entry.minimum },
+		{ label: 'Старт', value: entry.startValue },
+		{ label: 'Максимум', value: entry.maximum },
+	].flatMap(({ label, value }) =>
+		value == null ? [] : [{ label, value: formatPointValue(value) }],
+	),
+)
 </script>
-
 <template>
-	<UiPopover
-		:open="!!anchor && !!entry"
-		:anchor="anchor ?? null"
-		:side
-		:min-width="WIDTH"
-		passive
-		@close="emit('close')"
-	>
-		<CatalogEntryCard v-if="entry" :view :entry compact />
+	<UiPopover :open="true" :anchor :side :min-width="380" @close="emit('close')">
+		<UiScrollArea
+			:id
+			ref="scroll"
+			tabindex="-1"
+			role="region"
+			:aria-label="entry.name"
+			@mouseenter="emit('keep')"
+			@mouseleave="emit('leave')"
+			@focus="emit('keep')"
+			@blur="emit('leave')"
+			@keydown.tab.prevent="returnFocus"
+		>
+			<article class="detail">
+				<header class="identity">
+					<span class="symbol"
+						><UiIcon :name="resourceInterface[view].icon" :size="21"
+					/></span>
+					<div>
+						<div class="kind">{{ catalogKindLabel(view, entry) }}</div>
+						<h3>{{ entry.name }}</h3>
+					</div>
+				</header>
+				<p v-if="entry.description">{{ entry.description }}</p>
+
+				<div v-if="entry.usesMax != null" class="meter">
+					<span>Максимум применений</span><strong>{{ entry.usesMax }}</strong>
+				</div>
+				<div v-if="limits.length" class="limits">
+					<div v-for="limit in limits" :key="limit.label">
+						<span>{{ limit.label }}</span>
+						<b>{{ limit.value }}</b>
+					</div>
+				</div>
+				<template v-for="section of sections" :key="section.title">
+					<section v-if="section.lines.length || section.note">
+						<h4>{{ section.title }}</h4>
+						<p v-if="section.note" class="note">{{ section.note }}</p>
+						<div v-for="(line, j) in section.lines" :key="j" class="line">
+							<span v-if="line.label">{{ line.label }}</span>
+							<strong :class="line.tone">{{ line.text }}</strong>
+						</div>
+					</section>
+				</template>
+			</article>
+		</UiScrollArea>
 	</UiPopover>
 </template>
+
+<style scoped>
+.detail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+	padding: 16px var(--space-5);
+	user-select: text;
+	text-align: left;
+	color: var(--text-body);
+	font: var(--type-body-sm);
+	overflow-wrap: anywhere;
+}
+.identity,
+.meter {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+.symbol {
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 44px;
+	flex: none;
+	clip-path: var(--hex-clip);
+	background: var(--accent);
+	color: var(--text-on-accent);
+}
+.kind {
+	color: var(--text-muted);
+	font: var(--type-label);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	margin-bottom: var(--space-1);
+}
+h3,
+h4,
+p {
+	margin: 0;
+}
+h3 {
+	font: 700 var(--fs-20)/1.2 var(--font-display);
+	color: var(--text-strong);
+}
+p {
+	white-space: pre-line;
+}
+section {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+.identity {
+	position: sticky;
+	top: 0;
+	background: var(--surface-card);
+	padding: 16px 0 12px;
+	margin: -16px 0 -12px;
+}
+
+b {
+	font: var(--type-mono);
+	color: var(--text-strong);
+	font-weight: var(--fw-bold);
+}
+.meter {
+	justify-content: space-between;
+}
+.meter,
+.line span,
+.limits span,
+.note {
+	color: var(--text-muted);
+}
+.limits {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+.limits div {
+	display: grid;
+	flex: 1 1 80px;
+	gap: var(--space-1);
+}
+.limits b {
+	font-size: var(--fs-16);
+}
+section,
+.limits {
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--border-subtle);
+}
+h4 {
+	font: var(--form-control-font);
+	font-weight: var(--fw-bold);
+	color: var(--text-strong);
+}
+.line:has(span) {
+	display: grid;
+	grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+	gap: var(--space-3);
+	align-items: baseline;
+}
+.line:has(span) strong {
+	text-align: right;
+}
+strong {
+	font-weight: var(--fw-semibold);
+	color: var(--text-strong);
+}
+.plus {
+	color: var(--success-text);
+}
+.minus {
+	color: var(--danger-text);
+}
+</style>

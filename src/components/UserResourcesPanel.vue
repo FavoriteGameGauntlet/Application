@@ -7,7 +7,13 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useToastStore } from '../stores/toastStore'
 import { groupItems } from '../utils/userItems'
-import ItemUses from './ItemUses.vue'
+import { useResourceCard } from '../composables/useResourceCard'
+import { effectThreshold } from '../utils/effectCondition'
+import { formatPointValue } from '../utils/format'
+import { actionSummary, modifierSummary } from './catalogDetails'
+import CatalogHoverCard from './CatalogHoverCard.vue'
+import UiButton from './ui/UiButton.vue'
+import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
@@ -100,6 +106,25 @@ const emptyLabel = computed(() => {
 	return query.value.trim() ? 'Ничего не найдено' : emptyLabels[category.value]
 })
 
+const { trigger, card, close, scrollList } = useResourceCard()
+const retry = ref(0)
+const effectConditions = computed(
+	() =>
+		new Map(
+			resourcesStore.catalogEntries.effects?.map((entry) => [
+				entry.id,
+				entry.endCondition,
+			]),
+		),
+)
+watch([category, () => journalStore.revision, retry], async ([kind]) => {
+	if (kind !== 'effects') return
+	try {
+		await resourcesStore.loadCatalogEntries('effects')
+	} catch (e) {
+		useToastStore().error(e)
+	}
+})
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 	const resources = selected.value
@@ -108,46 +133,56 @@ const rows = computed(() => {
 
 	const all = {
 		items: () =>
-			groupItems(resources.items).map((item) => ({
-				id: item.itemId,
-				name: item.name,
-				note: '',
-				value: `×${item.copies.length}`,
-				copies: item.copies,
+			groupItems(resources.items).map(({ itemId, name, copies }) => ({
+				id: itemId,
+				key: itemId,
+				name,
+				kind: 'item' as const,
+				copies,
+				summary: actionSummary(copies[0]),
 			})),
 		points: () =>
 			resourcesStore.personalTypes.map((type) => ({
 				id: type.id,
+				key: type.id,
 				name: type.name,
-				note: '',
-				value: String(resources.points[type.id] ?? 0),
-				copies: undefined,
+				kind: 'points' as const,
+				balance: resources.points[type.id] ?? 0,
+				minimum: type.minimum,
+				maximum: type.maximum,
 			})),
 		perks: () =>
 			resources.perks.map((perk) => ({
 				id: perk.id,
+				key: perk.id,
 				name: perk.name,
-				note: perk.kind === 'active' ? 'активный' : 'пассивный',
-				value: '',
-				copies: undefined,
+				kind: 'perk' as const,
+				perk,
+				summary:
+					modifierSummary(perk) ??
+					(perk.ability && actionSummary(perk.ability)),
 			})),
 		effects: () =>
-			resources.effects.map((effect) => ({
-				id: effect.id,
-				name: effect.name,
-				note: '',
-				value: resourcesStore.effectTimeLeft(user.value, effect) ?? '',
-				copies: undefined,
-			})),
+			resources.effects.map((effect) => {
+				const condition = effectConditions.value.get(effect.effectId)
+				return {
+					id: effect.effectId,
+					key: effect.id,
+					name: effect.name,
+					kind: 'effect' as const,
+					summary: modifierSummary(effect),
+					time: resourcesStore.effectTimeLeft(user.value, effect, 'мин'),
+					endCondition: condition && effectThreshold(condition),
+				}
+			}),
 	}
-
 	return all[category.value]().filter(
 		(r) => !q || r.name.toLowerCase().includes(q),
 	)
 })
 
 watch(
-	[user, () => journalStore.revision],
+	[user, () => journalStore.revision, retry],
 	async ([login], _, onCleanup) => {
 		if (!login) return
 		let active = true
@@ -173,6 +208,7 @@ watch([user, category], () => {
 watch([user, category, query], () => {
 	results.value?.el?.scrollTo(0, 0)
 })
+watch([user, category, query, playersOpen, () => journalStore.revision], close)
 </script>
 
 <template>
@@ -294,28 +330,110 @@ watch([user, category, query], () => {
 			count-label="Количество ресурсов"
 			live-count
 		/>
-		<UiScrollArea ref="results" class="rows">
-			<div v-for="row in rows" :key="row.id" class="row">
-				<div class="row__main">
-					<span class="row__name" :title="row.name">
-						{{ row.name }}
-					</span>
-					<span v-if="row.note" class="row__note">{{ row.note }}</span>
-					<span
-						v-if="row.value"
-						class="row__value"
-						:class="{ 'row__value--count': row.copies }"
-						>{{ row.value }}</span
+		<UiScrollArea ref="results" class="rows" @scroll="scrollList">
+			<button
+				v-for="row in rows"
+				:key="row.kind + row.key"
+				type="button"
+				class="entry"
+				v-bind="trigger(row, row.key)"
+			>
+				<span class="headline">
+					<b>{{ row.name }}</b>
+					<span v-if="row.kind === 'perk'" class="perk-type">{{
+						row.perk.kind === 'active' ? 'Активный' : 'Пассивный'
+					}}</span>
+					<strong v-if="row.kind === 'item'" class="quantity"
+						>×{{ row.copies.length }}</strong
 					>
-				</div>
-
-				<ItemUses v-if="row.copies" class="copies" :copies="row.copies" />
+					<strong
+						v-if="row.kind === 'points'"
+						:class="{ minus: row.balance < 0 }"
+						>{{ formatPointValue(row.balance) }}</strong
+					>
+				</span>
+				<span
+					v-if="
+						row.kind === 'points' &&
+						(row.minimum != null || row.maximum != null)
+					"
+					class="bounds"
+				>
+					<span v-if="row.minimum != null"
+						>Мин. <b>{{ formatPointValue(row.minimum) }}</b></span
+					>
+					<span v-if="row.maximum != null"
+						>Макс. <b>{{ formatPointValue(row.maximum) }}</b></span
+					>
+				</span>
+				<span
+					v-if="row.kind !== 'points' && row.summary"
+					class="summary"
+					:class="row.summary.tone"
+				>
+					{{ row.summary.text
+					}}<span v-if="row.summary.more" class="more"
+						>ещё {{ row.summary.more }}</span
+					>
+				</span>
+				<template v-if="row.kind === 'item'">
+					<span
+						v-for="(copy, j) in row.copies"
+						class="meter"
+						:key="copy.id"
+						:style="{ '--use-limit': copy.usesMax }"
+					>
+						<UiCounter
+							show-meter
+							:title="undefined"
+							:max="copy.usesMax"
+							:value="copy.usesLeft"
+							:label="
+								row.copies.length > 1
+									? 'Экземпляр ' + (j + 1) + '. Осталось применений'
+									: 'Осталось применений'
+							"
+						/>
+					</span>
+				</template>
+				<span
+					v-if="row.kind === 'perk' && row.perk.kind === 'active'"
+					class="meter"
+					:style="{ '--use-limit': row.perk.usesMax }"
+				>
+					<UiCounter
+						v-if="row.perk.usesMax"
+						show-meter
+						:title="undefined"
+						:max="row.perk.usesMax"
+						:value="row.perk.usesLeft ?? 0"
+						label="Осталось применений"
+					/>
+					<span v-else>Без лимита</span>
+				</span>
+				<span
+					v-if="row.kind === 'effect' && row.time"
+					class="clock"
+					:aria-label="'Осталось времени: ' + row.time"
+				>
+					<UiIcon name="clock" :size="15" />{{ row.time }}
+				</span>
+				<span
+					v-if="row.kind === 'effect' && row.endCondition"
+					class="clock condition"
+					:aria-label="'Условие завершения: ' + row.endCondition"
+				>
+					<UiIcon name="flag" :size="15" /><span>{{ row.endCondition }}</span>
+				</span>
+			</button>
+			<div v-if="!rows.length" class="empty" role="status">
+				{{ emptyLabel }}
+				<UiButton v-if="loadFailed" size="sm" variant="outline" @click="retry++"
+					>Повторить</UiButton
+				>
 			</div>
-
-			<span v-if="!rows.length" class="rows__empty" role="status">{{
-				emptyLabel
-			}}</span>
 		</UiScrollArea>
+		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</aside>
 </template>
 
@@ -403,78 +521,137 @@ watch([user, category, query], () => {
 
 .rows {
 	flex: 1;
-	display: flex;
-	flex-direction: column;
-	padding: 0 0 var(--space-4) var(--list-panel-inset);
 	border-top: 1px solid var(--border-subtle);
+	scrollbar-gutter: stable;
+	padding: 0 0 16px 10px;
 }
-
-.row,
-.rows__empty {
-	flex: none;
-	/* Keep the scrollbar inside the right inset. */
-	inline-size: min(100%, var(--list-search-width));
-}
-
-.row + .row {
-	border-top: 1px solid var(--border-subtle);
-}
-
-.row {
+.entry {
+	position: relative;
 	display: flex;
+	width: 100%;
+	text-align: left;
 	flex-direction: column;
-	padding: 10px 0;
+	gap: 5px;
+	padding: 13px 10px;
+	color: var(--text-strong);
+	font: var(--type-body-sm);
+	cursor: default;
+	overflow-wrap: anywhere;
+	border-radius: var(--radius-sm);
 }
-
-.row:has(.copies) {
-	padding: var(--space-3) 0;
+.entry + .entry:before {
+	content: '';
+	position: absolute;
+	inset: 0 10px auto;
+	height: 1px;
+	background: var(--border-subtle);
 }
-
-.row:has(.copies):last-child {
-	padding-bottom: 0;
+.entry[aria-expanded='true'],
+.entry:hover {
+	background: var(--surface-page);
 }
-
-.row__main {
+.entry[aria-expanded='true']:after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 10px;
+	bottom: 10px;
+	width: 3px;
+	border-radius: 4px;
+	background: var(--accent);
+}
+.entry:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+	box-shadow: none;
+}
+.headline,
+.meter,
+.bounds,
+.summary,
+.clock {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	justify-content: space-between;
 }
-
-.row__name {
-	flex: 1;
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-.row:has(.copies) .row__name {
+.headline {
 	font: var(--form-control-font);
+}
+.headline b {
 	font-weight: var(--fw-semibold);
 }
-
-.row__note {
-	flex-shrink: 0;
-	color: var(--text-muted);
-}
-
-.row__value {
-	flex-shrink: 0;
+.headline strong {
 	font: var(--type-mono);
-	font-weight: var(--fw-semibold);
+	font-size: 15px;
+	font-weight: 700;
+	white-space: nowrap;
+	flex: none;
 }
-
-.row__value--count {
+.headline .quantity {
+	background: var(--surface-sunken);
+	font-size: 13px;
 	padding: 2px 7px;
 	border-radius: var(--radius-sm);
-	background: var(--surface-sunken);
 }
-
-.row .copies {
-	margin-top: var(--space-1);
+.summary {
+	font: var(--type-body-sm);
+	color: var(--text-body);
 }
-
-.rows__empty {
-	padding: var(--space-4) 0 6px;
-	text-align: center;
+.more {
+	font: var(--type-caption);
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+.plus {
+	color: var(--success-text);
+}
+.minus {
+	color: var(--danger-text);
+}
+.perk-type,
+.meter,
+.bounds,
+.clock {
+	color: var(--text-muted);
+	font: 500 13px/1.45 var(--font-body);
+}
+.perk-type {
+	flex: none;
+	align-self: baseline;
+}
+.meter {
+	--counter-width: min(152px, calc(var(--use-limit) * 39px - 3px));
+	justify-content: flex-end;
+}
+.bounds,
+.clock {
+	justify-content: flex-start;
+	gap: 16px;
+}
+.bounds {
+	flex-wrap: wrap;
+	row-gap: 4px;
+}
+.bounds b {
+	font: var(--type-mono);
+	margin-left: 3px;
+}
+.clock {
+	gap: 6px;
+}
+.condition {
+	align-items: flex-start;
+	text-wrap: balance;
+}
+.condition .ui-icon {
+	margin-top: 2px;
+}
+.empty {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 24px 12px;
 	color: var(--text-muted);
 }
 </style>
