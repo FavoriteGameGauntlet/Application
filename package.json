@@ -9,6 +9,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
+		"quantities": "go -C scripts/quantities run . && prettier -w src/utils/quantityForms.ts",
 		"build": "vue-tsc --noEmit && vite build",
 		"preview": "vite preview",
 		"tauri": "tauri",

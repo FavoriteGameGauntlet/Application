@@ -15,10 +15,10 @@ import { useTableSort } from '../../../composables/useTableSort'
 import { resourceInterface } from '../../../interface/application'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { formatMoment } from '../../../utils/format'
+import { thresholdEventName } from '../../../utils/effectCondition'
 import {
 	columns,
 	sortedRows,
-	thresholdEventName,
 	type InventoryView,
 	type ResourceRow,
 } from './resourceRows'

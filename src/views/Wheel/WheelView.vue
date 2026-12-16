@@ -40,7 +40,7 @@ import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
-import { plural } from '../../utils/plural'
+import { quantityUnit } from '../../utils/quantity'
 import { wheelEntryNoun } from '../../utils/wheelLabels'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useToastStore } from '../../stores/toastStore'
@@ -159,22 +159,7 @@ const resultChanges = computed(() =>
 	})),
 )
 
-const cardOfResource = useResourceCard()
-
-/** the card is read on every render, so it shows once the catalogue of its kind arrives */
-const hoveredChange = ref<{
-	resource: NonNullable<ReturnType<typeof resourceOfEntry>>
-	anchor: HTMLElement
-}>()
-
-const hoveredCard = computed(
-	() =>
-		hoveredChange.value &&
-		cardOfResource(
-			hoveredChange.value.resource.kind,
-			hoveredChange.value.resource.id,
-		),
-)
+const { trigger, card } = useResourceCard()
 
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
@@ -452,7 +437,7 @@ onBeforeUnmount(() => {
 								<span class="ticket__label">{{
 									spins === undefined
 										? 'прокрутов'
-										: plural(spins, ['прокрут', 'прокрута', 'прокрутов'])
+										: quantityUnit(spins, 'прокрут')
 								}}</span>
 								<span v-if="spins === undefined" class="ticket__accessible"
 									>без ограничений</span
@@ -605,13 +590,7 @@ onBeforeUnmount(() => {
 							v-for="(change, i) in resultChanges"
 							:key="i"
 							:tone="change.tone"
-							@mouseenter="
-								hoveredChange = change.resource && {
-									resource: change.resource,
-									anchor: $event.currentTarget as HTMLElement,
-								}
-							"
-							@mouseleave="hoveredChange = undefined"
+							v-bind="trigger(change.resource)"
 							>{{ change.text }}</UiChange
 						>
 					</div>
@@ -627,13 +606,7 @@ onBeforeUnmount(() => {
 		</Transition>
 	</div>
 
-	<CatalogHoverCard
-		:anchor="hoveredChange?.anchor"
-		:view="hoveredCard?.view ?? 'items'"
-		:entry="hoveredCard?.entry"
-		side="right"
-		@close="hoveredChange = undefined"
-	/>
+	<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 
 	<UseDialog
 		:location="pages.wheel.children.result"

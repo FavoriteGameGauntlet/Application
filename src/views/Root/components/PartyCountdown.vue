@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatClock } from '../../../utils/format'
-import { plural } from '../../../utils/plural'
+import { quantityUnit } from '../../../utils/quantity'
 
 const { seconds, compact = false } = defineProps<{
 	seconds: number
@@ -9,7 +9,6 @@ const { seconds, compact = false } = defineProps<{
 }>()
 const day = 86_400
 const days = computed(() => Math.floor(seconds / day))
-const units: [string, string, string] = ['день', 'дня', 'дней']
 const time = computed(() => formatClock(seconds % day))
 </script>
 
@@ -23,7 +22,7 @@ const time = computed(() => formatClock(seconds % day))
 		<span v-if="days" class="countdown__days">
 			<span>{{ days }}</span
 			>{{ ' ' }}
-			<span class="countdown__unit">{{ plural(days, units) }}</span>
+			<span class="countdown__unit">{{ quantityUnit(days, 'день') }}</span>
 		</span>
 		<span
 			v-if="!days || (!compact && seconds !== day)"

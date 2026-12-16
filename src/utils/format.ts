@@ -51,14 +51,16 @@ export const formatMoment = (iso: ISODate) => {
 }
 
 /** 6000 → «1 ч 40 м», 79200 → «22 ч», 86400 → «24 ч»; hours at most, so no time is lost to rounding */
-export const formatSpan = (seconds: Seconds) => {
+export const formatSpan = (seconds: Seconds, minuteUnit: 'м' | 'мин' = 'м') => {
 	const minutes = Math.max(0, Math.round(seconds / 60))
 	const hours = Math.floor(minutes / 60)
 	const rest = minutes % 60
 
-	if (hours === 0) return `${rest} м`
+	if (hours === 0) return `${rest} ${minuteUnit}`
 
-	return rest ? `${hours} ч ${rest} м` : `${hours} ч`
+	return rest
+		? `${hours} ч ${minuteUnit === 'мин' ? pad(rest) : rest} ${minuteUnit}`
+		: `${hours} ч`
 }
 
 /** 129630 → «36 ч 30 с»; every second is kept, so `parseSpan` gives the same value back */
