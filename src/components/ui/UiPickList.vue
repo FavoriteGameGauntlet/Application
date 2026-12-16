@@ -14,6 +14,8 @@ export type PickOption = {
 	avatarUrl?: string | null
 	/** the row is shown but cannot be picked; `meta` can say why */
 	disabled?: boolean
+	/** Keep the reason for an unavailable option reachable with Tab. */
+	focusableWhenDisabled?: boolean
 }
 
 type Props = {
@@ -55,7 +57,7 @@ const toggle = (option: PickOption) => {
 <template>
 	<div class="ui-pick-list" role="group" :aria-label="label">
 		<button
-			v-for="o in options"
+			v-for="(o, index) in options"
 			:key="o.value"
 			class="ui-pick-list__row"
 			:class="{
@@ -65,7 +67,8 @@ const toggle = (option: PickOption) => {
 			type="button"
 			:role="limit === 1 ? 'radio' : 'checkbox'"
 			:aria-checked="isOn(o.value)"
-			:disabled="isLocked(o)"
+			:disabled="isLocked(o) && !o.focusableWhenDisabled"
+			:aria-disabled="(o.focusableWhenDisabled && isLocked(o)) || undefined"
 			@click="toggle(o)"
 		>
 			<span
@@ -85,13 +88,17 @@ const toggle = (option: PickOption) => {
 				:src="o.avatarUrl"
 				:size="26"
 			/>
-			<span class="ui-pick-list__label">{{ o.label }}</span>
-			<UiCounter
-				v-if="o.counter"
-				class="ui-pick-list__counter"
-				v-bind="o.counter"
-			/>
-			<span v-else-if="o.meta" class="ui-pick-list__meta">{{ o.meta }}</span>
+			<span class="ui-pick-list__label"
+				><slot name="label" :index>{{ o.label }}</slot></span
+			>
+			<slot name="meta" :index>
+				<UiCounter
+					v-if="o.counter"
+					class="ui-pick-list__counter"
+					v-bind="o.counter"
+				/>
+				<span v-else-if="o.meta" class="ui-pick-list__meta">{{ o.meta }}</span>
+			</slot>
 		</button>
 	</div>
 </template>
@@ -150,6 +157,14 @@ const toggle = (option: PickOption) => {
 .ui-pick-list__mark--on {
 	background: var(--accent);
 	border-color: var(--accent);
+}
+
+.ui-pick-list__row[aria-disabled='true'] {
+	opacity: 1;
+}
+.ui-pick-list__row[aria-disabled='true']
+	> :is(.ui-pick-list__label, .ui-pick-list__mark) {
+	opacity: 0.45;
 }
 
 /* the ring of the radio: the accent disc with a card-colored gap inside */

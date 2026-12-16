@@ -212,9 +212,11 @@ export const interfacePages = {
 		},
 	}),
 	[RouteName.Exchanges]: partyPage('Обмены', {
-		exchange: { label: 'Обмен', title: 'Обменять?' },
+		filters: { label: 'Фильтры обменов' },
+		list: { label: 'Список обменов' },
+		preview: { label: 'Предпросмотр обмена' },
+		exchange: { label: 'Обмен', title: 'Подтвердить обмен?' },
 		payment: paymentInterface,
-		resources: resourcePanelInterface,
 	}),
 	[RouteName.Catalog]: partyPage('Каталог', catalogInterface),
 	[RouteName.Manual]: partyPage('Ручное изменение', {
