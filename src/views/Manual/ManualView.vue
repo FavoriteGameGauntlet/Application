@@ -1,23 +1,10 @@
 <script setup lang="ts">
 import { interfacePages as pages } from '../../interface/application'
-import {
-	computed,
-	nextTick,
-	onBeforeUnmount,
-	onMounted,
-	ref,
-	useTemplateRef,
-	watch,
-} from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
-import FilterPanel from '../../components/FilterPanel.vue'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
-import UserResourcesPanel, {
-	resourceCategories,
-} from '../../components/UserResourcesPanel.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiField from '../../components/ui/UiField.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import ResourceFields, {
@@ -28,7 +15,6 @@ import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
-import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
@@ -89,50 +75,6 @@ const currentLabel = computed(() => {
 })
 
 const rows = computed(() => draft.value?.rows ?? [])
-
-const form = useTemplateRef('form')
-const compactCategories = ref(true)
-const panel = useTemplateRef('panel')
-const panelButton = useTemplateRef('panelButton')
-
-function updatePanelLayout() {
-	// Reserve the resource column before fitting the player and the four tabs.
-	if (form.value) compactCategories.value = form.value.offsetWidth < 980
-}
-
-const panelResize = new ResizeObserver(updatePanelLayout)
-
-async function setPanelOpen(open: boolean) {
-	if (!draft.value) return
-	draft.value.panel.open = open
-	await nextTick()
-	if (open) panel.value?.focusClose()
-	else panelButton.value?.$el.focus({ preventScroll: true })
-}
-
-function onPanelKeydown(event: KeyboardEvent) {
-	if (
-		!draft.value?.panel.open ||
-		event.key !== 'Escape' ||
-		event.defaultPrevented ||
-		event.isComposing
-	)
-		return
-	if (document.querySelector('[aria-modal="true"]')) return
-	event.preventDefault()
-	void setPanelOpen(false)
-}
-
-onMounted(() => {
-	updatePanelLayout()
-	if (form.value) panelResize.observe(form.value)
-	window.addEventListener('keydown', onPanelKeydown)
-})
-
-onBeforeUnmount(() => {
-	panelResize.disconnect()
-	window.removeEventListener('keydown', onPanelKeydown)
-})
 
 const loses = (row: Row) => row.act === 'minus' || row.act === 'revoke'
 
@@ -329,7 +271,6 @@ const views = computed(() =>
 const onWho = (row: Row, who: string) => {
 	row.who = who
 	if (isItemRemoval(row)) row.resId = ''
-	if (draft.value) draft.value.panel.user = who
 }
 
 function setDirection(row: Row, lose: boolean) {
@@ -371,7 +312,7 @@ const editor = useTemplateRef('editor')
 
 async function addRow() {
 	if (!draft.value) return
-	draft.value.rows.push(manualStore.newRow(draft.value.panel.user))
+	draft.value.rows.push(manualStore.newRow(draft.value))
 	await nextTick()
 	const list = editor.value?.el
 	list?.lastElementChild?.scrollIntoView({ block: 'nearest' })
@@ -430,8 +371,6 @@ watch(
 			if (refreshed.has(login)) continue
 
 			refreshed.add(login)
-			// An open inventory refreshes its own player on mount.
-			if (draft.value?.panel.open && draft.value.panel.user === login) continue
 			resourcesStore.loadUser(login)
 		}
 	},
@@ -466,7 +405,6 @@ watch(
 <template>
 	<div
 		v-if="draft && manualStore.canAccess"
-		ref="form"
 		class="manual"
 		:class="{ 'manual--wheel': draft.kind === 'wheel' }"
 	>
@@ -499,231 +437,162 @@ watch(
 			</UiScrollArea>
 		</div>
 
-		<FilterPanel
-			v-if="draft.panel.open"
-			class="manual__filters"
-			v-model:query="draft.panel.query"
-			:aria-label="pages.manual.children.actions.label"
-			search-label="Поиск ресурсов"
-		>
-			<UiPicker
-				v-model="draft.panel.user"
-				label="Игрок"
-				:options="userOptions"
-				:title="membersStore.nameOf(draft.panel.user)"
+		<section class="card card--changes" aria-labelledby="changes-title">
+			<UiTableHeader
+				:title="pages.manual.children.changes.label"
+				title-id="changes-title"
+				:count="rows.length"
+				count-label="Количество изменений"
+				live-count
+				add-label="Добавить"
+				:add-disabled-reason="
+					manualStore.applying ? 'Изменения отправляются' : undefined
+				"
+				@add="addRow"
 			/>
-			<UiPicker
-				v-if="compactCategories"
-				v-model="draft.panel.category"
-				label="Тип ресурса"
-				:options="resourceCategories"
-			/>
-			<template v-if="!compactCategories" #actions>
-				<UiField group label="Тип ресурса">
-					<UiTabs
-						v-model="draft.panel.category"
-						class="manual__categories"
-						variant="pill"
-						:items="resourceCategories"
-						aria-label="Тип ресурса"
+
+			<UiScrollArea ref="editor" class="card__rows">
+				<div v-if="draft.kind === 'fix'" class="card card--quiet">
+					<div class="card__label">Исходная запись</div>
+					<div class="entry entry--head">
+						<span>Когда</span>
+						<span>Инициатор</span>
+						<span>Событие</span>
+					</div>
+					<div class="entry">
+						<span class="entry__time">{{
+							formatMoment(draft.entry.createdDate)
+						}}</span>
+						<span class="entry__who">
+							<span class="entry__actor-row">
+								<span class="entry__actor">{{
+									membersStore.nameOf(draft.entry.actorLogin)
+								}}</span>
+							</span>
+						</span>
+						<span class="entry__changes">
+							<HistoryEventSummary :entry="draft.entry" />
+						</span>
+					</div>
+				</div>
+
+				<div v-else-if="draft.kind === 'use'" class="hero">
+					<span class="hero__accent"></span>
+					<span class="card__label">{{
+						draft.source === 'items'
+							? 'Использован предмет'
+							: 'Использован перк'
+					}}</span>
+					<span class="hero__name">{{ draft.name }}</span>
+					<span v-if="draft.description" class="hero__desc">{{
+						draft.description
+					}}</span>
+				</div>
+
+				<div
+					v-for="(view, i) in views"
+					:key="view.row.id"
+					class="row"
+					role="group"
+					:inert="manualStore.applying"
+					:aria-label="`Изменение ${i + 1}`"
+				>
+					<div class="row__who">
+						<UiPicker
+							label="Кому"
+							:options="view.isShared ? SHARED_WHO : userOptions"
+							:model-value="view.isShared ? '' : view.row.who"
+							:disabled="view.isShared"
+							:invalid="view.result.error?.field === 'who'"
+							:aria-describedby="
+								view.result.error?.field === 'who' ? view.errorId : undefined
+							"
+							@update:model-value="onWho(view.row, $event)"
+						/>
+					</div>
+					<ResourceFields
+						variant="manual"
+						:type="view.row.type"
+						:resources="view.resources"
+						:resource="view.row.resId"
+						:copy="view.removesItem"
+						:action="view.action"
+						:amount="view.hasAmount ? view.row.n : '1'"
+						:fixed="!view.hasAmount"
+						:invalid-resource="view.result.error?.field === 'resource'"
+						:invalid-amount="view.result.error?.field === 'amount'"
+						:invalid-action="view.result.error?.field === 'action'"
+						:error-id="view.errorId"
+						@kind="onType(view.row, $event)"
+						@target="view.row.resId = $event"
+						@act="onAction(view.row, $event)"
+						@quantity="view.row.n = $event"
 					/>
-				</UiField>
-			</template>
-		</FilterPanel>
-		<FilterPanel
-			v-else
-			class="manual__launcher"
-			:aria-label="pages.manual.children.actions.label"
-		>
-			<template #actions>
+					<output class="row__preview" aria-label="Результат изменения">
+						<span class="row__label">Сейчас</span>
+						<span class="row__label">Станет</span>
+						<span>{{ view.result.was || '—' }}</span>
+						<UiIcon
+							class="row__arrow"
+							aria-hidden="true"
+							name="arrow-right"
+							:size="16"
+						/>
+						<span
+							class="row__now"
+							:class="{
+								'row__now--failed': view.result.error,
+								'row__now--same': view.result.was === view.result.now,
+							}"
+							>{{ view.result.complete ? view.result.now : '—' }}</span
+						>
+					</output>
+					<UiIconButton
+						class="row__remove"
+						icon="x"
+						size="sm"
+						:label="`Убрать изменение ${i + 1}`"
+						@click="rows.splice(i, 1)"
+					/>
+					<p
+						v-if="view.result.error"
+						:id="view.errorId"
+						class="row__error"
+						aria-live="polite"
+					>
+						<UiIcon name="alert-triangle" :size="16" />
+						{{ view.result.error.text }}
+					</p>
+				</div>
+
+				<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
+			</UiScrollArea>
+
+			<div class="card__actions">
 				<UiButton
-					ref="panelButton"
 					page-action
 					variant="outline"
-					aria-controls="manual-resources"
-					aria-expanded="false"
-					@click="setPanelOpen(true)"
+					icon="rotate-ccw"
+					:disabled="!manualStore.canClear"
+					@click="manualStore.clear()"
 				>
-					<UiIcon class="manual__panel-icon" name="panel-left" :size="18" />
-					{{ pages.manual.children.resources.label }}
+					Очистить
 				</UiButton>
-			</template>
-		</FilterPanel>
-
-		<div class="layout">
-			<section class="card card--changes" aria-labelledby="changes-title">
-				<UiTableHeader
-					:title="pages.manual.children.changes.label"
-					title-id="changes-title"
-					:count="rows.length"
-					count-label="Количество изменений"
-					live-count
-					add-label="Добавить"
-					:add-disabled-reason="
-						manualStore.applying ? 'Изменения отправляются' : undefined
-					"
-					@add="addRow"
-				/>
-
-				<UiScrollArea ref="editor" class="card__rows">
-					<div v-if="draft.kind === 'fix'" class="card card--quiet">
-						<div class="card__label">Исходная запись</div>
-						<div class="entry entry--head">
-							<span>Когда</span>
-							<span>Инициатор</span>
-							<span>Событие</span>
-						</div>
-						<div class="entry">
-							<span class="entry__time">{{
-								formatMoment(draft.entry.createdDate)
-							}}</span>
-							<span class="entry__who">
-								<span class="entry__actor-row">
-									<span class="entry__actor">{{
-										membersStore.nameOf(draft.entry.actorLogin)
-									}}</span>
-								</span>
-							</span>
-							<span class="entry__changes">
-								<HistoryEventSummary :entry="draft.entry" />
-							</span>
-						</div>
-					</div>
-
-					<div v-else-if="draft.kind === 'use'" class="hero">
-						<span class="hero__accent"></span>
-						<span class="card__label">{{
-							draft.source === 'items'
-								? 'Использован предмет'
-								: 'Использован перк'
-						}}</span>
-						<span class="hero__name">{{ draft.name }}</span>
-						<span v-if="draft.description" class="hero__desc">{{
-							draft.description
-						}}</span>
-					</div>
-
-					<div
-						v-for="(view, i) in views"
-						:key="view.row.id"
-						class="row"
-						role="group"
-						:inert="manualStore.applying"
-						:aria-label="`Изменение ${i + 1}`"
-					>
-						<div class="row__who">
-							<UiPicker
-								label="Кому"
-								:options="view.isShared ? SHARED_WHO : userOptions"
-								:model-value="view.isShared ? '' : view.row.who"
-								:disabled="view.isShared"
-								:invalid="view.result.error?.field === 'who'"
-								:aria-describedby="
-									view.result.error?.field === 'who' ? view.errorId : undefined
-								"
-								@update:model-value="onWho(view.row, $event)"
-							/>
-						</div>
-						<ResourceFields
-							variant="manual"
-							:type="view.row.type"
-							:resources="view.resources"
-							:resource="view.row.resId"
-							:copy="view.removesItem"
-							:action="view.action"
-							:amount="view.hasAmount ? view.row.n : '1'"
-							:fixed="!view.hasAmount"
-							:invalid-resource="view.result.error?.field === 'resource'"
-							:invalid-amount="view.result.error?.field === 'amount'"
-							:invalid-action="view.result.error?.field === 'action'"
-							:error-id="view.errorId"
-							@kind="onType(view.row, $event)"
-							@target="view.row.resId = $event"
-							@act="onAction(view.row, $event)"
-							@quantity="view.row.n = $event"
-						/>
-						<output class="row__preview" aria-label="Результат изменения">
-							<span class="row__label">Сейчас</span>
-							<span class="row__label">Станет</span>
-							<span>{{ view.result.was || '—' }}</span>
-							<UiIcon
-								class="row__arrow"
-								aria-hidden="true"
-								name="arrow-right"
-								:size="16"
-							/>
-							<span
-								class="row__now"
-								:class="{
-									'row__now--failed': view.result.error,
-									'row__now--same': view.result.was === view.result.now,
-								}"
-								>{{ view.result.complete ? view.result.now : '—' }}</span
-							>
-						</output>
-						<UiIconButton
-							class="row__remove"
-							icon="x"
-							size="sm"
-							:label="`Убрать изменение ${i + 1}`"
-							@click="rows.splice(i, 1)"
-						/>
-						<p
-							v-if="view.result.error"
-							:id="view.errorId"
-							class="row__error"
-							aria-live="polite"
-						>
-							<UiIcon name="alert-triangle" :size="16" />
-							{{ view.result.error.text }}
-						</p>
-					</div>
-
-					<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
-				</UiScrollArea>
-
-				<div class="card__actions">
-					<UiButton
-						page-action
-						variant="outline"
-						icon="rotate-ccw"
-						:disabled="!manualStore.canClear"
-						@click="manualStore.clear()"
-					>
-						Очистить
-					</UiButton>
-					<UiButton
-						page-action
-						icon="check"
-						:disabled="!canApply || manualStore.applying"
-						@click="onApply"
-					>
-						{{ draft.kind === 'fix' ? 'Добавить исправление' : 'Применить' }}
-					</UiButton>
-				</div>
-			</section>
-
-			<UserResourcesPanel
-				:open="draft.panel.open"
-				id="manual-resources"
-				ref="panel"
-				v-model:user="draft.panel.user"
-				v-model:category="draft.panel.category"
-				v-model:query="draft.panel.query"
-				v-model:scroll-top="draft.panel.scrollTop"
-				class="side"
-				@close="setPanelOpen(false)"
-			/>
-		</div>
+				<UiButton
+					page-action
+					icon="check"
+					:disabled="!canApply || manualStore.applying"
+					@click="onApply"
+				>
+					{{ draft.kind === 'fix' ? 'Добавить исправление' : 'Применить' }}
+				</UiButton>
+			</div>
+		</section>
 	</div>
 </template>
 
 <style scoped>
 .manual {
-	--resource-content-width: var(--list-search-width);
-	--resource-panel-width: calc(
-		var(--resource-content-width) + 2 * var(--list-panel-inset)
-	);
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -750,82 +619,6 @@ watch(
 
 .manual :deep(.page-header h1) {
 	display: flex;
-}
-
-/* The SVG has transparent margins above and below the artwork. */
-.manual :deep(.page-header__motif) {
-	margin-block: calc(-1 * var(--space-4));
-}
-
-.manual__launcher {
-	justify-content: flex-end;
-}
-
-.manual__filters {
-	position: relative;
-	border-bottom-right-radius: 0;
-}
-
-/* Continue the card through the gap and round its inside corner. */
-.manual__filters::before,
-.manual__filters::after {
-	content: '';
-	position: absolute;
-	top: 100%;
-	height: var(--space-4);
-	pointer-events: none;
-}
-
-.manual__filters::before {
-	right: 0;
-	width: calc(var(--resource-panel-width) + var(--radius-lg));
-	background: var(--surface-card);
-}
-
-.manual__filters::after {
-	right: var(--resource-panel-width);
-	width: var(--radius-lg);
-	background: var(--surface-page);
-	border-top: 1px solid var(--border-subtle);
-	border-right: 1px solid var(--border-subtle);
-	border-top-right-radius: var(--radius-lg);
-}
-
-.manual__categories {
-	min-inline-size: max-content;
-	padding-block: 3px;
-}
-
-.manual__categories :deep(.ui-tabs__tab) {
-	padding-inline: 10px;
-}
-
-.manual__panel-icon {
-	transform: scaleX(-1);
-}
-
-.layout {
-	display: flex;
-	flex: 1;
-	min-height: 0;
-	gap: var(--space-5);
-}
-
-.side {
-	box-sizing: content-box;
-	flex: none;
-	inline-size: var(--resource-panel-width);
-	min-height: 0;
-	margin-top: calc(-1 * var(--space-4));
-	padding-top: var(--space-4);
-	border-top: 0;
-	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-	box-shadow: none;
-}
-
-.side::before {
-	content: '';
-	border-top: 1px solid var(--border-subtle);
 }
 
 .card {
@@ -917,7 +710,7 @@ watch(
 	container: wheel / size;
 }
 
-.manual--wheel .layout {
+.manual--wheel .card--changes {
 	flex: 1 0 200px;
 }
 
@@ -943,25 +736,13 @@ watch(
 	padding-top: var(--space-2);
 }
 
-/* Short windows need the title and wheel result on the same row. */
 @container wheel (height < 486px) {
 	.manual__intro {
 		display: grid;
-		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-		gap: var(--space-3);
-	}
-	.manual--wheel :deep(.page-header h1) {
-		white-space: nowrap;
-	}
-	.manual__filters,
-	.manual__launcher {
-		margin-top: calc(-1 * var(--space-2));
-		padding-block: var(--space-2);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
 	}
 	.hero--wheel {
-		grid-column: 2;
-		grid-row: 1 / 3;
-		grid-template-columns: minmax(0, 1fr);
 		height: 76px;
 		row-gap: var(--space-1);
 		padding-block: var(--space-1);
@@ -975,8 +756,24 @@ watch(
 	.hero--wheel .hero__name {
 		font: var(--type-h4);
 	}
-	.manual--wheel .layout {
+	.manual--wheel .card--changes {
 		flex: 1;
+	}
+}
+
+/* Keep the result beside the full title and artwork only when both fit. */
+@container wheel (height < 486px) and (width >= 860px) {
+	.manual__intro {
+		grid-template-columns: minmax(min-content, 1.2fr) minmax(0, 1fr);
+		gap: var(--space-3);
+	}
+	.manual--wheel :deep(.page-header h1) {
+		white-space: nowrap;
+	}
+	.hero--wheel {
+		grid-column: 2;
+		grid-row: 1 / 3;
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 

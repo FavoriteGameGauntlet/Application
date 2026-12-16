@@ -30,6 +30,7 @@ const sessionStore = useSessionStore()
 		}}</UiBadge>
 
 		<div class="topbar__spacer"></div>
+		<slot />
 
 		<UiIconButton
 			v-if="sessionStore.season?.access.canRead !== false"

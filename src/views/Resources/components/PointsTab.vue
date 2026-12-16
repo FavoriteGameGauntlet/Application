@@ -365,6 +365,7 @@ const formatDiff = (value: number) =>
 
 <style scoped>
 .points {
+	container-type: inline-size;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -385,6 +386,14 @@ const formatDiff = (value: number) =>
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-2) 68px var(--space-2) var(--space-5);
+}
+
+@container (max-width: 812px) {
+	.row {
+		min-width: 664px;
+		grid-template-columns: 28px minmax(0, 1fr) 82px repeat(4, 84px);
+		padding-inline: var(--space-3) 60px;
+	}
 }
 
 .row--head > * {

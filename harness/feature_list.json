@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "party-resource-panel",
+			"title": "Open player resources from every party page",
+			"priority": 143,
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "reduce-startup-js",
 			"title": "Load non-startup views on first navigation",
 			"priority": 142,

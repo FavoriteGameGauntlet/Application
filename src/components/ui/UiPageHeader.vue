@@ -27,15 +27,13 @@ h1 {
 }
 .page-header {
 	display: flex;
+	flex: none;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
 }
 .page-header__motif {
 	display: block;
-	width: clamp(128px, 24%, 216px);
-	height: auto;
-	max-width: 42%;
-	flex-shrink: 1;
+	flex: none;
 }
 </style>

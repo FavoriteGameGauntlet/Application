@@ -213,6 +213,7 @@ async function pay(picked: Record<number, number[]>) {
 </template>
 <style scoped>
 .details {
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	min-width: 0;

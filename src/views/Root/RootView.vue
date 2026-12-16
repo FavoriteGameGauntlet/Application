@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { partyInterface } from '../../interface/application'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api-facade/api'
+import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
+import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { usePresence } from '../../composables/usePresence'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
@@ -34,6 +44,57 @@ const isReady = ref(false)
 const failed = ref(false)
 const seconds = ref(0)
 const locked = computed(() => session.season?.access.canRead === false)
+
+const layoutMinWidth = 1100
+const resourcePanelWidth = 280
+const layout = useTemplateRef('layout')
+const panelButton = useTemplateRef('panelButton')
+const panel = useTemplateRef('panel')
+const panelMode = ref<'overlay' | 'pinned' | null>(null)
+const pinned = computed(() => panelMode.value === 'pinned')
+const narrow = ref(false)
+
+watch(layout, (element, _, onCleanup) => {
+	if (!element) return
+	const observer = new ResizeObserver(([entry]) => {
+		const width = entry.contentRect.width
+		if (width) narrow.value = width < layoutMinWidth + resourcePanelWidth
+	})
+	observer.observe(element)
+	onCleanup(() => observer.disconnect())
+})
+
+watch(
+	() => route.name,
+	() => {
+		if (!pinned.value) panelMode.value = null
+	},
+)
+
+watch([isReady, () => session.season?.id, () => session.login], () => {
+	panelMode.value = null
+})
+
+async function togglePanel() {
+	panelMode.value = panelMode.value ? null : 'overlay'
+	await nextTick()
+	if (panelMode.value) panel.value?.focusClose()
+	else panelButton.value?.$el.focus({ preventScroll: true })
+}
+
+function onPanelKeydown(event: KeyboardEvent) {
+	if (
+		!panelMode.value ||
+		miniModeStore.isMini ||
+		event.key !== 'Escape' ||
+		event.defaultPrevented ||
+		event.isComposing ||
+		document.querySelector('[aria-modal="true"]')
+	)
+		return
+	event.preventDefault()
+	void togglePanel()
+}
 
 let disposed = false
 let checking = false
@@ -161,6 +222,7 @@ onMounted(() => {
 	void refreshAccess()
 	document.addEventListener('visibilitychange', resume)
 	window.addEventListener('focus', resume)
+	window.addEventListener('keydown', onPanelKeydown)
 	ticker = setInterval(() => {
 		if (!session.season?.access.beforeStart || document.hidden) return
 		const now = Date.now()
@@ -174,6 +236,7 @@ onBeforeUnmount(() => {
 	clearTimeout(recheck)
 	document.removeEventListener('visibilitychange', resume)
 	window.removeEventListener('focus', resume)
+	window.removeEventListener('keydown', onPanelKeydown)
 	manualStore.resolveReplacement(false)
 	rewardsStore.reset()
 })
@@ -210,38 +273,67 @@ onBeforeUnmount(() => {
 		/>
 
 		<!-- hidden, not removed, so the screen comes back as it was -->
-		<div v-show="!miniModeStore.isMini" class="layout">
-			<AppSidebar />
+		<div
+			v-show="!miniModeStore.isMini"
+			ref="layout"
+			class="layout"
+			:style="{
+				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
+			}"
+		>
+			<AppSidebar :compact="pinned && narrow" />
 
 			<div class="main">
-				<AppTopbar />
-
-				<div
-					class="scroll"
-					:class="{
-						'scroll--contained':
-							route.name === RouteName.AdminParameters ||
-							route.name === RouteName.Games ||
-							route.name === RouteName.Manual ||
-							route.name === RouteName.Exchanges ||
-							route.name === RouteName.Resources ||
-							route.name === RouteName.Users,
-					}"
-				>
-					<div class="content">
-						<PartyStartBanner
-							v-if="session.season && session.isReadOnly"
-							:season="session.season"
-							:seconds="seconds"
-						/>
-						<RouterView
-							:key="
-								session.isReadOnly && route.name !== RouteName.AdminParameters
-									? 'read'
-									: 'write'
-							"
-						/>
+				<AppTopbar>
+					<UiIconButton
+						ref="panelButton"
+						class="panel-button"
+						type="button"
+						icon="panel-left"
+						:label="partyInterface.children.resources.label"
+						:variant="panelMode ? 'secondary' : 'ghost'"
+						:aria-expanded="!!panelMode"
+						aria-controls="player-resources"
+						@click="togglePanel"
+					/>
+				</AppTopbar>
+				<div class="workspace" :class="{ 'workspace--pinned': pinned }">
+					<div
+						class="scroll"
+						:class="{
+							'scroll--contained':
+								route.name === RouteName.AdminParameters ||
+								route.name === RouteName.Games ||
+								route.name === RouteName.Manual ||
+								route.name === RouteName.Exchanges ||
+								route.name === RouteName.Resources ||
+								route.name === RouteName.Users,
+						}"
+					>
+						<div class="content">
+							<PartyStartBanner
+								v-if="session.season && session.isReadOnly"
+								:season="session.season"
+								:seconds="seconds"
+							/>
+							<RouterView
+								:key="
+									session.isReadOnly && route.name !== RouteName.AdminParameters
+										? 'read'
+										: 'write'
+								"
+							/>
+						</div>
 					</div>
+					<UserResourcesPanel
+						v-if="panelMode"
+						id="player-resources"
+						ref="panel"
+						class="resource-panel"
+						:pinned
+						@pin="panelMode = pinned ? 'overlay' : 'pinned'"
+						@close="togglePanel"
+					/>
 				</div>
 			</div>
 		</div>
@@ -252,7 +344,7 @@ onBeforeUnmount(() => {
 .layout {
 	display: flex;
 	height: 100%;
-	min-width: 1100px;
+	min-width: v-bind('layoutMinWidth + "px"');
 	background: var(--surface-page);
 }
 
@@ -263,7 +355,32 @@ onBeforeUnmount(() => {
 	min-width: 0;
 }
 
+.panel-button :deep(.ui-icon) {
+	transform: scaleX(-1);
+}
+
+.workspace {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.workspace > .resource-panel {
+	flex: none;
+	width: var(--resource-panel-width);
+	z-index: 5;
+}
+
+.workspace:not(.workspace--pinned) > .resource-panel {
+	position: absolute;
+	top: 0;
+	right: 0;
+	box-shadow: var(--shadow-3);
+}
+
 .scroll {
+	min-width: 0;
 	flex: 1;
 	min-height: 0;
 	overflow: auto;

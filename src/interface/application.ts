@@ -31,6 +31,7 @@ export const partyInterface = {
 	label: 'Общее меню',
 	children: {
 		account: accountInterface,
+		resources: { label: 'Ресурсы игрока' },
 		miniTimer: { label: 'Мини-режим' },
 		startBanner: {
 			label: 'Доступ к партии',
@@ -151,7 +152,6 @@ export const catalogEditors = {
 }
 
 export const catalogCardInterface = { label: 'Карточка записи' }
-export const resourcePanelInterface = { label: 'Ресурсы игрока' }
 
 const accountPage = <T extends Record<string, InterfaceLocation>>(
 	label: string,
@@ -220,9 +220,7 @@ export const interfacePages = {
 	}),
 	[RouteName.Catalog]: partyPage('Каталог', catalogInterface),
 	[RouteName.Manual]: partyPage('Ручное изменение', {
-		actions: { label: 'Действия с ресурсами' },
 		changes: { label: 'Изменения' },
-		resources: resourcePanelInterface,
 	}),
 	[RouteName.Admin]: partyPage('Панель админа', {}),
 	[RouteName.AdminCatalogPoints]: adminPage('Очки', {

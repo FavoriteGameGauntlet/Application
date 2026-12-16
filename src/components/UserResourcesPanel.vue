@@ -1,49 +1,76 @@
-<script lang="ts">
-import {
-	resourceInterface,
-	resourcePanelInterface,
-} from '../interface/application'
+<script setup lang="ts">
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { partyInterface, resourceInterface } from '../interface/application'
+import { useJournalStore } from '../stores/journalStore'
+import { useMembersStore } from '../stores/membersStore'
+import { useResourcesStore } from '../stores/resourcesStore'
+import { useSessionStore } from '../stores/sessionStore'
+import { useToastStore } from '../stores/toastStore'
+import { groupItems } from '../utils/userItems'
+import ItemUses from './ItemUses.vue'
+import UiIcon from './ui/UiIcon.vue'
+import UiIconButton from './ui/UiIconButton.vue'
+import UiInput from './ui/UiInput.vue'
+import UiOptionList from './ui/UiOptionList.vue'
+import UiPopover from './ui/UiPopover.vue'
+import UiScrollArea from './ui/UiScrollArea.vue'
+import UiTableHeader from './ui/UiTableHeader.vue'
+import UiTabs from './ui/UiTabs.vue'
+import UiUserAvatar from './ui/UiUserAvatar.vue'
+
+defineProps<{ pinned: boolean }>()
+defineEmits<{ close: []; pin: [] }>()
+const closeButton = useTemplateRef('closeButton')
+defineExpose({
+	focusClose: () => closeButton.value?.$el.focus({ preventScroll: true }),
+})
 
 const kinds = ['items', 'points', 'perks', 'effects'] as const
-export type ResourceCategory = (typeof kinds)[number]
-export const resourceCategories = kinds.map((value) => ({
+type ResourceCategory = (typeof kinds)[number]
+const resourceCategories = kinds.map((value) => ({
 	value,
 	label: resourceInterface[value].label,
 	icon: resourceInterface[value].icon,
 }))
-</script>
-
-<script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useJournalStore } from '../stores/journalStore'
-import { useMembersStore } from '../stores/membersStore'
-import { useResourcesStore } from '../stores/resourcesStore'
-import { useToastStore } from '../stores/toastStore'
-import { groupItems } from '../utils/userItems'
-import ItemUses from './ItemUses.vue'
-import UiIconButton from './ui/UiIconButton.vue'
-import UiInput from './ui/UiInput.vue'
-import UiPicker from './ui/UiPicker.vue'
-import UiScrollArea from './ui/UiScrollArea.vue'
-import UiTableHeader from './ui/UiTableHeader.vue'
-
-// The manual form controls visibility and keeps the selected resource category.
-const { open = undefined } = defineProps<{ open?: boolean }>()
-const closable = computed(() => open !== undefined)
-defineEmits<{ close: [] }>()
-
-const closeButton = useTemplateRef('closeButton')
-defineExpose({
-	focusClose: () => closeButton.value?.$el.focus(),
-})
 
 const journalStore = useJournalStore()
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
+const session = useSessionStore()
 
-const user = defineModel<string>('user', { required: true })
-const category = defineModel<ResourceCategory>('category', { default: 'items' })
-const query = defineModel<string>('query', { default: '' })
+const user = ref(session.login)
+const category = ref<ResourceCategory>('items')
+const query = ref('')
+const playersOpen = ref(false)
+const playerButton = useTemplateRef<HTMLButtonElement>('playerButton')
+const searchButton = useTemplateRef('searchButton')
+const searchBox = useTemplateRef<HTMLDivElement>('searchBox')
+const editing = ref(false)
+const showSearch = computed(() => editing.value || Boolean(query.value.trim()))
+function selectPlayer(login: string) {
+	user.value = login
+	playersOpen.value = false
+	playerButton.value?.focus({ preventScroll: true })
+}
+function openSearch() {
+	if (!showSearch.value) {
+		editing.value = true
+		return
+	}
+	if (!query.value.trim()) return clearSearch()
+	searchBox.value?.querySelector('input')?.focus()
+}
+function clearSearch() {
+	query.value = ''
+	editing.value = false
+	searchButton.value?.$el.focus({ preventScroll: true })
+}
+function onBlur() {
+	editing.value = false
+	if (!query.value.trim()) query.value = ''
+}
+const currentName = computed(() => membersStore.nameOf(user.value))
+
 const emptyLabels = {
 	items: 'Нет предметов',
 	points: 'Нет очков',
@@ -51,7 +78,6 @@ const emptyLabels = {
 	effects: 'Нет эффектов',
 }
 const results = useTemplateRef('results')
-const scrollTop = defineModel<number>('scrollTop', { default: 0 })
 
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
@@ -63,8 +89,12 @@ const userOptions = computed(() =>
 	})),
 )
 
+watch(userOptions, (options) => {
+	if (!options.some((option) => option.value === user.value))
+		user.value = session.login
+})
+
 const emptyLabel = computed(() => {
-	if (!closable.value) return 'Ничего не нашлось.'
 	if (loadFailed.value) return 'Не удалось загрузить ресурсы'
 	if (!selected.value) return 'Загрузка…'
 	return query.value.trim() ? 'Ничего не найдено' : emptyLabels[category.value]
@@ -116,9 +146,8 @@ const rows = computed(() => {
 	)
 })
 
-const visibleUser = computed(() => (open === false ? undefined : user.value))
 watch(
-	[visibleUser, () => journalStore.revision],
+	[user, () => journalStore.revision],
 	async ([login], _, onCleanup) => {
 		if (!login) return
 		let active = true
@@ -142,230 +171,293 @@ watch([user, category], () => {
 })
 
 watch([user, category, query], () => {
-	scrollTop.value = 0
 	results.value?.el?.scrollTo(0, 0)
-})
-
-function rememberScroll() {
-	const el = results.value?.el
-	if (open && el?.clientHeight) scrollTop.value = el.scrollTop
-}
-
-watch([results, () => open], async ([area]) => {
-	if (!open) return
-	// v-show must reveal the list before the browser can restore its offset.
-	await nextTick()
-	area?.el?.scrollTo(0, scrollTop.value)
 })
 </script>
 
 <template>
-	<div
-		v-show="open !== false"
-		:role="closable ? 'complementary' : undefined"
-		:aria-label="closable ? resourcePanelInterface.label : undefined"
-		class="panel"
-		:class="{ 'panel--closable': closable }"
+	<aside
+		class="player-panel"
+		:aria-label="partyInterface.children.resources.label"
 	>
+		<header class="player-panel__head">
+			<h2>{{ partyInterface.children.resources.label }}</h2>
+			<UiIconButton
+				size="sm"
+				icon="pin"
+				:variant="pinned ? 'secondary' : 'ghost'"
+				:label="pinned ? 'Открепить панель' : 'Закрепить панель'"
+				:aria-pressed="pinned"
+				@click="$emit('pin')"
+			/>
+			<UiIconButton
+				ref="closeButton"
+				icon="x"
+				size="sm"
+				label="Закрыть ресурсы игрока"
+				@click="$emit('close')"
+			/>
+		</header>
+
+		<UiTabs
+			v-model="category"
+			class="player-panel__tools"
+			:items="resourceCategories"
+			variant="pill"
+			icons-only
+			arrow-navigation
+			aria-label="Тип ресурса"
+		/>
+		<div class="player-actions">
+			<button
+				ref="playerButton"
+				class="player-summary"
+				type="button"
+				:aria-label="'Выбрать игрока. ' + currentName"
+				aria-haspopup="listbox"
+				:aria-expanded="playersOpen"
+				:title="currentName"
+				@click="playersOpen = !playersOpen"
+				@keydown.down.prevent="playersOpen = true"
+			>
+				<UiUserAvatar
+					:name="currentName"
+					:color="membersStore.colorOf(user)"
+					:src="membersStore.avatarOf(user)"
+					:size="24"
+				/>
+				<span>{{ currentName }}</span>
+				<UiIcon
+					:name="playersOpen ? 'chevron-up' : 'chevron-down'"
+					:size="16"
+				/>
+			</button>
+			<UiIconButton
+				ref="searchButton"
+				type="button"
+				size="sm"
+				icon="search"
+				label="Поиск ресурсов"
+				:variant="showSearch ? 'secondary' : 'ghost'"
+				:aria-expanded="showSearch"
+				aria-controls="resource-search"
+				@mousedown.prevent
+				@click="openSearch"
+			/>
+		</div>
+		<UiPopover
+			:anchor="playerButton"
+			:open="playersOpen"
+			:min-width="238"
+			@close="playersOpen = false"
+		>
+			<UiOptionList
+				:groups="[{ options: userOptions }]"
+				:selected="user"
+				@select="selectPlayer"
+			/>
+		</UiPopover>
+		<div
+			v-if="showSearch"
+			id="resource-search"
+			ref="searchBox"
+			class="resource-search"
+			@keydown.esc.stop.prevent="!$event.isComposing && clearSearch()"
+		>
+			<UiInput
+				v-model="query"
+				compact
+				auto-focus
+				aria-label="Поиск ресурсов"
+				placeholder="Поиск ресурсов"
+				autocomplete="off"
+				@focus="editing = true"
+				@blur="onBlur"
+				@keydown.enter.prevent="
+					!$event.isComposing && searchButton?.$el.focus()
+				"
+			/>
+			<UiIconButton
+				v-if="query.trim()"
+				class="resource-search__clear"
+				type="button"
+				size="sm"
+				icon="x"
+				label="Очистить поиск"
+				@click="clearSearch"
+			/>
+		</div>
 		<UiTableHeader
-			v-if="closable"
+			class="player-panel__header"
 			:title="resourceInterface[category].label"
 			:count="rows.length"
 			count-label="Количество ресурсов"
 			live-count
-		>
-			<template #actions>
-				<UiIconButton
-					ref="closeButton"
-					icon="x"
-					size="sm"
-					label="Закрыть ресурсы игрока"
-					@click="$emit('close')"
-				/>
-			</template>
-		</UiTableHeader>
-		<template v-else>
-			<span class="label">{{ resourcePanelInterface.label }}</span>
-			<div class="panel__selects">
-				<UiPicker v-model="user" :options="userOptions" aria-label="Игрок" />
-				<UiPicker
-					v-model="category"
-					:options="resourceCategories"
-					aria-label="Тип ресурса"
-				/>
-			</div>
-			<UiInput v-model="query" label="Поиск" icon="search" />
-		</template>
-		<UiScrollArea ref="results" class="rows" @scroll="rememberScroll">
+		/>
+		<UiScrollArea ref="results" class="rows">
 			<div v-for="row in rows" :key="row.id" class="row">
 				<div class="row__main">
 					<span class="row__name" :title="row.name">
 						{{ row.name }}
 					</span>
-					<span v-if="row.note || !closable" class="row__note">{{
-						row.note
-					}}</span>
+					<span v-if="row.note" class="row__note">{{ row.note }}</span>
 					<span
-						v-if="row.value || !closable"
+						v-if="row.value"
 						class="row__value"
-						:class="{ 'row__value--count': closable && row.copies }"
+						:class="{ 'row__value--count': row.copies }"
 						>{{ row.value }}</span
 					>
 				</div>
 
-				<ItemUses
-					v-if="closable && row.copies"
-					class="copies"
-					:copies="row.copies"
-				/>
+				<ItemUses v-if="row.copies" class="copies" :copies="row.copies" />
 			</div>
 
 			<span v-if="!rows.length" class="rows__empty" role="status">{{
 				emptyLabel
 			}}</span>
 		</UiScrollArea>
-	</div>
+	</aside>
 </template>
 
 <style scoped>
-.panel {
+.player-panel {
+	height: 100%;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	min-width: 0;
-	padding: 16px;
-	overflow: hidden;
 	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
+	font: var(--type-body-sm);
+	color: var(--text-strong);
+	border-left: 1px solid var(--border-subtle);
 }
-
-.label {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.panel__selects {
+.player-panel__head {
 	display: flex;
-	flex-direction: column;
-	gap: 8px;
+	flex: none;
+	align-items: center;
+	gap: var(--space-1);
+	height: var(--space-16);
+	padding-inline: var(--list-panel-inset);
+	padding-bottom: var(--space-2);
+}
+.player-panel__head h2 {
+	margin: 0 auto 0 0;
+	font: var(--type-h4);
+	color: var(--text-strong);
+}
+.player-panel__tools {
+	flex: none;
+	margin: 0 var(--list-panel-inset) var(--space-3);
+	padding-block: 3px;
+}
+.player-actions {
+	display: flex;
+	align-items: center;
+	flex: none;
+	gap: var(--space-2);
+	padding: 0 var(--list-panel-inset) var(--space-3);
+}
+.player-summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: var(--space-8);
+	flex: 1;
+	min-width: 0;
+	cursor: pointer;
+	color: var(--text-strong);
+	font: var(--type-body-sm);
+	border-radius: var(--radius-sm);
+}
+.player-summary:hover {
+	background: var(--surface-sunken);
+}
+.player-summary > span:nth-child(2) {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+.player-summary :deep(.ui-user-avatar) {
+	flex-shrink: 0;
+}
+.resource-search {
+	position: relative;
+	flex: none;
+	margin: 0 var(--list-panel-inset) var(--space-3);
+}
+.resource-search :deep(.ui-input) {
+	padding-inline-end: var(--space-10);
+}
+.resource-search__clear {
+	position: absolute;
+	top: var(--space-1);
+	right: var(--space-1);
+}
+
+.player-panel__header {
+	border-top: 1px solid var(--border-subtle);
 }
 
 .rows {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	padding: 0 0 var(--space-4) var(--list-panel-inset);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.row,
+.rows__empty {
+	flex: none;
+	/* Keep the scrollbar inside the right inset. */
+	inline-size: min(100%, var(--list-search-width));
+}
+
+.row + .row {
+	border-top: 1px solid var(--border-subtle);
 }
 
 .row {
 	display: flex;
 	flex-direction: column;
-	border-radius: var(--radius-sm);
+	padding: 10px 0;
+}
+
+.row:has(.copies) {
+	padding: var(--space-3) 0;
+}
+
+.row:has(.copies):last-child {
+	padding-bottom: 0;
 }
 
 .row__main {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-height: 36px;
-	padding: 0 10px;
-	font: var(--type-body-sm);
-	color: var(--text-strong);
-	border-radius: var(--radius-sm);
 }
 
 .row__name {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.row__note {
-	flex-shrink: 0;
-	font: var(--type-caption);
-	color: var(--text-subtle);
-}
-
-.row__value {
-	flex-shrink: 0;
-	font: 600 13px / 1 var(--font-mono);
-	color: var(--text-strong);
-}
-
-.rows__empty {
-	padding: 8px 10px;
-	font: var(--type-body-sm);
-	color: var(--text-subtle);
-}
-
-.panel:not(.panel--closable) .rows {
-	overflow: visible;
-}
-
-.panel--closable {
-	padding: 0;
-	gap: 0;
-	font: var(--type-body-sm);
-	color: var(--text-strong);
-}
-
-.panel--closable .rows {
-	flex: 1;
-	gap: 0;
-	padding: 0 0 var(--space-4) var(--list-panel-inset);
-	border-top: 1px solid var(--border-subtle);
-}
-
-.panel--closable .row,
-.panel--closable .rows__empty {
-	flex: none;
-	/* Keep the scrollbar inside the right inset. */
-	inline-size: min(100%, var(--resource-content-width));
-}
-
-.panel--closable .row + .row {
-	border-top: 1px solid var(--border-subtle);
-}
-
-.panel--closable .row {
-	border-radius: 0;
-	padding: 10px 0;
-}
-
-.panel--closable .row:has(.copies) {
-	padding: var(--space-3) 0;
-}
-
-.panel--closable .row:has(.copies):last-child {
-	padding-bottom: 0;
-}
-
-.panel--closable .row__main {
-	padding: 0;
-	min-height: 0;
-}
-
-.panel--closable .row__name {
-	white-space: normal;
 	overflow-wrap: anywhere;
 }
 
-.panel--closable .row:has(.copies) .row__name {
+.row:has(.copies) .row__name {
 	font: var(--form-control-font);
 	font-weight: var(--fw-semibold);
 }
 
-.panel--closable .row__note {
-	font: var(--type-body-sm);
+.row__note {
+	flex-shrink: 0;
 	color: var(--text-muted);
 }
 
-.panel--closable .row__value {
+.row__value {
+	flex-shrink: 0;
 	font: var(--type-mono);
 	font-weight: var(--fw-semibold);
 }
@@ -380,7 +472,7 @@ watch([results, () => open], async ([area]) => {
 	margin-top: var(--space-1);
 }
 
-.panel--closable .rows__empty {
+.rows__empty {
 	padding: var(--space-4) 0 6px;
 	text-align: center;
 	color: var(--text-muted);

@@ -28,7 +28,7 @@ defineEmits<{ close: [] }>()
 .drawer {
 	position: fixed;
 	top: var(--topbar-h);
-	right: 0;
+	right: var(--resource-panel-width, 0px);
 	bottom: 0;
 	z-index: 5;
 	display: flex;

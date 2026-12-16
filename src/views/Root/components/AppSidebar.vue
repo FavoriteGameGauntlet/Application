@@ -19,13 +19,18 @@ type NavItem = {
 	alsoActiveOn?: RouteName[]
 }
 
+const { compact } = defineProps<{ compact: boolean }>()
+
 const route = useRoute()
 const manualStore = useManualStore()
 const sessionStore = useSessionStore()
 const sidebarStore = useSidebarStore()
 
+// A narrow workspace must not change the saved navigation preference.
+const collapsed = computed(() => compact || sidebarStore.isCollapsed)
+
 /** without the label next to it, the icon needs one on hover */
-const hint = (label: string) => (sidebarStore.isCollapsed ? label : undefined)
+const hint = (label: string) => (collapsed.value ? label : undefined)
 const labelOf = (item: NavItem) => locationTitle(pages[item.name])
 
 const items: NavItem[] = [
@@ -77,15 +82,8 @@ const isActive = (item: NavItem) =>
 </script>
 
 <template>
-	<nav
-		class="sidebar"
-		:class="{ 'sidebar--collapsed': sidebarStore.isCollapsed }"
-	>
-		<AppLogo
-			class="sidebar__logo"
-			:height="32"
-			:symbol="sidebarStore.isCollapsed"
-		/>
+	<nav class="sidebar" :class="{ 'sidebar--collapsed': collapsed }">
+		<AppLogo class="sidebar__logo" :height="32" :symbol="collapsed" />
 
 		<template v-if="isAdminArea">
 			<RouterLink
@@ -168,6 +166,7 @@ const isActive = (item: NavItem) =>
 		<button
 			class="nav-item nav-item--bottom"
 			type="button"
+			:disabled="compact"
 			:title="hint('Развернуть меню')"
 			@click="sidebarStore.toggle()"
 		>
@@ -231,7 +230,7 @@ const isActive = (item: NavItem) =>
 	transition: background var(--dur-fast) var(--ease-out);
 }
 
-.nav-item:hover,
+.nav-item:not(:disabled):hover,
 .nav-item--active {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
@@ -239,6 +238,11 @@ const isActive = (item: NavItem) =>
 
 .nav-item--bottom {
 	margin-top: auto;
+}
+
+.nav-item:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
 }
 
 .nav-item--active::before {

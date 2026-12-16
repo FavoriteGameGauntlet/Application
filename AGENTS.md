@@ -49,7 +49,7 @@ After the last check that needs temporary probes, timing logs, debug routes, fla
 
 ## Plan before edits
 
-After the startup steps and before the first edit of any file, write a plan of changes in the reply and wait until the user has read it and answered. Until then only read, no edits.
+When starting a new task, write a plan after the startup steps and before the first edit of any file. Wait until the user has read it and answered. Until then only read, no edits. Resolving conflicts and applying requested fixes to an existing PR continue the same task, even in a new chat.
 
 A user choosing an offered option or agreeing to a described change approves that decision. Proceed without another plan confirmation. Resolve routine implementation details within the agreed scope yourself, including placing an existing control in its supported location. Ask again only when a new decision materially changes the agreed behaviour, scope, removals or consequences. When the user explicitly asks to change this approval rule, apply that instruction without asking them to approve the same rule change again.
 
