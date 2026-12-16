@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "player-resource-panel-details",
+			"title": "Show resource summaries in the player panel and catalogue details in scrollable hover cards",
+			"priority": 148,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "party-resource-panel",
 			"title": "Open player resources from every party page",
 			"priority": 143,
