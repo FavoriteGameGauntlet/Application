@@ -206,10 +206,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			pendingEndChanges.value[login] = changes
 	}
 
-	/**
-	 * The catalogue entry of a point type, an item, a perk or an effect, for its card.
-	 * The first call for a kind reads that catalogue, so it answers undefined until then.
-	 */
 	const catalogEntryOf = (
 		kind: 'points' | ResourceKind,
 		id: number,
@@ -220,11 +216,14 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			return type && { ...type, deleted: false }
 		}
 
-		if (!catalogEntries.value[kind] && !catalogReads.has(kind)) {
-			loadCatalogEntries(kind).catch((e) => useToastStore().error(e))
-		}
-
 		return catalogEntries.value[kind]?.find((e) => e.id === id)
+	}
+
+	// A newly granted resource can be newer than the cached catalogue.
+	const ensureCatalogEntry = (kind: 'points' | ResourceKind, id: number) => {
+		if (kind === 'points' || catalogReads.has(kind) || catalogEntryOf(kind, id))
+			return
+		loadCatalogEntries(kind).catch((e) => useToastStore().error(e))
 	}
 
 	const refreshUse = (holder: Login, use?: ItemUse) =>
@@ -395,6 +394,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		loadCatalog,
 		loadCatalogEntries,
 		catalogEntryOf,
+		ensureCatalogEntry,
 		canDiscard,
 		discardItem,
 		useItem,

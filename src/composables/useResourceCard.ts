@@ -1,4 +1,11 @@
-import { computed, onBeforeUnmount, shallowRef, useId, type VNode } from 'vue'
+import {
+	computed,
+	onBeforeUnmount,
+	shallowRef,
+	useId,
+	type VNode,
+	watch,
+} from 'vue'
 import type { ItemEntryRow, ResourceRef } from '../api-facade/contracts'
 import type { CatalogView } from '../components/catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
@@ -36,6 +43,13 @@ export const useResourceCard = () => {
 		timer = setTimeout(close, 300)
 	}
 	onBeforeUnmount(close)
+
+	// Retry a missing entry once per opening, even if it is absent from the response.
+	watch(target, (current) => {
+		if (!current) return
+		const { kind, id } = current.resource
+		resourcesStore.ensureCatalogEntry(resourceViews[kind], id)
+	})
 
 	const card = computed(() => {
 		if (!target.value) return
