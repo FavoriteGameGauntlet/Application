@@ -45,6 +45,8 @@ const failed = ref(false)
 const seconds = ref(0)
 const locked = computed(() => session.season?.access.canRead === false)
 
+const layoutMinWidth = 1100
+const resourcePanelWidth = 280
 const layout = useTemplateRef('layout')
 const panelButton = useTemplateRef('panelButton')
 const panel = useTemplateRef('panel')
@@ -54,8 +56,9 @@ const narrow = ref(false)
 
 watch(layout, (element, _, onCleanup) => {
 	if (!element) return
-	const observer = new ResizeObserver(() => {
-		if (element.offsetWidth) narrow.value = element.offsetWidth < 1340
+	const observer = new ResizeObserver(([entry]) => {
+		const width = entry.contentRect.width
+		if (width) narrow.value = width < layoutMinWidth + resourcePanelWidth
 	})
 	observer.observe(element)
 	onCleanup(() => observer.disconnect())
@@ -270,7 +273,15 @@ onBeforeUnmount(() => {
 		/>
 
 		<!-- hidden, not removed, so the screen comes back as it was -->
-		<div v-show="!miniModeStore.isMini" ref="layout" class="layout">
+		<div
+			v-show="!miniModeStore.isMini"
+			ref="layout"
+			class="layout"
+			:style="{
+				'--layout-min-width': layoutMinWidth + 'px',
+				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
+			}"
+		>
 			<AppSidebar :compact="pinned && narrow" />
 
 			<div class="main">
@@ -287,13 +298,7 @@ onBeforeUnmount(() => {
 						@click="togglePanel"
 					/>
 				</AppTopbar>
-				<div
-					class="workspace"
-					:class="{
-						'workspace--panel': panelMode,
-						'workspace--pinned': pinned,
-					}"
-				>
+				<div class="workspace" :class="{ 'workspace--pinned': pinned }">
 					<div
 						class="scroll"
 						:class="{
@@ -341,7 +346,7 @@ onBeforeUnmount(() => {
 .layout {
 	display: flex;
 	height: 100%;
-	min-width: 1100px;
+	min-width: var(--layout-min-width);
 	background: var(--surface-page);
 }
 
@@ -361,10 +366,6 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex: 1;
 	min-height: 0;
-}
-
-.workspace--panel {
-	--resource-panel-width: 280px;
 }
 
 .resources {
@@ -412,6 +413,6 @@ onBeforeUnmount(() => {
 	overflow-x: auto;
 }
 .workspace--pinned .scroll--contained:not(.scroll--manual) > .content {
-	min-width: calc(1100px - var(--sidebar-w));
+	min-width: calc(var(--layout-min-width) - var(--sidebar-w));
 }
 </style>

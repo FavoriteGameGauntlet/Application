@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLogo from '../../../components/AppLogo.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
@@ -27,21 +27,7 @@ const sessionStore = useSessionStore()
 const sidebarStore = useSidebarStore()
 
 // A narrow workspace must not change the saved navigation preference.
-const expanded = ref(false)
-const collapsed = computed(() =>
-	compact ? !expanded.value : sidebarStore.isCollapsed,
-)
-watch(
-	() => compact,
-	() => {
-		expanded.value = false
-	},
-)
-
-function toggle() {
-	if (compact) expanded.value = !expanded.value
-	else sidebarStore.toggle()
-}
+const collapsed = computed(() => compact || sidebarStore.isCollapsed)
 
 /** without the label next to it, the icon needs one on hover */
 const hint = (label: string) => (collapsed.value ? label : undefined)
@@ -180,8 +166,9 @@ const isActive = (item: NavItem) =>
 		<button
 			class="nav-item nav-item--bottom"
 			type="button"
+			:disabled="compact"
 			:title="hint('Развернуть меню')"
-			@click="toggle"
+			@click="sidebarStore.toggle()"
 		>
 			<UiIcon name="panel-left" :size="18" />
 			<span class="label">Свернуть меню</span>
@@ -243,7 +230,7 @@ const isActive = (item: NavItem) =>
 	transition: background var(--dur-fast) var(--ease-out);
 }
 
-.nav-item:hover,
+.nav-item:not(:disabled):hover,
 .nav-item--active {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
@@ -251,6 +238,11 @@ const isActive = (item: NavItem) =>
 
 .nav-item--bottom {
 	margin-top: auto;
+}
+
+.nav-item:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
 }
 
 .nav-item--active::before {
