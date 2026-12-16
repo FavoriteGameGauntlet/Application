@@ -23,7 +23,7 @@ import {
 	leavePartyReason,
 	partyRoleLabel,
 } from '../../utils/partyRole'
-import { plural } from '../../utils/plural'
+import { quantity } from '../../utils/quantity'
 
 const router = useRouter()
 const partiesStore = usePartiesStore()
@@ -79,7 +79,7 @@ const onRemove = async () => {
 const isUpcoming = (party: Party) => Date.parse(party.startsAt) > Date.now()
 
 const meta = (party: Party) => {
-	const members = `${party.membersCount} ${plural(party.membersCount, ['участник', 'участника', 'участников'])}`
+	const members = quantity(party.membersCount, 'участник')
 
 	if (!party.endsAt) return [members, 'Без окончания']
 

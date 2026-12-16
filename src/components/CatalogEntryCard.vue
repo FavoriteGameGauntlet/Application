@@ -4,10 +4,11 @@ import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
 import { applyModeLines, picksEntries } from '../utils/applyMode'
 import { formatSpan } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
-import { plural } from '../utils/plural'
+import { quantity } from '../utils/quantity'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
 import {
 	type CatalogView,
+	catalogKindLabel,
 	changeTone,
 	itemEntryTone,
 	entryRecipient,
@@ -19,11 +20,9 @@ import UiIcon from './ui/UiIcon.vue'
 type Props = {
 	view: CatalogView
 	entry: CatalogEntry
-	/** a hover card skips the unit forms block */
-	compact?: boolean
 }
 
-const { view, entry, compact } = defineProps<Props>()
+const { view, entry } = defineProps<Props>()
 
 /** `texts[i]` is the text the facade built for `rows[i]` */
 const toLines = (rows: ItemEntryRow[], texts: string[]) =>
@@ -45,22 +44,7 @@ const icon = computed(
 		})[view],
 )
 
-const kindLabel = computed(() => {
-	switch (view) {
-		case 'points':
-			return 'Очки'
-		case 'shared':
-			return 'Общие очки'
-		case 'items':
-			return 'Предмет'
-		case 'perks':
-			return entry.perkKind === 'active' ? 'Активный перк' : 'Пассивный перк'
-		case 'effects':
-			return 'Эффект'
-	}
-
-	return ''
-})
+const kindLabel = computed(() => catalogKindLabel(view, entry))
 
 const isPoints = computed(() => view === 'points' || view === 'shared')
 
@@ -294,7 +278,7 @@ const units = computed(() => {
 			<div v-if="entry.endCondition" class="stat">
 				<span class="stat__label">Завершается по счётчику</span>
 				<span class="stat__text">{{
-					`${entry.endCondition.eventCount} ${plural(entry.endCondition.eventCount, ['событие', 'события', 'событий'])}`
+					quantity(entry.endCondition.eventCount, 'событие')
 				}}</span>
 			</div>
 		</div>
@@ -332,7 +316,7 @@ const units = computed(() => {
 				</div>
 			</section>
 
-			<section v-if="!compact" class="block">
+			<section class="block">
 				<span class="label">Формы единиц</span>
 				<div class="stats stats--3">
 					<div v-for="unit in units" :key="unit.label" class="stat">

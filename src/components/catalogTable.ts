@@ -48,6 +48,21 @@ export function entryRecipient(row: ItemEntryRow) {
 	return chosen ? 'Выбранный игрок' : 'Владелец'
 }
 
+export function catalogKindLabel(view: CatalogView, entry: CatalogEntry) {
+	switch (view) {
+		case 'points':
+			return 'Очки'
+		case 'shared':
+			return 'Общие очки'
+		case 'items':
+			return 'Предмет'
+		case 'perks':
+			return entry.perkKind === 'active' ? 'Активный перк' : 'Пассивный перк'
+		case 'effects':
+			return 'Эффект'
+	}
+}
+
 const pointsHeads = ['Название', 'Единицы в журнале', 'Параметры']
 
 /** the column titles of the admin table, the name first */
@@ -70,7 +85,10 @@ export const catalogKindOf = (view: CatalogView): CatalogKind =>
 	view === 'points' || view === 'shared' ? 'point-types' : view
 
 /** `changes` holds the texts of the modifiers first, a perk then adds those of its ability */
-const modifierTags = (entry: CatalogEntry, count: number): CatalogTag[] =>
+export const modifierTags = (
+	entry: Pick<CatalogEntry, 'changes' | 'modifiers'>,
+	count = entry.modifiers?.length ?? 0,
+): CatalogTag[] =>
 	(entry.changes ?? []).slice(0, count).map((text, i) => ({
 		text,
 		tone: changeTone(entry.modifiers?.[i]?.amount ?? 0),
@@ -97,7 +115,7 @@ export const catalogTags = (
 				tone: itemEntryTone(row),
 			}))
 		case 'perks':
-			return modifierTags(entry, entry.modifiers?.length ?? 0)
+			return modifierTags(entry)
 		case 'effects':
 			return modifierTags(entry, entry.changes?.length ?? 0)
 	}

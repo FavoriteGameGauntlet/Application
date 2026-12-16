@@ -9,10 +9,7 @@ import {
 } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { JournalEntry } from '../api-facade/contracts'
-import {
-	useResourceCard,
-	type ResourceCard,
-} from '../composables/useResourceCard'
+import { useResourceCard } from '../composables/useResourceCard'
 import { useMembersStore } from '../stores/membersStore'
 import { formatMoment } from '../utils/format'
 import { historyResourceKind } from '../utils/historyEvent'
@@ -44,7 +41,7 @@ const emit = defineEmits<{
 const MORE_AHEAD = 200
 
 const membersStore = useMembersStore()
-const cardOfResource = useResourceCard()
+const { trigger, card } = useResourceCard()
 
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
@@ -84,22 +81,12 @@ watch(
 	},
 )
 
-const cardOfSource = (entry: JournalEntry) => {
+const resourceOfSource = (entry: JournalEntry) => {
 	const kind = historyResourceKind(entry.eventKind)
 	return kind && entry.subjectId != null
-		? cardOfResource(kind, entry.subjectId)
+		? { kind, id: entry.subjectId }
 		: undefined
 }
-
-const hovered = ref<{
-	card: () => ResourceCard | undefined
-	anchor: HTMLElement
-}>()
-const hover = (card: () => ResourceCard | undefined, event: MouseEvent) => {
-	hovered.value = { card, anchor: event.currentTarget as HTMLElement }
-}
-
-const hoveredCard = computed(() => hovered.value?.card())
 
 const showsEnd = computed(() => ended && !loading && entries.length > 0)
 const showsEmpty = computed(() => ended && !loading && !entries.length)
@@ -121,9 +108,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 				v-for="entry in entries"
 				:key="entry.id"
 				class="event"
-				:class="{ 'event--catalog': cardOfSource(entry) }"
-				@mouseenter="hover(() => cardOfSource(entry), $event)"
-				@mouseleave="hovered = undefined"
+				v-bind="trigger(resourceOfSource(entry))"
 			>
 				<span
 					class="event__dot"
@@ -156,13 +141,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 			<span v-if="showsEnd && endText" class="feed__end">{{ endText }}</span>
 		</UiScrollArea>
 
-		<CatalogHoverCard
-			:anchor="hovered?.anchor"
-			:view="hoveredCard?.view ?? 'items'"
-			:entry="hoveredCard?.entry"
-			side="left"
-			@close="hovered = undefined"
-		/>
+		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</div>
 </template>
 
@@ -233,7 +212,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	transition: background var(--dur-fast) var(--ease-out);
 }
 
-.event--catalog:hover {
+.event[tabindex]:hover {
 	background: var(--surface-sunken);
 }
 

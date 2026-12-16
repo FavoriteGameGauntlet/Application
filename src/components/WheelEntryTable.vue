@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type {
 	WheelCatalogEntry,
 	WheelCatalogGroup,
@@ -47,19 +47,7 @@ const tagsOf = (entry: WheelCatalogEntry) =>
 		resource: entry.entries[i] && resourceOfEntry(entry.entries[i]),
 	}))
 
-const cardOfResource = useResourceCard()
-
-/** the card is read on every render, so it shows once the catalogue of its kind arrives */
-const hovered = ref<{
-	resource: NonNullable<ReturnType<typeof resourceOfEntry>>
-	anchor: HTMLElement
-}>()
-
-const hoveredCard = computed(
-	() =>
-		hovered.value &&
-		cardOfResource(hovered.value.resource.kind, hovered.value.resource.id),
-)
+const { trigger, card } = useResourceCard()
 </script>
 
 <template>
@@ -115,13 +103,7 @@ const hoveredCard = computed(
 						:key="i"
 						class="tag"
 						:class="`tag--${tag.tone}`"
-						@mouseenter="
-							hovered = tag.resource && {
-								resource: tag.resource,
-								anchor: $event.currentTarget as HTMLElement,
-							}
-						"
-						@mouseleave="hovered = undefined"
+						v-bind="trigger(tag.resource)"
 						>{{ tag.text }}</span
 					>
 					<span v-if="!entry.changes.length" class="muted">—</span>
@@ -143,13 +125,7 @@ const hoveredCard = computed(
 		<slot name="add" />
 	</div>
 
-	<CatalogHoverCard
-		:anchor="hovered?.anchor"
-		:view="hoveredCard?.view ?? 'items'"
-		:entry="hoveredCard?.entry"
-		side="right"
-		@close="hovered = undefined"
-	/>
+	<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 </template>
 
 <style scoped>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
@@ -7,7 +7,7 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { groupItems } from '../utils/userItems'
 import ItemUses from './ItemUses.vue'
 import CatalogHoverCard from './CatalogHoverCard.vue'
-import type { CatalogView } from './catalogTable'
+import { useResourceCard } from '../composables/useResourceCard'
 import UiCounter from './ui/UiCounter.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -42,19 +42,7 @@ const linkTo = (tab: string): RouteLocationRaw => ({
 	query: mine || tab === 'points' ? undefined : { user: resources?.user.login },
 })
 
-type HoverView = Extract<CatalogView, 'points' | 'items' | 'perks' | 'effects'>
-
-const hovered = ref<{ view: HoverView; id: number; anchor: HTMLElement }>()
-
-const hover = (view: HoverView, id: number, event: MouseEvent) => {
-	hovered.value = { view, id, anchor: event.currentTarget as HTMLElement }
-}
-
-const hoveredEntry = computed(
-	() =>
-		hovered.value &&
-		resourcesStore.catalogEntryOf(hovered.value.view, hovered.value.id),
-)
+const { trigger, card } = useResourceCard()
 </script>
 
 <template>
@@ -69,8 +57,7 @@ const hoveredEntry = computed(
 					v-for="point in points"
 					:key="point.id"
 					class="row"
-					@mouseenter="hover('points', point.id, $event)"
-					@mouseleave="hovered = undefined"
+					v-bind="trigger({ kind: 'points', id: point.id })"
 				>
 					<span class="row__name">{{ point.name }}</span>
 					<span class="row__value">{{ point.value }}</span>
@@ -89,8 +76,7 @@ const hoveredEntry = computed(
 					:key="item.itemId"
 					class="row"
 					:class="{ 'row--multiple': item.copies.length > 1 }"
-					@mouseenter="hover('items', item.itemId, $event)"
-					@mouseleave="hovered = undefined"
+					v-bind="trigger({ kind: 'item', id: item.itemId })"
 				>
 					<span class="row__name">{{ item.name }}</span>
 					<ItemUses :copies="item.copies" />
@@ -110,8 +96,7 @@ const hoveredEntry = computed(
 					v-for="perk in resources.perks"
 					:key="perk.id"
 					class="row"
-					@mouseenter="hover('perks', perk.id, $event)"
-					@mouseleave="hovered = undefined"
+					v-bind="trigger({ kind: 'perk', id: perk.id })"
 				>
 					<span class="row__name">{{ perk.name }}</span>
 					<UiCounter
@@ -136,8 +121,7 @@ const hoveredEntry = computed(
 					v-for="effect in resources.effects"
 					:key="effect.id"
 					class="row"
-					@mouseenter="hover('effects', effect.effectId, $event)"
-					@mouseleave="hovered = undefined"
+					v-bind="trigger({ kind: 'effect', id: effect.effectId })"
 				>
 					<span class="row__name">{{ effect.name }}</span>
 					<UiBadge>{{
@@ -148,13 +132,7 @@ const hoveredEntry = computed(
 			<span v-else class="tile__empty">Пусто</span>
 		</div>
 
-		<CatalogHoverCard
-			:anchor="hovered?.anchor"
-			:view="hovered?.view ?? 'items'"
-			:entry="hoveredEntry"
-			side="right"
-			@close="hovered = undefined"
-		/>
+		<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 	</div>
 </template>
 

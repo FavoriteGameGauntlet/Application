@@ -23,9 +23,9 @@ type Props = {
 	minWidth?: number
 	/** `floating` is the dark surface of menus */
 	surface?: 'card' | 'floating'
-	/** `left` and `right` put a `minWidth` wide panel beside the anchor, top to top, kept inside the window */
+	/** `left` and `right` put a `minWidth` wide panel beside the anchor, vertically centered and kept inside the window */
 	side?: 'below' | 'left' | 'right'
-	/** a hover card: the pointer goes through it to the rows under it */
+	/** Pointer events pass through a passive hint. */
 	passive?: boolean
 }
 
@@ -47,7 +47,7 @@ provide(childPanels, children)
 const style = ref<Record<string, string>>({})
 
 const GAP = 4
-const SIDE_GAP = 16
+const SIDE_GAP = 18
 const EDGE = 8
 /** below this much room under the anchor the panel opens upwards */
 const ROOM = 220
@@ -75,16 +75,21 @@ function place() {
 
 	if (side !== 'below') {
 		const height = panel.value?.offsetHeight ?? 0
-		const sideLeft =
-			side === 'left'
-				? rect.left - SIDE_GAP - minWidth
-				: rect.left + rect.width + SIDE_GAP
+		const width = Math.min(minWidth, viewWidth - 2 * EDGE)
+		const left = rect.left - SIDE_GAP - width
+		const right = rect.left + rect.width + SIDE_GAP
+		const fitsLeft = left >= EDGE
+		const fitsRight = right + width <= viewWidth - EDGE
+		const onLeft =
+			side === 'left' ? fitsLeft || !fitsRight : !fitsRight && fitsLeft
+		const sideLeft = onLeft ? left : right
+		const top = (rect.top + rect.bottom - height) / 2
 
 		style.value = {
-			left: `${Math.max(EDGE, Math.min(sideLeft, viewWidth - EDGE - minWidth))}px`,
-			top: `${Math.max(EDGE, Math.min(rect.top, viewHeight - EDGE - height))}px`,
-			width: `${minWidth}px`,
-			maxHeight: `${viewHeight - 2 * EDGE}px`,
+			left: `${Math.max(EDGE, Math.min(sideLeft, viewWidth - EDGE - width))}px`,
+			top: `${Math.max(EDGE, Math.min(top, viewHeight - EDGE - height))}px`,
+			width: `${width}px`,
+			maxHeight: `${Math.min(viewHeight - 2 * EDGE, 570)}px`,
 		}
 
 		return
@@ -124,21 +129,30 @@ function onPointerDown(event: PointerEvent) {
 
 /** Escape closes the panel only, not the dialog under it, so it is caught first */
 function onKeydown(event: KeyboardEvent) {
-	if (event.key !== 'Escape' || children.size) return
+	if (event.key !== 'Escape' || children.size || event.isComposing) return
 
 	event.stopPropagation()
+	if (side !== 'below' && panel.value?.contains(document.activeElement))
+		anchor?.focus({ preventScroll: true })
 	emit('close')
-	if (siblings || anchor?.matches('button')) anchor?.focus()
+	if (side === 'below' && (siblings || anchor?.matches('button')))
+		anchor?.focus()
 }
 
 function onScroll(event: Event) {
 	if (panel.value?.contains(event.target as Node)) return
+	if (side !== 'below') {
+		if (event.target instanceof Node && event.target.contains(anchor))
+			emit('close')
+		return
+	}
 
 	place()
 }
 
 /** the arrows walk over the focusable rows: a search field and the options */
 function onPanelKeydown(event: KeyboardEvent) {
+	if (side !== 'below') return
 	// Enter belongs to the panel: a dialog under it would take it as "submit"
 	if (event.key === 'Enter') event.stopPropagation()
 
@@ -173,8 +187,8 @@ function unlisten() {
 }
 
 watch(
-	() => open,
-	async (isOpen) => {
+	[() => open, () => (side === 'below' ? null : anchor)],
+	async ([isOpen]) => {
 		if (!isOpen) return unlisten()
 
 		place()
@@ -194,7 +208,13 @@ onBeforeUnmount(unlisten)
 			v-if="open"
 			ref="panel"
 			class="ui-popover"
-			:class="[`ui-popover--${surface}`, { 'ui-popover--passive': passive }]"
+			:class="[
+				`ui-popover--${surface}`,
+				{
+					'ui-popover--passive': passive,
+					'ui-popover--side': side !== 'below',
+				},
+			]"
 			:style
 			@keydown="onPanelKeydown"
 		>
@@ -220,6 +240,14 @@ onBeforeUnmount(unlisten)
 
 .ui-popover--passive {
 	pointer-events: none;
+}
+
+.ui-popover--side {
+	z-index: 90;
+	padding: 0;
+	border-width: 1px;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
 }
 
 .ui-popover--floating {

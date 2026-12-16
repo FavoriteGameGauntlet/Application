@@ -1,10 +1,5 @@
 import type { WheelGroup } from '../api-facade/contracts'
-import { plural } from './plural'
+import { quantityUnit } from './quantity'
 
 export const wheelEntryNoun = (kind: WheelGroup['kind'], count: number) =>
-	plural(
-		count,
-		kind === 'changes'
-			? ['пункт', 'пункта', 'пунктов']
-			: ['игра', 'игры', 'игр'],
-	)
+	quantityUnit(count, kind === 'changes' ? 'пункт' : 'игра')
