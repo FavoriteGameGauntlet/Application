@@ -8,7 +8,7 @@
 - `api-facade/http/*.ts` — реализация `Api` по доменам, собирается в `http/httpApi.ts`. `api-facade/api.ts` экспортирует `api`. Код вне фасада ходит только через `api`, не через `fetch` напрямую.
 - `api-facade/http.ts` — HTTP-клиент поверх Tauri-команды `http_request` (`src-tauri/src/http.rs`); `unauthorizedInterceptor` разбирается с 401. `http.web.ts` — заглушка.
 - `stores/*Store.ts` — Pinia, setup-синтаксис. Имя стора берётся из `enums/storeName.ts` (`StoreName`). Новый стор: добавить значение в `StoreName`; если ему нужна инициализация, вызвать её из `stores/initStores.ts`.
-- `views/<Раздел>/<Раздел>View.vue` — страницы, их подкомпоненты лежат в `views/<Раздел>/components/`. Маршруты в `router/routes.ts`, имена в `router/routeNames.ts`.
+- `views/<Раздел>/<Раздел>View.vue` — страницы, их подкомпоненты лежат в `views/<Раздел>/components/`. Маршруты в `router/routes.ts`, имена в `router/routeNames.ts`. Стартовый код включает каркас, вход, выбор партии и главную страницу. Остальные экраны маршрутизатор загружает при первом переходе.
 - `components/` — общие компоненты, `components/ui/Ui*.vue` — базовый набор (кнопки, поля, диалоги). Прежде чем верстать своё, ищи там.
 - `interface/application.ts` — определения страниц, блоков, общих окон и их связей; `interface/locations.ts` — общий тип места, заголовок и обход вложенных мест. Навигация, заголовки, вкладки и диалоги используют эти определения, обратная связь получает из них варианты. Отдельного справочника для обращений нет.
 - `composables/`, `utils/`, `services/`, `constants/` — как обычно. `services/persistentStorage.ts` — локальное хранилище (tauri-plugin-store), новые ключи добавляются в `StoreKey` и `StoredData`.

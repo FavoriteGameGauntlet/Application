@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "reduce-startup-js",
+			"title": "Load non-startup views on first navigation",
+			"priority": 142,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "trace-session-recovery",
 			"title": "Speed up saved session recovery in dev",
 			"priority": 141,
