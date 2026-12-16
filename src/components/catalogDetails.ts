@@ -1,5 +1,5 @@
 import type { CatalogEntry, PerkAbility } from '../api-facade/contracts'
-import { effectCompletion } from '../utils/effectCondition'
+import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
@@ -11,7 +11,12 @@ import {
 	modifierTags,
 } from './catalogTable'
 
-type Line = { label?: string; text: string; tone?: CatalogTone }
+type Line = {
+	label?: string
+	text: string
+	tone?: CatalogTone
+	icon?: 'flag' | 'clock'
+}
 type Section = { title: string; note?: string; lines: Line[] }
 type Actions = Pick<
 	CatalogEntry,
@@ -99,33 +104,27 @@ function recovery(ability: PerkAbility): Section {
 	return { title: 'Восстановление', lines }
 }
 
-function effectDuration(seconds: number, afterPreposition: boolean) {
+function effectDuration(seconds: number) {
 	if (seconds % 3600 === 0) return quantity(seconds / 3600, 'час')
-	if (seconds % 60 === 0 && seconds < 3600) {
-		const minutes = seconds / 60
-		return afterPreposition
-			? quantity(minutes, 'минута', 'accusative')
-			: quantity(minutes, 'минута')
-	}
+	if (seconds % 60 === 0 && seconds < 3600)
+		return quantity(seconds / 60, 'минута')
 	return formatSpanExact(seconds)
 }
 
 function expiry({ duration, endCondition }: CatalogEntry): Section {
-	const span = duration ? effectDuration(duration, !!endCondition) : undefined
+	const lines: Line[] = []
+	if (duration) lines.push({ icon: 'clock', text: effectDuration(duration) })
 	if (!endCondition)
 		return {
 			title: 'Срок действия',
-			lines: [
-				span ? { label: 'Всего', text: span } : { text: 'Пока не снимут' },
-			],
+			lines: duration ? lines : [{ text: 'Пока не снимут' }],
 		}
-	const { after, details } = effectCompletion(endCondition)
+	lines.push({ icon: 'flag', text: effectThreshold(endCondition) })
+	for (const trigger of effectTriggerDetails(endCondition))
+		lines.push({ text: triggerEventText(trigger) })
 	return {
-		title: span ? 'Условия завершения' : 'Условие завершения',
-		lines: [
-			{ text: span ? `Через ${span} или после ${after}` : `После ${after}` },
-			...details.map((trigger) => ({ text: triggerEventText(trigger) })),
-		],
+		title: duration ? 'Условия завершения' : 'Условие завершения',
+		lines,
 	}
 }
 

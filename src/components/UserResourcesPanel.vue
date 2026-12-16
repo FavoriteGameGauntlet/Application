@@ -107,6 +107,14 @@ const emptyLabel = computed(() => {
 })
 
 const { trigger, card, close, scrollList } = useResourceCard()
+const expandedItems = ref(new Set<number>())
+watch(user, () => expandedItems.value.clear())
+
+function toggleItem(itemId: number) {
+	const expanded = expandedItems.value
+	if (!expanded.delete(itemId)) expanded.add(itemId)
+}
+
 const retry = ref(0)
 const effectConditions = computed(
 	() =>
@@ -133,14 +141,26 @@ const rows = computed(() => {
 
 	const all = {
 		items: () =>
-			groupItems(resources.items).map(({ itemId, name, copies }) => ({
-				id: itemId,
-				key: itemId,
-				name,
-				kind: 'item' as const,
-				copies,
-				summary: actionSummary(copies[0]),
-			})),
+			groupItems(resources.items).map(({ itemId, name, copies }) => {
+				const reusable = copies.filter((copy) => copy.usesMax > 1)
+				const disclosure =
+					copies.length > 1 && reusable.length > 0
+						? {
+								expanded: expandedItems.value.has(itemId),
+								toggle: () => toggleItem(itemId),
+							}
+						: undefined
+				return {
+					id: itemId,
+					key: itemId,
+					name,
+					kind: 'item' as const,
+					count: copies.length,
+					disclosure,
+					meters: disclosure && !disclosure.expanded ? [] : reusable,
+					summary: actionSummary(copies[0]),
+				}
+			}),
 		points: () =>
 			resourcesStore.personalTypes.map((type) => ({
 				id: type.id,
@@ -148,8 +168,6 @@ const rows = computed(() => {
 				name: type.name,
 				kind: 'points' as const,
 				balance: resources.points[type.id] ?? 0,
-				minimum: type.minimum,
-				maximum: type.maximum,
 			})),
 		perks: () =>
 			resources.perks.map((perk) => ({
@@ -337,33 +355,25 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				type="button"
 				class="entry"
 				v-bind="trigger(row, row.key)"
+				:class="{ 'entry--expandable': row.kind === 'item' && row.disclosure }"
 			>
 				<span class="headline">
 					<b>{{ row.name }}</b>
 					<span v-if="row.kind === 'perk'" class="perk-type">{{
 						row.perk.kind === 'active' ? 'Активный' : 'Пассивный'
 					}}</span>
-					<strong v-if="row.kind === 'item'" class="quantity"
-						>×{{ row.copies.length }}</strong
-					>
+					<span v-if="row.kind === 'item'" class="item-count">
+						<strong class="quantity">×{{ row.count }}</strong>
+						<UiIcon
+							v-if="row.disclosure"
+							:name="row.disclosure.expanded ? 'chevron-up' : 'chevron-down'"
+							:size="16"
+						/>
+					</span>
 					<strong
 						v-if="row.kind === 'points'"
 						:class="{ minus: row.balance < 0 }"
 						>{{ formatPointValue(row.balance) }}</strong
-					>
-				</span>
-				<span
-					v-if="
-						row.kind === 'points' &&
-						(row.minimum != null || row.maximum != null)
-					"
-					class="bounds"
-				>
-					<span v-if="row.minimum != null"
-						>Мин. <b>{{ formatPointValue(row.minimum) }}</b></span
-					>
-					<span v-if="row.maximum != null"
-						>Макс. <b>{{ formatPointValue(row.maximum) }}</b></span
 					>
 				</span>
 				<span
@@ -378,7 +388,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				</span>
 				<template v-if="row.kind === 'item'">
 					<span
-						v-for="(copy, j) in row.copies"
+						v-for="(copy, j) in row.meters"
 						class="meter"
 						:key="copy.id"
 						:style="{ '--use-limit': copy.usesMax }"
@@ -389,7 +399,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 							:max="copy.usesMax"
 							:value="copy.usesLeft"
 							:label="
-								row.copies.length > 1
+								row.count > 1
 									? 'Экземпляр ' + (j + 1) + '. Осталось применений'
 									: 'Осталось применений'
 							"
@@ -539,6 +549,9 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	overflow-wrap: anywhere;
 	border-radius: var(--radius-sm);
 }
+.entry--expandable {
+	cursor: pointer;
+}
 .entry + .entry:before {
 	content: '';
 	position: absolute;
@@ -546,11 +559,11 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	height: 1px;
 	background: var(--border-subtle);
 }
-.entry[aria-expanded='true'],
+.entry[data-card-open],
 .entry:hover {
 	background: var(--surface-page);
 }
-.entry[aria-expanded='true']:after {
+.entry[data-card-open]:after {
 	content: '';
 	position: absolute;
 	left: 0;
@@ -567,7 +580,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 }
 .headline,
 .meter,
-.bounds,
 .summary,
 .clock {
 	display: flex;
@@ -587,6 +599,15 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	font-weight: 700;
 	white-space: nowrap;
 	flex: none;
+}
+.item-count {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	flex: none;
+}
+.item-count .ui-icon {
+	color: var(--text-muted);
 }
 .headline .quantity {
 	background: var(--surface-sunken);
@@ -611,7 +632,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 }
 .perk-type,
 .meter,
-.bounds,
 .clock {
 	color: var(--text-muted);
 	font: 500 13px/1.45 var(--font-body);
@@ -624,20 +644,8 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	--counter-width: min(152px, calc(var(--use-limit) * 39px - 3px));
 	justify-content: flex-end;
 }
-.bounds,
 .clock {
 	justify-content: flex-start;
-	gap: 16px;
-}
-.bounds {
-	flex-wrap: wrap;
-	row-gap: 4px;
-}
-.bounds b {
-	font: var(--type-mono);
-	margin-left: 3px;
-}
-.clock {
 	gap: 6px;
 }
 .condition {

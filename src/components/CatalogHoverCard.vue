@@ -76,7 +76,16 @@ const limits = computed(() =>
 					<section v-if="section.lines.length || section.note">
 						<h4>{{ section.title }}</h4>
 						<p v-if="section.note" class="note">{{ section.note }}</p>
-						<div v-for="(line, j) in section.lines" :key="j" class="line">
+						<div
+							v-for="(line, j) in section.lines"
+							:key="j"
+							class="line"
+							:class="{
+								'line--labelled': line.label,
+								'line--condition': line.icon,
+							}"
+						>
+							<UiIcon v-if="line.icon" :name="line.icon" :size="15" />
 							<span v-if="line.label">{{ line.label }}</span>
 							<strong :class="line.tone">{{ line.text }}</strong>
 						</div>
@@ -184,13 +193,26 @@ h4 {
 	font-weight: var(--fw-bold);
 	color: var(--text-strong);
 }
-.line:has(span) {
+.line--condition {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+.line--condition .ui-icon {
+	align-self: flex-start;
+	margin-top: 2px;
+	color: var(--text-muted);
+}
+.line--condition ~ .line:not(.line--condition) {
+	padding-left: 21px;
+}
+.line--labelled {
 	display: grid;
 	grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
 	gap: var(--space-3);
 	align-items: baseline;
 }
-.line:has(span) strong {
+.line--labelled strong {
 	text-align: right;
 }
 strong {

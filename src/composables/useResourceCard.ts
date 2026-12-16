@@ -4,6 +4,7 @@ import type { CatalogView } from '../components/catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 
 type Resource = Pick<ResourceRef, 'kind' | 'id'>
+type Disclosure = { expanded: boolean; toggle: () => void }
 type Target = {
 	resource: Resource
 	anchor: HTMLElement
@@ -64,8 +65,12 @@ export const useResourceCard = () => {
 					target.value = row
 			}, 260)
 	}
-	function trigger(row?: Resource, rowId?: number) {
+	function trigger(
+		row?: Resource & { disclosure?: Disclosure },
+		rowId?: number,
+	) {
 		if (!row) return {}
+		const { disclosure } = row
 		const resource = { kind: row.kind, id: row.id }
 		const key = resource.kind + (rowId ?? resource.id)
 		const show = (event: Event, focus = false) => {
@@ -77,12 +82,16 @@ export const useResourceCard = () => {
 				key,
 			}
 		}
-		const expanded = rowId !== undefined && card.value?.key === key
+		const cardOpen = rowId !== undefined && card.value?.key === key
 		return {
 			tabindex: 0,
 			role: rowId === undefined ? 'button' : undefined,
-			'aria-expanded': rowId === undefined ? undefined : expanded,
-			'aria-controls': expanded ? id : undefined,
+			'aria-expanded':
+				disclosure?.expanded ?? (rowId === undefined ? undefined : cardOpen),
+			'aria-controls': cardOpen && !disclosure ? id : undefined,
+			'aria-describedby': cardOpen && disclosure ? id : undefined,
+			'aria-keyshortcuts': disclosure ? 'ArrowLeft' : undefined,
+			'data-card-open': cardOpen || undefined,
 			onMouseenter: (event: MouseEvent) => {
 				keep()
 				const anchor = event.currentTarget as HTMLElement
@@ -103,9 +112,18 @@ export const useResourceCard = () => {
 					show(event)
 			},
 			onBlur: leave,
-			onClick: (event: MouseEvent) => show(event),
+			onClick: (event: MouseEvent) => {
+				if (!disclosure) return show(event)
+				pointed = undefined
+				close()
+				disclosure.toggle()
+			},
 			onKeydown: (event: KeyboardEvent) => {
-				if (event.key !== 'Enter' && event.key !== ' ') return
+				// A disclosure button keeps native Enter and Space for its click.
+				const enterCard = disclosure
+					? event.key === 'ArrowLeft'
+					: event.key === 'Enter' || event.key === ' '
+				if (!enterCard) return
 				event.preventDefault()
 				show(event, true)
 			},

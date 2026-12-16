@@ -1,5 +1,5 @@
 import type { EffectEndCondition } from '../api-facade/contracts'
-import { quantity, quantityUnit } from './quantity'
+import { quantityUnit } from './quantity'
 
 function singleTrigger({ triggers }: EffectEndCondition) {
 	return triggers.length === 1 ? triggers[0] : undefined
@@ -25,27 +25,18 @@ export function effectThreshold(condition: EffectEndCondition) {
 	return `${condition.eventCount} ${thresholdEventName(condition, true)}`
 }
 
-export function effectCompletion(condition: EffectEndCondition) {
-	const { eventCount: n, triggers } = condition
+/** Only show trigger details that the short threshold does not already describe. */
+export function effectTriggerDetails(condition: EffectEndCondition) {
 	const trigger = singleTrigger(condition)
 	if (
 		trigger?.eventKind === 'game_ended' &&
-		trigger.gameEndState === 'completed'
+		(!trigger.gameEndState || trigger.gameEndState === 'completed')
 	)
-		return {
-			after: quantity(n, 'пройденная игра', 'genitive'),
-			details: [],
-		}
+		return []
 	if (
 		trigger?.eventKind === 'exchange_used' &&
 		trigger.exchangeId === undefined
 	)
-		return {
-			after: quantity(n, 'обмен', 'genitive'),
-			details: [],
-		}
-	return {
-		after: quantity(n, 'событие', 'genitive'),
-		details: triggers,
-	}
+		return []
+	return condition.triggers
 }
