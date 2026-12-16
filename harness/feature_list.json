@@ -4,8 +4,8 @@
 			"id": "rulemma-ui-quantities",
 			"title": "Generate Russian quantity forms for interface labels with RuLemma",
 			"priority": 149,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "player-resource-panel-details",

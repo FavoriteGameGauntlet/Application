@@ -4,7 +4,7 @@ import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
 import { applyModeLines, picksEntries } from '../utils/applyMode'
 import { formatSpan } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
-import { plural } from '../utils/plural'
+import { quantity } from '../utils/quantity'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
 import {
 	type CatalogView,
@@ -276,7 +276,7 @@ const units = computed(() => {
 			<div v-if="entry.endCondition" class="stat">
 				<span class="stat__label">Завершается по счётчику</span>
 				<span class="stat__text">{{
-					`${entry.endCondition.eventCount} ${plural(entry.endCondition.eventCount, ['событие', 'события', 'событий'])}`
+					quantity(entry.endCondition.eventCount, 'событие')
 				}}</span>
 			</div>
 		</div>

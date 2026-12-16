@@ -3,7 +3,7 @@ import { effectCompletion } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
-import { plural } from '../utils/plural'
+import { quantity } from '../utils/quantity'
 import {
 	type CatalogView,
 	type CatalogTone,
@@ -79,16 +79,12 @@ function recovery(ability: PerkAbility): Section {
 	if (uses)
 		lines.push({
 			label: 'При получении',
-			text:
-				uses.start +
-				' ' +
-				plural(uses.start, ['применение', 'применения', 'применений']),
+			text: quantity(uses.start, 'применение'),
 		})
 	if (chargesMax > 0)
 		lines.push({
 			label: 'На применение',
-			text:
-				chargesMax + ' ' + plural(chargesMax, ['заряд', 'заряда', 'зарядов']),
+			text: quantity(chargesMax, 'заряд'),
 		})
 	if (renewalPeriod)
 		lines.push({
@@ -104,13 +100,12 @@ function recovery(ability: PerkAbility): Section {
 }
 
 function effectDuration(seconds: number, afterPreposition: boolean) {
-	if (seconds % 3600 === 0) {
-		const hours = seconds / 3600
-		return `${hours} ${plural(hours, ['час', 'часа', 'часов'])}`
-	}
+	if (seconds % 3600 === 0) return quantity(seconds / 3600, 'час')
 	if (seconds % 60 === 0 && seconds < 3600) {
 		const minutes = seconds / 60
-		return `${minutes} ${plural(minutes, [afterPreposition ? 'минуту' : 'минута', 'минуты', 'минут'])}`
+		return afterPreposition
+			? quantity(minutes, 'минута', 'accusative')
+			: quantity(minutes, 'минута')
 	}
 	return formatSpanExact(seconds)
 }

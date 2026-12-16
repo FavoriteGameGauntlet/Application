@@ -5,7 +5,7 @@ import type { JournalEntry, Login, ManualChange } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { router } from '../router/router'
 import { RouteName } from '../router/routeNames'
-import { plural } from '../utils/plural'
+import { quantity } from '../utils/quantity'
 import { useAuthStore } from './authStore'
 import { useJournalStore } from './journalStore'
 import { useMembersStore } from './membersStore'
@@ -229,7 +229,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 
 		toast.show(
 			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
-			`${changes.length} ${plural(changes.length, ['изменение', 'изменения', 'изменений'])} в записи журнала.`,
+			`${quantity(changes.length, 'изменение')} в записи журнала.`,
 		)
 
 		try {

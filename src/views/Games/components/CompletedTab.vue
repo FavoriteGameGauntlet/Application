@@ -16,7 +16,7 @@ import { useCompletedStore } from '../../../stores/completedStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { daysBetween, dayOf, formatShortDay } from '../../../utils/calendar'
 import { formatDuration } from '../../../utils/format'
-import { plural } from '../../../utils/plural'
+import { quantity } from '../../../utils/quantity'
 import ReviewDialog from './ReviewDialog.vue'
 
 type Props = {
@@ -96,9 +96,7 @@ const period = (g: GameHistoryEntry) => {
 
 	return {
 		dates: `${formatShortDay(days.start)} → ${formatShortDay(days.end)}`,
-		length: length
-			? `${length} ${plural(length, ['день', 'дня', 'дней'])}`
-			: 'в тот же день',
+		length: length ? quantity(length, 'день') : 'в тот же день',
 	}
 }
 

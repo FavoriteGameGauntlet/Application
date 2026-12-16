@@ -40,7 +40,7 @@ import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
-import { plural } from '../../utils/plural'
+import { quantityUnit } from '../../utils/quantity'
 import { wheelEntryNoun } from '../../utils/wheelLabels'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useToastStore } from '../../stores/toastStore'
@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
 								<span class="ticket__label">{{
 									spins === undefined
 										? 'прокрутов'
-										: plural(spins, ['прокрут', 'прокрута', 'прокрутов'])
+										: quantityUnit(spins, 'прокрут')
 								}}</span>
 								<span v-if="spins === undefined" class="ticket__accessible"
 									>без ограничений</span
