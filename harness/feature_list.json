@@ -1,6 +1,13 @@
 {
 	"features": [
 		{
+			"id": "rulemma-ui-quantities",
+			"title": "Generate Russian quantity forms for interface labels with RuLemma",
+			"priority": 149,
+			"status": "in_progress",
+			"evidence": ""
+		},
+		{
 			"id": "player-resource-panel-details",
 			"title": "Show resource summaries in the player panel and catalogue details in scrollable hover cards",
 			"priority": 148,
