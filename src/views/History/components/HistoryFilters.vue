@@ -65,9 +65,21 @@ const catalogKinds = {
 } as const satisfies Record<string, ResourceKind>
 const catalog = ref<CatalogOption[]>([])
 const names = computed(() =>
-	(filters.resource === 'points' ? resources.pointTypes : catalog.value).map(
-		({ id, name }) => ({ value: String(id), label: name }),
-	),
+	(filters.resource === 'points'
+		? resources.visiblePointTypes
+		: catalog.value
+	).map(({ id, name }) => ({ value: String(id), label: name })),
+)
+watch(
+	() => resources.visiblePointIds,
+	(ids) => {
+		if (
+			filters.resource === 'points' &&
+			filters.id &&
+			!ids.has(Number(filters.id))
+		)
+			filters.id = ''
+	},
 )
 async function toggleExtra(event: MouseEvent) {
 	anchor.value = event.currentTarget as HTMLButtonElement

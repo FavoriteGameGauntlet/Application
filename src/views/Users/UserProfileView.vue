@@ -15,6 +15,7 @@ import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { useToastStore } from '../../stores/toastStore'
 import { formatHours } from '../../utils/format'
 import { userStatusView } from '../../utils/userStatus'
 
@@ -108,6 +109,15 @@ watch(
 	{ immediate: true },
 )
 
+watch(
+	() => resourcesStore.visiblePointIds,
+	() => {
+		if (canRead.value && login.value !== useSessionStore().login)
+			resourcesStore
+				.loadUser(login.value)
+				.catch((e) => useToastStore().error(e))
+	},
+)
 const stats = computed(() => [
 	{ label: 'Сыграно', value: formatHours(member.value?.playedSeconds ?? 0) },
 	{ label: 'Пройдено', value: member.value?.completedCount ?? 0 },

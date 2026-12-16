@@ -190,7 +190,13 @@ async function pay(picked: Record<number, number[]>) {
 						role="cell"
 						>{{ row.delta }}</span
 					>
-					<span class="dialog__right dialog__was" role="cell"
+					<span
+						v-if="row.was === undefined"
+						class="dialog__right dialog__was"
+						role="cell"
+						>—</span
+					>
+					<span v-else class="dialog__right dialog__was" role="cell"
 						>{{ row.was }} →
 						<span class="dialog__now">{{ row.now }}</span></span
 					>

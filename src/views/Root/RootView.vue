@@ -18,6 +18,7 @@ import { usePresence } from '../../composables/usePresence'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { RouteName } from '../../router/routeNames'
 import { useCurrentGameStore } from '../../stores/currentGameStore'
+import { useJournalStore } from '../../stores/journalStore'
 import { useManualStore } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useMiniModeStore } from '../../stores/miniModeStore'
@@ -40,6 +41,8 @@ const miniModeStore = useMiniModeStore()
 const manualStore = useManualStore()
 const rewardsStore = useRewardsStore()
 const session = useSessionStore()
+const resources = useResourcesStore()
+const journal = useJournalStore()
 const isReady = ref(false)
 const failed = ref(false)
 const seconds = ref(0)
@@ -162,13 +165,17 @@ const refreshAccess = async () => {
 			if (reloadGame) {
 				await Promise.all([
 					useParametersStore().load(),
+					resources.loadPointTypes(),
 					useCurrentGameStore().load(),
-					useResourcesStore().loadMine(),
+					resources.loadMine(),
 					useMembersStore().load(),
 				])
 				reloadGame = false
 			} else {
-				await useParametersStore().load()
+				await Promise.all([
+					useParametersStore().load(),
+					resources.loadPointTypes(),
+				])
 			}
 			return
 		}
@@ -181,8 +188,8 @@ const refreshAccess = async () => {
 		await Promise.all([
 			useParametersStore().load(),
 			useMembersStore().load(),
-			useResourcesStore().loadPointTypes(),
-			useResourcesStore().loadMine(),
+			resources.loadPointTypes(),
+			resources.loadMine(),
 			useCurrentGameStore().load(),
 			rewardsStore.load(),
 		])
@@ -212,6 +219,16 @@ const resume = () => {
 }
 
 watch(() => session.accessRevision, refreshAccess)
+
+// A visibility edit changes earlier events and balances without creating a journal event.
+watch(
+	() => resources.visiblePointIds,
+	() => {
+		if (!isReady.value) return
+		journal.bump()
+		resources.loadUser(session.login).catch((e) => useToastStore().error(e))
+	},
+)
 
 onMounted(() => {
 	useTimerStore().clear()

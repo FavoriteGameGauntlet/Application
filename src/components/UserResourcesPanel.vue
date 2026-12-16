@@ -167,7 +167,7 @@ const rows = computed(() => {
 				key: type.id,
 				name: type.name,
 				kind: 'points' as const,
-				balance: resources.points[type.id] ?? 0,
+				balance: resources.points[type.id],
 			})),
 		perks: () =>
 			resources.perks.map((perk) => ({
@@ -373,7 +373,9 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 					<strong
 						v-if="row.kind === 'points'"
 						:class="{ minus: row.balance < 0 }"
-						>{{ formatPointValue(row.balance) }}</strong
+						>{{
+							row.balance == null ? '—' : formatPointValue(row.balance)
+						}}</strong
 					>
 				</span>
 				<span

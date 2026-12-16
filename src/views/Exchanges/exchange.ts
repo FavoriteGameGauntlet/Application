@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import type {
 	ApplyMode,
+	PointType,
 	CostRef,
 	ResourceRef,
 } from '../../api-facade/contracts'
@@ -48,13 +49,15 @@ export function useExchangeSide(
 			: entries,
 	)
 
-	const have = (entry: ResourceRef) => {
+	const have = (entry: ResourceRef, type?: PointType) => {
 		const mine = resources.byUser[session.login]
 		switch (entry.kind) {
-			case 'points':
-				return resources.sharedTypes.some((type) => type.id === entry.id)
-					? (resources.sharedPoints[entry.id] ?? 0)
-					: (mine.points[entry.id] ?? 0)
+			case 'points': {
+				if (!type) return undefined
+				return type.isShared
+					? resources.sharedPoints[entry.id]
+					: mine.points[entry.id]
+			}
 			case 'item':
 				return countItems(mine.items, entry.id)
 			case 'perk':
@@ -67,20 +70,26 @@ export function useExchangeSide(
 
 	const options = computed(() =>
 		entries.map((entry) => {
-			const before = have(entry)
 			const amount = amountOf(entry)
 			const type =
 				entry.kind === 'points'
-					? resources.pointTypes.find((t) => t.id === entry.id)
+					? resources.visiblePointTypes.find((t) => t.id === entry.id)
 					: undefined
+			const before = have(entry, type)
 			const minimum = entry.kind === 'points' ? type?.minimum : 0
 			const maximum = type?.maximum
-			const after = Math.min(before + amount, maximum ?? Infinity)
-			const owned = entry.kind === 'perk' && before > 0
+			const after =
+				before === undefined
+					? undefined
+					: Math.min(before + amount, maximum ?? Infinity)
+			const owned = entry.kind === 'perk' && before !== undefined && before > 0
 			const reason =
 				!giving && owned
 					? 'Уже есть'
-					: !giving && maximum != null && before >= maximum
+					: !giving &&
+						  maximum != null &&
+						  before !== undefined &&
+						  before >= maximum
 						? 'Максимум'
 						: ''
 			// Several chosen rows may draw on the same stock. A radio replaces the previous choice.
@@ -94,9 +103,14 @@ export function useExchangeSide(
 							.reduce((sum, r) => sum + amountOf(r), 0)
 					: 0
 			const needed = amount + others
-			const spendable = minimum == null ? before : Math.max(0, before - minimum)
+			const spendable =
+				before === undefined || minimum == null
+					? before
+					: Math.max(0, before - minimum)
 			const missing =
-				giving && minimum != null ? Math.max(0, needed - spendable) : 0
+				giving && minimum != null && spendable !== undefined
+					? Math.max(0, needed - spendable)
+					: 0
 			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
 			const label =
@@ -111,7 +125,10 @@ export function useExchangeSide(
 				label,
 				amount,
 				maximum,
-				meta: reason || (!giving ? was + ' → ' + now : ''),
+				meta:
+					before === undefined
+						? '—'
+						: reason || (!giving ? was + ' → ' + now : ''),
 				needed,
 				minimum,
 				spendable,
@@ -157,6 +174,14 @@ export function confirmationRows(sides: ExchangeSide[]) {
 	return sides.flatMap((side) =>
 		side.applied.value.map((row) => {
 			const { kind, id, name } = row.entry
+			if (row.before === undefined)
+				return {
+					name,
+					gain: !side.giving,
+					delta: (side.giving ? '−' : '+') + row.amount,
+					was: undefined,
+					now: undefined,
+				}
 			const key = kind + ':' + id
 			const before = balances.get(key) ?? row.before
 			const after = side.giving

@@ -25,19 +25,21 @@ const query = ref('')
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 const balances = computed(() =>
-	resourcesStore.sharedTypes.map((type) => {
-		const value = resourcesStore.sharedPoints[type.id] ?? 0
+	resourcesStore.sharedTypes
+		.filter((t) => resourcesStore.sharedPoints[t.id] !== undefined)
+		.map((type) => {
+			const value = resourcesStore.sharedPoints[type.id]
 
-		return {
-			type,
-			value,
-			unit: plural(value, [
-				type.unitForms.one,
-				type.unitForms.several,
-				type.unitForms.many,
-			]),
-		}
-	}),
+			return {
+				type,
+				value,
+				unit: plural(value, [
+					type.unitForms.one,
+					type.unitForms.several,
+					type.unitForms.many,
+				]),
+			}
+		}),
 )
 
 type Balance = (typeof balances.value)[number]

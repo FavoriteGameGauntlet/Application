@@ -84,7 +84,7 @@ const pointTypeBody = (input: CatalogEntryInput) => ({
 	name: input.name,
 	description: input.description,
 	startValue: input.startValue ?? 0,
-	isPublic: input.isPublic ?? true,
+	visibility: input.visibility,
 	minimum: input.minimum ?? null,
 	maximum: input.maximum ?? null,
 	unitForms: input.unitForms ?? {

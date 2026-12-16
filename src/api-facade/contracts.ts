@@ -202,14 +202,16 @@ export type WheelSpinResult = {
 /** nominative forms for 1 / 2-4 / 5+, e.g. билет / билета / билетов */
 export type UnitForms = { one: string; several: string; many: string }
 
+export type PointVisibility = 'all' | 'admins' | 'none'
+
 export type PointType = {
 	id: number
 	name: string
 	description: string
 	unitForms: UnitForms
 	startValue: number
-	/** false: only the admins of the party see the type and its values */
-	isPublic: boolean
+	/** Access to balances, history and manual changes. */
+	visibility: PointVisibility
 	/** the points belong to the party, not to a user */
 	isShared: boolean
 	/** null = no lower bound */
@@ -218,7 +220,7 @@ export type PointType = {
 	maximum: number | null
 }
 
-/** the points of one member by the id of the point type; a missing type is 0 */
+/** Visible balances by point type id. */
 export type PointsStanding = {
 	user: UserRef
 	points: Record<number, number>
@@ -621,7 +623,7 @@ export type CatalogEntry = {
 	/** point-types */
 	startValue?: number
 	/** point-types */
-	isPublic?: boolean
+	visibility?: PointVisibility
 	/** point-types */
 	isShared?: boolean
 	/** point-types, null = no lower bound */
@@ -960,11 +962,9 @@ export type Api = {
 	}
 	resources: {
 		/**
-		 * Both personal and shared types (`isShared`), the client splits them. The
-		 * types with `isPublic = false` come only for the admins of the party.
+		 * Admins get every definition for configuration, including types without visible balances.
 		 *
-		 * Backend: GET {party}/points/types (the `isPublic` filter is on the
-		 * backend)
+		 * Backend: GET {party}/points/types
 		 */
 		pointTypes: () => Promise<PointType[]>
 		/**

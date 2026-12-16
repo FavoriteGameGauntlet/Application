@@ -17,6 +17,11 @@ export type CatalogTone = 'plus' | 'minus' | 'plain'
 /** a change of the entry in its row: green adds, red takes */
 export type CatalogTag = { text: string; tone: CatalogTone }
 
+export const pointVisibilityBadge = (entry: CatalogEntry) => {
+	if (entry.visibility === 'none') return 'Скрыто от всех'
+	if (entry.visibility === 'admins') return 'Только админы'
+}
+
 export const catalogViews: { value: CatalogView; label: string }[] = [
 	{ value: 'points', label: catalogInterface.points.label },
 	{ value: 'shared', label: catalogInterface.shared.label },
@@ -123,13 +128,14 @@ export const catalogFacts = (view: CatalogView, entry: CatalogEntry) => {
 		case 'shared': {
 			const minimum = entry.minimum ?? null
 			const maximum = entry.maximum ?? null
+			const badge = pointVisibilityBadge(entry)
 			const hasBounds = minimum !== null || maximum !== null
 
 			return [
 				// «Граница: без границ» would repeat itself
 				`Граница: ${hasBounds ? formatBounds(minimum, maximum) : 'нет'}`,
 				`Старт: ${entry.startValue ?? 0}`,
-				...(entry.isPublic === false ? ['только админы'] : []),
+				...(badge ? [badge.toLowerCase()] : []),
 			]
 		}
 		case 'items':
@@ -190,7 +196,7 @@ export const catalogSummary = (
 					formatBounds(entry.minimum ?? null, entry.maximum ?? null),
 					`старт ${entry.startValue ?? 0}`,
 				],
-				badge: entry.isPublic === false ? 'админы' : undefined,
+				badge: entry.visibility === 'admins' ? 'админы' : undefined,
 			}
 		case 'items':
 			return { summary: changes, badge: `×${entry.usesMax ?? 1}` }

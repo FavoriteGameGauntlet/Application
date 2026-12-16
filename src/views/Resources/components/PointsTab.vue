@@ -89,10 +89,11 @@ const ranking = computed(() => {
 	if (!type || failed.value) return []
 
 	const sorted = resourcesStore.standings
+		.filter(({ points }) => points[type.id] !== undefined)
 		.map(({ user, points }) => ({
 			user,
 			name: membersStore.nameOf(user.login),
-			value: points[type.id] ?? 0,
+			value: points[type.id],
 			minimum: type.minimum,
 			maximum: type.maximum,
 			isMe: user.login === sessionStore.login,

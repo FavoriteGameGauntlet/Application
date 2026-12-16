@@ -45,7 +45,7 @@ const entriesOf = (tab: CatalogView): CatalogEntry[] | undefined => {
 
 	if (kind !== 'point-types') return resourcesStore.catalogEntries[kind]
 
-	return resourcesStore.pointTypes
+	return resourcesStore.visiblePointTypes
 		.filter((type) => type.isShared === (tab === 'shared'))
 		.map((type) => ({ ...type, deleted: false }))
 }

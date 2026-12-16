@@ -1126,6 +1126,13 @@
 			"priority": 146,
 			"status": "todo",
 			"evidence": ""
+		},
+		{
+			"id": "hidden-points-visibility",
+			"title": "Allow hiding personal and shared point balances from every role",
+			"priority": 147,
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		}
 	]
 }
