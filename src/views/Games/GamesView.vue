@@ -143,4 +143,8 @@ const onAdd = async (values: FormValues) => {
 	flex: 1;
 	min-height: 0;
 }
+
+.games :deep(.filter-panel__fields > *) {
+	max-width: calc((100% - var(--list-search-width)) / 2 - var(--space-3));
+}
 </style>

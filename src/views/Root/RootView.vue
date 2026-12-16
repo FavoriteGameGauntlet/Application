@@ -278,7 +278,6 @@ onBeforeUnmount(() => {
 			ref="layout"
 			class="layout"
 			:style="{
-				'--layout-min-width': layoutMinWidth + 'px',
 				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
 			}"
 		>
@@ -302,7 +301,6 @@ onBeforeUnmount(() => {
 					<div
 						class="scroll"
 						:class="{
-							'scroll--manual': route.name === RouteName.Manual,
 							'scroll--contained':
 								route.name === RouteName.AdminParameters ||
 								route.name === RouteName.Games ||
@@ -331,7 +329,7 @@ onBeforeUnmount(() => {
 						v-if="panelMode"
 						id="player-resources"
 						ref="panel"
-						class="resources"
+						class="resource-panel"
 						:pinned
 						@pin="panelMode = pinned ? 'overlay' : 'pinned'"
 						@close="togglePanel"
@@ -346,7 +344,7 @@ onBeforeUnmount(() => {
 .layout {
 	display: flex;
 	height: 100%;
-	min-width: var(--layout-min-width);
+	min-width: v-bind('layoutMinWidth + "px"');
 	background: var(--surface-page);
 }
 
@@ -368,13 +366,13 @@ onBeforeUnmount(() => {
 	min-height: 0;
 }
 
-.resources {
+.workspace > .resource-panel {
 	flex: none;
 	width: var(--resource-panel-width);
 	z-index: 5;
 }
 
-.workspace:not(.workspace--pinned) .resources {
+.workspace:not(.workspace--pinned) > .resource-panel {
 	position: absolute;
 	top: 0;
 	right: 0;
@@ -406,13 +404,5 @@ onBeforeUnmount(() => {
 }
 .scroll--contained > .content > :first-child:not(:last-child) {
 	flex: none;
-}
-
-/* Keep fixed-width controls reachable when the panel takes part of the page. */
-.workspace--pinned .scroll--contained {
-	overflow-x: auto;
-}
-.workspace--pinned .scroll--contained:not(.scroll--manual) > .content {
-	min-width: calc(var(--layout-min-width) - var(--sidebar-w));
 }
 </style>
