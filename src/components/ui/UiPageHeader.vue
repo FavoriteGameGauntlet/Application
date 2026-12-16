@@ -27,6 +27,8 @@ h1 {
 }
 .page-header {
 	display: flex;
+	flex: none;
+	height: 70px;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
