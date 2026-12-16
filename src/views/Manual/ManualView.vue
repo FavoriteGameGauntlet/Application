@@ -34,8 +34,7 @@ import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { formatMoment } from '../../utils/format'
-import { formatUsesLeft } from '../../utils/formatResource'
-import { plural } from '../../utils/plural'
+import { usesCounter } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 import manualHeaderUrl from './manual-header.svg?no-inline'
 
@@ -176,7 +175,7 @@ const itemsForRemoval = (row: Row) =>
 	userItems(row).map((item) => ({
 		value: String(item.id),
 		label: item.name,
-		hint: `${formatUsesLeft(item)} ${plural(item.usesMax, ['применения', 'применений', 'применений'])}`,
+		counter: usesCounter(item),
 	}))
 
 const held = (row: Row) => {

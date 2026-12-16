@@ -23,9 +23,12 @@ export const formatResource = (ref: ResourceRef, pointTypes: PointType[]) => {
 	}
 }
 
-/** «осталось 2 из 3»: what an item copy has left */
-export const formatUsesLeft = (item: { usesLeft: number; usesMax: number }) =>
-	`осталось ${item.usesLeft} из ${item.usesMax}`
+export const usesCounter = (item: { usesLeft: number; usesMax: number }) => ({
+	label: 'Осталось применений',
+	value: item.usesLeft,
+	max: item.usesMax,
+	showMeter: true,
+})
 
 /** «50 золота», «Щит ×2», «перк Коллекционер», «Благословение ×2» */
 export const formatCost = (cost: CostRef, pointTypes: PointType[]) => {

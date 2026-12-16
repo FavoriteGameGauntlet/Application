@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiInput from './UiInput.vue'
 
 export type OptionGroup = {
@@ -9,6 +10,7 @@ export type OptionGroup = {
 		label: string
 		hint?: string
 		meta?: string
+		counter?: CounterProps
 		disabled?: boolean
 	}[]
 }
@@ -95,7 +97,12 @@ onMounted(async () => {
 				>
 					<span class="ui-option-list__text">
 						{{ o.label }}
-						<small v-if="o.hint">{{ o.hint }}</small>
+						<UiCounter
+							v-if="o.counter"
+							v-bind="o.counter"
+							class="option-counter"
+						/>
+						<small v-else-if="o.hint">{{ o.hint }}</small>
 					</span>
 					<span v-if="o.meta" class="ui-option-list__meta">{{ o.meta }}</span>
 				</button>
@@ -109,6 +116,11 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.option-counter {
+	display: flex;
+	--counter-font: var(--type-caption);
+	--counter-width: 44px;
+}
 .ui-option-list {
 	display: flex;
 	flex-direction: column;

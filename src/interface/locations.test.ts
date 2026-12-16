@@ -36,6 +36,17 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 	const resources = locationOptions(interfacePages.resources).map(
 		(option) => option.label,
 	)
+	for (const label of [
+		'Фильтры ресурсов',
+		'Карточка ресурса',
+		'Активные эффекты',
+		'Ожидают',
+	])
+		assert.equal(
+			resources.filter((option) => option === label).length,
+			1,
+			label,
+		)
 	assert.ok(resources.includes('Использование предмета'))
 	assert.ok(resources.includes('Применение перка'))
 	assert.ok(resources.includes('Сброс предмета'))
@@ -123,6 +134,26 @@ test('The points tabs own their filters and standings', () => {
 	assert.ok(
 		!locationOptions(interfacePages['user-detail']).some(
 			({ label }) => label === 'Рейтинг по очкам',
+		),
+	)
+})
+
+test('Player exchanges expose the preview and payment without the resource panel', () => {
+	const labels = locationOptions(interfacePages.exchanges).map(
+		(option) => option.label,
+	)
+	for (const label of [
+		'Фильтры обменов',
+		'Список обменов',
+		'Предпросмотр обмена',
+		'Обмен',
+		'Чем заплатить',
+	])
+		assert.ok(labels.includes(label), label)
+	assert.ok(!labels.includes('Ресурсы игрока'))
+	assert.ok(
+		locationOptions(interfacePages.manual).some(
+			(option) => option.label === 'Ресурсы игрока',
 		),
 	)
 })

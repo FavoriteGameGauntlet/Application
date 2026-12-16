@@ -10,18 +10,25 @@ type Item =
 			icon?: string
 			panel?: string
 			count?: number
-			/** a red dot: something in the tab still needs filling */
-			mark?: boolean
+			/** Accessible reason for the attention dot. */
+			mark?: string
 	  }
 
 type Props = {
 	items?: Item[]
 	variant?: 'underline' | 'pill' | 'vertical'
+	arrowNavigation?: boolean
 	/** 40px high instead of 44, for the tabs of a dialog */
 	compact?: boolean
 }
 
-const { items = [], variant = 'underline', compact } = defineProps<Props>()
+const {
+	items = [],
+	variant = 'underline',
+	compact,
+	arrowNavigation,
+} = defineProps<Props>()
+const useArrows = computed(() => variant === 'vertical' || arrowNavigation)
 
 const model = defineModel<string>()
 
@@ -30,8 +37,7 @@ const normalizedItems = computed(() =>
 )
 
 function onKeydown(event: KeyboardEvent) {
-	if (variant !== 'vertical' || !(event.target instanceof HTMLButtonElement))
-		return
+	if (!useArrows.value || !(event.target instanceof HTMLButtonElement)) return
 
 	const buttons = Array.from(
 		event.target.parentElement?.querySelectorAll('button') ?? [],
@@ -40,10 +46,10 @@ function onKeydown(event: KeyboardEvent) {
 	const last = buttons.length - 1
 	let next: number
 	switch (event.key) {
-		case 'ArrowDown':
+		case variant === 'vertical' ? 'ArrowDown' : 'ArrowRight':
 			next = index === last ? 0 : index + 1
 			break
-		case 'ArrowUp':
+		case variant === 'vertical' ? 'ArrowUp' : 'ArrowLeft':
 			next = index === 0 ? last : index - 1
 			break
 		case 'Home':
@@ -79,9 +85,7 @@ function onKeydown(event: KeyboardEvent) {
 			role="tab"
 			:aria-selected="item.value === model"
 			:aria-controls="item.panel"
-			:tabindex="
-				variant === 'vertical' && item.value !== model ? -1 : undefined
-			"
+			:tabindex="useArrows && item.value !== model ? -1 : undefined"
 			@click="model = item.value"
 		>
 			<UiIcon v-if="item.icon" :name="item.icon" :size="18" />
@@ -91,9 +95,9 @@ function onKeydown(event: KeyboardEvent) {
 			}}</span>
 			<span
 				v-if="item.mark"
-				class="ui-tabs__mark"
+				class="attention-dot"
 				role="img"
-				aria-label="Нужно заполнить"
+				:aria-label="item.mark"
 			></span>
 		</button>
 	</div>
@@ -184,11 +188,9 @@ function onKeydown(event: KeyboardEvent) {
 	height: 40px;
 }
 
-.ui-tabs__mark {
-	width: 8px;
-	height: 8px;
-	background: var(--danger);
-	border-radius: 50%;
+.ui-tabs--underline .attention-dot {
+	top: 7px;
+	right: -9px;
 }
 
 .ui-tabs--underline .ui-tabs__tab--on::after {

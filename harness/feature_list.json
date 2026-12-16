@@ -3,6 +3,20 @@
 		{
 			"id": "reduce-startup-js",
 			"title": "Load non-startup views on first navigation",
+			"priority": 142,
+			"status": "done",
+			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "trace-session-recovery",
+			"title": "Speed up saved session recovery in dev",
+			"priority": 141,
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "player-resource-tables",
+			"title": "Remove the shared points meter and show player items, perks and effects in tables with a detail drawer",
 			"priority": 140,
 			"status": "done",
 			"evidence": "Done 2026-12-15. Full record: harness/archive/features-done.json"
@@ -534,10 +548,10 @@
 		},
 		{
 			"id": "ux-exchange-window",
-			"title": "Bad UX 7 of 12: the player exchange window. Its own checkboxes, though UseDialog picks through UiPickList. «Обменять» is off with no reason. You can pick what you cannot afford, and «станет» goes negative with no mark. Build the window on FormDialog with the choice and a «Нужно …» line, mark the shortage. Overlaps rules-ui-exchanges and single-choice-entries.",
+			"title": "Let players choose costs and rewards in the exchange preview and review the result before paying",
 			"priority": 42,
-			"status": "todo",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-16. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "ux-color-picker",

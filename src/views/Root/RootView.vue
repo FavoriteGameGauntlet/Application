@@ -223,6 +223,7 @@ onBeforeUnmount(() => {
 							route.name === RouteName.AdminParameters ||
 							route.name === RouteName.Games ||
 							route.name === RouteName.Manual ||
+							route.name === RouteName.Exchanges ||
 							route.name === RouteName.Resources ||
 							route.name === RouteName.Users,
 					}"

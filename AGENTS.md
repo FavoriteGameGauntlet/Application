@@ -45,6 +45,8 @@ npx prettier -w <files> # format only the changed files
 
 Run manual checks and checks with mocked data only when the user explicitly requests them.
 
+After the last check that needs temporary probes, timing logs, debug routes, flags, or patched values, remove them from the working tree. Keep the measurements and observations in the verification evidence. Before committing, rerun the required checks and inspect the full PR diff for test-only code and files. Retain diagnostic code only when the user explicitly requests it as part of the deliverable.
+
 ## Plan before edits
 
 After the startup steps and before the first edit of any file, write a plan of changes in the reply and wait until the user has read it and answered. Until then only read, no edits.
@@ -72,11 +74,17 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 Use a private mockup and get explicit approval before implementing the initial design of a screen, form, table, or layout. After the initial design is approved, make requested revisions directly in the client. Steps 3 and 4 apply to the initial design.
 
+While a mockup is under review, apply requests to change or remove elements only in the mockup, even when those elements already exist in the client. Keep any adaptations of shared client code in the mockup workspace. Edit the client before design approval only if the user explicitly asks for that specific change in the client.
+
 1. Walk through the task as the player and, when settings are involved, as the admin. Identify where each person starts, what they need to understand first, what they can do in each state, and how they get back. Use your own design judgment when proposing or revising an interface. Follow the whole task through realistic changes of state, even when the user asks about a single control. If a step is awkward, a label is misleading, or the layout breaks, identify when it happens, explain the effect on the user, and propose a concrete improvement. Resolve routine details within the agreed behavior yourself. Bring choices to the user when they materially change the experience.
 2. Start from the closest relevant screen and reuse the app's navigation, controls, forms, and tables. Keep only the parts that serve the task. Use the app's type styles for headings, body text, labels, and numbers. Compare sizes, line heights, spacing, and hierarchy with the rendered reference. Use the [Favorite Game Gauntlet DesignSystem](https://github.com/FavoriteGameGauntlet/DesignSystem) for brand assets and tokens. Agree on any new component or departure from the established style before implementing it.
 3. Build the interactive mockup as a private Site using Sites. Give the separate design agent the role, states, neighboring screens, and realistic data, including long names, empty states, and errors. Walk through the rendered mockup yourself before sharing it: check navigation, forms, unavailable actions, and scrolling. Do not run the app or its dev server for design review: the user may have `npm run tauri dev` open on port 1420. Never stop a process you did not start.
 4. Share the link to the working private Site and ask for approval. Until approval, do not edit client code or open, update, or merge the client PR for the design. Backend approval, positive feedback, and requests for revisions are not design approval. Design approval is not deployment approval.
 5. When the user flags a problem, address what they saw. Say what was wrong, what changed, and what you verified. Do not answer feedback about the design with an explanation of how you delivered it.
+6. When the same label appears on several screens, use the user's named screen and screenshots to identify the target. A screenshot supplied for comparison is a reference. Preserve its layout unless the user asks to change it.
+7. For visual feedback, review the whole interaction before choosing a fix. If a control duplicates another one or obscures the next action, propose a design that resolves that problem and name the controls it would replace. Get approval for changes to navigation or removals.
+8. Before pushing a visual revision, check the rendered layout with its parent containers, adjacent controls and the reported data state. Compare the edges and spacing with the user's screenshot. A standalone Chrome render cannot verify a Tauri layout that differs in the user's window. Report that discrepancy and what remains unverified. Keep the restrictions on running the app, its dev server and manual or mocked checks.
+9. When unifying indicators across the app, look for local styles and CSS pseudo-elements as well as shared component callers. Check what each indicator means before changing its appearance.
 
 ## Working rules
 

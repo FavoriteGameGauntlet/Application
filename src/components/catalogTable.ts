@@ -34,6 +34,15 @@ export const itemEntryTone = (row: ItemEntryRow): CatalogTone =>
 		? 'plain'
 		: changeTone(row.amount)
 
+// A transfer names the giver. Other changes name the player they affect.
+export function entryRecipient(row: ItemEntryRow) {
+	const chosen =
+		row.kind === 'user-item-transfer'
+			? row.who === 'self'
+			: row.who === 'chosen'
+	return chosen ? 'Выбранный игрок' : 'Владелец'
+}
+
 const pointsHeads = ['Название', 'Единицы в журнале', 'Параметры']
 
 /** the column titles of the admin table, the name first */

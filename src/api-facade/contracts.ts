@@ -231,8 +231,9 @@ export type UserItem = {
 	/** id of the item in the catalogue */
 	itemId: number
 	name: string
-	/** what will happen: «+50 золота» */
 	description: string
+	/** What the action applies, also used in the manual change draft. */
+	useText: string
 	usesLeft: number
 	usesMax: number
 	applyMode: ApplyMode
@@ -244,34 +245,28 @@ export type UserItem = {
 	conditions?: ItemCondition[]
 }
 
-export type Perk = {
-	id: number
-	name: string
-	description: string
-	/** point changes the perk applies while it is held, as text: «+10% золота» */
-	modifiers?: string[]
+export type Perk = Pick<
+	CatalogEntry,
+	'id' | 'name' | 'description' | 'modifiers' | 'changes' | 'ability'
+> & {
 	kind: 'active' | 'passive'
-	/** active perks only */
+	/** Omitted on passive perks and on abilities without a limit. */
 	usesLeft?: number
 	usesMax?: number
-	/** active perks only: what using the ability does */
-	abilityEntries?: ItemEntryRow[]
-	/** active perks only */
-	abilityApplyMode?: ApplyMode
-	/** active perks only: the manual change form has to be opened after the ability is used */
-	abilityIsManualChange?: boolean
 }
 
-export type Effect = {
+export type Effect = Pick<
+	CatalogEntry,
+	'name' | 'description' | 'modifiers' | 'changes' | 'duration' | 'endChange'
+> & {
 	/** id of the copy */
 	id: number
 	/** id of the effect in the catalogue */
 	effectId: number
-	name: string
-	description: string
-	/** what granted the effect; the screen words it with `journalSourceParts` */
-	source: JournalSource
-	/** null = no expiry */
+	/** Private source events are omitted. */
+	source?: JournalSource
+	sourceUnavailable?: boolean
+	/** null = no timer. A counter may still end the effect. */
 	remainingTime: Seconds | null
 }
 
@@ -290,22 +285,16 @@ export type UserResources = {
  * the holder could not pay its costs at completion. The apply works as the use
  * of an item with the holder of the copy as the holder.
  */
-export type PendingEffectEndChange = {
+export type PendingEffectEndChange = EffectEndChange & {
 	/** the id the apply addresses it by */
 	id: number
 	completedDate: ISODate
 	/** id of the effect in the catalogue */
 	effectId: number
 	effectName: string
-	applyMode: ApplyMode
-	/** the manual change form has to be opened after the change is applied */
-	isManualChange: boolean
-	entries: ItemEntryRow[]
 }
 
 export type ResourceKind = 'items' | 'perks' | 'effects'
-
-export type ResourceSummary = { login: Login; count: number }
 
 /** an item, a perk or an effect that can be given or taken by hand */
 export type CatalogOption = { id: number; name: string }
@@ -993,11 +982,6 @@ export type Api = {
 		 * GET {party}/perks/{login}, GET {party}/effects/{login}
 		 */
 		user: (login: Login) => Promise<UserResources>
-		/**
-		 * No aggregate on the backend, one request per user to
-		 * GET {party}/items|perks|effects/{login}
-		 */
-		summary: (kind: ResourceKind) => Promise<ResourceSummary[]>
 		/**
 		 * The catalogue of the party without the deleted entries; the manual
 		 * change form picks the resource from it.

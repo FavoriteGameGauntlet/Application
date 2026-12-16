@@ -20,13 +20,14 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
 import { groupItems } from '../utils/userItems'
+import ItemUses from './ItemUses.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPicker from './ui/UiPicker.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 
-// Only the manual form controls visibility. Exchanges omits open to use the compact layout.
+// The manual form controls visibility and keeps the selected resource category.
 const { open = undefined } = defineProps<{ open?: boolean }>()
 const closable = computed(() => open !== undefined)
 defineEmits<{ close: [] }>()
@@ -81,7 +82,7 @@ const rows = computed(() => {
 				id: item.itemId,
 				name: item.name,
 				note: '',
-				value: `×${item.count}`,
+				value: `×${item.copies.length}`,
 				copies: item.copies,
 			})),
 		points: () =>
@@ -212,27 +213,11 @@ watch([results, () => open], async ([area]) => {
 					>
 				</div>
 
-				<template v-if="closable && row.copies">
-					<span class="row__caption">Осталось применений</span>
-					<div v-for="(copy, index) in row.copies" :key="copy.id" class="copy">
-						<span>Копия {{ index + 1 }}</span>
-						<span
-							v-if="copy.usesMax <= 5"
-							class="copy__meter"
-							aria-hidden="true"
-						>
-							<span
-								v-for="n in copy.usesMax"
-								:key="n"
-								class="copy__step"
-								:class="{ 'copy__step--left': n <= copy.usesLeft }"
-							></span>
-						</span>
-						<span class="row__value"
-							>{{ copy.usesLeft }} из {{ copy.usesMax }}</span
-						>
-					</div>
-				</template>
+				<ItemUses
+					v-if="closable && row.copies"
+					class="copies"
+					:copies="row.copies"
+				/>
 			</div>
 
 			<span v-if="!rows.length" class="rows__empty" role="status">{{
@@ -352,11 +337,11 @@ watch([results, () => open], async ([area]) => {
 	padding: 10px 0;
 }
 
-.panel--closable .row:has(.copy) {
+.panel--closable .row:has(.copies) {
 	padding: var(--space-3) 0;
 }
 
-.panel--closable .row:has(.copy):last-child {
+.panel--closable .row:has(.copies):last-child {
 	padding-bottom: 0;
 }
 
@@ -370,15 +355,9 @@ watch([results, () => open], async ([area]) => {
 	overflow-wrap: anywhere;
 }
 
-.panel--closable .row:has(.copy) .row__name {
+.panel--closable .row:has(.copies) .row__name {
 	font: var(--form-control-font);
 	font-weight: var(--fw-semibold);
-}
-
-.row__caption {
-	font: var(--type-caption);
-	color: var(--text-muted);
-	margin-top: 10px;
 }
 
 .panel--closable .row__note {
@@ -397,40 +376,8 @@ watch([results, () => open], async ([area]) => {
 	background: var(--surface-sunken);
 }
 
-.copy {
-	display: flex;
-	align-items: center;
-	gap: 10px;
+.row .copies {
 	margin-top: var(--space-1);
-	color: var(--text-muted);
-}
-
-.copy > :first-child {
-	margin-right: auto;
-}
-
-.copy + .copy {
-	margin-top: 6px;
-}
-
-.panel--closable .copy .row__value {
-	font-weight: var(--fw-medium);
-}
-
-.copy__meter {
-	display: flex;
-	gap: 3px;
-}
-
-.copy__step {
-	width: 14px;
-	height: 6px;
-	border-radius: 2px;
-	background: var(--border-default);
-}
-
-.copy__step--left {
-	background: var(--accent);
 }
 
 .panel--closable .rows__empty {

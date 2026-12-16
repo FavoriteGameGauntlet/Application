@@ -5,8 +5,10 @@ import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { groupItems } from '../utils/userItems'
+import ItemUses from './ItemUses.vue'
 import CatalogHoverCard from './CatalogHoverCard.vue'
 import type { CatalogView } from './catalogTable'
+import UiCounter from './ui/UiCounter.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import { interfacePages as pages } from '../interface/application'
@@ -86,12 +88,13 @@ const hoveredEntry = computed(
 					v-for="item in items"
 					:key="item.itemId"
 					class="row"
+					:class="{ 'row--multiple': item.copies.length > 1 }"
 					@mouseenter="hover('items', item.itemId, $event)"
 					@mouseleave="hovered = undefined"
 				>
 					<span class="row__name">{{ item.name }}</span>
-					<UiBadge>{{ item.usesLeft }} из {{ item.usesMax }}</UiBadge>
-					<span class="row__value">{{ item.count }}</span>
+					<ItemUses :copies="item.copies" />
+					<span class="row__value">{{ item.copies.length }}</span>
 				</div>
 			</UiScrollArea>
 			<span v-else class="tile__empty">Пусто</span>
@@ -111,9 +114,13 @@ const hoveredEntry = computed(
 					@mouseleave="hovered = undefined"
 				>
 					<span class="row__name">{{ perk.name }}</span>
-					<UiBadge v-if="perk.usesMax !== undefined"
-						>{{ perk.usesLeft ?? 0 }} из {{ perk.usesMax }}</UiBadge
-					>
+					<UiCounter
+						v-if="perk.usesMax !== undefined"
+						label="Осталось применений"
+						:value="perk.usesLeft ?? 0"
+						:max="perk.usesMax"
+						show-meter
+					/>
 				</div>
 			</UiScrollArea>
 			<span v-else class="tile__empty">Пусто</span>
@@ -202,6 +209,7 @@ const hoveredEntry = computed(
 
 /* the rows reach into the tile padding for their hover plate, the bar sits in the right padding */
 .tile__list {
+	--counter-width: 44px;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -220,6 +228,10 @@ const hoveredEntry = computed(
 	font: var(--type-body-sm);
 	border-radius: var(--radius-md);
 	transition: background var(--dur-fast) var(--ease-out);
+}
+
+.row--multiple {
+	align-items: flex-start;
 }
 
 .row:hover {
