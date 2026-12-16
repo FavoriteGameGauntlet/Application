@@ -1091,6 +1091,27 @@
 			"priority": 133,
 			"status": "done",
 			"evidence": "Done 2026-12-14. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "game-catalog-picker",
+			"title": "Use the same game search when players add wishlist entries and admins add games to the wheel. Show covers and release years to distinguish same-name matches. Send the selected game to FGG or let the user enter any title, including when search fails or finds nothing. Depends on Server game-catalog-selection.",
+			"priority": 144,
+			"status": "todo",
+			"evidence": ""
+		},
+		{
+			"id": "current-game-home",
+			"title": "Dedicate Home to the current game. Use full-page artwork, a title or logo, played time, a large timer with progress, rewards and game actions. Keep controls visible with the resource panel pinned. Use FGG artwork when images are missing. With no game, offer the wheel and wishlist instead of an inactive timer. Remove resource tiles and recent events from Home only. Keep profiles, resources and history intact. Depends on Server game-catalog-selection.",
+			"priority": 145,
+			"status": "todo",
+			"evidence": ""
+		},
+		{
+			"id": "home-game-details",
+			"title": "Let players switch Home between minimal and detailed views in settings and remember their choice. Both show the game background, title or logo, time, rewards and controls. The detailed view adds the release year, developer and genres when available. Open further game information on demand. Depends on current-game-home.",
+			"priority": 146,
+			"status": "todo",
+			"evidence": ""
 		}
 	]
 }
