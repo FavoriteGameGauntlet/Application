@@ -168,7 +168,7 @@ export const toPointTypeEntry = (type: PointType): CatalogEntry => ({
 	deleted: false,
 	unitForms: type.unitForms,
 	startValue: type.startValue,
-	isPublic: type.isPublic,
+	visibility: type.visibility,
 	isShared: type.isShared,
 	minimum: type.minimum,
 	maximum: type.maximum,

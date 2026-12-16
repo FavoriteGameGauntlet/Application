@@ -120,7 +120,7 @@ const rows = computed(() => {
 				id: type.id,
 				name: type.name,
 				note: '',
-				value: String(resources.points[type.id] ?? 0),
+				value: String(resources.points[type.id] ?? '—'),
 				copies: undefined,
 			})),
 		perks: () =>

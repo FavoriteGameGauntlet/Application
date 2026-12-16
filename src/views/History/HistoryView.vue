@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { JournalEntry, JournalQuery } from '../../api-facade/contracts'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
@@ -11,6 +11,7 @@ import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { useJournalPages } from '../../composables/useJournalPages'
 import { interfacePages } from '../../interface/application'
+import { useResourcesStore } from '../../stores/resourcesStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../../utils/calendar'
 import HistoryChain from './components/HistoryChain.vue'
@@ -27,6 +28,20 @@ const query = ref<JournalQuery | null>(null)
 const { entries, cursor, pending, ended, failed, more, retry } =
 	useJournalPages(() => query.value)
 const selected = ref<JournalEntry>()
+const resources = useResourcesStore()
+watch(
+	() => resources.visiblePointIds,
+	(current, previous) => {
+		const entry = selected.value
+		if (
+			entry?.eventKind === 'point_changed' &&
+			entry.subjectId !== undefined &&
+			previous.has(entry.subjectId) &&
+			!current.has(entry.subjectId)
+		)
+			selected.value = undefined
+	},
+)
 const feed = useTemplateRef<InstanceType<typeof UiScrollArea>>('feed')
 let trigger: HTMLButtonElement | null = null
 function filter(value: JournalQuery) {

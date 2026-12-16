@@ -138,6 +138,13 @@ const menuOf = (entry: CatalogEntry): RowMenuItems => [
 	},
 ]
 
+watch(
+	() => resources.visiblePointIds,
+	() => {
+		if (kind.value === 'point-types')
+			store.loadCatalog(kind.value).catch((e) => toast.error(e))
+	},
+)
 store.showDeleted = false
 
 watch(
@@ -225,7 +232,12 @@ watch(
 				</div>
 
 				<span v-if="holdersHead" class="cell holders" role="cell">{{
-					(row.entry.holdersTotal ?? 0).toLocaleString('ru-RU')
+					row.entry.visibility === 'none' ||
+					(kind === 'point-types' &&
+						!row.entry.deleted &&
+						!resources.visiblePointIds.has(row.entry.id))
+						? '—'
+						: (row.entry.holdersTotal ?? 0).toLocaleString('ru-RU')
 				}}</span>
 			</UiRowMenu>
 

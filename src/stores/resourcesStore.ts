@@ -26,10 +26,30 @@ import { useToastStore } from './toastStore'
 export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	/** both personal and shared types */
 	const pointTypes = ref<PointType[]>([])
-	const personalTypes = computed(() =>
-		pointTypes.value.filter((t) => !t.isShared),
+	const visiblePointTypes = computed(() =>
+		pointTypes.value.filter(
+			(t) =>
+				t.visibility === 'all' ||
+				(t.visibility === 'admins' && useSessionStore().isAdmin),
+		),
 	)
-	const sharedTypes = computed(() => pointTypes.value.filter((t) => t.isShared))
+	// Only a change of access should refresh dependent screens on a periodic catalogue read.
+	const visiblePointIds = computed<Set<number>>((previous) => {
+		const ids = new Set(visiblePointTypes.value.map((t) => t.id))
+		if (
+			previous &&
+			previous.size === ids.size &&
+			[...ids].every((id) => previous.has(id))
+		)
+			return previous
+		return ids
+	})
+	const personalTypes = computed(() =>
+		visiblePointTypes.value.filter((t) => !t.isShared),
+	)
+	const sharedTypes = computed(() =>
+		visiblePointTypes.value.filter((t) => t.isShared),
+	)
 	/** by the id of the shared point type */
 	const sharedPoints = ref<Record<number, number>>({})
 	const byUser = ref<Record<Login, UserResources>>({})
@@ -74,8 +94,15 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 	const canApplyEndChange = (login: Login) => canActFor(login)
 
+	let latestTypesRead: symbol | undefined
 	const loadPointTypes = async () => {
-		pointTypes.value = await api.resources.pointTypes()
+		const request = Symbol()
+		latestTypesRead = request
+		const session = useSessionStore()
+		const party = session.season?.id
+		const types = await api.resources.pointTypes()
+		if (request === latestTypesRead && session.season?.id === party)
+			pointTypes.value = types
 	}
 
 	const loadSharedPoints = async () => {
@@ -210,7 +237,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		id: number,
 	): CatalogEntry | undefined => {
 		if (kind === 'points') {
-			const type = pointTypes.value.find((t) => t.id === id)
+			const type = visiblePointTypes.value.find((t) => t.id === id)
 
 			return type && { ...type, deleted: false }
 		}
@@ -376,6 +403,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 
 	return {
 		pointTypes,
+		visiblePointTypes,
+		visiblePointIds,
 		personalTypes,
 		sharedTypes,
 		sharedPoints,

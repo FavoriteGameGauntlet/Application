@@ -30,7 +30,7 @@ const points = computed(() =>
 	resourcesStore.personalTypes.map((type) => ({
 		id: type.id,
 		name: type.name,
-		value: resources?.points[type.id] ?? 0,
+		value: resources?.points[type.id] ?? '—',
 	})),
 )
 

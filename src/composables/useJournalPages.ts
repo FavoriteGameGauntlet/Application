@@ -2,6 +2,7 @@ import type { Temporal } from '@js-temporal/polyfill'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { JournalEntry, JournalQuery } from '../api-facade/contracts'
 import { useJournalStore } from '../stores/journalStore'
+import { useResourcesStore } from '../stores/resourcesStore'
 import { useToastStore } from '../stores/toastStore'
 import { periodStart } from '../utils/calendar'
 
@@ -11,6 +12,7 @@ type PageFilters = Omit<JournalQuery, 'cursor'> & {
 
 export const useJournalPages = (getFilters: () => PageFilters | null) => {
 	const journalStore = useJournalStore()
+	const resources = useResourcesStore()
 	const toast = useToastStore()
 	const filters = computed(getFilters)
 	const entries = ref<JournalEntry[]>([])
@@ -55,11 +57,11 @@ export const useJournalPages = (getFilters: () => PageFilters | null) => {
 	}
 
 	watch(
-		[filters, () => journalStore.revision],
-		([current], [previous]) => {
+		[filters, () => journalStore.revision, () => resources.visiblePointIds],
+		([current, , ids], [previous, , oldIds]) => {
 			generation++
 			cursor.value = undefined
-			if (current !== previous) entries.value = []
+			if (current !== previous || ids !== oldIds) entries.value = []
 
 			if (!current) {
 				pending.value = undefined

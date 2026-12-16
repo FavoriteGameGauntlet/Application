@@ -37,7 +37,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
 	<span
-		v-if="row.meta"
+		v-if="row.meta || row.spendable === undefined"
 		class="amount"
 		:class="{ 'amount--danger': row.reason }"
 		>{{ row.meta }}</span

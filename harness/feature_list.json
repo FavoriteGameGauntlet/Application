@@ -1115,10 +1115,10 @@
 		},
 		{
 			"id": "hidden-points-visibility",
-			"title": "Hide personal and shared point balances and history from everyone while keeping party configuration available to admins",
+			"title": "Allow hiding personal and shared point balances from every role",
 			"priority": 147,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		}
 	]
 }

@@ -11,6 +11,7 @@ import {
 	changeTone,
 	itemEntryTone,
 	entryRecipient,
+	pointVisibilityBadge,
 } from './catalogTable'
 import UiBadge from './ui/UiBadge.vue'
 import UiIcon from './ui/UiIcon.vue'
@@ -32,6 +33,7 @@ const toLines = (rows: ItemEntryRow[], texts: string[]) =>
 		tone: itemEntryTone(row),
 	}))
 
+const visibilityBadge = computed(() => pointVisibilityBadge(entry))
 const icon = computed(
 	() =>
 		({
@@ -120,8 +122,8 @@ const units = computed(() => {
 					<UiBadge :tone="entry.perkKind === 'active' ? 'info' : 'neutral'">{{
 						kindLabel
 					}}</UiBadge>
-					<UiBadge v-if="isPoints && entry.isPublic === false">
-						<UiIcon name="lock" :size="12" />Только админы
+					<UiBadge v-if="isPoints && visibilityBadge">
+						<UiIcon name="lock" :size="12" />{{ visibilityBadge }}
 					</UiBadge>
 					<UiBadge v-if="entry.deleted" tone="danger">Удалён</UiBadge>
 				</div>
@@ -344,14 +346,13 @@ const units = computed(() => {
 			<section class="block">
 				<span class="label">Правила</span>
 				<div class="rule rule--icon">
-					<UiIcon
-						:name="entry.isPublic === false ? 'lock' : 'users'"
-						:size="18"
-					/>
+					<UiIcon :name="visibilityBadge ? 'lock' : 'users'" :size="18" />
 					{{
-						entry.isPublic === false
-							? 'Видят только админы'
-							: 'Видят все игроки'
+						entry.visibility === 'none'
+							? 'Никто не видит баланс'
+							: entry.visibility === 'admins'
+								? 'Видят только админы'
+								: 'Видят все игроки'
 					}}
 				</div>
 				<div class="rule rule--icon">

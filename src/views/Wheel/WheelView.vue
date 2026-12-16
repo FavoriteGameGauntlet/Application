@@ -114,7 +114,11 @@ const tickets = computed(() => {
 	return groups.map((group) => ({
 		group,
 		count: wheelStore.availableCount(group),
-		spins: affordableSpins(group.cost, resources),
+		spins: group.cost.some(
+			(c) => c.kind === 'points' && !resourcesStore.visiblePointIds.has(c.id),
+		)
+			? null
+			: affordableSpins(group.cost, resources),
 	}))
 })
 
@@ -447,10 +451,10 @@ onBeforeUnmount(() => {
 									class="ticket__value"
 									:title="spins?.toString()"
 									:aria-hidden="spins === undefined"
-									>{{ spins ?? '∞' }}</span
+									>{{ spins === null ? '—' : (spins ?? '∞') }}</span
 								>
 								<span class="ticket__label">{{
-									spins === undefined
+									spins == null
 										? 'прокрутов'
 										: plural(spins, ['прокрут', 'прокрута', 'прокрутов'])
 								}}</span>

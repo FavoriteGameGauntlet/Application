@@ -5,6 +5,7 @@ import type {
 	CatalogEntry,
 	CatalogEntryInput,
 	CatalogKind,
+	PointVisibility,
 } from '../../../api-facade/contracts'
 import {
 	descriptionField,
@@ -184,6 +185,7 @@ const sections = computed<FormSection[]>(() => {
 							options: [
 								{ value: 'all', label: 'Все игроки' },
 								{ value: 'admins', label: 'Только админы' },
+								{ value: 'none', label: 'Никто' },
 							],
 						},
 					],
@@ -572,7 +574,7 @@ const initial = computed<FormValues>(() => ({
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
 	maximum: entry?.maximum != null ? String(entry.maximum) : '',
-	visibility: entry?.isPublic === false ? 'admins' : 'all',
+	visibility: entry?.visibility ?? 'all',
 }))
 
 const title = computed(() => (entry ? `Изменить «${entry.name}»` : undefined))
@@ -732,7 +734,7 @@ const onSave = async (values: FormValues) => {
 		input.startValue = numberOf(values, 'startValue') ?? 0
 		input.minimum = numberOf(values, 'minimum') ?? null
 		input.maximum = numberOf(values, 'maximum') ?? null
-		input.isPublic = textOf(values, 'visibility') !== 'admins'
+		input.visibility = textOf(values, 'visibility') as PointVisibility
 
 		if (!entry) input.isShared = shared
 	}

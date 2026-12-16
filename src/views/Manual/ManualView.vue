@@ -124,13 +124,13 @@ const held = (row: Row) => {
 	const resources = resourcesStore.byUser[row.who]
 	const id = Number(row.resId)
 
-	if (row.type === 'shared-points') return resourcesStore.sharedPoints[id] ?? 0
+	if (row.type === 'shared-points') return resourcesStore.sharedPoints[id]
 
-	if (!resources) return 0
+	if (!resources) return row.type === 'points' ? undefined : 0
 
 	switch (row.type) {
 		case 'points':
-			return resources.points[id] ?? 0
+			return resources.points[id]
 		case 'item':
 			return countItems(resources.items, id)
 		case 'perk':
@@ -143,7 +143,9 @@ const held = (row: Row) => {
 const pointLimitError = (row: Row, value: number): RowError | undefined => {
 	if (row.type !== 'points' && row.type !== 'shared-points') return
 
-	const type = resourcesStore.pointTypes.find((t) => t.id === Number(row.resId))
+	const type = resourcesStore.visiblePointTypes.find(
+		(t) => t.id === Number(row.resId),
+	)
 
 	if (type?.minimum != null && value < type.minimum)
 		return {
@@ -219,10 +221,24 @@ const itemPreviews = computed(() => {
 
 const calc = (row: Row): RowResult => {
 	if (isItemRemoval(row)) return calcItemRemoval(row)
+	if (
+		(row.type === 'points' || row.type === 'shared-points') &&
+		row.resId &&
+		!resourcesStore.visiblePointIds.has(Number(row.resId))
+	) {
+		return {
+			delta: 0,
+			was: '',
+			now: '',
+			complete: false,
+			error: { field: 'resource', text: 'Этот тип очков недоступен.' },
+		}
+	}
 
 	const preview =
 		row.type === 'item' ? itemPreviews.value.get(row.id) : undefined
 	const was = preview?.was ?? held(row)
+	if (was === undefined) return { delta: 0, was: '', now: '', complete: false }
 	if (isNumeric(row.type)) {
 		const amount = Math.abs(parseInt(row.n, 10) || 0)
 		const delta = row.act === 'plus' ? amount : -amount
@@ -349,8 +365,18 @@ const toChange = (row: Row): ManualChange => {
 	}
 }
 
+const hiddenSource = computed(() => {
+	const current = draft.value
+	return (
+		current?.kind === 'fix' &&
+		current.entry.eventKind === 'point_changed' &&
+		current.entry.subjectId !== undefined &&
+		!resourcesStore.visiblePointIds.has(current.entry.subjectId)
+	)
+})
 const canApply = computed(
 	() =>
+		!hiddenSource.value &&
 		views.value.length > 0 &&
 		views.value.every(({ result }) => result.complete && !result.error),
 )
@@ -387,6 +413,7 @@ onMounted(async () => {
 	}
 
 	await Promise.all([
+		resourcesStore.loadPointTypes(),
 		resourcesStore.loadSharedPoints(),
 		resourcesStore.loadCatalog('items'),
 		resourcesStore.loadCatalog('perks'),
@@ -452,7 +479,10 @@ watch(
 			/>
 
 			<UiScrollArea ref="editor" class="card__rows">
-				<div v-if="draft.kind === 'fix'" class="card card--quiet">
+				<div v-if="hiddenSource" class="card card--quiet">
+					Исходная запись скрыта
+				</div>
+				<div v-else-if="draft.kind === 'fix'" class="card card--quiet">
 					<div class="card__label">Исходная запись</div>
 					<div class="entry entry--head">
 						<span>Когда</span>
