@@ -22,7 +22,6 @@ import {
 } from '../utils/payment'
 import { RouteName } from '../router/routeNames'
 import { router } from '../router/router'
-import type { HttpErrorResponse } from '../api-facade/http'
 import { useCurrentGameStore } from './currentGameStore'
 import { useJournalStore } from './journalStore'
 import { useManualStore } from './manualStore'
@@ -354,18 +353,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			await roll(spin)
 		} catch (e) {
 			spinning.value = false
-
-			if (
-				(e as HttpErrorResponse).body?.code === 'CURRENT_GAME_ALREADY_EXISTS'
-			) {
-				useToastStore().show(
-					'Идёт игра',
-					'Колесо игр можно крутить, когда текущая игра закончена.',
-					'danger',
-				)
-			} else {
-				useToastStore().error(e)
-			}
+			useToastStore().error(e)
 		}
 	}
 
@@ -513,7 +501,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			// the server keeps the spin after the apply, and a restored one could be applied twice
 			await Promise.all([
 				refreshed,
-				api.wheel.discard(applied.source.groupId).catch(() => undefined),
+				api.wheel.discard(applied.source.groupId).catch((e) => toast.error(e)),
 			])
 
 			if (startsGame) {

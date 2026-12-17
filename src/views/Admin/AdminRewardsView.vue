@@ -21,10 +21,8 @@ import UiChange from '../../components/ui/UiChange.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
-import {
-	duplicateRewardMessage,
-	useRewardsStore,
-} from '../../stores/rewardsStore'
+import { duplicateRewardMessage } from '../../api-facade/errors'
+import { useRewardsStore } from '../../stores/rewardsStore'
 import { useToastStore } from '../../stores/toastStore'
 import {
 	gameEndStateLabels,

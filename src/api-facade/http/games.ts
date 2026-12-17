@@ -6,7 +6,8 @@ import type {
 	RemovedWishlistEntry,
 	WishlistEntry,
 } from '../contracts'
-import { type HttpErrorResponse, http } from '../http'
+import { errorBody } from '../errors'
+import { http } from '../http'
 import { currentLogin, partyPath, toSeconds } from './context'
 
 type GameHistoryEntryDto = Omit<
@@ -27,11 +28,8 @@ const getReview = async (gameId: number, login: Login) => {
 			)
 		).body
 	} catch (e) {
-		// the user has not rated the game
-		if (
-			(e as HttpErrorResponse).status === 404 ||
-			(e as HttpErrorResponse).body?.code === 'GAME_REVIEWS_HIDDEN'
-		)
+		const code = errorBody(e)?.code
+		if (code === 'GAME_REVIEW_NOT_FOUND' || code === 'GAME_REVIEWS_HIDDEN')
 			return null
 
 		throw e

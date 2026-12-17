@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type { Timer } from '../api-facade/contracts'
-import type { HttpErrorResponse } from '../api-facade/http'
+import { errorBody } from '../api-facade/errors'
 import { StoreName } from '../enums/storeName'
 import { formatClock } from '../utils/format'
 import { useCurrentGameStore } from './currentGameStore'
@@ -76,11 +76,7 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 			if (id === requestId) set(result)
 		} catch (e) {
 			if (id !== requestId) return
-			if (
-				(e as Partial<HttpErrorResponse>).body?.code !==
-				'CURRENT_TIMER_NOT_FOUND'
-			)
-				throw e
+			if (errorBody(e)?.code !== 'CURRENT_TIMER_NOT_FOUND') throw e
 
 			timer.value = undefined
 		}
@@ -122,12 +118,17 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 		syncing = true
 		const finishedAt = timer.value?.lastActionDate
 
-		for (let attempt = 0; attempt < 10; attempt++) {
+		for (
+			let remainingAttempts = 10;
+			remainingAttempts > 0;
+			remainingAttempts--
+		) {
 			if (session.season?.access.paused) break
 			try {
 				await load()
-			} catch {
-				// the timer is being replaced, the next attempt gets the new one
+			} catch (e) {
+				// A temporary failure during timer replacement should surface only once.
+				if (remainingAttempts === 1) useToastStore().error(e)
 			}
 
 			if (
@@ -140,7 +141,7 @@ export const useTimerStore = defineStore(StoreName.Timer, () => {
 					useCurrentGameStore().load(),
 					useMembersStore().load(),
 					useResourcesStore().loadMine(),
-				]).catch(() => {})
+				]).catch((e) => useToastStore().error(e))
 				useJournalStore().bump()
 				break
 			}

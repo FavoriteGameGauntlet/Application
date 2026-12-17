@@ -8,7 +8,7 @@ import type {
 	RemovedWishlistEntry,
 	WishlistEntry,
 } from '../api-facade/contracts'
-import type { HttpErrorResponse } from '../api-facade/http'
+import { errorBody } from '../api-facade/errors'
 import { StoreName } from '../enums/storeName'
 import { useSessionStore } from './sessionStore'
 import { useMembersStore } from './membersStore'
@@ -77,7 +77,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 			lists.value[login] = [...(lists.value[login] ?? []), game]
 			return 'added'
 		} catch (e) {
-			const code = (e as HttpErrorResponse).body?.code
+			const code = errorBody(e)?.code
 
 			if (code === 'WISHLIST_GAME_ALREADY_EXISTS') return 'exists'
 			if (code === 'GAME_ALREADY_PICKED') return 'picked'
@@ -98,7 +98,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 			)
 			return true
 		} catch (e) {
-			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_EDIT_DISABLED')
+			if (errorBody(e)?.code === 'WISHLIST_EDIT_DISABLED')
 				session.invalidateAccess()
 			useToastStore().error(e)
 			return false
@@ -117,7 +117,7 @@ export const useWishlistStore = defineStore(StoreName.Wishlist, () => {
 				{ ...game, removalKind: 'removed' },
 			]
 		} catch (e) {
-			if ((e as HttpErrorResponse).body?.code === 'WISHLIST_REMOVE_DISABLED')
+			if (errorBody(e)?.code === 'WISHLIST_REMOVE_DISABLED')
 				session.invalidateAccess()
 			useToastStore().error(e)
 		}

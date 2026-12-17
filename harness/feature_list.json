@@ -4,8 +4,8 @@
 			"id": "structured-api-errors",
 			"title": "Explain API errors in Russian using structured server details",
 			"priority": 151,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		},
 		{
 			"id": "notification-history",

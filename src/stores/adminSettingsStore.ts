@@ -8,12 +8,10 @@ import type {
 	PartyMember,
 	PartyMemberUpdateInput,
 } from '../api-facade/contracts'
-import type { HttpErrorResponse } from '../api-facade/http'
+import { errorBody } from '../api-facade/errors'
 import { StoreName } from '../enums/storeName'
 import { useMembersStore } from './membersStore'
 import { useToastStore } from './toastStore'
-
-const codeOf = (e: unknown) => (e as Partial<HttpErrorResponse>).body?.code
 
 export const useAdminSettingsStore = defineStore(
 	StoreName.AdminSettings,
@@ -55,7 +53,7 @@ export const useAdminSettingsStore = defineStore(
 				await loadMembers()
 				return 'added'
 			} catch (e) {
-				const code = codeOf(e)
+				const code = errorBody(e)?.code
 
 				if (code === 'USER_LOGIN_NOT_FOUND') return 'not-found'
 				if (code === 'MEMBER_ALREADY_EXISTS') return 'already-member'

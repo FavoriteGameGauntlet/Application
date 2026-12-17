@@ -1,10 +1,12 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import type { HttpErrorResponse } from '../api-facade/http'
+import { errorBody, errorMessage } from '../api-facade/errors'
 import { isSessionExpired } from '../api-facade/sessionExpired'
 import { persistentStorage, StoreKey } from '../services/persistentStorage'
 import { useAuthStore } from './authStore'
+import { useParametersStore } from './parametersStore'
+import { useResourcesStore } from './resourcesStore'
 import { useSessionStore } from './sessionStore'
 import { StoreName } from '../enums/storeName'
 
@@ -96,38 +98,33 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 	const error = (e: unknown, owner = login.value) => {
 		// Session recovery handles these errors before callers show them.
 		if (isSessionExpired(e)) return
-		const code = (e as Partial<HttpErrorResponse>).body?.code
+		const code = errorBody(e)?.code
+		const message = errorMessage(e, {
+			points:
+				code === 'NOT_ENOUGH_POINTS'
+					? useResourcesStore().pointTypes
+					: undefined,
+			parameters:
+				code === 'SYSTEM_PARAMETER_INVALID_VALUE'
+					? useParametersStore().parameters
+					: undefined,
+		})
 		if (code === 'PARTY_PAUSED') {
 			useSessionStore().invalidateAccess()
-			show('Партия окончена', 'Только просмотр', 'info', owner)
+			show('Партия окончена', message, 'info', owner)
 			return
 		}
-		if (code === 'PARTY_READ_BEFORE_START_DISABLED') {
-			show(
-				'Партия ещё не началась',
-				'Просмотр станет доступен после старта.',
-				'info',
-				owner,
-			)
+		if (
+			code === 'PARTY_READ_BEFORE_START_DISABLED' ||
+			code === 'PARTY_WRITE_BEFORE_START_DISABLED'
+		) {
+			useSessionStore().invalidateAccess()
+			show('Партия ещё не началась', message, 'info', owner)
 			return
 		}
-		if (code === 'PARTY_WRITE_BEFORE_START_DISABLED') {
-			show(
-				'Партия ещё не началась',
-				'Изменения станут доступны после старта.',
-				'info',
-				owner,
-			)
-			return
-		}
-
-		show(
-			'Ошибка',
-			(e as Partial<HttpErrorResponse>).body?.message ??
-				'Что-то пошло не так. Попробуй ещё раз.',
-			'danger',
-			owner,
-		)
+		if (code === 'NOT_ADMIN' || code === 'NOT_PARTY_CREATOR')
+			useSessionStore().invalidateAccess()
+		show('Ошибка', message, 'danger', owner)
 	}
 
 	return {

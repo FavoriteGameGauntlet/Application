@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { HttpErrorResponse } from '../../api-facade/http'
+import { errorMessage } from '../../api-facade/errors'
 import AppLogo from '../../components/AppLogo.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiCheckbox from '../../components/ui/UiCheckbox.vue'
@@ -88,12 +88,7 @@ const onSubmit = async () => {
 			await authStore.logIn(credentials, rememberPassword.value)
 		}
 	} catch (e) {
-		const body = (e as HttpErrorResponse).body
-
-		serverError.value =
-			body?.code === 'WRONG_AUTH_DATA'
-				? 'Неправильный логин или пароль.'
-				: (body?.message ?? 'Не получилось войти. Попробуй ещё раз.')
+		serverError.value = errorMessage(e)
 		return
 	}
 

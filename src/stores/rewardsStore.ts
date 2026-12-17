@@ -2,12 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { RewardRule, RewardRuleInput } from '../api-facade/contracts'
-import type { HttpErrorResponse } from '../api-facade/http'
 import { StoreName } from '../enums/storeName'
 import { useToastStore } from './toastStore'
-
-export const duplicateRewardMessage =
-	'Для этого события с таким уточнением уже есть правило награды.'
 
 export const useRewardsStore = defineStore(StoreName.Rewards, () => {
 	const list = ref<RewardRule[]>([])
@@ -69,15 +65,7 @@ export const useRewardsStore = defineStore(StoreName.Rewards, () => {
 			return true
 		} catch (e) {
 			if (scope !== partyScope) return false
-			if (
-				(e as HttpErrorResponse).body?.code === 'REWARD_TRIGGER_ALREADY_EXISTS'
-			)
-				toast.show(
-					'Не удалось сохранить правило',
-					duplicateRewardMessage,
-					'danger',
-				)
-			else toast.error(e)
+			toast.error(e)
 			return false
 		} finally {
 			if (scope === partyScope) busy.value = false

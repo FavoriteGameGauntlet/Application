@@ -7,7 +7,8 @@ import type {
 	WheelSource,
 	WheelSpinResult,
 } from '../contracts'
-import { http, type HttpErrorResponse } from '../http'
+import { errorBody } from '../errors'
+import { http } from '../http'
 import { toPaymentBody } from './payment'
 import {
 	type NamedChangeEntryDto,
@@ -196,8 +197,7 @@ const getGroups = async (): Promise<WheelGroup[]> => {
 }
 
 const isLastSpinMissing = (e: unknown) =>
-	(e as Partial<HttpErrorResponse>).body?.code ===
-	'LAST_WHEEL_EFFECTS_NOT_FOUND'
+	errorBody(e)?.code === 'LAST_WHEEL_EFFECTS_NOT_FOUND'
 
 export const wheel: Api['wheel'] = {
 	groups: getGroups,
