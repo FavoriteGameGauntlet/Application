@@ -260,7 +260,14 @@ const sections = computed(() => {
 				<h3>{{ group.title }}</h3>
 				<div class="relations">
 					<div v-for="(link, i) in group.rows" :key="i" class="relation">
-						<UiIcon :name="catalogIcon(link.view)" :size="16" />
+						<span
+							class="source-icon"
+							role="img"
+							:title="link.typeLabel"
+							:aria-label="link.typeLabel"
+						>
+							<UiIcon :name="catalogIcon(link.view)" :size="16" />
+						</span>
 						<b :class="link.tone">{{ link.value }}</b>
 						<div class="source">
 							<strong
@@ -268,7 +275,7 @@ const sections = computed(() => {
 								:class="{ 'resource-link': link.from }"
 								>{{ link.name }}</strong
 							>
-							<span class="meta">{{ link.context }}</span>
+							<span v-if="link.context" class="meta">{{ link.context }}</span>
 							<span v-if="link.who" class="meta">{{ link.who }}</span>
 							<span v-if="link.note" class="meta">{{ link.note }}</span>
 						</div>
@@ -502,7 +509,8 @@ dt,
 .relation + .relation {
 	border-top: 1px solid var(--border-subtle);
 }
-.relation > .ui-icon {
+.source-icon {
+	display: flex;
 	margin-top: 2px;
 }
 .relation > b {

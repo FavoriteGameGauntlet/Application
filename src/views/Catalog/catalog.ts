@@ -20,17 +20,19 @@ import {
 	catalogSections,
 	modifierSummary,
 } from '../../components/catalogDetails'
+import { catalogEditors, catalogInterface } from '../../interface/application'
 import { formatSpan, formatPointValue } from '../../utils/format'
 import type { CardSource } from '../../composables/useResourceCard'
 import { effectThreshold } from '../../utils/effectCondition'
 
 export type WheelKind = WheelCatalogGroup['kind']
 type Link = {
-	view: Tab
+	view: ResourceKind | 'wheel'
+	typeLabel: string
 	from?: CardSource
 	name: string
 	value: string
-	context: string
+	context?: string
 	note?: string
 	who?: string
 	tone: CatalogTone
@@ -111,9 +113,15 @@ export function indexCatalog(
 		view: ResourceKind | 'wheel',
 		source: CatalogEntry | WheelCatalogGroup | WheelEntry,
 		rows: ItemEntryRow[] | undefined,
-		context: string,
-		mode?: ApplyMode,
-		modifier = false,
+		{
+			context,
+			mode,
+			modifier = false,
+		}: {
+			context?: string
+			mode?: ApplyMode
+			modifier?: boolean
+		},
 	) {
 		const from: CardSource | undefined =
 			view !== 'wheel'
@@ -133,6 +141,10 @@ export function indexCatalog(
 			const list = index.get(target) ?? []
 			list.push({
 				view,
+				typeLabel:
+					view === 'wheel'
+						? catalogInterface.wheel.label
+						: catalogEditors[view].label,
 				from,
 				name: source.name,
 				context,
@@ -156,26 +168,29 @@ export function indexCatalog(
 		}
 	}
 	for (const e of catalog.items)
-		add('items', e, e.entries, 'Предмет', e.applyMode)
+		add('items', e, e.entries, { mode: e.applyMode })
 	for (const e of catalog.perks) {
-		add('perks', e, modifiersOf(e), 'Перк', undefined, true)
+		add('perks', e, modifiersOf(e), { modifier: true })
 		if (e.ability)
-			add('perks', e, e.ability.entries, 'Способность', e.ability.applyMode)
+			add('perks', e, e.ability.entries, {
+				context: catalogEditors.perks.children.ability.label,
+				mode: e.ability.applyMode,
+			})
 	}
 	for (const e of catalog.effects) {
-		add('effects', e, modifiersOf(e), 'Эффект', undefined, true)
+		add('effects', e, modifiersOf(e), { modifier: true })
 		if (e.endChange)
-			add(
-				'effects',
-				e,
-				e.endChange.entries,
-				'При завершении',
-				e.endChange.applyMode,
-			)
+			add('effects', e, e.endChange.entries, {
+				context: 'При завершении',
+				mode: e.endChange.applyMode,
+			})
 	}
 	for (const group of groups) {
 		for (const e of group.entries)
-			add('wheel', wheelEntry(group, e), e.entries, group.name, e.applyMode)
+			add('wheel', wheelEntry(group, e), e.entries, {
+				context: group.name,
+				mode: e.applyMode,
+			})
 		add(
 			'wheel',
 			group,
@@ -185,11 +200,13 @@ export function indexCatalog(
 				amount: -c.amount,
 				who: 'self',
 			})),
-			'Цена прокрута',
+			{ context: 'Цена прокрута' },
 		)
 	}
 	return index
 }
+
+const linkTerms = (link: Link) => [link.name, link.typeLabel, link.context]
 
 export function related(
 	entry: Entry,
@@ -199,7 +216,7 @@ export function related(
 ) {
 	const rank = (link: Link) =>
 		Number(source === link.view) * 2 +
-		Number(query.trim() !== '' && matches(query, [link.name, link.context]))
+		Number(query.trim() !== '' && matches(query, linkTerms(link)))
 	return [
 		{
 			title: entry.unitForms ? 'Как получить' : 'Где получить',
@@ -255,7 +272,7 @@ export function searchTerms(
 		),
 		entry.endCondition ? effectThreshold(entry.endCondition) : undefined,
 		period(entry),
-		...(index.get(entry) ?? []).flatMap((l) => [l.name, l.context]),
+		...(index.get(entry) ?? []).flatMap(linkTerms),
 		...Object.values(entry.unitForms ?? {}),
 	]
 }
