@@ -4,11 +4,14 @@ import type {
 	ItemEntryRow,
 	ResourceKind,
 	WheelCatalogGroup,
+	WheelCatalogEntry,
 	PointType,
-	ChangeRow,
 } from '../../api-facade/contracts'
 import {
 	type CatalogView,
+	type CatalogCardEntry as Entry,
+	type CatalogCardView as Tab,
+	type WheelEntry,
 	type CatalogTone,
 	changeTone,
 } from '../../components/catalogTable'
@@ -17,18 +20,14 @@ import {
 	catalogSections,
 	modifierSummary,
 } from '../../components/catalogDetails'
-import { resourceInterface } from '../../interface/application'
 import { formatSpan, formatPointValue } from '../../utils/format'
-import { formatCost } from '../../utils/formatResource'
+import type { CardSource } from '../../composables/useResourceCard'
 import { effectThreshold } from '../../utils/effectCondition'
 
-export type Tab = CatalogView | 'wheel'
 export type WheelKind = WheelCatalogGroup['kind']
-export type Entry = CatalogEntry & { group?: WheelCatalogGroup }
-type Resource = Pick<ChangeRow, 'kind'> & { id: number }
 type Link = {
 	view: Tab
-	from?: Resource
+	from?: CardSource
 	name: string
 	value: string
 	context: string
@@ -38,30 +37,24 @@ type Link = {
 	modifier: boolean
 }
 export type Index = Map<Entry, Link[]>
-export const iconOf = (view: Tab) =>
-	view === 'wheel' ? 'refresh-cw' : resourceInterface[view].icon
 export const period = (entry: Entry) =>
 	entry.duration ? formatSpan(entry.duration, 'мин') : ''
-export const price = (group: WheelCatalogGroup, types: PointType[]) =>
-	group.cost.map((c) => formatCost(c, types))
-export const entryKey = (entry: Entry) =>
-	entry.group ? entry.group.id + '-' + entry.id : String(entry.id)
 
-export function repeatRule(group: WheelCatalogGroup) {
-	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
-	return group.noRepeat
-		? entries + ' больше не выпадут'
-		: entries + ' могут выпасть снова'
+function wheelEntry(
+	group: WheelCatalogGroup,
+	entry: WheelCatalogEntry,
+): WheelEntry {
+	return {
+		...entry,
+		group,
+		description: entry.description ?? '',
+		deleted: false,
+	}
 }
 
-export function wheelEntries(groups: WheelCatalogGroup[]): Entry[] {
+export function wheelEntries(groups: WheelCatalogGroup[]) {
 	return groups.flatMap((group) =>
-		group.entries.map((entry) => ({
-			...entry,
-			group,
-			description: entry.description ?? '',
-			deleted: false,
-		})),
+		group.entries.map((entry) => wheelEntry(group, entry)),
 	)
 }
 
@@ -116,16 +109,18 @@ export function indexCatalog(
 	}
 	function add(
 		view: ResourceKind | 'wheel',
-		source: { id: number; name: string },
+		source: CatalogEntry | WheelCatalogGroup | WheelEntry,
 		rows: ItemEntryRow[] | undefined,
 		context: string,
 		mode?: ApplyMode,
 		modifier = false,
 	) {
-		const from =
-			view === 'wheel'
-				? undefined
-				: { id: source.id, kind: resourceKinds[view] }
+		const from: CardSource | undefined =
+			view !== 'wheel'
+				? { id: source.id, kind: resourceKinds[view] }
+				: 'group' in source
+					? { kind: 'wheel', entry: source }
+					: undefined
 		for (const row of rows ?? []) {
 			if (
 				row.targetId === undefined ||
@@ -180,7 +175,7 @@ export function indexCatalog(
 	}
 	for (const group of groups) {
 		for (const e of group.entries)
-			add('wheel', e, e.entries, group.name, e.applyMode)
+			add('wheel', wheelEntry(group, e), e.entries, group.name, e.applyMode)
 		add(
 			'wheel',
 			group,

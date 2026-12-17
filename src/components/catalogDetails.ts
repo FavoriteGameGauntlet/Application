@@ -2,14 +2,17 @@ import type {
 	CatalogEntry,
 	ItemEntryRow,
 	PerkAbility,
+	PointType,
+	WheelCatalogGroup,
 } from '../api-facade/contracts'
 import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
+import { formatCost } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
-	type CatalogView,
+	type CatalogCardView,
 	type CatalogTone,
 	itemEntryTone,
 	modifierTags,
@@ -34,7 +37,7 @@ type Actions = Pick<
 	'entries' | 'changes' | 'applyMode' | 'isManualChange' | 'conditions'
 >
 
-export function actions(title: string, source: Actions): Section {
+function actions(title: string, source: Actions): Section {
 	const lines: Line[] = (source.entries ?? []).map((row, i) => {
 		const text = source.changes?.[i] ?? row.text ?? ''
 		if (row.kind === 'user-item-transfer' || row.kind === 'user-item')
@@ -57,6 +60,48 @@ export function actions(title: string, source: Actions): Section {
 			? 'Можно выбрать несколько действий'
 			: 'Выберите одно или несколько действий'
 	return { title, lines, note }
+}
+
+export const price = (group: WheelCatalogGroup, types: PointType[]) =>
+	group.cost.map((c) => formatCost(c, types))
+
+export function repeatRule(group: WheelCatalogGroup) {
+	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
+	return group.noRepeat
+		? entries + ' больше не выпадут'
+		: entries + ' могут выпасть снова'
+}
+
+export const wheelFacts = (group: WheelCatalogGroup) => [
+	{ label: 'Группа', value: group.name },
+	{ label: 'Повторы', value: repeatRule(group) },
+]
+
+function wheelSections(entry: CatalogEntry): Section[] {
+	const sections: Section[] = []
+	if (entry.entries?.length) {
+		const result = actions('Результат', { ...entry, isManualChange: false })
+		const hasChosen = entry.entries.some((row) => row.who === 'chosen')
+		for (const line of result.lines) {
+			if (!line.row) continue
+			line.label =
+				line.row.who === 'chosen'
+					? 'Выбранные игроки'
+					: hasChosen
+						? 'Ты'
+						: undefined
+		}
+		if (entry.applyMode === 'one') result.note = 'Одно действие на выбор'
+		if (entry.applyMode === 'any')
+			result.note = 'Одно или несколько действий на выбор'
+		sections.push(result)
+	}
+	if (entry.isManualChange)
+		sections.push({
+			title: sections.length ? 'После применения' : 'Результат',
+			lines: [{ text: 'Ручное изменение' }],
+		})
+	return sections
 }
 
 export function actionSummary(source: Actions) {
@@ -154,10 +199,12 @@ function modifiers(title: string, entry: CatalogEntry): Section {
 }
 
 export function catalogSections(
-	view: CatalogView,
+	view: CatalogCardView,
 	entry: CatalogEntry,
 ): Section[] {
 	switch (view) {
+		case 'wheel':
+			return wheelSections(entry)
 		case 'points':
 		case 'shared':
 			return []

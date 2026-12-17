@@ -13,7 +13,13 @@ import UiField from '../../components/ui/UiField.vue'
 import FilterPanel from '../../components/FilterPanel.vue'
 import CatalogDetails from './components/CatalogDetails.vue'
 import motif from './catalog-header.svg?no-inline'
-import { catalogViews } from '../../components/catalogTable'
+import { price, repeatRule } from '../../components/catalogDetails'
+import {
+	catalogViews,
+	entryKey,
+	type CatalogCardView as Tab,
+	type CatalogCardEntry as Entry,
+} from '../../components/catalogTable'
 import { quantity } from '../../utils/quantity'
 import { effectThreshold } from '../../utils/effectCondition'
 import {
@@ -22,12 +28,7 @@ import {
 	matches,
 	searchTerms,
 	wheelEntries,
-	price,
-	repeatRule,
 	summary,
-	entryKey,
-	type Tab,
-	type Entry,
 	type WheelKind,
 } from './catalog'
 

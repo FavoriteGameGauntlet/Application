@@ -4,12 +4,16 @@ import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import CatalogHoverCard from '../../../components/CatalogHoverCard.vue'
 import {
-	actions,
+	price,
+	wheelFacts,
 	catalogSections,
 	type Line,
 } from '../../../components/catalogDetails'
 import {
+	catalogIcon,
 	catalogKindLabel,
+	type CatalogCardEntry,
+	type CatalogCardView,
 	entryRecipient,
 	pointVisibilityBadge,
 } from '../../../components/catalogTable'
@@ -17,15 +21,7 @@ import {
 	resourceOfEntry,
 	useResourceCard,
 } from '../../../composables/useResourceCard'
-import {
-	iconOf,
-	related,
-	price,
-	repeatRule,
-	type Entry,
-	type Index,
-	type Tab,
-} from '../catalog'
+import { related, type Index } from '../catalog'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import type { PerkAbility } from '../../../api-facade/contracts'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -36,8 +32,8 @@ import { triggerEventText } from '../../../utils/perkTrigger'
 import { formatSpanExact, formatPointValue } from '../../../utils/format'
 
 const { view, entry, query, source, index, incomplete } = defineProps<{
-	view: Tab
-	entry: Entry
+	view: CatalogCardView
+	entry: CatalogCardEntry
 	index: Index
 	incomplete: boolean
 	query: string
@@ -74,11 +70,7 @@ const facts = computed(() => {
 		}))
 	const wheelGroup = entry.group
 	const ability = entry.ability
-	if (wheelGroup)
-		return [
-			{ label: 'Группа', value: wheelGroup.name },
-			{ label: 'Повторы', value: repeatRule(wheelGroup) },
-		]
+	if (wheelGroup) return wheelFacts(wheelGroup)
 	if (!ability?.uses) return []
 	const list = [
 		{
@@ -124,11 +116,7 @@ type LineGroup = {
 }
 const sections = computed(() => {
 	if (view === 'wheel' && !outcome.value) return []
-	const content =
-		view === 'wheel'
-			? [actions('Результат', { ...entry, isManualChange: false })]
-			: catalogSections(view, entry)
-	const hasChosen = entry.entries?.some((row) => row.who === 'chosen')
+	const content = catalogSections(view, entry)
 	return content.flatMap((section) => {
 		const { kind, lines, note } = section
 		const recoveryLines =
@@ -137,10 +125,11 @@ const sections = computed(() => {
 		const groups: LineGroup[] = []
 		for (const line of recoveryLines ? [] : lines) {
 			const { row, pointTypeId } = line
-			let label = line.label && row ? entryRecipient(row) : ''
-			if (outcome.value && row && label)
-				label =
-					row.who === 'chosen' ? 'Выбранные игроки' : hasChosen ? 'Ты' : ''
+			const label = outcome.value
+				? (line.label ?? '')
+				: line.label && row
+					? entryRecipient(row)
+					: ''
 			let group = groups.at(-1)
 			if (
 				!group ||
@@ -167,12 +156,7 @@ const sections = computed(() => {
 							: section.title,
 				groups,
 				recovery: recoveryLines,
-				note:
-					outcome.value && note
-						? entry.applyMode === 'one'
-							? 'Одно действие на выбор'
-							: 'Одно или несколько действий на выбор'
-						: note,
+				note,
 				conditions: kind === 'conditions',
 				alternative:
 					kind === 'expiry' && !!entry.duration && !!entry.endCondition,
@@ -185,17 +169,11 @@ const sections = computed(() => {
 	<section class="details" :aria-label="catalogInterface.card.label">
 		<UiScrollArea ref="body" class="body" tabindex="0" @scroll="scrollList">
 			<header class="identity">
-				<span class="symbol"><UiIcon :name="iconOf(view)" :size="21" /></span>
+				<span class="symbol"
+					><UiIcon :name="catalogIcon(view)" :size="21"
+				/></span>
 				<div class="intro">
-					<div class="kind">
-						{{
-							view === 'wheel'
-								? outcome
-									? 'Пункт колеса'
-									: 'Игра'
-								: catalogKindLabel(view, entry)
-						}}
-					</div>
+					<div class="kind">{{ catalogKindLabel(view, entry) }}</div>
 					<h2>{{ entry.name }}</h2>
 				</div>
 				<UiBadge v-if="pointVisibilityBadge(entry)">{{
@@ -253,10 +231,6 @@ const sections = computed(() => {
 					</div>
 				</div>
 			</section>
-			<section v-if="outcome && entry.isManualChange" class="section">
-				<h3>{{ entry.entries?.length ? 'После применения' : 'Результат' }}</h3>
-				<strong>Ручное изменение</strong>
-			</section>
 			<section v-if="outcome && wheelGroup" class="section">
 				<h3>Цена прокрута</h3>
 				<div class="values">
@@ -286,7 +260,7 @@ const sections = computed(() => {
 				<h3>{{ group.title }}</h3>
 				<div class="relations">
 					<div v-for="(link, i) in group.rows" :key="i" class="relation">
-						<UiIcon :name="iconOf(link.view)" :size="16" />
+						<UiIcon :name="catalogIcon(link.view)" :size="16" />
 						<b :class="link.tone">{{ link.value }}</b>
 						<div class="source">
 							<strong

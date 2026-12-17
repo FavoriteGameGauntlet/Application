@@ -3,14 +3,25 @@ import type {
 	CatalogKind,
 	ItemEntryRow,
 	ResourceKind,
+	WheelCatalogGroup,
 } from '../api-facade/contracts'
 import { applyModeFacts } from '../utils/applyMode'
 import { formatBounds, formatSpan } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
-import { catalogInterface } from '../interface/application'
+import { catalogInterface, resourceInterface } from '../interface/application'
 
 /** the tabs of the catalogue: the point types are split into own and shared ones */
 export type CatalogView = 'points' | 'shared' | ResourceKind
+
+export type CatalogCardView = CatalogView | 'wheel'
+export type CatalogCardEntry = CatalogEntry & { group?: WheelCatalogGroup }
+export type WheelEntry = CatalogEntry & { group: WheelCatalogGroup }
+
+export const catalogIcon = (view: CatalogCardView) =>
+	view === 'wheel' ? 'refresh-cw' : resourceInterface[view].icon
+
+export const entryKey = (entry: CatalogCardEntry) =>
+	entry.group ? entry.group.id + '-' + entry.id : String(entry.id)
 
 export type CatalogTone = 'plus' | 'minus' | 'plain'
 
@@ -48,8 +59,13 @@ export function entryRecipient(row: ItemEntryRow) {
 	return chosen ? 'Выбранный игрок' : 'Владелец'
 }
 
-export function catalogKindLabel(view: CatalogView, entry: CatalogEntry) {
+export function catalogKindLabel(
+	view: CatalogCardView,
+	entry: CatalogCardEntry,
+) {
 	switch (view) {
+		case 'wheel':
+			return entry.group?.kind === 'games' ? 'Игра' : 'Пункт колеса'
 		case 'points':
 			return 'Очки'
 		case 'shared':

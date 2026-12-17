@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
-import type { CatalogEntry } from '../api-facade/contracts'
-import { resourceInterface } from '../interface/application'
 import { formatPointValue } from '../utils/format'
-import { catalogKindLabel, type CatalogView } from './catalogTable'
-import { catalogSections } from './catalogDetails'
+import {
+	catalogIcon,
+	catalogKindLabel,
+	type CatalogCardView,
+	type CatalogCardEntry,
+} from './catalogTable'
+import { useResourcesStore } from '../stores/resourcesStore'
+import { catalogSections, price, wheelFacts } from './catalogDetails'
 import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -13,8 +17,8 @@ const { anchor, entry, view, focus } = defineProps<{
 	id: string
 	anchor: HTMLElement
 	focus: boolean
-	view: CatalogView
-	entry: CatalogEntry
+	view: CatalogCardView
+	entry: CatalogCardEntry
 	side: 'left' | 'right'
 }>()
 const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
@@ -26,7 +30,18 @@ function returnFocus() {
 	anchor.focus({ preventScroll: true })
 	emit('close')
 }
-const sections = computed(() => catalogSections(view, entry))
+const resources = useResourcesStore()
+const sections = computed(() => {
+	const result = catalogSections(view, entry)
+	if (entry.group?.kind === 'changes') {
+		const costs = price(entry.group, resources.pointTypes)
+		result.push({
+			title: 'Цена прокрута',
+			lines: (costs.length ? costs : ['Бесплатно']).map((text) => ({ text })),
+		})
+	}
+	return result
+})
 const limits = computed(() =>
 	[
 		{ label: 'Минимум', value: entry.minimum },
@@ -54,7 +69,7 @@ const limits = computed(() =>
 			<article class="detail">
 				<header class="identity">
 					<span class="symbol"
-						><UiIcon :name="resourceInterface[view].icon" :size="21"
+						><UiIcon :name="catalogIcon(view)" :size="21"
 					/></span>
 					<div>
 						<div class="kind">{{ catalogKindLabel(view, entry) }}</div>
@@ -63,6 +78,12 @@ const limits = computed(() =>
 				</header>
 				<p v-if="entry.description">{{ entry.description }}</p>
 
+				<div v-if="entry.group" class="limits">
+					<div v-for="fact in wheelFacts(entry.group)" :key="fact.label">
+						<span>{{ fact.label }}</span>
+						<strong>{{ fact.value }}</strong>
+					</div>
+				</div>
 				<div v-if="entry.usesMax != null" class="meter">
 					<span>Максимум применений</span><strong>{{ entry.usesMax }}</strong>
 				</div>
