@@ -329,6 +329,7 @@ onBeforeUnmount(() => {
 								route.name === RouteName.Games ||
 								route.name === RouteName.Manual ||
 								route.name === RouteName.Exchanges ||
+								route.name === RouteName.Catalog ||
 								route.name === RouteName.Resources ||
 								route.name === RouteName.Users,
 						}"

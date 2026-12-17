@@ -180,35 +180,3 @@ export const filterCatalogEntries = (
 			),
 	)
 }
-
-/** the lines under the name in the catalogue list, a fact each, and the badge on the right of them */
-export const catalogSummary = (
-	view: CatalogView,
-	entry: CatalogEntry,
-): { summary: string[]; badge?: string } => {
-	const changes = entry.changes ?? []
-
-	switch (view) {
-		case 'points':
-		case 'shared':
-			return {
-				summary: [
-					formatBounds(entry.minimum ?? null, entry.maximum ?? null),
-					`старт ${entry.startValue ?? 0}`,
-				],
-				badge: entry.visibility === 'admins' ? 'админы' : undefined,
-			}
-		case 'items':
-			return { summary: changes, badge: `×${entry.usesMax ?? 1}` }
-		case 'perks':
-			return {
-				summary: changes,
-				badge: entry.perkKind === 'active' ? 'активный' : 'пассивный',
-			}
-		case 'effects':
-			return {
-				summary: changes,
-				badge: entry.duration ? formatSpan(entry.duration) : 'без срока',
-			}
-	}
-}
