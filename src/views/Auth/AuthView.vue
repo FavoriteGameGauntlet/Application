@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { HttpErrorResponse } from '../../api-facade/http'
+import { errorMessage } from '../../api-facade/errors'
 import AppLogo from '../../components/AppLogo.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiCheckbox from '../../components/ui/UiCheckbox.vue'
@@ -9,7 +9,6 @@ import UiInput from '../../components/ui/UiInput.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import { RouteName } from '../../router/routeNames'
 import { useAuthStore } from '../../stores/authStore'
-import { useToastStore } from '../../stores/toastStore'
 import { interfacePages as pages } from '../../interface/application'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -17,7 +16,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const router = useRouter()
 const authStore = useAuthStore()
-const toastStore = useToastStore()
 
 const tabs = Object.values(pages.login.children).map(
 	(location) => location.label,
@@ -90,23 +88,11 @@ const onSubmit = async () => {
 			await authStore.logIn(credentials, rememberPassword.value)
 		}
 	} catch (e) {
-		const body = (e as HttpErrorResponse).body
-
-		serverError.value =
-			body?.code === 'WRONG_AUTH_DATA'
-				? 'Неправильный логин или пароль.'
-				: (body?.message ?? 'Не получилось войти. Попробуй ещё раз.')
+		serverError.value = errorMessage(e)
 		return
 	}
 
 	await router.push({ name: RouteName.Parties })
-
-	if (registering) {
-		toastStore.show(
-			'Ты в игре',
-			'Добавь пару игр в список желаемого, чтобы крутить колесо.',
-		)
-	}
 }
 </script>
 

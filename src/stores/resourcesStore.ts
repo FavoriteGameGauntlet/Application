@@ -87,7 +87,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			await api.resources.discardItem(login, item.id)
 			useJournalStore().bump()
 			await refreshUser(login)
-			useToastStore().show('Предмет сброшен', item.name)
 		} catch (e) {
 			useToastStore().error(e)
 		}
@@ -287,8 +286,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 					name: item.name,
 					description: item.useText,
 				})
-			} else {
-				toast.show('Использован предмет', item.name)
 			}
 		} catch (e) {
 			toast.error(e)
@@ -318,8 +315,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 					name: perk.name,
 					description: perk.description,
 				})
-			} else {
-				toast.show('Перк использован', perk.name)
 			}
 		} catch (e) {
 			toast.error(e)
@@ -338,7 +333,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		const inventory = byUser.value[login]
 		try {
 			await api.resources.endEffect(login, effect.id)
-			useToastStore().show('Эффект завершён', effect.name)
 			// Only natural completion can grant an end change.
 			if (inventory && byUser.value[login] === inventory)
 				inventory.effects = inventory.effects.filter((e) => e.id !== effect.id)
@@ -392,8 +386,6 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 						.filter(Boolean)
 						.join(', '),
 				})
-			} else {
-				toast.show('Изменение применено', change.effectName)
 			}
 		} catch (e) {
 			toast.error(e)

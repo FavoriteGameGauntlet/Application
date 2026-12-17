@@ -1,6 +1,20 @@
 {
 	"features": [
 		{
+			"id": "structured-api-errors",
+			"title": "Explain API errors in Russian using structured server details",
+			"priority": 151,
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "notification-history",
+			"title": "Keep the last 100 errors and warnings beside the profile for each account",
+			"priority": 150,
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
+		},
+		{
 			"id": "rulemma-ui-quantities",
 			"title": "Generate Russian quantity forms for interface labels with RuLemma",
 			"priority": 149,

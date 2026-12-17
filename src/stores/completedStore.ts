@@ -32,7 +32,6 @@ export const useCompletedStore = defineStore(StoreName.Completed, () => {
 		try {
 			await api.completed.saveReview(game.gameId, review)
 			await loadMine()
-			toast.show('Отзыв сохранён', `${game.name}: ${review.rating} / 10`)
 		} catch (e) {
 			toast.error(e)
 		}

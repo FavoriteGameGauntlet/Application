@@ -1,15 +1,13 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { invoke } from '@tauri-apps/api/core'
+import { parseErrorBody, type ErrorBody } from './errors'
 import { API_URL } from '../constants/apiUrl'
 import { withSessionRecovery } from './interceptors/unauthorizedInterceptor'
 
 export type HttpErrorResponse = {
 	status: number
 	statusText: string
-	body?: {
-		code: string
-		message: string
-	}
+	body?: ErrorBody
 	url: string
 	method: string
 }
@@ -77,7 +75,7 @@ const sendRequest = async <T extends object | string>(
 		const e = {
 			status: response.status,
 			statusText: response.statusText,
-			body: responseBody as HttpErrorResponse['body'],
+			body: parseErrorBody(responseBody),
 			url: fullUrl,
 			method,
 		} satisfies HttpErrorResponse

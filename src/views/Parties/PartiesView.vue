@@ -16,14 +16,12 @@ import { RouteName } from '../../router/routeNames'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { dayOf, timeOf, shortDate } from '../../utils/calendar'
-import { formatDate, formatPeriod } from '../../utils/format'
 import {
 	creatorOnlyReason,
 	hasPartyAdminRights,
 	leavePartyReason,
 	partyRoleLabel,
 } from '../../utils/partyRole'
-import { quantity } from '../../utils/quantity'
 
 const router = useRouter()
 const partiesStore = usePartiesStore()
@@ -43,7 +41,6 @@ async function onLeave() {
 	try {
 		if (await partiesStore.leave(party)) {
 			leaving.value = undefined
-			toastStore.show('Выход из партии', `Ты вышел из партии «${party.name}».`)
 		}
 	} catch (error) {
 		toastStore.error(error)
@@ -56,7 +53,6 @@ const onClear = async () => {
 	try {
 		if (await partiesStore.reset(party)) {
 			clearing.value = undefined
-			toastStore.show('Пати очищена', party.name)
 		}
 	} catch (e) {
 		toastStore.error(e)
@@ -69,7 +65,6 @@ const onRemove = async () => {
 	try {
 		if (await partiesStore.remove(party)) {
 			removing.value = undefined
-			toastStore.show('Пати удалена', party.name)
 		}
 	} catch (e) {
 		toastStore.error(e)
@@ -77,20 +72,6 @@ const onRemove = async () => {
 }
 
 const isUpcoming = (party: Party) => Date.parse(party.startsAt) > Date.now()
-
-const meta = (party: Party) => {
-	const members = quantity(party.membersCount, 'участник')
-
-	if (!party.endsAt) return [members, 'Без окончания']
-
-	if (party.status === 'active' && !isUpcoming(party))
-		return [members, `до ${formatDate(party.endsAt)}`]
-
-	return [
-		members,
-		`${formatPeriod(party.startsAt, party.endsAt)}.${new Date(party.endsAt).getFullYear()}`,
-	]
-}
 
 const stateOf = (party: Party) => {
 	if (isUpcoming(party)) return { label: 'скоро', tone: 'neutral' } as const
@@ -103,7 +84,6 @@ const stateOf = (party: Party) => {
 const items = computed(() =>
 	partiesStore.list.map((party) => ({
 		party,
-		meta: meta(party),
 		state: stateOf(party),
 		start: shortDate(dayOf(party.startsAt)),
 		end: party.endsAt ? shortDate(dayOf(party.endsAt)) : undefined,
@@ -137,7 +117,7 @@ function menuOf(party: Party): RowMenuItems {
 		{
 			label: 'Открыть',
 			icon: 'arrow-right',
-			select: () => onOpen(party, meta(party)),
+			select: () => onOpen(party),
 		},
 		{
 			label: 'Изменить',
@@ -187,14 +167,12 @@ function menuOf(party: Party): RowMenuItems {
 /** the party that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
 const editing = ref<{ party?: Party }>()
 
-const onOpen = async (party: Party, facts: string[]) => {
+const onOpen = async (party: Party) => {
 	if (blocked.value) return
 	opening.value = true
 	try {
 		await partiesStore.select(party)
 		await router.push({ name: RouteName.Home })
-		if (!party.current)
-			toastStore.show(`Пати: ${party.name}`, facts.join('\n'), 'info')
 	} catch (e) {
 		toastStore.error(e)
 	} finally {
@@ -273,14 +251,14 @@ onMounted(load)
 							:label="`Действия с пати «${item.party.name}»`"
 							:disabled-reason="blocked ? 'Выполняется запрос' : undefined"
 							show-trigger
-							@click="onOpen(item.party, item.meta)"
+							@click="onOpen(item.party)"
 						>
 							<span class="name" role="cell">
 								<button
 									type="button"
 									class="name__button"
 									:disabled="blocked"
-									@click.stop="onOpen(item.party, item.meta)"
+									@click.stop="onOpen(item.party)"
 								>
 									{{ item.party.name }}
 								</button>

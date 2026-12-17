@@ -1,7 +1,9 @@
 import { load, type Store } from '@tauri-apps/plugin-store'
+import type { NotificationHistory } from '../stores/toastStore'
 
 export enum StoreKey {
 	Login = 'login',
+	Notifications = 'notifications',
 	RememberPassword = 'rememberPassword',
 	DisplayName = 'displayName',
 	PartyId = 'partyId',
@@ -24,6 +26,7 @@ export type WheelFileSound = Exclude<WheelSoundKind, 'tick'>
 
 export type StoredData = Partial<{
 	[StoreKey.Login]: string
+	[StoreKey.Notifications]: Record<string, NotificationHistory>
 	[StoreKey.RememberPassword]: boolean
 	[StoreKey.DisplayName]: string
 	/** the party the user works in; every backend address except /auth/* and /parties lives under it */
@@ -50,6 +53,7 @@ export type StoredData = Partial<{
 
 const defaults: StoredData = {
 	[StoreKey.Login]: undefined,
+	[StoreKey.Notifications]: undefined,
 	[StoreKey.RememberPassword]: undefined,
 	[StoreKey.DisplayName]: undefined,
 	[StoreKey.PartyId]: undefined,

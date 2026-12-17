@@ -4,12 +4,10 @@ import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { CurrentGame } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
-import { rewardChange } from '../utils/formatResource'
 import { useCompletedStore } from './completedStore'
 import { useJournalStore } from './journalStore'
 import { useMembersStore } from './membersStore'
 import { useResourcesStore } from './resourcesStore'
-import { useRewardsStore } from './rewardsStore'
 import { useTimerStore } from './timerStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
@@ -87,16 +85,9 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		if (finishReason.value) return
 
 		const toast = useToastStore()
-		const name = current.value?.game?.name
-		// the reward comes after the answer, so the toast names what the party has set
-		const rewards = useRewardsStore().gameCompletion.map(
-			(entry) => rewardChange(entry).text,
-		)
 
 		try {
 			await api.currentGame.complete()
-
-			toast.show('Пройдено!', name ? [name, ...rewards] : rewards)
 
 			await Promise.all([reloadDependants(), useResourcesStore().loadMine()])
 			useJournalStore().bump()
@@ -110,11 +101,9 @@ export const useCurrentGameStore = defineStore(StoreName.CurrentGame, () => {
 		if (!canCancel.value) return
 
 		const toast = useToastStore()
-		const name = current.value?.game?.name
 
 		try {
 			await api.currentGame.cancel()
-			toast.show('Игра отменена', name, 'info')
 			await reloadDependants()
 			refreshAfterReward()
 		} catch (e) {

@@ -107,8 +107,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 				await api.admin.catalog.update(kind, id, input)
 			}
 
-			toast.show(id === undefined ? 'Добавлено' : 'Сохранено', input.name)
-
 			await Promise.all([loadCatalog(kind), refreshUserData(kind)])
 			return true
 		} catch (e) {
@@ -131,14 +129,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 				await api.admin.catalog.restore(kind, entry.id)
 			}
 
-			toast.show(
-				deleted ? 'Удалено' : 'Возвращено',
-				deleted
-					? `${entry.name}: скрыто у игроков, история сохранится.`
-					: entry.name,
-				deleted ? 'info' : 'success',
-			)
-
 			await Promise.all([loadCatalog(kind), refreshUserData(kind)])
 		} catch (e) {
 			toast.error(e)
@@ -157,8 +147,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 			} else {
 				await api.admin.exchanges.update(id, input)
 			}
-
-			toast.show(id === undefined ? 'Добавлено' : 'Сохранено', input.name)
 
 			await loadExchanges()
 			return true
@@ -180,12 +168,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 			} else {
 				await api.admin.exchanges.restore(exchange.id)
 			}
-
-			toast.show(
-				deleted ? 'Обмен удалён' : 'Обмен возвращён',
-				exchange.name,
-				deleted ? 'info' : 'success',
-			)
 
 			await loadExchanges()
 		} catch (e) {

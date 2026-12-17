@@ -48,7 +48,6 @@ export const useConditionalGrantsStore = defineStore(
 						? await api.conditionalGrants.create(input)
 						: await api.conditionalGrants.update(id, input)
 				list.value = [...list.value.filter((g) => g.id !== entry.id), entry]
-				toast.show('Выдача сохранена')
 				await refresh()
 				return true
 			} catch (e) {
@@ -67,7 +66,6 @@ export const useConditionalGrantsStore = defineStore(
 			try {
 				await api.conditionalGrants.remove(entry.id)
 				list.value = list.value.filter((g) => g.id !== entry.id)
-				toast.show('Выдача удалена', '', 'info')
 				await refresh()
 				return true
 			} catch (e) {

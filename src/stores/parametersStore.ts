@@ -33,13 +33,11 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 	const run = async (
 		parameter: SystemParameter,
 		request: () => Promise<void>,
-		toast: { title: string; tone?: 'success' | 'info' },
 	) => {
 		const toastStore = useToastStore()
 
 		try {
 			await request()
-			toastStore.show(toast.title, parameter.name, toast.tone)
 			if (
 				[
 					'PlayerReadBeforeStartAllowed',
@@ -57,15 +55,10 @@ export const useParametersStore = defineStore(StoreName.Parameters, () => {
 	}
 
 	const save = (parameter: SystemParameter, value: string | null) =>
-		run(parameter, () => api.parameters.save(parameter.code, value), {
-			title: 'Сохранено',
-		})
+		run(parameter, () => api.parameters.save(parameter.code, value))
 
 	const reset = (parameter: SystemParameter) =>
-		run(parameter, () => api.parameters.reset(parameter.code), {
-			title: 'Вернули значение по умолчанию',
-			tone: 'info',
-		})
+		run(parameter, () => api.parameters.reset(parameter.code))
 
 	return { parameters, load, clear, number, isOn, save, reset }
 })

@@ -11,6 +11,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api-facade/api'
+import { errorBody } from '../../api-facade/errors'
 import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -113,6 +114,7 @@ let ticker: ReturnType<typeof setInterval> | undefined
 
 usePresence()
 
+let lastAccessFailure: string | undefined
 const refreshAccess = async () => {
 	if (disposed) return
 	if (checking) {
@@ -155,6 +157,7 @@ const refreshAccess = async () => {
 		failed.value = false
 
 		if (!season.access.canRead) {
+			lastAccessFailure = undefined
 			isReady.value = false
 			manualStore.resolveReplacement(false)
 			if (miniModeStore.isMini) void miniModeStore.toggle()
@@ -177,6 +180,7 @@ const refreshAccess = async () => {
 					resources.loadPointTypes(),
 				])
 			}
+			lastAccessFailure = undefined
 			return
 		}
 
@@ -193,15 +197,17 @@ const refreshAccess = async () => {
 			useCurrentGameStore().load(),
 			rewardsStore.load(),
 		])
+		lastAccessFailure = undefined
 		if (!disposed) isReady.value = true
 		reloadGame = false
 	} catch (e) {
 		if (disposed) return
 		scheduleCheck(5000)
-		if (!isReady.value && !locked.value) {
-			failed.value = true
-			useToastStore().error(e)
-		}
+		if (!isReady.value && !locked.value) failed.value = true
+		// Automatic retries should not fill the notification history.
+		const failure = errorBody(e)?.code ?? 'request'
+		if (failure !== lastAccessFailure) useToastStore().error(e)
+		lastAccessFailure = failure
 	} finally {
 		checking = false
 		if (requested && !disposed) {

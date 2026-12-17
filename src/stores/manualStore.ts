@@ -5,7 +5,6 @@ import type { JournalEntry, Login, ManualChange } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { router } from '../router/router'
 import { RouteName } from '../router/routeNames'
-import { quantity } from '../utils/quantity'
 import { useAuthStore } from './authStore'
 import { useJournalStore } from './journalStore'
 import { useMembersStore } from './membersStore'
@@ -226,11 +225,6 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		if (draft.value !== current) return
 
 		setDraft({ kind: 'free' })
-
-		toast.show(
-			current.kind === 'fix' ? 'Исправление записано' : 'Применено',
-			`${quantity(changes.length, 'изменение')} в записи журнала.`,
-		)
 
 		try {
 			const resources = useResourcesStore()

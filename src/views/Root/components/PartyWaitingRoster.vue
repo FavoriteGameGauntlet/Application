@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { errorMessage } from '../../../api-facade/errors'
 import MemberIdentity from '../../../components/MemberIdentity.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
@@ -12,6 +13,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 const members = useMembersStore()
 const label = partyInterface.children.startBanner.children.roster.label
 const expanded = ref(false)
+const failure = ref('')
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 
 const load = async () => {
@@ -19,7 +21,8 @@ const load = async () => {
 	try {
 		await members.load()
 		state.value = 'ready'
-	} catch {
+	} catch (e) {
+		failure.value = errorMessage(e)
 		state.value = 'failed'
 	}
 }
@@ -64,7 +67,7 @@ onMounted(load)
 				{{ state === 'loading' ? 'Загрузка…' : 'В пати пока нет игроков.' }}
 			</p>
 			<div v-else class="roster__message">
-				<span role="status">Не удалось загрузить участников</span>
+				<span role="status">{{ failure }}</span>
 				<UiButton size="sm" variant="outline" type="button" @click="load"
 					>Повторить</UiButton
 				>

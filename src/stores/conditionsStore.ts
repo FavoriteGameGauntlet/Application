@@ -25,7 +25,6 @@ export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 					? await api.conditions.create(input)
 					: await api.conditions.update(id, input)
 			list.value = [...list.value.filter((c) => c.id !== entry.id), entry]
-			toast.show('Условие сохранено', entry.name)
 			await useConditionalGrantsStore().refresh()
 			return true
 		} catch (e) {
@@ -46,7 +45,6 @@ export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 			list.value = list.value.filter((c) => c.id !== entry.id)
 			const grants = useConditionalGrantsStore()
 			grants.list = grants.list.filter((g) => g.conditionId !== entry.id)
-			toast.show('Условие удалено', entry.name, 'info')
 			await grants.refresh()
 			return true
 		} catch (e) {

@@ -40,7 +40,6 @@ export const useFeedbackStore = defineStore(StoreName.Feedback, () => {
 			})
 			if (auth.login !== login) return false
 			list.value = [entry, ...list.value]
-			toast.show('Обращение отправлено')
 			return true
 		} catch (e) {
 			if (auth.login === login) toast.error(e)

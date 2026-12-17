@@ -57,10 +57,6 @@ async function transfer() {
 
 	try {
 		if (await parties.transferCreator(partyId, selected.login)) {
-			toast.show(
-				'Роль Создателя передана',
-				selected.displayName ?? selected.login,
-			)
 			emit('close')
 		}
 	} catch (error) {
