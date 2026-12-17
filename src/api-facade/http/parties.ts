@@ -108,11 +108,11 @@ export const parties: Api['parties'] = {
 		return body.map((party) => toParty(party, selected))
 	},
 
-	create: async ({ creatorColor, ...input }) =>
+	create: async ({ isEmpty, ...input }) =>
 		toParty(
 			(
 				await http.post<{ response: PartyDto }>('/parties', {
-					body: { ...toPartyBody(input), creatorColor },
+					body: { ...toPartyBody(input), isEmpty },
 				})
 			).body,
 			await persistentStorage.get(StoreKey.PartyId),
