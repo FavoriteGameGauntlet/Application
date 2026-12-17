@@ -47,6 +47,13 @@ export const price = (group: WheelCatalogGroup, types: PointType[]) =>
 export const entryKey = (entry: Entry) =>
 	entry.group ? entry.group.id + '-' + entry.id : String(entry.id)
 
+export function repeatRule(group: WheelCatalogGroup) {
+	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
+	return group.noRepeat
+		? entries + ' больше не выпадут'
+		: entries + ' могут выпасть снова'
+}
+
 export function wheelEntries(groups: WheelCatalogGroup[]): Entry[] {
 	return groups.flatMap((group) =>
 		group.entries.map((entry) => ({
@@ -369,9 +376,6 @@ export function filters(
 					options(groups),
 					(e, v) => String(e.group?.id) === v,
 					'Все группы',
-				),
-				picker('Повторы', { yes: 'Разрешены', no: 'Без повторов' }, (e, v) =>
-					v === 'no' ? !!e.group?.noRepeat : !e.group?.noRepeat,
 				),
 			]
 	}

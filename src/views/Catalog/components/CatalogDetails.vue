@@ -21,6 +21,7 @@ import {
 	iconOf,
 	related,
 	price,
+	repeatRule,
 	type Entry,
 	type Index,
 	type Tab,
@@ -76,10 +77,7 @@ const facts = computed(() => {
 	if (wheelGroup)
 		return [
 			{ label: 'Группа', value: wheelGroup.name },
-			{
-				label: 'Повторы',
-				value: wheelGroup.noRepeat ? 'Запрещены' : 'Разрешены',
-			},
+			{ label: 'Повторы', value: repeatRule(wheelGroup) },
 		]
 	if (!ability?.uses) return []
 	const list = [

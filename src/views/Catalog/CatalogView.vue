@@ -23,6 +23,7 @@ import {
 	searchTerms,
 	wheelEntries,
 	price,
+	repeatRule,
 	summary,
 	entryKey,
 	type Tab,
@@ -58,7 +59,7 @@ const title = computed(() =>
 			: catalogInterface[view.value].label,
 )
 const query = ref('')
-const picked = ref(['', ''])
+const picked = ref<string[]>([])
 const selected = ref<
 	Partial<Record<Exclude<Tab, 'wheel'> | WheelKind, string>>
 >({})
@@ -91,7 +92,7 @@ const fields = computed(() =>
 const active = computed(() => query.value.trim() || picked.value.some(Boolean))
 function reset() {
 	query.value = ''
-	picked.value = ['', '']
+	picked.value = fields.value.map(() => '')
 }
 const filtered = computed(() =>
 	state.value
@@ -140,7 +141,7 @@ const empty = computed(() =>
 					? 'Ничего не найдено'
 					: 'Пока ничего нет',
 )
-watch(key, reset)
+watch(key, reset, { immediate: true })
 watch(fields, (options) => {
 	if (state.value) return
 	for (const [i, field] of options.entries()) {
@@ -227,9 +228,7 @@ watch(
 					{{ empty }}
 					<div v-if="emptyGroup && !state" class="empty-group">
 						<span>{{ emptyGroup.name }}</span>
-						<span>{{
-							emptyGroup.noRepeat ? 'Без повторов' : 'Повторы разрешены'
-						}}</span>
+						<span>{{ repeatRule(emptyGroup) }}</span>
 						<template v-if="kind === 'changes'">
 							<span v-if="!emptyGroup.cost.length">Бесплатно</span>
 							<template v-else>
@@ -380,16 +379,13 @@ watch(
 	--filter-search-width: 100%;
 	display: grid;
 	grid-template-columns:
-		max-content minmax(0, 224px) minmax(0, 180px) minmax(
-			var(--form-control-height),
-			1fr
-		)
+		max-content minmax(0, 416px) minmax(var(--form-control-height), 1fr)
 		minmax(0, var(--list-search-width));
 }
-@container (max-width: 930px) {
+@container (max-width: 880px) {
 	.filters.filters--wheel {
 		grid-template-columns:
-			max-content minmax(0, 1.15fr) minmax(0, 1fr)
+			max-content minmax(0, 1.5fr)
 			var(--form-control-height) minmax(0, 1fr);
 	}
 }
