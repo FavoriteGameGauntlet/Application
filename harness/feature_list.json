@@ -1159,8 +1159,8 @@
 			"id": "party-default-lists",
 			"title": "Choose between a party with default catalogues and an empty party without picking a creator color",
 			"priority": 149,
-			"status": "in_progress",
-			"evidence": ""
+			"status": "done",
+			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
 		}
 	]
 }
