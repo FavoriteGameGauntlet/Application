@@ -8,7 +8,6 @@ Desktop client on Tauri 2 (Rust) + Vue 3 + TypeScript + Pinia. It talks to the b
 - Identify implicit requirements from evidence. Challenge a proposal when it would break a guarantee. Keep unrelated improvements out of scope.
 - Fix the cause. Reuse an existing implementation where purpose and behaviour agree. Put shared logic with the concept it owns. Consider realistic failures and the cost of future changes.
 - Rank options by correctness, completeness, architectural fit and maintainability. Recommend the simplest option that meets those criteria. Diff size is a cost to disclose and cannot justify a partial solution.
-- Keep Ponytail and general AntiSlop guidance out of routine work. Use them only on explicit request, except for copywriting when preparing commits and PRs. A skill cannot relax the agreed scope, verification or approval rules.
 
 ## Starting work
 
