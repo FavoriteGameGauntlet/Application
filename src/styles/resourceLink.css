@@ -1,0 +1,8 @@
+.resource-link {
+	cursor: pointer;
+}
+.resource-link:is(:hover, :focus-visible) {
+	text-decoration: underline;
+	text-decoration-color: var(--accent);
+	text-underline-offset: 3px;
+}

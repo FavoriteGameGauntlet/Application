@@ -8,6 +8,7 @@ const {
 } = defineProps<{
 	title: string
 	count: number
+	total?: number
 	countLabel?: string
 	titleId?: string
 	liveCount?: boolean
@@ -42,7 +43,12 @@ const emit = defineEmits<{ add: [] }>()
 					:role="liveCount ? 'status' : undefined"
 				>
 					<span class="table-header__count-label">{{ countLabel }}: </span>
-					<span>{{ count.toLocaleString('ru-RU') }}</span>
+					<span
+						>{{ count.toLocaleString('ru-RU')
+						}}<template v-if="total != null && count < total">
+							из {{ total.toLocaleString('ru-RU') }}</template
+						></span
+					>
 				</span>
 			</span>
 			<slot name="subtitle" />

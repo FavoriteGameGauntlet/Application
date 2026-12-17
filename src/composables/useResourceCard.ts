@@ -7,13 +7,18 @@ import {
 	watch,
 } from 'vue'
 import type { ItemEntryRow, ResourceRef } from '../api-facade/contracts'
-import type { CatalogView } from '../components/catalogTable'
+import {
+	entryKey,
+	type CatalogView,
+	type WheelEntry,
+} from '../components/catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 
 type Resource = Pick<ResourceRef, 'kind' | 'id'>
+export type CardSource = Resource | { kind: 'wheel'; entry: WheelEntry }
 type Disclosure = { expanded: boolean; toggle: () => void }
 type Target = {
-	resource: Resource
+	resource: CardSource
 	anchor: HTMLElement
 	focus: boolean
 	key: string
@@ -46,7 +51,7 @@ export const useResourceCard = () => {
 
 	// Retry a missing entry once per opening, even if it is absent from the response.
 	watch(target, (current) => {
-		if (!current) return
+		if (!current || current.resource.kind === 'wheel') return
 		const { kind, id } = current.resource
 		resourcesStore.ensureCatalogEntry(resourceViews[kind], id)
 	})
@@ -54,19 +59,24 @@ export const useResourceCard = () => {
 	const card = computed(() => {
 		if (!target.value) return
 		const { resource, anchor, focus, key } = target.value
-		const view = resourceViews[resource.kind]
-		const entry = resourcesStore.catalogEntryOf(view, resource.id)
-		if (!entry) return
-		return {
+		const common = {
 			id,
 			anchor,
 			focus,
 			key,
-			view: entry.isShared ? ('shared' as const) : view,
-			entry,
 			onKeep: keep,
 			onLeave: leave,
 			onClose: close,
+		}
+		if (resource.kind === 'wheel')
+			return { ...common, view: resource.kind, entry: resource.entry }
+		const view = resourceViews[resource.kind]
+		const entry = resourcesStore.catalogEntryOf(view, resource.id)
+		if (!entry) return
+		return {
+			...common,
+			view: entry.isShared ? ('shared' as const) : view,
+			entry,
 		}
 	})
 
@@ -80,13 +90,16 @@ export const useResourceCard = () => {
 			}, 260)
 	}
 	function trigger(
-		row?: Resource & { disclosure?: Disclosure },
+		row?: CardSource & { disclosure?: Disclosure },
 		rowId?: number,
 	) {
 		if (!row) return {}
 		const { disclosure } = row
-		const resource = { kind: row.kind, id: row.id }
-		const key = resource.kind + (rowId ?? resource.id)
+		const resource = row.kind === 'wheel' ? row : { kind: row.kind, id: row.id }
+		const key =
+			resource.kind === 'wheel'
+				? 'wheel-' + entryKey(resource.entry)
+				: resource.kind + (rowId ?? resource.id)
 		const show = (event: Event, focus = false) => {
 			keep()
 			target.value = {

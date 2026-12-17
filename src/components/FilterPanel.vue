@@ -42,7 +42,7 @@ const query = defineModel<string>('query')
 	display: contents;
 }
 .filter-panel__fields > :deep(*) {
-	width: min(224px, 100%);
+	width: var(--filter-field-width, min(224px, 100%));
 }
 .filter-panel__actions {
 	display: flex;
@@ -57,7 +57,7 @@ const query = defineModel<string>('query')
 	);
 }
 .filter-panel__search {
-	width: min(var(--list-search-width), 100%);
+	width: var(--filter-search-width, min(var(--list-search-width), 100%));
 	margin-inline-start: auto;
 }
 </style>
