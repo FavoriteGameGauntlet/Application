@@ -28,7 +28,7 @@ import { effectThreshold } from '../../utils/effectCondition'
 export type WheelKind = WheelCatalogGroup['kind']
 type Link = {
 	view: ResourceKind | 'wheel'
-	typeLabel: string
+	iconLabel: string
 	from?: CardSource
 	name: string
 	value: string
@@ -123,12 +123,17 @@ export function indexCatalog(
 			modifier?: boolean
 		},
 	) {
-		const from: CardSource | undefined =
-			view !== 'wheel'
-				? { id: source.id, kind: resourceKinds[view] }
-				: 'group' in source
-					? { kind: 'wheel', entry: source }
-					: undefined
+		let from: CardSource | undefined
+		let iconLabel: string
+		if (view !== 'wheel') {
+			from = { id: source.id, kind: resourceKinds[view] }
+			iconLabel = catalogEditors[view].label
+		} else if ('group' in source) {
+			from = { kind: 'wheel', entry: source }
+			iconLabel = source.group.name
+		} else {
+			iconLabel = catalogInterface.wheel.label
+		}
 		for (const row of rows ?? []) {
 			if (
 				row.targetId === undefined ||
@@ -141,10 +146,7 @@ export function indexCatalog(
 			const list = index.get(target) ?? []
 			list.push({
 				view,
-				typeLabel:
-					view === 'wheel'
-						? catalogInterface.wheel.label
-						: catalogEditors[view].label,
+				iconLabel,
 				from,
 				name: source.name,
 				context,
@@ -188,7 +190,6 @@ export function indexCatalog(
 	for (const group of groups) {
 		for (const e of group.entries)
 			add('wheel', wheelEntry(group, e), e.entries, {
-				context: group.name,
 				mode: e.applyMode,
 			})
 		add(
@@ -206,7 +207,12 @@ export function indexCatalog(
 	return index
 }
 
-const linkTerms = (link: Link) => [link.name, link.typeLabel, link.context]
+const linkTerms = (link: Link) => [
+	link.name,
+	link.iconLabel,
+	link.context,
+	link.view === 'wheel' ? catalogInterface.wheel.label : undefined,
+]
 
 export function related(
 	entry: Entry,

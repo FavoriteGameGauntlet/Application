@@ -263,8 +263,8 @@ const sections = computed(() => {
 						<span
 							class="source-icon"
 							role="img"
-							:title="link.typeLabel"
-							:aria-label="link.typeLabel"
+							:title="link.iconLabel"
+							:aria-label="link.iconLabel"
 						>
 							<UiIcon :name="catalogIcon(link.view)" :size="16" />
 						</span>
