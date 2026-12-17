@@ -1,4 +1,6 @@
+import type { CardSource } from '../composables/useResourceCard'
 import type {
+	ResourceKind,
 	CatalogEntry,
 	ItemEntryRow,
 	PerkAbility,
@@ -18,16 +20,30 @@ import {
 	modifierTags,
 } from './catalogTable'
 
+export type CatalogLink = {
+	view: ResourceKind | 'wheel'
+	iconLabel: string
+	from?: CardSource
+	name: string
+	value: string
+	context?: string
+	note?: string
+	who?: string
+	tone: CatalogTone
+	modifier: boolean
+}
+
 export type Line = {
 	row?: ItemEntryRow
 	pointTypeId?: number
 	label?: string
+	hint?: string
 	text: string
 	tone?: CatalogTone
 	icon?: 'flag' | 'clock'
 }
 type Section = {
-	kind?: 'recovery' | 'modifiers' | 'conditions' | 'expiry'
+	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions' | 'expiry'
 	title: string
 	note?: string
 	lines: Line[]
@@ -59,7 +75,7 @@ function actions(title: string, source: Actions): Section {
 		note = optional
 			? 'Можно выбрать несколько действий'
 			: 'Выберите одно или несколько действий'
-	return { title, lines, note }
+	return { kind: 'actions', title, lines, note }
 }
 
 export const price = (group: WheelCatalogGroup, types: PointType[]) =>
@@ -72,9 +88,12 @@ export function repeatRule(group: WheelCatalogGroup) {
 		: entries + ' могут выпасть снова'
 }
 
+export const repeatLabel = (group: WheelCatalogGroup) =>
+	group.system ? '—' : group.noRepeat ? 'Запрещены' : 'Разрешены'
+
 export const wheelFacts = (group: WheelCatalogGroup) => [
 	{ label: 'Группа', value: group.name },
-	{ label: 'Повторы', value: repeatRule(group) },
+	{ label: 'Повторы', value: repeatLabel(group) },
 ]
 
 function wheelSections(entry: CatalogEntry): Section[] {
@@ -216,6 +235,7 @@ export function catalogSections(
 					title: 'Условия',
 					lines: (entry.conditions ?? []).map((c) => ({
 						text: itemConditionLabels[c].label,
+						hint: itemConditionLabels[c].hint,
 					})),
 				},
 			]

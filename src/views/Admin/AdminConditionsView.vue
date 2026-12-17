@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { nameMaxLength } from '../../constants/nameLimits'
+import { useConditionList } from './components/useConditionList'
+import { choices } from '../../components/filterOptions'
+import { column } from './components/sort'
+import UiPicker from '../../components/ui/UiPicker.vue'
+import ConditionCheck from './components/ConditionCheck.vue'
+import AdminList from './components/AdminList.vue'
+import { nameField } from '../../components/formDialog'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import type { CatalogEntry, Condition } from '../../api-facade/contracts'
+import { computed, ref } from 'vue'
+import type { Condition } from '../../api-facade/contracts'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type {
@@ -12,46 +17,37 @@ import type {
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import ListBar from '../../components/ListBar.vue'
-import ListHead from '../../components/ListHead.vue'
-import UiButton from '../../components/ui/UiButton.vue'
-import UiTag from '../../components/ui/UiTag.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
-import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { conditionComparisons, modifiesPoint } from '../../utils/condition'
-import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
-import ConditionCheck from './components/ConditionCheck.vue'
 
 const sessionStore = useSessionStore()
 
 const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
 const resources = useResourcesStore()
-const catalog = useAdminCatalogStore()
 const toast = useToastStore()
-const route = useRoute()
-const router = useRouter()
-const loading = makeLoadingState()
-const query = ref('')
-const perks = ref<CatalogEntry[]>([])
+const {
+	loading,
+	query,
+	scope,
+	filterId,
+	filterTag,
+	clearCondition,
+	clearFilters,
+	perks,
+	pointName,
+	perkName,
+	load,
+	readOptions,
+} = useConditionList(true)
 const opening = ref(false)
 const editing = ref<{ condition?: Condition }>()
 const removing = ref<Condition>()
-
-const readOptions = async () => {
-	const [list] = await Promise.all([
-		catalog.fetchCatalog('perks', true),
-		resources.loadPointTypes(),
-		store.load(),
-		grants.load(),
-	])
-	perks.value = list
-}
 
 const pointOptions = computed(() => {
 	const granted = perks.value.filter((perk) => grants.grantForPerk(perk.id))
@@ -71,14 +67,7 @@ const pointOptions = computed(() => {
 
 const sections = computed<FormSection[]>(() => [
 	{
-		fields: [
-			{
-				key: 'name',
-				maxLength: nameMaxLength,
-				label: 'Название',
-				required: 'название',
-			},
-		],
+		fields: [nameField],
 	},
 	{
 		title: 'Проверка баланса',
@@ -159,7 +148,6 @@ const openEditor = async (condition?: Condition) => {
 	opening.value = true
 	try {
 		await readOptions()
-		loading.status.value = LoadingStatus.LOADED
 		const current = condition && store.list.find((c) => c.id === condition.id)
 		if (condition && !current) {
 			toast.show('Условие удалено', condition.name, 'info')
@@ -173,45 +161,33 @@ const openEditor = async (condition?: Condition) => {
 	}
 }
 
-const filterId = computed(() => {
-	const id = Number(route.query.condition)
-	return Number.isInteger(id) && id > 0 ? id : undefined
-})
-const filteredCondition = computed(() =>
-	store.list.find((c) => c.id === filterId.value),
+const col = column<Condition>
+const columns = [
+	col('Условие', (c) => c.name),
+	col('Тип очков', pointName),
+	col('Порог', (c) => c.threshold, true),
+	col('Выдачи', (c) => linkedGrants(c.id).length),
+]
+const filterOptions = computed(() =>
+	choices(...resources.pointTypes.map((p) => [String(p.id), p.name])),
 )
-
-const load = async () => {
-	loading.status.value = LoadingStatus.LOADING
-	try {
-		await readOptions()
-		loading.status.value = LoadingStatus.LOADED
-	} catch (e) {
-		loading.status.value = LoadingStatus.ERROR
-		toast.error(e)
-	}
-}
-
-onMounted(load)
-
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 	return store.list.filter(
 		(c) =>
+			(!scope.value || String(c.pointTypeId) === scope.value) &&
 			(!filterId.value || c.id === filterId.value) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
-				resources.pointTypes
-					.find((p) => p.id === c.pointTypeId)
-					?.name.toLowerCase()
-					.includes(q)),
+				linkedGrants(c.id).some((g) =>
+					perkName(g.perkId).toLowerCase().includes(q),
+				) ||
+				pointName(c).toLowerCase().includes(q)),
 	)
 })
 
 const linkedGrants = (id: number) =>
 	grants.list.filter((g) => g.conditionId === id)
-const perkName = (id: number) =>
-	perks.value.find((p) => p.id === id)?.name ?? 'Перк удалён'
 
 const menuOf = (condition: Condition): RowMenuItems => [
 	{ label: 'Изменить', icon: 'pencil', select: () => openEditor(condition) },
@@ -252,36 +228,36 @@ const removalText = computed(() => {
 </script>
 
 <template>
-	<div class="conditions">
-		<ListHead
-			:add-disabled-reason="sessionStore.readOnlyReason"
-			:location="pages['admin-conditions']"
-			:count="loading.isLoaded.value ? rows.length : 0"
-			@add="openEditor()"
-		/>
-		<ListBar v-model:query="query">
-			<UiTag
-				v-if="loading.isLoaded.value && filterId"
-				removable
-				@remove="router.replace({ name: RouteName.AdminConditions })"
-				>Условие: {{ filteredCondition?.name ?? 'удалено' }}</UiTag
-			>
-		</ListBar>
-		<div v-if="loading.isError.value" class="state" role="alert">
-			<span>Не удалось загрузить условия.</span>
-			<UiButton variant="secondary" @click="load">Повторить</UiButton>
-		</div>
-		<div v-else-if="!loading.isLoaded.value" class="state" role="status">
-			Загрузка…
-		</div>
-		<div v-else class="table" role="table" aria-label="Условия">
-			<div class="row row--head" role="row">
-				<span role="columnheader">Условие</span
-				><span role="columnheader">Проверка</span
-				><span role="columnheader">Выдачи</span>
-			</div>
+	<AdminList
+		@clear="clearFilters"
+		motif="history"
+		:rows="rows"
+		class="entries"
+		v-model:query="query"
+		:add-disabled-reason="sessionStore.readOnlyReason"
+		:location="pages['admin-conditions']"
+		@add="openEditor()"
+		:filters="[filterId, scope]"
+		:filter-tag
+		@remove-tag="clearCondition"
+		:columns="columns"
+		title="Проверки баланса"
+		:busy="!loading.isLoaded.value"
+		:error="loading.isError.value ? 'Не удалось загрузить условия.' : undefined"
+		@retry="load"
+		:empty="filterId ? 'Условие не найдено.' : 'Условий пока нет.'"
+	>
+		<template #fields
+			><UiPicker
+				v-model="scope"
+				:active="!!scope"
+				label="Тип очков"
+				:options="filterOptions"
+		/></template>
+		<template #default="{ sorted }">
 			<UiRowMenu
-				v-for="condition in rows"
+				show-trigger
+				v-for="condition in sorted"
 				:key="condition.id"
 				class="row"
 				role="row"
@@ -293,8 +269,8 @@ const removalText = computed(() => {
 				"
 			>
 				<span class="name" role="cell">{{ condition.name }}</span>
-				<ConditionCheck :condition role="cell" />
-				<div class="links" role="cell">
+				<ConditionCheck :condition />
+				<div class="links last-column" role="cell">
 					<RouterLink
 						v-for="grant in linkedGrants(condition.id)"
 						:key="grant.id"
@@ -310,17 +286,8 @@ const removalText = computed(() => {
 					>
 				</div>
 			</UiRowMenu>
-			<div v-if="!rows.length" class="empty">
-				{{
-					query.trim()
-						? 'Ничего не найдено.'
-						: filterId
-							? 'Условие не найдено.'
-							: 'Условий пока нет.'
-				}}
-			</div>
-		</div>
-	</div>
+		</template></AdminList
+	>
 	<FormDialog
 		:location="pages['admin-conditions'].children.entry"
 		:open="!!editing"
@@ -343,86 +310,14 @@ const removalText = computed(() => {
 	/>
 </template>
 
+<style scoped src="./components/conditionList.css"></style>
 <style scoped>
-.conditions {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
+.entries {
+	--columns: minmax(160px, 1.3fr) minmax(126px, 1fr) 92px minmax(165px, 1.2fr);
 }
 
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-/* 60px on the right belong to the row menu. */
-.row {
-	display: grid;
-	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.8fr);
-	gap: 24px;
-	align-items: start;
-	padding: 20px 60px 20px 20px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.row--head {
-	padding-block: 12px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
+.quiet {
+	font: var(--type-body-sm);
 	color: var(--text-muted);
-	background: var(--surface-sunken);
-	border-top: 0;
-}
-
-.row:not(.row--head):hover {
-	background: var(--surface-sunken);
-}
-
-.name {
-	min-width: 0;
-	font: 600 15px / 1.45 var(--font-body);
-	color: var(--text-strong);
-	overflow-wrap: anywhere;
-}
-
-.links {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 8px;
-	min-width: 0;
-}
-
-.link {
-	font: var(--type-body-sm);
-	text-decoration-color: var(--border-default);
-	text-underline-offset: 3px;
-	overflow-wrap: anywhere;
-}
-
-.link:hover {
-	color: var(--accent);
-}
-
-.quiet,
-.empty,
-.state {
-	font: var(--type-body-sm);
-	color: var(--text-subtle);
-}
-
-.empty {
-	padding: 20px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.state {
-	display: flex;
-	align-items: center;
-	gap: 16px;
 }
 </style>

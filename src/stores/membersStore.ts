@@ -24,6 +24,12 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 		all.value.find((member) => member.user.login === login)?.displayName ??
 		login
 
+	const userOptions = computed(() =>
+		list.value.map(({ user, displayName }) => ({
+			value: user.login,
+			label: displayName ?? user.login,
+		})),
+	)
 	const clear = () => {
 		loadId++
 		all.value = []
@@ -38,5 +44,15 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 
 	const get = (login: Login) => api.members.get(login)
 
-	return { list, users, colorOf, avatarOf, nameOf, clear, load, get }
+	return {
+		list,
+		users,
+		userOptions,
+		colorOf,
+		avatarOf,
+		nameOf,
+		clear,
+		load,
+		get,
+	}
 })

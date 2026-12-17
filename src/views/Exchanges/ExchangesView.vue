@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import FilterPanel from '../../components/FilterPanel.vue'
-import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
-import UiTableHeader from '../../components/ui/UiTableHeader.vue'
-import UiScrollArea from '../../components/ui/UiScrollArea.vue'
+import ChoiceList from '../../components/ChoiceList.vue'
 import { interfacePages } from '../../interface/application'
 import { useExchangesStore } from '../../stores/exchangesStore'
 import { useJournalStore } from '../../stores/journalStore'
@@ -22,7 +20,6 @@ const journal = useJournalStore()
 const availability = ref('all')
 const query = ref('')
 const selectedId = ref<number>()
-const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
 const filters = [
 	{ value: 'all', label: 'Все' },
 	{ value: 'available', label: 'Доступные' },
@@ -63,8 +60,6 @@ const empty = computed(() => {
 
 function reset() {
 	availability.value = 'all'
-	query.value = ''
-	selectedId.value = undefined
 }
 
 watch(
@@ -74,17 +69,8 @@ watch(
 )
 watch([availability, query], () => {
 	selectedId.value = current.value?.id
-	choices.value?.el?.scrollTo(0, 0)
 })
-watch(
-	[availability, query, () => current.value?.id, () => exchanges.loading],
-	() => {
-		choices.value?.el
-			?.querySelector('[aria-pressed=true]')
-			?.scrollIntoView({ block: 'nearest' })
-	},
-	{ flush: 'post' },
-)
+const listFilters = computed(() => [availability.value, query.value])
 </script>
 
 <template>
@@ -92,74 +78,37 @@ watch(
 		<UiPageHeader :location :motif="`${exchangesHeaderUrl}#exchanges-header`" />
 		<FilterPanel
 			v-model:query="query"
+			:filters-active="availability !== 'all'"
+			@reset="reset"
 			search-label="Поиск обменов"
 			:aria-label="location.children.filters.label"
 		>
 			<UiPicker v-model="availability" label="Доступность" :options="filters" />
 		</FilterPanel>
-		<div
-			class="layout"
-			:class="{
-				'layout--empty': !current,
-			}"
+		<ChoiceList
+			:title="location.children.list.label"
+			count-label="Количество обменов"
+			list-label="Выбор обмена"
+			:rows="offers"
+			:current
+			:empty
+			:filters="listFilters"
+			:failed="exchanges.failed"
+			@select="selectedId = $event.id"
+			@retry="exchanges.load()"
 		>
-			<section class="card list">
-				<UiTableHeader
-					class="list__header"
-					:title="location.children.list.label"
-					:count="current ? offers.length : 0"
-					count-label="Количество обменов"
-					live-count
-				/>
-				<div v-if="!current" class="empty" role="status">
-					{{ empty }}
-					<UiButton
-						v-if="exchanges.failed"
-						size="sm"
-						variant="outline"
-						@click="exchanges.load()"
-						>Повторить загрузку</UiButton
-					>
-					<UiButton
-						v-else-if="!exchanges.loading && exchanges.list.length"
-						size="sm"
-						variant="outline"
-						@click="reset"
-						>Сбросить фильтры</UiButton
-					>
-				</div>
-				<UiScrollArea
-					v-else
-					ref="choices"
-					class="choices"
-					aria-label="Выбор обмена"
-					role="group"
+			<template #default="{ row: offer }"
+				><span class="row__name">{{ offer.name }}</span>
+				<span v-if="!offer.available" class="row__icons"
+					><UiIcon name="lock" :size="15" /><span class="sr-status"
+						>Недоступно</span
+					></span
 				>
-					<button
-						v-for="offer in offers"
-						:key="offer.id"
-						class="row"
-						:class="{ 'row--on': offer.id === current.id }"
-						type="button"
-						:aria-pressed="offer.id === current.id"
-						@click="selectedId = offer.id"
-					>
-						<span class="row__name">{{ offer.name }}</span>
-						<span v-if="!offer.available" class="row__icons"
-							><UiIcon name="lock" :size="15" /><span class="sr-status"
-								>Недоступно</span
-							></span
-						>
-					</button>
-				</UiScrollArea>
-			</section>
-			<ExchangeDetails
-				v-if="current"
-				:key="current.id"
-				class="card"
-				:offer="current"
-			/>
-		</div>
+			</template>
+			<template #details="{ current }">
+				<ExchangeDetails :key="current.id" class="card" :offer="current" />
+			</template>
+		</ChoiceList>
 	</div>
 </template>
 

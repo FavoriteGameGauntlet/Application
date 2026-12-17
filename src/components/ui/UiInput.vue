@@ -11,6 +11,7 @@ import { enforceTextLimit } from '../../utils/textInput'
 import { inDialog } from './UiDialog.vue'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
+import UiIconButton from './UiIconButton.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -24,6 +25,7 @@ type Props = {
 	invalid?: boolean
 	icon?: string
 	listSearch?: boolean
+	clearSearch?: boolean
 	disabled?: boolean
 	autoFocus?: boolean
 	/** 40px high, for dense forms */
@@ -36,6 +38,7 @@ type Props = {
 
 const { type, autoFocus } = defineProps<Props>()
 
+const emit = defineEmits<{ clear: [] }>()
 const model = defineModel<string>({ default: '' })
 /** a password field shows its text; bind it to share one state between fields */
 const revealed = defineModel<boolean>('revealed', { default: false })
@@ -49,6 +52,11 @@ const inputType = computed(() =>
 
 const input = useTemplateRef('input')
 
+function clear() {
+	model.value = ''
+	input.value?.focus({ preventScroll: true })
+	emit('clear')
+}
 onMounted(() => {
 	if (autoFocus) {
 		input.value?.focus()
@@ -78,6 +86,17 @@ onMounted(() => {
 				@input.capture="enforceTextLimit($event, model, maxLength)"
 				:inputmode="numeric ? 'numeric' : undefined"
 				:disabled
+			/>
+			<UiIconButton
+				v-if="clearSearch && model"
+				class="ui-input__clear"
+				type="button"
+				size="sm"
+				icon="x"
+				label="Очистить поиск"
+				:disabled
+				@mousedown.prevent
+				@click="clear"
 			/>
 			<!-- mousedown.prevent keeps the caret in the field -->
 			<button
@@ -170,6 +189,10 @@ input::-ms-reveal {
 	display: none;
 }
 
+.ui-input__clear {
+	flex: none;
+	margin-right: -7px;
+}
 .ui-input__reveal {
 	display: inline-flex;
 	flex: none;

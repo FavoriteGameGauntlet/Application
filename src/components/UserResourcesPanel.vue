@@ -88,17 +88,13 @@ const results = useTemplateRef('results')
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
 
-const userOptions = computed(() =>
-	membersStore.users.map((p) => ({
-		value: p.login,
-		label: membersStore.nameOf(p.login),
-	})),
+watch(
+	() => membersStore.userOptions,
+	(options) => {
+		if (!options.some((option) => option.value === user.value))
+			user.value = session.login
+	},
 )
-
-watch(userOptions, (options) => {
-	if (!options.some((option) => option.value === user.value))
-		user.value = session.login
-})
 
 const emptyLabel = computed(() => {
 	if (loadFailed.value) return 'Не удалось загрузить ресурсы'
@@ -306,7 +302,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 			@close="playersOpen = false"
 		>
 			<UiOptionList
-				:groups="[{ options: userOptions }]"
+				:groups="[{ options: membersStore.userOptions }]"
 				:selected="user"
 				@select="selectPlayer"
 			/>
@@ -320,6 +316,8 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 		>
 			<UiInput
 				v-model="query"
+				clear-search
+				@clear="clearSearch"
 				compact
 				auto-focus
 				aria-label="Поиск ресурсов"
@@ -330,15 +328,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				@keydown.enter.prevent="
 					!$event.isComposing && searchButton?.$el.focus()
 				"
-			/>
-			<UiIconButton
-				v-if="query.trim()"
-				class="resource-search__clear"
-				type="button"
-				size="sm"
-				icon="x"
-				label="Очистить поиск"
-				@click="clearSearch"
 			/>
 		</div>
 		<UiTableHeader
@@ -515,19 +504,9 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	flex-shrink: 0;
 }
 .resource-search {
-	position: relative;
 	flex: none;
 	margin: 0 var(--list-panel-inset) var(--space-3);
 }
-.resource-search :deep(.ui-input) {
-	padding-inline-end: var(--space-10);
-}
-.resource-search__clear {
-	position: absolute;
-	top: var(--space-1);
-	right: var(--space-1);
-}
-
 .player-panel__header,
 .rows {
 	background: var(--surface-card);

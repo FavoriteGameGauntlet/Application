@@ -1,3 +1,4 @@
+import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
 	HistoryEventKind,
 	ItemEntryRow,
@@ -180,6 +181,13 @@ export type FormValues = Record<
 	string,
 	string | string[] | boolean | FormRow[] | TriggerFormRow[]
 >
+
+export const nameField = {
+	key: 'name',
+	maxLength: nameMaxLength,
+	label: 'Название',
+	required: 'название',
+} satisfies FormField
 
 export const descriptionField = {
 	key: 'description',

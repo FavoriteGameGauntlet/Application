@@ -31,10 +31,3 @@ export const applyModeFacts: Record<ApplyMode, string | undefined> = {
 	any: 'на выбор',
 	one: 'одна на выбор',
 }
-
-/** the mode as a line of a catalogue card */
-export const applyModeLines: Record<ApplyMode, string> = {
-	all: 'Все строки применяются сразу',
-	any: 'Игрок сам отмечает, какие строки применить',
-	one: 'Игрок выбирает одну строку',
-}

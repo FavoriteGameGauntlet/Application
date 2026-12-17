@@ -62,6 +62,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 			}}</span>
 		</template>
 		<CatalogEntryCard
+			drawer
 			v-if="row.entry"
 			:view="row.kind === 'pending' ? 'effects' : row.kind"
 			:entry="row.entry"

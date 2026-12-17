@@ -1,3 +1,4 @@
+import { withAll } from '../../components/filterOptions'
 import type {
 	ApplyMode,
 	CatalogEntry,
@@ -16,6 +17,7 @@ import {
 	changeTone,
 } from '../../components/catalogTable'
 import {
+	type CatalogLink as Link,
 	actionSummary,
 	catalogSections,
 	modifierSummary,
@@ -26,18 +28,6 @@ import type { CardSource } from '../../composables/useResourceCard'
 import { effectThreshold } from '../../utils/effectCondition'
 
 export type WheelKind = WheelCatalogGroup['kind']
-type Link = {
-	view: ResourceKind | 'wheel'
-	iconLabel: string
-	from?: CardSource
-	name: string
-	value: string
-	context?: string
-	note?: string
-	who?: string
-	tone: CatalogTone
-	modifier: boolean
-}
 export type Index = Map<Entry, Link[]>
 export const period = (entry: Entry) =>
 	entry.duration ? formatSpan(entry.duration, 'мин') : ''
@@ -291,10 +281,10 @@ function picker(
 ) {
 	return {
 		label,
-		options: [
-			{ label: all, value: '' },
-			...Object.entries(options).map(([value, label]) => ({ value, label })),
-		],
+		options: withAll(
+			all,
+			Object.entries(options).map(([value, label]) => ({ value, label })),
+		),
 		test,
 	}
 }

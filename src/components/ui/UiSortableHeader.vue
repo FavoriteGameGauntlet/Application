@@ -1,34 +1,58 @@
-<script setup lang="ts">
+<script
+	setup
+	lang="ts"
+	generic="Column extends { label: string; right?: boolean }"
+>
 import type { TableSortDirection } from '../../composables/useTableSort'
 import UiIcon from './UiIcon.vue'
 
 defineProps<{
-	label: string
-	direction?: TableSortDirection
-	right?: boolean
+	columns: readonly Column[]
+	selected?: Column
+	direction: TableSortDirection
 }>()
-defineEmits<{ sort: [] }>()
+defineEmits<{ sort: [column: Column] }>()
 </script>
 
 <template>
-	<span
-		class="column-header"
-		:class="{ 'column-header--right': right }"
-		role="columnheader"
-		:aria-sort="direction"
-	>
-		<button class="column-header__button" type="button" @click="$emit('sort')">
-			{{ label }}
-			<UiIcon
-				class="column-header__arrow"
-				:name="direction === 'ascending' ? 'chevron-up' : 'chevron-down'"
-				:size="12"
-			/>
-		</button>
-	</span>
+	<div class="row row--head" role="row">
+		<span
+			v-for="column in columns"
+			:key="column.label"
+			class="column-header"
+			:class="{ 'column-header--right': column.right }"
+			role="columnheader"
+			:aria-sort="selected === column ? direction : undefined"
+		>
+			<button
+				class="column-header__button"
+				type="button"
+				@click="$emit('sort', column)"
+			>
+				{{ column.label }}
+				<UiIcon
+					class="column-header__arrow"
+					:name="direction === 'ascending' ? 'chevron-up' : 'chevron-down'"
+					:size="12"
+				/>
+			</button>
+		</span>
+		<span
+			class="actions-heading"
+			role="columnheader"
+			aria-label="Действия"
+		></span>
+	</div>
 </template>
 
 <style scoped>
+.actions-heading {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
 .column-header--right {
 	justify-self: end;
 }

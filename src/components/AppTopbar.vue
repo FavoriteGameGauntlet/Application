@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import TopbarControls from '../../../components/TopbarControls.vue'
-import UiBadge from '../../../components/ui/UiBadge.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
-import { RouteName } from '../../../router/routeNames'
-import { useMiniModeStore } from '../../../stores/miniModeStore'
-import { useSessionStore } from '../../../stores/sessionStore'
-import { partyInterface } from '../../../interface/application'
-import { partyRoleLabel } from '../../../utils/partyRole'
+import TopbarControls from './TopbarControls.vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiIconButton from './ui/UiIconButton.vue'
+import { RouteName } from '../router/routeNames'
+import { useMiniModeStore } from '../stores/miniModeStore'
+import { useSessionStore } from '../stores/sessionStore'
+import { partyInterface } from '../interface/application'
+import { partyRoleLabel } from '../utils/partyRole'
 
+import AppLogo from './AppLogo.vue'
+defineProps<{ inParty?: boolean }>()
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const sessionStore = useSessionStore()
@@ -16,7 +18,9 @@ const sessionStore = useSessionStore()
 
 <template>
 	<header class="topbar">
+		<AppLogo v-if="!inParty" :height="32" />
 		<button
+			v-else
 			class="season"
 			type="button"
 			title="Сменить пати"
@@ -25,7 +29,7 @@ const sessionStore = useSessionStore()
 			<span>{{ sessionStore.season?.name }}</span>
 		</button>
 
-		<UiBadge v-if="sessionStore.season" tone="navy">{{
+		<UiBadge v-if="inParty && sessionStore.season" tone="navy">{{
 			partyRoleLabel[sessionStore.season.role]
 		}}</UiBadge>
 
@@ -33,13 +37,13 @@ const sessionStore = useSessionStore()
 		<slot />
 
 		<UiIconButton
-			v-if="sessionStore.season?.access.canRead !== false"
+			v-if="inParty && sessionStore.season?.access.canRead !== false"
 			icon="minimize-2"
 			:label="partyInterface.children.miniTimer.label"
 			@click="miniModeStore.toggle()"
 		/>
 
-		<TopbarControls in-party />
+		<TopbarControls :in-party />
 	</header>
 </template>
 

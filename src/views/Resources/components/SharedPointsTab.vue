@@ -3,7 +3,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
-import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
+import UiSortableHeader from '../../../components/ui/UiSortableHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import {
 	compareTableBounds,
@@ -120,21 +120,12 @@ watch(
 				/>
 			</template>
 
-			<div class="row row--head" role="row">
-				<UiSortableColumnHeader
-					v-for="column in columns"
-					:key="column.key"
-					:label="column.label"
-					:direction="column === sortColumn ? sortDirection : undefined"
-					:right="column.right"
-					@sort="sortBy(column)"
-				/>
-				<span
-					class="actions-heading"
-					role="columnheader"
-					aria-label="Действия"
-				></span>
-			</div>
+			<UiSortableHeader
+				:columns
+				:selected="sortColumn"
+				:direction="sortDirection"
+				@sort="sortBy"
+			/>
 
 			<UiRowMenu
 				v-for="row in rows"
@@ -195,14 +186,6 @@ watch(
 	align-items: center;
 	box-sizing: border-box;
 	padding: var(--space-3) 60px var(--space-3) var(--space-5);
-}
-
-.actions-heading {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
 }
 
 .row--body {

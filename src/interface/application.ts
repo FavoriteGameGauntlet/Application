@@ -250,20 +250,16 @@ export const interfacePages = {
 		entry: { label: 'Обмен', title: 'Новый обмен' },
 	}),
 	[RouteName.AdminWheel]: adminPage('Колесо', {
-		...catalogInterface.wheel.children,
-		groups: {
-			...catalogInterface.wheel.children.groups,
-			children: {
-				add: { label: 'Добавление группы', title: 'Название новой группы' },
-				rename: {
-					label: 'Изменение названия группы',
-					title: 'Название группы',
-				},
-			},
-		},
+		changes: catalogInterface.wheel.children.changes,
+		games: catalogInterface.wheel.children.games,
+		changeGroups: { label: 'Группы пунктов' },
+		gameGroups: { label: 'Группы игр' },
+		addGroup: { label: 'Добавление группы', title: 'Новая группа' },
+		editGroup: { label: 'Настройки группы', title: 'Изменить группу' },
+		filters: catalogInterface.filters,
+		card: catalogInterface.card,
 		entry: { label: 'Пункт колеса', title: 'Новый пункт' },
 		game: { label: 'Игра колеса' },
-		payment: spinCostInterface,
 		removeGroup: { label: 'Удаление группы' },
 		removeEntry: { label: 'Удаление пункта', title: 'Удалить пункт?' },
 		removeGame: { label: 'Удаление игры', title: 'Убрать игру из списка?' },

@@ -10,7 +10,7 @@ import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
-import UiSortableColumnHeader from '../../components/ui/UiSortableColumnHeader.vue'
+import UiSortableHeader from '../../components/ui/UiSortableHeader.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
 import { compareTableText, useTableSort } from '../../composables/useTableSort'
 import { interfacePages } from '../../interface/application'
@@ -230,22 +230,12 @@ onMounted(() => {
 				/>
 			</template>
 
-			<div class="row row--head" role="row">
-				<UiSortableColumnHeader
-					v-for="column in columns"
-					:key="column.key"
-					:label="column.label"
-					:direction="column === sortColumn ? sortDirection : undefined"
-					:class="{ right: column.right }"
-					:right="column.right"
-					@sort="sortBy(column)"
-				/>
-				<span
-					class="actions-heading"
-					role="columnheader"
-					aria-label="Действия"
-				></span>
-			</div>
+			<UiSortableHeader
+				:columns
+				:selected="sortColumn"
+				:direction="sortDirection"
+				@sort="sortBy"
+			/>
 
 			<template v-if="!failed">
 				<UiRowMenu
@@ -342,12 +332,6 @@ onMounted(() => {
 	padding: var(--space-3) 68px var(--space-3) var(--space-5);
 }
 
-.actions-heading {
-	position: absolute;
-	right: 16px;
-	width: 32px;
-}
-
 .row--body {
 	min-height: 64px;
 	border-top: 1px solid var(--border-subtle);
@@ -380,6 +364,7 @@ onMounted(() => {
 	border-radius: var(--radius-xs);
 }
 
+.row--head :deep(.column-header--right),
 .right {
 	padding-inline-end: var(--participant-value-inset);
 	text-align: right;

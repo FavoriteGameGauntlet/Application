@@ -9,7 +9,7 @@ import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
-import UiSortableColumnHeader from '../../../components/ui/UiSortableColumnHeader.vue'
+import UiSortableHeader from '../../../components/ui/UiSortableHeader.vue'
 import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import { useTableSort } from '../../../composables/useTableSort'
 import { resourceInterface } from '../../../interface/application'
@@ -110,23 +110,13 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 		</div>
 		<div v-else-if="loading" class="empty" role="status">Загрузка…</div>
 		<template v-else>
-			<div class="row row--head" :class="view" role="row">
-				<UiSortableColumnHeader
-					v-for="column in columns[view]"
-					:key="column.label"
-					:label="column.label"
-					:right="column.right"
-					:direction="
-						sorted && sortColumn === column ? sortDirection : undefined
-					"
-					@sort="sort(column)"
-				/>
-				<span
-					class="actions-heading"
-					role="columnheader"
-					aria-label="Действия"
-				></span>
-			</div>
+			<UiSortableHeader
+				:columns="columns[view]"
+				:class="view"
+				:selected="sorted ? sortColumn : undefined"
+				:direction="sortDirection"
+				@sort="sort"
+			/>
 			<UiRowMenu
 				v-for="row in visible"
 				:key="row.id"
@@ -371,12 +361,5 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	color: var(--text-muted);
 	font: var(--type-body-sm);
 	border-top: 1px solid var(--border-subtle);
-}
-.actions-heading {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
 }
 </style>

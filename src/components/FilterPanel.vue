@@ -1,24 +1,52 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 
-const { searchLabel, searchDisabled } = defineProps<{
+const {
+	searchLabel,
+	searchDisabled,
+	filtersActive = undefined,
+} = defineProps<{
+	filtersActive?: boolean
 	searchLabel?: string
 	searchDisabled?: boolean
 }>()
+defineEmits<{ reset: [] }>()
+const resetLabelId = useId()
 const query = defineModel<string>('query')
 </script>
 
 <template>
 	<section class="filter-panel">
 		<div v-if="$slots.default" class="filter-panel__fields"><slot /></div>
-		<div v-if="$slots.actions" class="filter-panel__actions">
+		<div
+			v-if="$slots.actions || filtersActive !== undefined"
+			class="filter-panel__actions"
+		>
 			<slot name="actions" />
+			<span v-if="filtersActive !== undefined" class="filters__action">
+				<UiIconButton
+					type="button"
+					icon="rotate-ccw"
+					:aria-labelledby="resetLabelId"
+					:disabled="!filtersActive"
+					@click="$emit('reset')"
+				/>
+				<span :id="resetLabelId" class="filters__tooltip" aria-hidden="true"
+					>Сбросить фильтры</span
+				>
+			</span>
 		</div>
 		<div v-if="query !== undefined" class="filter-panel__search">
 			<UiInput
 				v-model="query"
 				compact
 				icon="search"
+				clear-search
+				@keydown.esc="
+					!$event.isComposing && !$event.defaultPrevented && (query = '')
+				"
 				label="Поиск"
 				:aria-label="searchLabel"
 				:disabled="searchDisabled"
@@ -59,5 +87,27 @@ const query = defineModel<string>('query')
 .filter-panel__search {
 	width: var(--filter-search-width, min(var(--list-search-width), 100%));
 	margin-inline-start: auto;
+}
+.filter-panel :deep(.filters__action) {
+	position: relative;
+	display: inline-flex;
+}
+.filter-panel :deep(.filters__tooltip) {
+	display: none;
+	position: absolute;
+	z-index: 1;
+	inset-inline-end: 0;
+	bottom: calc(100% + var(--space-1));
+	padding: var(--space-1) var(--space-2);
+	color: var(--text-on-floating);
+	background: var(--surface-floating);
+	border-radius: var(--radius-sm);
+	font: var(--type-caption);
+	white-space: nowrap;
+	pointer-events: none;
+}
+.filter-panel :deep(.filters__action:hover .filters__tooltip),
+.filter-panel :deep(.filters__action:has(:focus-visible) .filters__tooltip) {
+	display: block;
 }
 </style>

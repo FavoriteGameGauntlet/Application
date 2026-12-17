@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { withAll } from '../../../components/filterOptions'
 import { Temporal } from '@js-temporal/polyfill'
 import {
 	computed,
@@ -44,10 +45,6 @@ const filters = reactive({ ...empty, user: user ?? '' })
 const open = ref(false)
 const anchor = ref<HTMLButtonElement | null>(null)
 const extraLabelId = useId()
-const resetLabelId = useId()
-function withAll(label: string, options: { value: string; label: string }[]) {
-	return [{ value: '', label }, ...options]
-}
 const eventGroups = [
 	{ options: [{ value: '', label: 'Все' }] },
 	...historyKindGroups,
@@ -92,12 +89,7 @@ async function toggleExtra(event: MouseEvent) {
 	}
 }
 const extra = useTemplateRef<HTMLElement>('extra')
-const users = computed(() =>
-	members.users.map(({ login }) => ({
-		value: login,
-		label: members.nameOf(login),
-	})),
-)
+
 const hasExtraFilters = computed(() =>
 	Boolean(filters.resource || filters.id || filters.from || filters.to),
 )
@@ -149,11 +141,15 @@ watch(
 )
 </script>
 <template>
-	<FilterPanel :aria-label="interfacePages.history.children.filters.label">
+	<FilterPanel
+		:filters-active="changed"
+		@reset="Object.assign(filters, empty)"
+		:aria-label="interfacePages.history.children.filters.label"
+	>
 		<UiPicker
 			v-model="filters.user"
 			label="Игрок"
-			:options="withAll('Все', users)"
+			:options="withAll('Все', members.userOptions)"
 		/>
 		<UiPicker
 			v-model="filters.event"
@@ -181,18 +177,6 @@ watch(
 				></span>
 				<span :id="extraLabelId" class="filters__tooltip" aria-hidden="true"
 					>Дополнительные фильтры</span
-				>
-			</span>
-			<span class="filters__action">
-				<UiIconButton
-					type="button"
-					icon="rotate-ccw"
-					:aria-labelledby="resetLabelId"
-					:disabled="!changed"
-					@click="Object.assign(filters, empty)"
-				/>
-				<span :id="resetLabelId" class="filters__tooltip" aria-hidden="true"
-					>Сбросить фильтры</span
 				>
 			</span>
 			<UiPopover :open :anchor :min-width="340" @close="open = false">
@@ -225,31 +209,9 @@ watch(
 	</FilterPanel>
 </template>
 <style scoped>
-.filters__action {
-	position: relative;
-	display: inline-flex;
-}
 .filters__action .attention-dot {
 	top: var(--space-1);
 	right: var(--space-1);
-}
-.filters__tooltip {
-	display: none;
-	position: absolute;
-	z-index: 1;
-	inset-inline-end: 0;
-	bottom: calc(100% + var(--space-1));
-	padding: var(--space-1) var(--space-2);
-	color: var(--text-on-floating);
-	background: var(--surface-floating);
-	border-radius: var(--radius-sm);
-	font: var(--type-caption);
-	white-space: nowrap;
-	pointer-events: none;
-}
-.filters__action:hover .filters__tooltip,
-.filters__action:has(:focus-visible) .filters__tooltip {
-	display: block;
 }
 .filters__extra {
 	display: grid;

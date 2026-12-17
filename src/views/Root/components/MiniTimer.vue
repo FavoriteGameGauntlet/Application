@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import AppLogo from '../../../components/AppLogo.vue'
-import UiButton from '../../../components/ui/UiButton.vue'
+import TimerButton from '../../../components/TimerButton.vue'
+import TimerRing from '../../../components/TimerRing.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import { MINI_SIZE, useMiniModeStore } from '../../../stores/miniModeStore'
@@ -30,12 +31,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => observer?.disconnect())
-
-/** the ring has pathLength of 100, so the dash is just the percent */
-const ring = computed(
-	() =>
-		`${Math.min(100, (100 * timerStore.elapsed) / timerStore.goal).toFixed(1)} 100`,
-)
 </script>
 
 <template>
@@ -60,41 +55,16 @@ const ring = computed(
 				@click="miniModeStore.toggle()"
 			/>
 
-			<template v-if="timerSoundStore.ringing">
-				<div class="mini__clock mini__clock--ringing">
-					<UiIcon name="volume-2" :size="56" color="var(--accent)" />
-					<span class="mini__done">Время вышло</span>
-				</div>
-
-				<UiButton full-width icon="square" @click="timerSoundStore.stop()">
-					Стоп
-				</UiButton>
-			</template>
+			<div
+				v-if="timerSoundStore.ringing"
+				class="mini__clock mini__clock--ringing"
+			>
+				<UiIcon name="volume-2" :size="56" color="var(--accent)" />
+				<span class="mini__done">Время вышло</span>
+			</div>
 
 			<div v-else class="mini__clock">
-				<svg class="mini__ring" viewBox="0 0 176 176" aria-hidden="true">
-					<circle
-						cx="88"
-						cy="88"
-						r="80"
-						fill="none"
-						stroke="var(--surface-sunken)"
-						stroke-width="12"
-					/>
-					<circle
-						v-if="timerStore.clock"
-						cx="88"
-						cy="88"
-						r="80"
-						fill="none"
-						stroke="var(--accent)"
-						stroke-width="12"
-						stroke-linecap="round"
-						pathLength="100"
-						:stroke-dasharray="ring"
-					/>
-				</svg>
-
+				<TimerRing large />
 				<template v-if="timerStore.clock">
 					<span class="mini__elapsed">{{ timerStore.clock.remaining }}</span>
 					<span class="mini__goal">/ {{ timerStore.clock.goal }}</span>
@@ -110,16 +80,7 @@ const ring = computed(
 				</template>
 			</div>
 
-			<UiButton
-				v-if="!timerSoundStore.ringing"
-				full-width
-				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="!!timerStore.toggleReason"
-				:title="timerStore.toggleReason"
-				@click="timerStore.toggle()"
-			>
-				{{ timerStore.isRunning ? 'Пауза' : 'Старт' }}
-			</UiButton>
+			<TimerButton full-width />
 		</div>
 	</div>
 </template>
@@ -183,12 +144,6 @@ const ring = computed(
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
 	color: var(--text-strong);
-}
-
-.mini__ring {
-	width: 100%;
-	height: 100%;
-	transform: rotate(-90deg);
 }
 
 /* the current time sits in the very center, the goal hangs under it */

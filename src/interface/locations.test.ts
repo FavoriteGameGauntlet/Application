@@ -164,3 +164,26 @@ test('Only party pages expose the shared player resources panel', () => {
 		assert.ok(!labels.includes('Действия с ресурсами'), name)
 	}
 })
+
+test('Wheel groups can be managed separately from entries', () => {
+	const admin = locationOptions(interfacePages['admin-wheel']).map(
+		({ label }) => label,
+	)
+	const catalog = locationOptions(interfacePages.catalog).map(
+		({ label }) => label,
+	)
+	for (const label of ['Пункты', 'Игры', 'Карточка записи']) {
+		assert.ok(admin.includes(label), label)
+		assert.ok(catalog.includes(label), label)
+	}
+	for (const label of [
+		'Группы пунктов',
+		'Группы игр',
+		'Добавление группы',
+		'Настройки группы',
+		'Удаление группы',
+	]) {
+		assert.equal(admin.filter((value) => value === label).length, 1, label)
+		assert.ok(!catalog.includes(label), label)
+	}
+})

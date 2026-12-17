@@ -8,8 +8,7 @@ import type {
 } from '../../../api-facade/contracts'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
+import UiInlineEdit from '../../../components/ui/UiInlineEdit.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
@@ -106,11 +105,6 @@ const saveEdit = async () => {
 	} finally {
 		saving.value = false
 	}
-}
-
-const onEditKeydown = (event: KeyboardEvent) => {
-	if (event.key === 'Enter') saveEdit()
-	if (event.key === 'Escape') editingId.value = undefined
 }
 
 const menuOf = (
@@ -228,29 +222,16 @@ const count = computed(() =>
 				"
 			>
 				<span v-if="editingId === game.id" class="edit" role="cell">
-					<UiInput
+					<UiInlineEdit
 						v-model="editingName"
+						:label="pages.games.children.wishlist.children.rename.label"
 						:max-length="nameMaxLength"
-						compact
-						auto-focus
-						:disabled="saving"
+						small
 						:invalid="isNameEmpty"
-						:aria-label="pages.games.children.wishlist.children.rename.label"
-						@keydown="onEditKeydown"
-					/>
-					<UiIconButton
-						icon="check"
-						size="sm"
-						:label="isNameEmpty ? 'Заполните название' : 'Сохранить'"
-						:disabled="saving || isNameEmpty"
-						@click="saveEdit"
-					/>
-					<UiIconButton
-						icon="x"
-						size="sm"
-						label="Отмена"
-						:disabled="saving"
-						@click="editingId = undefined"
+						:invalid-reason="isNameEmpty ? 'Заполните название' : undefined"
+						:busy="saving"
+						@save="saveEdit"
+						@cancel="editingId = undefined"
 					/>
 				</span>
 				<span v-else class="name" role="cell">

@@ -1,88 +1,56 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { CatalogEntry, ItemEntryRow } from '../api-facade/contracts'
-import { applyModeLines, picksEntries } from '../utils/applyMode'
-import { formatSpan } from '../utils/format'
-import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
-import { quantity } from '../utils/quantity'
-import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
+import { computed, useTemplateRef, watch } from 'vue'
+import UiScrollArea from './ui/UiScrollArea.vue'
+import UiIcon from './ui/UiIcon.vue'
+import CatalogHoverCard from './CatalogHoverCard.vue'
 import {
-	type CatalogView,
-	catalogKindLabel,
-	changeTone,
-	itemEntryTone,
+	price,
+	wheelFacts,
+	catalogSections,
+	type Line,
+	type CatalogLink,
+} from './catalogDetails'
+import {
+	catalogIcon,
+	type CatalogCardEntry,
+	type CatalogCardView,
 	entryRecipient,
 	pointVisibilityBadge,
 } from './catalogTable'
+import {
+	resourceOfEntry,
+	useResourceCard,
+} from '../composables/useResourceCard'
+import CatalogIdentity from './CatalogIdentity.vue'
+import { pointVisibility } from './catalogTable'
+import { useResourcesStore } from '../stores/resourcesStore'
+import type { PerkAbility } from '../api-facade/contracts'
+import UiButton from './ui/UiButton.vue'
+import { catalogInterface } from '../interface/application'
 import UiBadge from './ui/UiBadge.vue'
-import UiIcon from './ui/UiIcon.vue'
+import { quantity } from '../utils/quantity'
+import { triggerEventText } from '../utils/perkTrigger'
+import { formatSpanExact, formatPointValue } from '../utils/format'
 
-type Props = {
-	view: CatalogView
-	entry: CatalogEntry
-}
-
-const { view, entry } = defineProps<Props>()
-
-/** `texts[i]` is the text the facade built for `rows[i]` */
-const toLines = (rows: ItemEntryRow[], texts: string[]) =>
-	rows.map((row, i) => ({
-		who: entryRecipient(row),
-		text: texts[i] ?? '',
-		tone: itemEntryTone(row),
-	}))
-
-const visibilityBadge = computed(() => pointVisibilityBadge(entry))
-const icon = computed(
-	() =>
-		({
-			points: 'coins',
-			shared: 'users',
-			items: 'gift',
-			perks: 'sparkles',
-			effects: 'clock',
-		})[view],
-)
-
-const kindLabel = computed(() => catalogKindLabel(view, entry))
-
-const isPoints = computed(() => view === 'points' || view === 'shared')
-
-const itemApplyModeLine = computed(() =>
-	entry.applyMode === 'one' && entry.conditions?.includes(itemActionSkips)
-		? 'Игрок может выбрать одну строку'
-		: applyModeLines[entry.applyMode ?? 'all'],
-)
-
-/** perks put the modifier texts before the ability texts in `changes` */
-const modifiers = computed(() =>
-	(entry.modifiers ?? []).map((m, i) => ({
-		text: entry.changes?.[i] ?? '',
-		tone: changeTone(m.amount),
-	})),
-)
-
-const itemLines = computed(() =>
-	toLines(entry.entries ?? [], entry.changes ?? []),
-)
-
-const ability = computed(() => entry.ability)
-
-const abilityLines = computed(() =>
-	ability.value
-		? toLines(ability.value.entries, ability.value.changes ?? [])
-		: [],
-)
-
-const endLines = computed(() =>
-	toLines(entry.endChange?.entries ?? [], entry.endChange?.changes ?? []),
-)
-
-const formatValue = (value: number | null | undefined) =>
-	value === null || value === undefined
-		? 'Без лимита'
-		: value.toLocaleString('ru-RU')
-
+const { view, entry, query, source, links, incomplete, drawer } = defineProps<{
+	view: CatalogCardView
+	entry: CatalogCardEntry
+	links?: { title: string; rows: CatalogLink[] }[]
+	incomplete?: boolean
+	query?: string
+	source?: string
+	drawer?: boolean
+}>()
+const emit = defineEmits<{ retry: [] }>()
+const store = useResourcesStore()
+const body = useTemplateRef<InstanceType<typeof UiScrollArea>>('body')
+const { trigger, card, close, scrollList } = useResourceCard()
+watch([() => query, () => source], () => {
+	body.value?.el?.scrollTo(0, 0)
+	close()
+})
+const wheelGroup = computed(() => entry.group)
+const outcome = computed(() => wheelGroup.value?.kind === 'changes')
 const units = computed(() => {
 	const forms = entry.unitForms
 
@@ -94,486 +62,527 @@ const units = computed(() => {
 		{ label: 'Для 5 и больше', form: forms.many, example: `−7 ${forms.many}` },
 	]
 })
+const ability = computed(() => entry.ability)
+const facts = computed(() => {
+	if (entry.unitForms)
+		return [
+			{ label: 'Старт', value: entry.startValue },
+			{ label: 'Минимум', value: entry.minimum },
+			{ label: 'Максимум', value: entry.maximum },
+		].map(({ label, value }) => ({
+			label,
+			value: value == null ? 'Без лимита' : formatPointValue(value),
+		}))
+	const wheelGroup = entry.group
+	const ability = entry.ability
+	if (wheelGroup) return wheelFacts(wheelGroup)
+	if (!ability?.uses) return []
+	const list = [
+		{
+			label: 'При получении',
+			value: quantity(ability.uses.start, 'применение'),
+		},
+		{ label: 'Максимум', value: quantity(ability.uses.max, 'применение') },
+	]
+	if (ability.chargesMax)
+		list.push({
+			label: 'На применение',
+			value: quantity(ability.chargesMax, 'заряд'),
+		})
+	return list
+})
+
+function recovery(ability: PerkAbility) {
+	const lines = []
+	if (!ability.uses && ability.chargesMax)
+		lines.push({
+			label: 'На применение',
+			text: quantity(ability.chargesMax, 'заряд'),
+		})
+	for (const t of ability.triggers) {
+		const completed =
+			t.eventKind === 'game_ended' && t.gameEndState === 'completed'
+		lines.push({
+			label: completed ? 'За прохождение игры' : triggerEventText(t),
+			text: t.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
+		})
+	}
+	if (ability.renewalPeriod)
+		lines.push({
+			label: 'Полное восстановление',
+			text: 'Через ' + formatSpanExact(ability.renewalPeriod),
+		})
+	return lines
+}
+
+type LineGroup = {
+	label: string
+	lines: (Line & { resource?: ReturnType<typeof resourceOfEntry> })[]
+}
+const sections = computed(() => {
+	if (view === 'wheel' && !outcome.value) return []
+	const content = catalogSections(view, entry)
+	return content.flatMap((section) => {
+		const { kind, lines, note } = section
+		const recoveryLines =
+			kind === 'recovery' && entry.ability ? recovery(entry.ability) : undefined
+		const message =
+			note ??
+			(drawer && kind === 'actions' && lines.length
+				? 'Все действия применяются сразу'
+				: undefined)
+		if (!(recoveryLines ?? lines).length && !message) return []
+		const groups: LineGroup[] = []
+		for (const line of recoveryLines ? [] : lines) {
+			const { row, pointTypeId } = line
+			const label = outcome.value
+				? (line.label ?? '')
+				: line.label && row
+					? entryRecipient(row)
+					: ''
+			let group = groups.at(-1)
+			if (
+				!group ||
+				group.label !== label ||
+				(kind === 'expiry' && !line.icon)
+			) {
+				group = { label, lines: [] }
+				groups.push(group)
+			}
+			const resource = drawer
+				? undefined
+				: row
+					? resourceOfEntry(row)
+					: pointTypeId != null
+						? { kind: 'points' as const, id: pointTypeId }
+						: undefined
+			group.lines.push({ ...line, resource })
+		}
+		return [
+			{
+				title:
+					kind === 'conditions'
+						? 'Условия применения'
+						: kind === 'modifiers' && view === 'perks'
+							? 'Пока перк у игрока'
+							: section.title,
+				groups,
+				recovery: recoveryLines,
+				note: message,
+				conditions: kind === 'conditions',
+				alternative:
+					kind === 'expiry' && !!entry.duration && !!entry.endCondition,
+			},
+		]
+	})
+})
 </script>
-
 <template>
-	<div class="card">
-		<div class="card__head">
-			<span class="card__icon"><UiIcon :name="icon" :size="24" /></span>
-			<div class="card__title">
-				<span class="card__name">{{ entry.name }}</span>
-				<div class="card__badges">
-					<UiBadge :tone="entry.perkKind === 'active' ? 'info' : 'neutral'">{{
-						kindLabel
-					}}</UiBadge>
-					<UiBadge v-if="isPoints && visibilityBadge">
-						<UiIcon name="lock" :size="12" />{{ visibilityBadge }}
-					</UiBadge>
-					<UiBadge v-if="entry.deleted" tone="danger">Удалён</UiBadge>
-				</div>
-			</div>
-		</div>
+	<section class="details" :aria-label="catalogInterface.card.label">
+		<UiScrollArea
+			ref="body"
+			class="body"
+			:class="{ drawer }"
+			:tabindex="drawer ? undefined : 0"
+			@scroll="scrollList"
+		>
+			<CatalogIdentity :view :entry
+				><UiBadge v-if="entry.deleted" tone="danger">Удалено</UiBadge
+				><UiBadge v-if="pointVisibilityBadge(entry)">{{
+					pointVisibilityBadge(entry)
+				}}</UiBadge>
+				<slot />
+			</CatalogIdentity>
+			<p v-if="entry.description" class="description">
+				{{ entry.description }}
+			</p>
 
-		<p v-if="entry.description" class="card__desc">{{ entry.description }}</p>
-		<p v-else class="card__desc card__desc--empty">Без описания</p>
-
-		<template v-if="view === 'items'">
-			<section class="block">
-				<span class="label">При использовании</span>
-				<div v-for="(line, i) in itemLines" :key="i" class="line">
-					<span class="label">{{ line.who }}</span>
-					<span class="line__text" :class="`tone--${line.tone}`">{{
-						line.text
-					}}</span>
+			<dl v-if="facts.length" class="facts">
+				<div v-for="fact in facts" :key="fact.label">
+					<dt>{{ fact.label }}</dt>
+					<dd>{{ fact.value }}</dd>
 				</div>
-				<span class="hint">
-					<UiIcon
-						:name="picksEntries(entry.applyMode) ? 'check-circle-2' : 'check'"
-						:size="18"
-					/>
-					{{ itemApplyModeLine }}
-				</span>
-				<span v-if="entry.isManualChange" class="hint">
-					<UiIcon name="pencil" :size="18" />
-					Потом ручное изменение
-				</span>
+			</dl>
+			<template v-if="drawer && entry.unitForms">
+				<section class="section">
+					<h3>Формы единиц</h3>
+					<dl class="recovery">
+						<div v-for="unit in units" :key="unit.label">
+							<dt>{{ unit.label }}</dt>
+							<dd>
+								{{ unit.form }} <span class="quiet">({{ unit.example }})</span>
+							</dd>
+						</div>
+					</dl>
+				</section>
+				<section class="section">
+					<h3>Кто видит баланс</h3>
+					<strong>{{ pointVisibility[entry.visibility ?? 'all'] }}</strong>
+				</section>
+			</template>
+			<section v-if="view === 'items'" class="section">
+				<h3>Максимум применений</h3>
+				<b>{{ entry.usesMax == null ? 'Без лимита' : '×' + entry.usesMax }}</b>
 			</section>
-
-			<div v-if="entry.usesMax !== null" class="stats">
-				<div class="stat">
-					<span class="stat__label">Использований</span>
-					<span class="stat__num">×{{ entry.usesMax ?? 1 }}</span>
-				</div>
-			</div>
-
-			<section class="block">
-				<span class="label">Условия</span>
-				<div
-					v-for="condition in entry.conditions ?? []"
-					:key="condition"
-					class="rule"
-				>
-					<span class="rule__title">{{
-						itemConditionLabels[condition].label
-					}}</span>
-					<span class="hint">{{ itemConditionLabels[condition].hint }}</span>
-				</div>
-				<span v-if="!entry.conditions?.length" class="hint">
-					Без условий: предмет можно применить в любой момент.
-				</span>
+			<section v-if="ability && !ability.uses" class="section">
+				<h3>Применения</h3>
+				<strong>Без лимита</strong>
 			</section>
-		</template>
-
-		<template v-if="view === 'perks' || view === 'effects'">
-			<section class="block">
-				<span class="label">{{
-					view === 'perks' ? 'Пока перк у игрока' : 'Пока действует'
-				}}</span>
-				<div v-if="modifiers.length" class="pills">
-					<span
-						v-for="(m, i) in modifiers"
+			<section
+				v-if="drawer && view === 'items' && !entry.conditions?.length"
+				class="section"
+			>
+				<h3>Условия применения</h3>
+				<strong>Без условий</strong>
+			</section>
+			<section v-for="s of sections" :key="s.title" class="section">
+				<h3>{{ s.title }}</h3>
+				<dl v-if="s.recovery" class="recovery">
+					<div v-for="(line, i) in s.recovery" :key="i">
+						<dt>{{ line.label }}</dt>
+						<dd>{{ line.text }}</dd>
+					</div>
+				</dl>
+				<div v-else class="groups">
+					<p v-if="s.note" class="quiet">{{ s.note }}</p>
+					<div v-for="(group, i) in s.groups" :key="i" class="changes">
+						<span v-if="group.label" class="quiet">{{ group.label }}</span>
+						<div class="values" :class="{ stack: s.note || s.conditions }">
+							<template v-for="(line, j) in group.lines" :key="j">
+								<span v-if="s.alternative && line.icon === 'flag'" class="quiet"
+									>или</span
+								>
+								<strong
+									v-bind="trigger(line.resource)"
+									:class="[line.tone, { 'resource-link': line.resource }]"
+								>
+									<UiIcon
+										v-if="line.icon || s.conditions"
+										:name="line.icon || 'check'"
+										:size="15"
+									/>
+									{{ line.text }}
+								</strong>
+								<span v-if="drawer && line.hint" class="quiet">{{
+									line.hint
+								}}</span>
+							</template>
+						</div>
+					</div>
+				</div>
+			</section>
+			<section v-if="outcome && wheelGroup" class="section">
+				<h3>Цена прокрута</h3>
+				<div class="values">
+					<strong v-if="!wheelGroup.cost.length">Бесплатно</strong>
+					<strong
+						v-for="(cost, i) in price(wheelGroup, store.pointTypes)"
 						:key="i"
-						class="pill"
-						:class="`pill--${m.tone}`"
-						>{{ m.text }}</span
+						v-bind="trigger(wheelGroup.cost[i])"
+						class="resource-link"
+						>{{ cost }}</strong
 					>
 				</div>
-				<span v-else class="hint">Очки сам не меняет.</span>
 			</section>
-		</template>
-
-		<section
-			v-if="view === 'effects' && entry.endChange"
-			class="block block--boxed"
-		>
-			<span class="label">При завершении</span>
-			<div v-for="(line, i) in endLines" :key="i" class="line">
-				<span class="label">{{ line.who }}</span>
-				<span class="line__text" :class="`tone--${line.tone}`">{{
-					line.text
-				}}</span>
-			</div>
-			<span class="hint">
-				<UiIcon
-					:name="
-						picksEntries(entry.endChange.applyMode) ? 'check-circle-2' : 'check'
-					"
-					:size="18"
-				/>
-				{{ applyModeLines[entry.endChange.applyMode] }}
-			</span>
-			<span v-if="entry.endChange.isManualChange" class="hint">
-				<UiIcon name="pencil" :size="18" />
-				Потом ручное изменение
-			</span>
-		</section>
-
-		<template v-if="view === 'perks'">
-			<section v-if="ability" class="block block--boxed">
-				<span class="label">Способность: когда игрок применяет</span>
-				<div v-for="(line, i) in abilityLines" :key="i" class="line">
-					<span class="label">{{ line.who }}</span>
-					<span class="line__text" :class="`tone--${line.tone}`">{{
-						line.text
-					}}</span>
+			<section v-if="incomplete && view !== 'wheel'" class="section">
+				<h3>Часть связей не загружена</h3>
+				<div>
+					<UiButton variant="outline" size="sm" @click="emit('retry')"
+						>Повторить загрузку</UiButton
+					>
 				</div>
-				<span class="hint">
-					<UiIcon
-						:name="picksEntries(ability.applyMode) ? 'check-circle-2' : 'check'"
-						:size="18"
-					/>
-					{{ applyModeLines[ability.applyMode] }}
-				</span>
-				<span v-if="ability.isManualChange" class="hint">
-					<UiIcon name="pencil" :size="18" />
-					Потом ручное изменение
-				</span>
-				<div class="stats">
-					<div v-if="!ability.uses" class="stat">
-						<span class="stat__label">Сколько раз</span>
-						<span class="stat__text">Сколько угодно</span>
-					</div>
-					<template v-else>
-						<div class="stat">
-							<span class="stat__label">Максимум</span>
-							<span class="stat__num">{{ ability.uses.max }}</span>
-						</div>
-						<div class="stat">
-							<span class="stat__label">У нового владельца</span>
-							<span class="stat__num">{{ ability.uses.start }}</span>
-						</div>
-						<div v-if="ability.chargesMax > 0" class="stat">
-							<span class="stat__label">Зарядов на одно использование</span>
-							<span class="stat__num">{{ ability.chargesMax }}</span>
-						</div>
-						<div v-if="ability.renewalPeriod" class="stat">
-							<span class="stat__label">Полное восстановление раз в</span>
-							<span class="stat__text">{{
-								formatSpan(ability.renewalPeriod)
-							}}</span>
-						</div>
-					</template>
-				</div>
-				<template v-if="ability.triggers.length">
-					<span class="label">Триггеры</span>
-					<div v-for="(t, i) in ability.triggers" :key="i" class="line">
-						<span class="label">{{ triggerActionLabels[t.action] }}</span>
-						<span class="line__text">{{ triggerEventText(t) }}</span>
-					</div>
-				</template>
 			</section>
-			<span v-else class="hint">
-				<UiIcon name="info" :size="18" />
-				Пассивный перк работает сам, применять его не нужно.
-			</span>
-		</template>
-
-		<div v-if="view === 'effects'" class="stats">
-			<div v-if="entry.duration || !entry.endCondition" class="stat">
-				<span class="stat__label">Сколько действует</span>
-				<span class="stat__text">{{
-					entry.duration ? formatSpan(entry.duration) : 'Пока не снимут'
-				}}</span>
-			</div>
-			<div v-if="entry.endCondition" class="stat">
-				<span class="stat__label">Завершается по счётчику</span>
-				<span class="stat__text">{{
-					quantity(entry.endCondition.eventCount, 'событие')
-				}}</span>
-			</div>
-		</div>
-
-		<section
-			v-if="view === 'effects' && entry.endCondition?.triggers.length"
-			class="block"
-		>
-			<span class="label">События счётчика</span>
-			<div
-				v-for="(trigger, i) in entry.endCondition.triggers"
-				:key="i"
-				class="line line--plain"
+			<section
+				v-for="group in links"
+				:key="group.title"
+				class="section related"
 			>
-				<span class="line__text">{{ triggerEventText(trigger) }}</span>
-			</div>
-		</section>
-
-		<template v-if="isPoints">
-			<section class="block">
-				<span class="label">Значения</span>
-				<div class="stats stats--3">
-					<div class="stat">
-						<span class="stat__label">Минимум</span>
-						<span class="stat__num">{{ formatValue(entry.minimum) }}</span>
-					</div>
-					<div class="stat">
-						<span class="stat__label">Старт</span>
-						<span class="stat__num">{{ formatValue(entry.startValue) }}</span>
-					</div>
-					<div class="stat">
-						<span class="stat__label">Максимум</span>
-						<span class="stat__num">{{ formatValue(entry.maximum) }}</span>
-					</div>
-				</div>
-			</section>
-
-			<section class="block">
-				<span class="label">Формы единиц</span>
-				<div class="stats stats--3">
-					<div v-for="unit in units" :key="unit.label" class="stat">
-						<span class="stat__label">{{ unit.label }}</span>
-						<span class="stat__form">{{ unit.form }}</span>
-						<span class="stat__label">{{ unit.example }}</span>
+				<h3>{{ group.title }}</h3>
+				<div class="relations">
+					<div v-for="(link, i) in group.rows" :key="i" class="relation">
+						<span
+							class="source-icon"
+							role="img"
+							:title="link.iconLabel"
+							:aria-label="link.iconLabel"
+						>
+							<UiIcon :name="catalogIcon(link.view)" :size="16" />
+						</span>
+						<b :class="link.tone">{{ link.value }}</b>
+						<div class="source">
+							<strong
+								v-bind="trigger(link.from)"
+								:class="{ 'resource-link': link.from }"
+								>{{ link.name }}</strong
+							>
+							<span v-if="link.context" class="meta">{{ link.context }}</span>
+							<span v-if="link.who" class="meta">{{ link.who }}</span>
+							<span v-if="link.note" class="meta">{{ link.note }}</span>
+						</div>
 					</div>
 				</div>
 			</section>
-
-			<section class="block">
-				<span class="label">Правила</span>
-				<div class="rule rule--icon">
-					<UiIcon :name="visibilityBadge ? 'lock' : 'users'" :size="18" />
-					{{
-						entry.visibility === 'none'
-							? 'Никто не видит баланс'
-							: entry.visibility === 'admins'
-								? 'Видят только админы'
-								: 'Видят все игроки'
-					}}
-				</div>
-				<div class="rule rule--icon">
-					<UiIcon :name="view === 'shared' ? 'users' : 'user'" :size="18" />
-					{{ view === 'shared' ? 'Общие на пати' : 'У каждого игрока свои' }}
-				</div>
-			</section>
-		</template>
-	</div>
+		</UiScrollArea>
+		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
+	</section>
 </template>
-
+<style scoped src="../styles/resourceLink.css"></style>
 <style scoped>
-.card {
+.details {
 	display: flex;
 	flex-direction: column;
-	gap: 22px;
-	padding: 24px;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
 	container-type: inline-size;
 }
-
-.card__head {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-}
-
-.card__icon {
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 52px;
-	height: 60px;
-	color: var(--accent);
-	background: var(--surface-sunken);
-	clip-path: var(--hex-clip);
-}
-
-.card__title {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	min-width: 0;
-}
-
-.card__name {
+.body {
+	--section-width: clamp(184px, 26%, 218px);
+	--section-gap: var(--space-4);
+	--section-pad: var(--space-4);
+	flex: 1;
+	padding: var(--space-5);
+	user-select: text;
+	font: var(--type-body-sm);
 	overflow-wrap: anywhere;
-	font: 700 22px / 1.2 var(--font-body);
-	color: var(--text-strong);
-	text-wrap: balance;
 }
-
-.card__badges {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.card__desc {
+h3,
+p,
+dl,
+dd {
 	margin: 0;
-	font: var(--type-body);
+}
+.body.drawer {
+	flex: none;
+	overflow: visible;
+}
+.description {
+	margin-top: var(--space-3);
+	font: var(--type-body-sm);
 	color: var(--text-body);
 	text-wrap: pretty;
+	white-space: pre-line;
 }
-
-.card__desc--empty {
-	font-style: italic;
-	color: var(--text-muted);
-}
-
-.block {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.block--boxed {
-	gap: 14px;
-	padding: 16px;
-	border: var(--border-width) solid var(--border-default);
-	border-radius: var(--radius-md);
-}
-
-.label {
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-}
-
-.line {
-	display: grid;
-	grid-template-columns: 92px minmax(0, 1fr);
-	gap: 12px;
-	align-items: center;
-	padding: 10px 14px;
-	background: var(--surface-sunken);
-	border-radius: var(--radius-sm);
-}
-
-.line--plain {
-	grid-template-columns: minmax(0, 1fr);
-}
-
-.line__text {
-	font: 600 15px / 1.3 var(--font-body);
-}
-
-.tone--plus {
-	color: var(--success-text);
-}
-
-.tone--minus {
-	color: var(--danger-text);
-}
-
-.tone--plain {
+h3 {
+	font: var(--form-control-font);
+	font-weight: var(--fw-bold);
 	color: var(--text-strong);
 }
 
-.hint {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	font: var(--type-caption);
+.body:focus-visible {
+	outline-offset: -3px;
+}
+header + .section,
+.description + .section {
+	margin-top: var(--space-4);
+}
+strong,
+dd {
+	font-weight: var(--fw-semibold);
+	color: var(--text-strong);
+}
+b {
+	font: var(--type-mono);
+	font-size: var(--fs-14);
+	font-weight: var(--fw-bold);
+	color: var(--text-strong);
+}
+dt,
+.quiet,
+.ui-icon,
+.meta {
 	color: var(--text-muted);
 }
-
-.rule {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	padding: 10px 0;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.rule--icon {
-	flex-direction: row;
-	align-items: center;
-	gap: 12px;
-	font-weight: 600;
-	color: var(--text-strong);
-}
-
-.rule__title {
-	font: 600 14px / 1.3 var(--font-body);
-	color: var(--text-strong);
-}
-
-.pills {
+.facts {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.pill {
-	display: inline-flex;
-	align-items: center;
-	height: 30px;
-	padding: 0 12px;
-	font: 500 13px / 1 var(--font-body);
-	border-radius: var(--radius-pill);
-}
-
-.pill--plus {
-	color: var(--success-text);
-	background: var(--success-soft);
-}
-
-.pill--minus {
-	color: var(--danger-text);
-	background: var(--danger-soft);
-}
-
-.pill--plain {
-	color: var(--text-body);
-	background: var(--surface-sunken);
-}
-
-.stats {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 10px;
-}
-
-.stats--3 {
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.stat {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	min-width: 0;
-	padding: 12px 14px;
+	gap: 12px 0;
+	padding: var(--space-3) 0;
+	margin: var(--space-4) 0 0;
 	background: var(--surface-sunken);
 	border-radius: var(--radius-md);
 }
-
-.stat__label {
+.facts > div {
+	flex: 1 1 138px;
+	grid-template-rows: 1fr auto;
+	padding: 0 var(--space-4);
+	display: grid;
+	gap: var(--space-1);
+}
+.facts > div + div {
+	border-left: 1px solid var(--border-default);
+}
+.facts dt {
 	font: var(--type-caption);
-	color: var(--text-muted);
 }
-
-.stat__num {
-	font: 500 20px / 1.2 var(--font-mono);
+.facts dd {
+	font: var(--form-control-font);
+	font-weight: var(--fw-bold);
 	font-variant-numeric: tabular-nums;
-	color: var(--text-strong);
+}
+.section {
+	padding: var(--section-pad) 0;
+	border-top: 1px solid var(--border-subtle);
+	display: grid;
+	grid-template-columns: var(--section-width) minmax(0, 1fr);
+	gap: 8px var(--section-gap);
+	align-items: baseline;
+}
+.facts + .section {
+	border-top: none;
+}
+.section:last-child {
+	padding-bottom: 0;
+}
+.groups,
+.recovery {
+	display: grid;
+	gap: var(--space-2);
+}
+.values,
+.source {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 6px var(--space-3);
+}
+.values {
+	align-items: center;
+	column-gap: var(--space-4);
+}
+.values strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+}
+.values .quiet {
+	margin-inline: -6px;
+}
+.values.stack {
+	flex-direction: column;
+	align-items: flex-start;
+}
+.groups {
+	grid-template-columns: fit-content(42%) minmax(0, 1fr);
+	column-gap: var(--space-3);
+}
+.groups > p,
+.changes {
+	grid-column: 1/-1;
+}
+.changes {
+	display: grid;
+	grid-template-columns: subgrid;
+	align-items: baseline;
+}
+.changes > .values:only-child {
+	grid-column: 1/-1;
+}
+.related {
+	align-items: start;
+}
+.related > h3 {
+	line-height: var(--lh-normal);
 }
 
-.stat__text {
-	font: 600 18px / 1.25 var(--font-body);
-	color: var(--text-strong);
+.recovery {
+	grid-template-columns: fit-content(58%) minmax(0, 1fr);
+	column-gap: var(--space-4);
+}
+.recovery > div {
+	display: grid;
+	grid-template-columns: subgrid;
+	grid-column: 1/-1;
+	align-items: baseline;
+}
+.relations {
+	display: grid;
+	grid-template-columns: 16px max-content minmax(0, 1fr);
+	column-gap: 10px;
+}
+.relation {
+	display: grid;
+	grid-template-columns: subgrid;
+	grid-column: 1/-1;
+	align-items: start;
+	padding: 9px 0;
+}
+.relation:first-child {
+	padding-top: 0;
+}
+.relation:last-child {
+	padding-bottom: 0;
+}
+.relation + .relation {
+	border-top: 1px solid var(--border-subtle);
+}
+.source-icon {
+	display: flex;
+	margin-top: 2px;
+}
+.relation > b {
+	text-align: right;
+}
+.source {
+	gap: 2px 10px;
+}
+.meta {
+	font: var(--type-caption);
 }
 
-.stat__form {
-	font: 600 16px / 1.25 var(--font-body);
-	color: var(--text-strong);
+.plus {
+	color: var(--success-text);
+}
+.minus {
+	color: var(--danger-text);
 }
 
-/* a hover card or the drawer has no room for three boxes: a long unit form ran over its box */
-@container (max-width: 480px) {
-	.stats--3 {
+@container (max-width: 540px) {
+	.section {
 		grid-template-columns: minmax(0, 1fr);
-		gap: 6px;
 	}
-
-	.stats--3 .stat {
+	.section > h3 {
+		font-size: var(--fs-16);
+	}
+	.body {
+		--section-pad: var(--space-3);
+	}
+	.facts > div {
+		padding: 0 var(--space-3);
+		flex-basis: 120px;
+	}
+}
+@container (max-width: 420px) {
+	.facts {
 		display: grid;
-		grid-template-columns: 96px minmax(0, 1fr);
-		align-items: baseline;
-		gap: 2px 12px;
-		padding: 10px 14px;
+		gap: var(--space-2);
 	}
-
-	.stats--3 .stat > :not(:first-child) {
-		grid-column: 2;
+	.facts > div {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+	}
+	.facts > div + div {
+		border: none;
+	}
+	.recovery {
+		column-gap: var(--space-2);
+	}
+}
+@media (max-height: 760px) {
+	.body {
+		padding-block: 14px;
+		--section-pad: var(--space-3);
+	}
+	.description {
+		margin-top: 8px;
+	}
+	.facts,
+	header + .section,
+	.description + .section {
+		margin-top: 12px;
 	}
 }
 </style>

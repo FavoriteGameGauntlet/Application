@@ -52,6 +52,6 @@ const emit = defineEmits<{
 				>Вернуть</UiButton
 			>
 		</template>
-		<CatalogEntryCard :key="entry.id" :view :entry />
+		<CatalogEntryCard drawer :key="entry.id" :view :entry />
 	</EntryDrawer>
 </template>

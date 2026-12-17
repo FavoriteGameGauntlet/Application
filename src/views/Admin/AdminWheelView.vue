@@ -1,24 +1,9 @@
 <script setup lang="ts">
-import { nameMaxLength } from '../../constants/nameLimits'
+import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '../../stores/sessionStore'
+import { useAdminWheelStore } from '../../stores/adminWheelStore'
 import { interfacePages as pages } from '../../interface/application'
-import {
-	locationTitle,
-	type InterfaceLocation,
-} from '../../interface/locations'
-import { computed, onMounted, ref, watch } from 'vue'
-import type {
-	ApplyMode,
-	WheelCatalogEntry,
-	WheelCatalogGroup,
-} from '../../api-facade/contracts'
-import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import {
-	descriptionField,
-	type FormRow,
-	type FormSection,
-	type FormValues,
-} from '../../components/formDialog'
+import { nameField, descriptionField } from '../../components/formDialog'
 import { applyModeOptions } from '../../utils/applyMode'
 import {
 	itemEntriesToForm,
@@ -26,77 +11,101 @@ import {
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
-import InlineAddRow from '../../components/InlineAddRow.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
-import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import UiIconButton from '../../components/ui/UiIconButton.vue'
+import WheelGroups from './components/WheelGroups.vue'
+import CatalogBrowser from '../Catalog/CatalogBrowser.vue'
+import { wheelEntries, type Index } from '../Catalog/catalog'
+import type {
+	WheelCatalogGroup,
+	WheelCatalogEntry,
+	ApplyMode,
+} from '../../api-facade/contracts'
+import type {
+	FormField,
+	FormSection,
+	FormValues,
+	FormRow,
+} from '../../components/formDialog'
 import UiTabs from '../../components/ui/UiTabs.vue'
-import WheelEntryTable from '../../components/WheelEntryTable.vue'
-import { useAdminWheelStore } from '../../stores/adminWheelStore'
-import AdminWheelGroupCard from './components/AdminWheelGroupCard.vue'
-import AdminWheelGroups from './components/AdminWheelGroups.vue'
-
-/** `{}` adds an item of changes, undefined means the dialog is closed */
-type Dialog = { entry?: WheelCatalogEntry }
-
-type Confirm = {
-	location: InterfaceLocation
-	title?: string
-	text: string
-	run: () => void
-}
-
-const sessionStore = useSessionStore()
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
+import { motifs } from './components/headers'
 
 const store = useAdminWheelStore()
+const session = useSessionStore()
+const places = pages['admin-wheel'].children
+const catalog = ref<InstanceType<typeof CatalogBrowser>>()
+const tabs = (['changes', 'changeGroups', 'games', 'gameGroups'] as const).map(
+	(value) => ({ value, label: places[value].label }),
+)
+const tab = ref('changes')
+const showGroups = computed(
+	() => tab.value === 'changeGroups' || tab.value === 'gameGroups',
+)
+const kind = computed(() =>
+	tab.value === 'games' || tab.value === 'gameGroups' ? 'games' : 'changes',
+)
+const entries = computed(() => wheelEntries(store.groups))
+const index: Index = new Map()
+watch([kind, () => session.season?.id], () => store.load(kind.value), {
+	immediate: true,
+})
 
-const tabs = [
-	{ value: 'changes', label: pages['admin-wheel'].children.changes.label },
-	{ value: 'games', label: pages['admin-wheel'].children.games.label },
-]
+const changes = computed(() => store.kind === 'changes')
+const editable = computed(() => store.groups.filter((g) => !g.system))
+const dialog = ref<{ entry?: WheelCatalogEntry; target?: WheelCatalogGroup }>()
 
-const dialog = ref<Dialog>()
-const confirm = ref<Confirm>()
-
-const isChanges = computed(() => store.kind === 'changes')
-const group = computed(() => store.group)
-
-const query = ref('')
-const newGame = ref('')
-
-/** the rows of the open dialog: with none there is nothing to choose from */
+const removal = ref<{ group: WheelCatalogGroup; entry: WheelCatalogEntry }>()
 const hasRows = ref(false)
-
-const sections = computed<FormSection[]>(() => {
-	// a game has only a name, the backend takes nothing else for it
-	if (!isChanges.value) {
-		return [
-			{
-				fields: [
-					{
-						key: 'name',
-						maxLength: nameMaxLength,
-						label: 'Игра',
-						required: 'название',
-					},
-				],
-			},
-		]
+function addEntry(target?: WheelCatalogGroup) {
+	if (!editable.value.length) return
+	dialog.value = {
+		target:
+			target ?? (editable.value.length === 1 ? editable.value[0] : undefined),
 	}
-
-	return [
-		{
-			fields: [
+	hasRows.value = false
+}
+function selectEntry(group: WheelCatalogGroup, id: number, remove = false) {
+	const entry = group.entries.find((e) => e.id === id)
+	if (!entry || group.system || session.isReadOnly) return
+	if (remove) removal.value = { group, entry }
+	else {
+		dialog.value = { entry, target: group }
+		hasRows.value = !!entry.entries.length
+	}
+}
+const initial = computed(() => {
+	const e = dialog.value?.entry
+	return {
+		name: e?.name ?? '',
+		group: String(dialog.value?.target?.id ?? ''),
+		description: e?.description ?? '',
+		entries: e ? itemEntriesToForm(e.entries) : [],
+		isManualChange: e?.isManualChange ?? false,
+		applies: e?.applyMode ?? 'all',
+	}
+})
+const sections = computed<FormSection[]>(() => {
+	const fields: FormField[] = dialog.value?.entry
+		? [nameField]
+		: [
 				{
-					key: 'name',
-					maxLength: nameMaxLength,
-					label: 'Название',
-					required: 'название',
+					key: 'group',
+					label: 'Группа',
+					type: 'select',
+					required: 'группу',
+					options: editable.value.map((g) => ({
+						label: g.name,
+						value: String(g.id),
+					})),
 				},
-				descriptionField,
-			],
-		},
+				nameField,
+			]
+	if (!changes.value) return [{ fields }]
+	return [
+		{ fields: [...fields, descriptionField] },
 		{
 			title: 'Когда выпал',
 			aside: {
@@ -113,8 +122,7 @@ const sections = computed<FormSection[]>(() => {
 					type: 'rows',
 					variant: 'item-entry',
 					addLabel: 'Действие',
-					check: (values) =>
-						problemOf(parseItemEntries(values.entries as FormRow[])),
+					check: (v) => problemOf(parseItemEntries(v.entries as FormRow[])),
 				},
 				{
 					key: 'isManualChange',
@@ -125,257 +133,129 @@ const sections = computed<FormSection[]>(() => {
 		},
 	]
 })
-
-const onChange = (values: FormValues) => {
-	hasRows.value = (values.entries as FormRow[] | undefined)?.length !== 0
-}
-
-const initial = computed<FormValues>(() => {
-	const current = dialog.value
-
-	const values: FormValues = {
-		name: '',
-		description: '',
-		entries: [],
-		isManualChange: false,
-		applies: 'all',
-	}
-
-	if (current?.entry) {
-		values.name = current.entry.name
-		values.description = current.entry.description ?? ''
-		values.entries = itemEntriesToForm(current.entry.entries)
-		values.isManualChange = current.entry.isManualChange
-		values.applies = current.entry.applyMode
-	}
-
-	return values
-})
-
-watch(initial, (values) => {
-	hasRows.value = (values.entries as FormRow[]).length > 0
-})
-
-const dialogTitle = computed(() => {
-	if (dialog.value?.entry)
-		return isChanges.value ? 'Изменить пункт' : 'Изменить игру'
-
-	return locationTitle(pages['admin-wheel'].children.entry)
-})
-
-const dialogSubtitle = computed(() =>
-	group.value ? `Группа «${group.value.name}»` : undefined,
-)
-
-const submitLabel = computed(() =>
-	dialog.value?.entry ? 'Сохранить' : 'Добавить',
-)
-
-const onSave = async (values: FormValues) => {
-	const current = dialog.value
-	const name = String(values.name).trim()
-	const description = String(values.description ?? '').trim()
-
-	if (!group.value) return
-
-	const entries = isChanges.value
-		? parsedRows(parseItemEntries(values.entries as FormRow[]))
-		: []
-
-	const isManualChange = isChanges.value && values.isManualChange === true
-
+async function save(v: FormValues) {
+	if (session.isReadOnly || !dialog.value) return
+	const { entry, target } = dialog.value
+	const group = entry
+		? target
+		: editable.value.find((g) => String(g.id) === v.group)
+	if (!group) return
 	const input = {
-		name,
-		description,
-		entries,
-		isManualChange,
-		applyMode: values.applies as ApplyMode,
+		name: String(v.name).trim(),
+		description: String(v.description ?? '').trim(),
+		entries: changes.value
+			? parsedRows(parseItemEntries(v.entries as FormRow[]))
+			: [],
+		isManualChange: changes.value && !!v.isManualChange,
+		applyMode: (v.applies ?? 'all') as ApplyMode,
 	}
-
-	if (await store.saveEntry(group.value, current?.entry, input))
+	const old = new Set(group.entries.map((e) => e.id))
+	if (await store.saveEntry(group, entry, input)) {
 		dialog.value = undefined
-}
-
-const askRemoveGroup = (target: WheelCatalogGroup) => {
-	confirm.value = {
-		location: pages['admin-wheel'].children.removeGroup,
-		title: `Удалить группу «${target.name}»?`,
-		text: `Пропадут все ${isChanges.value ? 'пункты' : 'игры'} группы (${target.entries.length}). Уже выпавшие останутся в журнале.`,
-		run: () => store.removeGroup(target),
+		if (!entry)
+			catalog.value?.focusEntry(
+				group.id,
+				store.groups
+					.find((g) => g.id === group.id)
+					?.entries.find((e) => !old.has(e.id))?.id,
+			)
 	}
 }
-
-const askRemoveEntry = (
-	target: WheelCatalogGroup,
-	entry: WheelCatalogEntry,
-) => {
-	confirm.value = {
-		location: isChanges.value
-			? pages['admin-wheel'].children.removeEntry
-			: pages['admin-wheel'].children.removeGame,
-		text: `«${entry.name}» больше не выпадет на колесе.`,
-		run: () => store.removeEntry(target, entry),
-	}
+async function confirmRemoval() {
+	if (session.isReadOnly || !removal.value) return
+	const { group, entry } = removal.value
+	if (await store.removeEntry(group, entry)) removal.value = undefined
 }
-
-const onConfirm = () => {
-	const current = confirm.value
-
-	confirm.value = undefined
-	current?.run()
-}
-
-const menuOf = (
-	target: WheelCatalogGroup,
-	entry: WheelCatalogEntry,
-): RowMenuItems => [
-	{
-		label: 'Изменить',
-		icon: 'pencil',
-		select: () => (dialog.value = { entry }),
-	},
-	{
-		label: 'Удалить',
-		icon: 'trash-2',
-		danger: true,
-		select: () => askRemoveEntry(target, entry),
-	},
-]
-
-const addGame = async (name: string) => {
-	if (!group.value) return
-
-	const added = await store.saveEntry(group.value, undefined, {
-		name,
-		description: '',
-		entries: [],
-		isManualChange: false,
-		applyMode: 'all',
-	})
-
-	if (added) newGame.value = ''
-}
-
-const selectGroup = (target: WheelCatalogGroup) => {
-	store.groupId = target.id
-	query.value = ''
-	newGame.value = ''
-}
-
-const setKind = (value: string) => {
-	query.value = ''
-	newGame.value = ''
-	store.setKind(value as 'changes' | 'games')
-}
-
-onMounted(() => store.load())
 </script>
-
 <template>
-	<div class="wheel">
-		<UiPageTitle :location="pages['admin-wheel']" />
-
+	<div class="choice-list">
+		<UiPageHeader :location="pages['admin-wheel']" :motif="motifs.wheel" />
 		<UiTabs
-			:model-value="store.kind"
+			v-model="tab"
 			:items="tabs"
-			@update:model-value="setKind($event!)"
+			arrow-navigation
+			:aria-label="pages['admin-wheel'].label"
 		/>
-
-		<div class="layout">
-			<AdminWheelGroups :selected-id="group?.id" @select="selectGroup" />
-
-			<div v-if="group" class="main">
-				<AdminWheelGroupCard :group @remove="askRemoveGroup(group)" />
-
-				<WheelEntryTable
-					v-if="!group.system"
-					v-model:query="query"
-					:group
-					:menu-of="(entry) => menuOf(group!, entry)"
-					:menu-disabled-reason="sessionStore.readOnlyReason"
-					:empty-text="
-						sessionStore.isReadOnly
-							? 'В группе нет пунктов.'
-							: isChanges
-								? 'В группе нет пунктов. Нажми «Пункт».'
-								: 'В списке нет игр. Впиши название ниже.'
+		<WheelGroups :active="showGroups" />
+		<CatalogBrowser
+			v-if="!showGroups"
+			ref="catalog"
+			view="wheel"
+			:kind
+			:entries
+			:groups="store.groups"
+			:index
+			:state="store.state"
+			@retry="store.load()"
+			admin
+		>
+			<template #add="{ group: target }">
+				<UiButton
+					icon="plus"
+					:disabled="session.isReadOnly || store.busy || !editable.length"
+					:title="
+						session.readOnlyReason ||
+						(!editable.length ? 'Сначала создайте группу' : undefined)
 					"
+					@click="addEntry(target)"
+					>Добавить</UiButton
 				>
-					<template v-if="isChanges" #action>
-						<UiButton
-							:disabled="sessionStore.isReadOnly"
-							icon="plus"
-							@click="dialog = {}"
-							>Пункт</UiButton
-						>
-					</template>
-
-					<template v-if="!isChanges && !sessionStore.isReadOnly" #add>
-						<div class="add">
-							<InlineAddRow
-								v-model="newGame"
-								:max-length="nameMaxLength"
-								placeholder="Название игры"
-								label="Название новой игры"
-								@submit="addGame"
-							/>
-						</div>
-					</template>
-				</WheelEntryTable>
-			</div>
-		</div>
+			</template>
+			<template #actions="{ group, entry }">
+				<div class="tools">
+					<UiIconButton
+						icon="pencil"
+						:label="changes ? 'Изменить пункт' : 'Изменить игру'"
+						:disabled="session.isReadOnly || store.busy"
+						@click="selectEntry(group, entry.id)"
+					/>
+					<UiIconButton
+						icon="trash-2"
+						:label="changes ? 'Удалить пункт' : 'Удалить игру'"
+						:disabled="session.isReadOnly || store.busy"
+						@click="selectEntry(group, entry.id, true)"
+					/>
+				</div>
+			</template>
+		</CatalogBrowser>
 	</div>
-
 	<FormDialog
-		:location="
-			isChanges
-				? pages['admin-wheel'].children.entry
-				: pages['admin-wheel'].children.game
-		"
+		:location="changes ? places.entry : places.game"
 		:open="!!dialog"
-		:title="dialogTitle"
-		:subtitle="dialogSubtitle"
-		:submit-label
+		:title="
+			changes
+				? dialog?.entry
+					? 'Изменить пункт'
+					: 'Новый пункт'
+				: dialog?.entry
+					? 'Изменить игру'
+					: 'Добавить игру'
+		"
+		:subtitle="
+			dialog?.entry ? 'Группа «' + dialog.target?.name + '»' : undefined
+		"
+		:submit-label="dialog?.entry ? 'Сохранить' : 'Добавить'"
 		:sections
+		:busy="store.busy"
 		:initial
 		@close="dialog = undefined"
-		@save="onSave"
-		@change="onChange"
+		@save="save"
+		@change="hasRows = !!($event.entries as FormRow[] | undefined)?.length"
 	/>
-
 	<ConfirmDialog
-		:location="confirm?.location ?? pages['admin-wheel'].children.removeEntry"
-		:open="!!confirm"
-		:title="confirm?.title"
-		:text="confirm?.text ?? ''"
-		@close="confirm = undefined"
-		@confirm="onConfirm"
+		:location="changes ? places.removeEntry : places.removeGame"
+		:open="!!removal"
+		:busy="store.busy"
+		:text="'«' + removal?.entry.name + '» больше не выпадет на колесе.'"
+		@close="removal = undefined"
+		@confirm="confirmRemoval"
 	/>
 </template>
-
+<style scoped src="../../styles/choiceList.css"></style>
 <style scoped>
-.wheel {
+.tools {
 	display: flex;
-	flex-direction: column;
-	gap: 16px;
-}
-
-.layout {
-	display: grid;
-	grid-template-columns: 256px minmax(0, 1fr);
-	gap: 20px;
-	align-items: start;
-}
-
-.main {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	min-width: 0;
-}
-
-.add {
-	padding: 8px 12px 8px 20px;
-	border-top: 1px solid var(--border-subtle);
+	align-items: center;
+	gap: 4px;
 }
 </style>

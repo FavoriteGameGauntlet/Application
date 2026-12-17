@@ -19,8 +19,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 	/** a kind is read when its page opens; undefined until it is read */
 	const lists = ref<Partial<Record<CatalogKind, CatalogEntry[]>>>({})
 	const exchanges = ref<AdminExchange[]>([])
-	/** the switch «Показать удалённые» of the open list */
-	const showDeleted = ref(false)
 
 	/** what a row of a change can name, by the kind of the resource */
 	const targets = ref<
@@ -77,16 +75,16 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 		const request = (lastRequest[kind] ?? 0) + 1
 		lastRequest[kind] = request
 
-		const list = await fetchCatalog(kind, showDeleted.value)
+		const list = await fetchCatalog(kind, true)
 
-		// a slower answer read before the switch «Показать удалённые» must not replace a newer one
+		// Keep only the latest catalogue request.
 		if (request !== lastRequest[kind]) return
 
 		lists.value[kind] = list
 	}
 
 	const loadExchanges = async () => {
-		exchanges.value = await api.admin.exchanges.list(showDeleted.value)
+		exchanges.value = await api.admin.exchanges.list(true)
 	}
 
 	/** the user screens show the catalog too, so they are refreshed */
@@ -178,7 +176,6 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 	return {
 		lists,
 		exchanges,
-		showDeleted,
 		targets,
 		exchangeOptions,
 		loadTargets,

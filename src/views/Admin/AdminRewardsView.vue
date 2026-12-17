@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { choices } from '../../components/filterOptions'
+import { column } from './components/sort'
+import UiPicker from '../../components/ui/UiPicker.vue'
+import AdminList from './components/AdminList.vue'
 import { useSessionStore } from '../../stores/sessionStore'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, watch, onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
 	CatalogOption,
 	ChangeRow,
@@ -9,14 +13,12 @@ import type {
 } from '../../api-facade/contracts'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
-import ListHead from '../../components/ListHead.vue'
 import type {
 	FormCheck,
 	FormRow,
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import UiButton from '../../components/ui/UiButton.vue'
 import UiChange from '../../components/ui/UiChange.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
@@ -262,30 +264,72 @@ const remove = async () => {
 	if (removing.value && (await rewards.remove(removing.value.id)))
 		removing.value = undefined
 }
+const query = ref('')
+const category = ref('')
+const eventOptions = computed(() =>
+	choices(
+		...Array.from(
+			new Set(rewards.list.map((r) => r.trigger.eventKind)),
+			(k) => [k, triggerEventLabel(k)],
+		),
+	),
+)
+watch(eventOptions, (opts) => {
+	if (isLoaded.value && !opts.some((o) => o.value === category.value))
+		category.value = ''
+})
+const col = column<RewardRule>
+const columns = [
+	col('Событие', (r) => triggerEventLabel(r.trigger.eventKind)),
+	col('Уточнение', (r) => filterLabel(r.trigger) || null),
+	col('Изменения', (r) => r.entries.map((e) => rewardChange(e).text).join(' ')),
+]
+
+const rows = computed(() => {
+	const q = query.value.toLowerCase().trim()
+	return rewards.list
+		.filter((r) => !category.value || r.trigger.eventKind === category.value)
+		.filter(
+			(rule) =>
+				!q ||
+				[
+					triggerEventLabel(rule.trigger.eventKind),
+					filterLabel(rule.trigger),
+					...rule.entries.map((entry) => rewardChange(entry).text),
+				].some((text) => text.toLowerCase().includes(q)),
+		)
+})
 </script>
 
 <template>
-	<section class="rewards">
-		<ListHead
-			:add-disabled-reason="sessionStore.readOnlyReason"
-			:location
-			:count="isLoaded ? rewards.list.length : 0"
-			:no-add="!isLoaded"
-			@add="openEditor()"
-		/>
-		<div v-if="isError" class="state" role="alert">
-			<span>Не удалось загрузить правила наград.</span>
-			<UiButton variant="secondary" @click="load">Повторить</UiButton>
-		</div>
-		<div v-else-if="!isLoaded" class="state" role="status">Загрузка…</div>
-		<div v-else class="table" role="table" aria-label="Правила наград">
-			<div class="row row--head" role="row">
-				<span role="columnheader">Событие</span>
-				<span role="columnheader">Уточнение</span>
-				<span role="columnheader">Изменения</span>
-			</div>
+	<AdminList
+		@clear="category = ''"
+		motif="resources"
+		:rows="rows"
+		class="entries"
+		v-model:query="query"
+		:add-disabled-reason="sessionStore.readOnlyReason"
+		:location
+		:no-add="!isLoaded"
+		@add="openEditor()"
+		:columns="columns"
+		:filters="[category]"
+		title="Правила наград"
+		empty="Правил наград пока нет."
+		:busy="!isLoaded"
+		:error="isError ? 'Не удалось загрузить правила наград.' : undefined"
+		@retry="load"
+	>
+		<template #fields
+			><UiPicker
+				v-model="category"
+				:active="!!category"
+				label="Событие"
+				:options="eventOptions" /></template
+		><template #default="{ sorted }">
 			<UiRowMenu
-				v-for="rule in rewards.list"
+				show-trigger
+				v-for="rule in sorted"
 				:key="rule.id"
 				class="row"
 				role="row"
@@ -296,10 +340,12 @@ const remove = async () => {
 					(opening || rewards.busy ? 'Выполняется запрос' : undefined)
 				"
 			>
-				<span class="event" role="cell">{{
+				<span class="primary" role="cell">{{
 					triggerEventLabel(rule.trigger.eventKind)
 				}}</span>
-				<span class="filter" role="cell">{{ filterLabel(rule.trigger) }}</span>
+				<span class="filter" role="cell">{{
+					filterLabel(rule.trigger) || '—'
+				}}</span>
 				<template v-if="rule.entries.length">
 					<div class="table-cell-list" role="cell">
 						<UiChange
@@ -312,11 +358,8 @@ const remove = async () => {
 				</template>
 				<span v-else class="filter" role="cell">Без изменений</span>
 			</UiRowMenu>
-			<div v-if="!rewards.list.length" class="state" role="status">
-				Правил наград пока нет.
-			</div>
-		</div>
-	</section>
+		</template></AdminList
+	>
 	<FormDialog
 		:location="location.children.entry"
 		:open="!!editing"
@@ -342,43 +385,10 @@ const remove = async () => {
 </template>
 
 <style scoped>
-.rewards {
-	display: grid;
-	gap: 16px;
+.entries {
+	--columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
 }
 
-.table {
-	container-type: inline-size;
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-.row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
-	align-items: center;
-	gap: 16px;
-	min-height: 60px;
-	padding: 14px 60px 14px 16px;
-	border-top: 1px solid var(--border-subtle);
-	overflow-wrap: anywhere;
-}
-
-.row--head {
-	min-height: 0;
-	padding-block: 12px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	background: var(--surface-sunken);
-	border: 0;
-}
-
-.row:not(.row--head):hover,
 .row.ui-row-menu--open {
 	background: var(--surface-sunken);
 }
@@ -388,32 +398,8 @@ const remove = async () => {
 	color: var(--text-strong);
 }
 
-.filter,
-.state {
+.filter {
 	font: var(--type-body-sm);
 	color: var(--text-muted);
-}
-
-.state {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	min-width: 0;
-	justify-content: center;
-	gap: 12px;
-	padding: 24px 16px;
-}
-
-@container (max-width: 515px) {
-	.row--head {
-		display: none;
-	}
-	.row {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 5px;
-	}
-	.filter:empty {
-		display: none;
-	}
 }
 </style>
