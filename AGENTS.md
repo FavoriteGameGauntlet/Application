@@ -15,21 +15,20 @@ The structure of `src/`, the domain (parties, wheel, resources, journal, admin) 
 ## Starting work
 
 1. Switch to `master`, update it (`git pull`) and create a new branch from it; work only there. Don't read the commit history.
-2. Read `harness/feature_list.json` and pick the unfinished feature with the lowest `priority`. If the user names a task themselves, work on it and add it to the list following "Required artifacts".
+2. Select work from GitHub as described in "GitHub Issues and Projects".
 3. Run `bash harness/scripts/init.sh` (eslint, vue-tsc) from the repo root. It only checks and never rewrites files. If it fails, fix that first.
 
-## Required artifacts
+## GitHub Issues and Projects
 
-- `harness/feature_list.json`: source of truth for feature state.
-- `harness/scripts/init.sh`: standard startup and verification path.
+Use [Issues](https://github.com/FavoriteGameGauntlet/Application/issues) for the scope, acceptance criteria and dependencies. The [FavoriteGameGauntlet organization](https://github.com/orgs/FavoriteGameGauntlet/projects) project **FGG** owns the queue across repositories. Use its numeric `Порядок` field for priority and `Status` for progress. Original priorities in imported issues are historical. Keep the queue and verification records on GitHub.
 
-`harness/feature_list.json` format: `{"features": [{"id", "title", "priority", "status", "evidence"}]}`. `status` is `todo`, `in_progress`, `done` or `cancelled`. `evidence` is empty until the feature is verified.
+1. Read the issue, discussion, dependencies and linked PRs before planning. Check what the current code already does. If the user names work, use that issue or search open and closed issues for a match. Otherwise resume available work in progress in this repository, then take the unblocked open issue with the lowest number in `Порядок`. Sort unranked issues last and break ties by issue number. Skip tasks waiting on a dependency or the user and report why.
+2. Follow the plan approval rules before writing to GitHub. An explicit request to file an issue covers filing it. For a new task without a matching issue, create one in the owning repository. Use the feature or bug template and write in Russian. Link dependencies across repositories from the side that can safely disclose them. Keep private details out of public issues and PRs.
+3. Add each new issue to FGG as `Todo`. Use the user's priority or append it to the queue. Set `In Progress` when implementation starts. For a blocker, record what remains and what will unblock it in the issue. If project access fails, report the missing access and pending updates. Continue explicitly requested work using the issue. If the user gave no task, ask before choosing one without the queue. Never infer priority from the order GitHub returns issues.
+4. Record verification, remaining risks and outstanding user checks in the PR. If work stops before a PR, record progress in the issue. Add later user verification to the issue. Include `Closes #N` in the PR that completes the issue on merge into `master`. For partial work, use a plain reference. For work spanning repositories, link the related PRs and reserve closure for the final one. Qualify cross-repository references with the owner and repository.
+5. Keep the issue open until merge. Set `Done` only after completion, checking the issue and project when following up on a merge. If the user cancels the work, close the issue as `not planned` with the reason and archive its project item. Preserve the discussion.
 
-Status transitions: `todo` becomes `in_progress` when you start the feature (set it in the first commit of the branch). `in_progress` becomes `done` when the work is finished: the Definition of Done is met and the evidence is recorded. A check only the user can make does not hold the status back: the agent does not run the app, so `evidence` says what was checked and what was not, and a later word of the user ("Checked by the user") is added to it.
-
-When a feature is cancelled, keep its entry and set its status to `cancelled`.
-
-Keep `harness/archive/` locally. Git ignores this directory. Its `features-done.json` holds the full entries of done features and is not read at startup. When a feature is done, move its full entry there and leave in `feature_list.json` the `id`, a one-line `title`, the `priority`, `done` and an `evidence` like "Done <date>. Full record: harness/archive/features-done.json". Create the local archive with the first done feature.
+A check only the user can perform does not delay opening the PR. Record what you verified and what remains pending.
 
 ## Checks
 
@@ -61,7 +60,7 @@ The user reads the architecture and the questions, not lists of items. The plan 
 
 1. **Design.** One or two paragraphs: what the feature does, which screen, store or `Api` layer owns each concept, how data moves between them. A flow of three to five lines is fine. No names of components, stores, `Api` methods, contract fields, routes or `StoreKey` keys.
 2. **Questions.** Every open decision, with the options ranked by design (see "Working rules"): the option that puts the code in its proper place first, the cost of each option, the recommended one marked.
-3. **Mine and removals.** Only what the feature note or the user's words do not name literally, with the reason, and every removal. A working screen, field or method is removed only on the word of the note or the user. A check outside `init.sh` (`cargo check`, running the app, a check by the user) goes here too.
+3. **Mine and removals.** Only what the issue or the user's words do not name literally, with the reason, and every removal. A working screen, field or method is removed only on the word of the issue or the user. A check outside `init.sh` (`cargo check`, running the app, a check by the user) goes here too.
 
 The plan has no list of components, `Api` methods, fields, routes or `StoreKey` keys (the diff and the PR show them) and no verification steps (`init.sh` covers them).
 
@@ -99,7 +98,7 @@ The user explicitly authorizes creating, updating and publishing private mockups
 - After edits, format only the changed files, not the whole tree.
 - Never commit to `master`; work in a branch. Branch names contain no slashes (`admin-free-manual-change`, not `feature/admin-free-manual-change`).
 - When the user tells you to start a feature, create its branch yourself and don't ask about it. If the working tree already has uncommitted changes at that moment, do nothing at all: don't switch or create a branch, don't stash, don't edit files. Ask the user whether those changes are needed and wait for the answer.
-- Any other request in the middle of a session (a feature list entry, a text fix, a question) is done in the current branch. Don't create or switch a branch for it and don't open a separate PR; it goes into the PR of the current work.
+- Any other request in the middle of a session (an issue request, a text fix, a question) is done in the current branch. Don't create or switch a branch for it and don't open a separate PR; it goes into the PR of the current work.
 - Commit titles carry no issue or PR links.
 - `AGENTS.md` and the `harness/` files are tracked like the rest of the code: a change to them goes through a branch and a PR.
 - Don't write anything about the project to the agent's memory. What a later session needs goes into this file or `harness/ARCHITECTURE.md`.
@@ -146,12 +145,12 @@ The user explicitly authorizes creating, updating and publishing private mockups
 - If `src-tauri/` changed, `cargo check` passes. The user verifies window behaviour. Record that check as pending until the user reports the result.
 - If the change broke a rule written in `harness/ARCHITECTURE.md`, that file is updated. Most changes don't need it.
 - If the `Api` contract changed: it is checked against the backend documentation, the implementation in `api-facade/http/` and every place that uses it are updated.
-- Evidence is recorded in the feature entry in `harness/feature_list.json` or the local `harness/archive/features-done.json`.
+- Record verification results and pending checks in the linked PR or issue.
 - The repository can still be started the standard way.
 
 ## End of session
 
-1. Update the feature status in `harness/feature_list.json` and record evidence, unresolved risks and blockers in the feature entry.
+1. Update the issue and project status. Leave completion to the PR merge.
 2. Commit on a branch with a clear message once the work is in a safe state.
 3. Push the branch and open a PR against `master` with `gh pr create`, following "Pull requests". Do it once the Definition of Done is met, so "What was checked" lists real checks. Report the PR link. Don't merge it.
 4. Leave the repository in a state where `bash harness/scripts/init.sh` can be run immediately.
