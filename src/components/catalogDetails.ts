@@ -1,23 +1,37 @@
-import type { CatalogEntry, PerkAbility } from '../api-facade/contracts'
+import type {
+	CatalogEntry,
+	ItemEntryRow,
+	PerkAbility,
+	PointType,
+	WheelCatalogGroup,
+} from '../api-facade/contracts'
 import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
+import { formatCost } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
-	type CatalogView,
+	type CatalogCardView,
 	type CatalogTone,
 	itemEntryTone,
 	modifierTags,
 } from './catalogTable'
 
-type Line = {
+export type Line = {
+	row?: ItemEntryRow
+	pointTypeId?: number
 	label?: string
 	text: string
 	tone?: CatalogTone
 	icon?: 'flag' | 'clock'
 }
-type Section = { title: string; note?: string; lines: Line[] }
+type Section = {
+	kind?: 'recovery' | 'modifiers' | 'conditions' | 'expiry'
+	title: string
+	note?: string
+	lines: Line[]
+}
 type Actions = Pick<
 	CatalogEntry,
 	'entries' | 'changes' | 'applyMode' | 'isManualChange' | 'conditions'
@@ -30,6 +44,7 @@ function actions(title: string, source: Actions): Section {
 			return { text }
 		const chosen = row.who === 'chosen'
 		return {
+			row,
 			label: chosen ? 'Выбранному игроку' : 'Владельцу',
 			text: chosen ? text.replace(/ \(выбранным игрокам\)$/, '') : text,
 			tone: itemEntryTone(row),
@@ -45,6 +60,48 @@ function actions(title: string, source: Actions): Section {
 			? 'Можно выбрать несколько действий'
 			: 'Выберите одно или несколько действий'
 	return { title, lines, note }
+}
+
+export const price = (group: WheelCatalogGroup, types: PointType[]) =>
+	group.cost.map((c) => formatCost(c, types))
+
+export function repeatRule(group: WheelCatalogGroup) {
+	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
+	return group.noRepeat
+		? entries + ' больше не выпадут'
+		: entries + ' могут выпасть снова'
+}
+
+export const wheelFacts = (group: WheelCatalogGroup) => [
+	{ label: 'Группа', value: group.name },
+	{ label: 'Повторы', value: repeatRule(group) },
+]
+
+function wheelSections(entry: CatalogEntry): Section[] {
+	const sections: Section[] = []
+	if (entry.entries?.length) {
+		const result = actions('Результат', { ...entry, isManualChange: false })
+		const hasChosen = entry.entries.some((row) => row.who === 'chosen')
+		for (const line of result.lines) {
+			if (!line.row) continue
+			line.label =
+				line.row.who === 'chosen'
+					? 'Выбранные игроки'
+					: hasChosen
+						? 'Ты'
+						: undefined
+		}
+		if (entry.applyMode === 'one') result.note = 'Одно действие на выбор'
+		if (entry.applyMode === 'any')
+			result.note = 'Одно или несколько действий на выбор'
+		sections.push(result)
+	}
+	if (entry.isManualChange)
+		sections.push({
+			title: sections.length ? 'После применения' : 'Результат',
+			lines: [{ text: 'Ручное изменение' }],
+		})
+	return sections
 }
 
 export function actionSummary(source: Actions) {
@@ -101,7 +158,7 @@ function recovery(ability: PerkAbility): Section {
 			label: triggerActionLabels[trigger.action],
 			text: triggerEventText(trigger),
 		})
-	return { title: 'Восстановление', lines }
+	return { kind: 'recovery', title: 'Восстановление', lines }
 }
 
 function effectDuration(seconds: number) {
@@ -116,6 +173,7 @@ function expiry({ duration, endCondition }: CatalogEntry): Section {
 	if (duration) lines.push({ icon: 'clock', text: effectDuration(duration) })
 	if (!endCondition)
 		return {
+			kind: 'expiry',
 			title: 'Срок действия',
 			lines: duration ? lines : [{ text: 'Пока не снимут' }],
 		}
@@ -123,16 +181,30 @@ function expiry({ duration, endCondition }: CatalogEntry): Section {
 	for (const trigger of effectTriggerDetails(endCondition))
 		lines.push({ text: triggerEventText(trigger) })
 	return {
+		kind: 'expiry',
 		title: duration ? 'Условия завершения' : 'Условие завершения',
 		lines,
 	}
 }
 
+function modifiers(title: string, entry: CatalogEntry): Section {
+	return {
+		kind: 'modifiers',
+		title,
+		lines: modifierTags(entry).map((tag, i) => ({
+			...tag,
+			pointTypeId: entry.modifiers?.[i]?.pointTypeId,
+		})),
+	}
+}
+
 export function catalogSections(
-	view: CatalogView,
+	view: CatalogCardView,
 	entry: CatalogEntry,
 ): Section[] {
 	switch (view) {
+		case 'wheel':
+			return wheelSections(entry)
 		case 'points':
 		case 'shared':
 			return []
@@ -140,6 +212,7 @@ export function catalogSections(
 			return [
 				actions('При использовании', entry),
 				{
+					kind: 'conditions',
 					title: 'Условия',
 					lines: (entry.conditions ?? []).map((c) => ({
 						text: itemConditionLabels[c].label,
@@ -147,9 +220,7 @@ export function catalogSections(
 				},
 			]
 		case 'perks': {
-			const sections: Section[] = [
-				{ title: 'Постоянные модификаторы', lines: modifierTags(entry) },
-			]
+			const sections: Section[] = [modifiers('Постоянные модификаторы', entry)]
 			if (entry.ability)
 				sections.push(
 					actions('При применении', entry.ability),
@@ -159,7 +230,7 @@ export function catalogSections(
 		}
 		case 'effects': {
 			const sections: Section[] = [
-				{ title: 'Пока действует', lines: modifierTags(entry) },
+				modifiers('Пока действует', entry),
 				expiry(entry),
 			]
 			if (entry.endChange)

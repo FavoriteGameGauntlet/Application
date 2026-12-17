@@ -139,7 +139,9 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				@click="$emit('open', row)"
 			>
 				<div class="col" role="cell">
-					<button type="button" class="name">{{ row.name }}</button>
+					<button type="button" class="name resource-link">
+						{{ row.name }}
+					</button>
 					<span
 						v-if="
 							(row.kind === 'items' || row.kind === 'perks') && row.description
@@ -234,6 +236,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 		</template>
 	</UiScrollTable>
 </template>
+<style scoped src="../../../styles/resourceLink.css"></style>
 <style scoped>
 .slots,
 .row--body {
@@ -347,13 +350,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	color: var(--text-strong);
 	text-align: left;
 	overflow-wrap: anywhere;
-	cursor: pointer;
 	max-width: 100%;
-}
-.name:hover {
-	text-decoration: underline;
-	text-decoration-color: var(--accent);
-	text-underline-offset: 3px;
 }
 .desc {
 	white-space: nowrap;

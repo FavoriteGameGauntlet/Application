@@ -197,7 +197,7 @@ watch(selected, (row) => {
 		<template v-if="kind === 'effects'" #actions>
 			<UiField group label="Состояние">
 				<UiTabs
-					class="effect-states"
+					compact
 					variant="pill"
 					arrow-navigation
 					:model-value="view"
@@ -291,13 +291,6 @@ watch(selected, (row) => {
 }
 .filters--effects :deep(.filter-panel__search) {
 	min-width: 0;
-}
-.effect-states {
-	padding-block: 3px;
-	white-space: nowrap;
-}
-.effect-states :deep(.ui-tabs__tab:hover) {
-	color: var(--text-strong);
 }
 .caption {
 	font: var(--type-label);

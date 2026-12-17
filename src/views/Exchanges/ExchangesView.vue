@@ -88,7 +88,7 @@ watch(
 </script>
 
 <template>
-	<div class="exchanges">
+	<div class="choice-list">
 		<UiPageHeader :location :motif="`${exchangesHeaderUrl}#exchanges-header`" />
 		<FilterPanel
 			v-model:query="query"
@@ -163,81 +163,8 @@ watch(
 	</div>
 </template>
 
+<style scoped src="../../styles/choiceList.css"></style>
 <style scoped>
-.card {
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-.list {
-	display: flex;
-	min-width: 0;
-	flex: 1;
-	flex-direction: column;
-	min-height: 0;
-	overflow: hidden;
-}
-
-.list__header {
-	white-space: nowrap;
-}
-
-.exchanges {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-width: 0;
-	min-height: 0;
-	gap: var(--space-4);
-	container-type: inline-size;
-}
-
-.layout {
-	display: grid;
-	grid-template-columns: 340px minmax(0, 1fr);
-	gap: var(--space-5);
-	min-height: 0;
-	flex: 1;
-}
-.choices {
-	flex: 1;
-}
-
-.row {
-	position: relative;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 12px;
-	align-items: center;
-	width: 100%;
-	padding: 14px 16px 14px 20px;
-	font: inherit;
-	color: inherit;
-	text-align: left;
-	background: transparent;
-	border: 0;
-	border-top: 1px solid var(--border-subtle);
-	cursor: pointer;
-}
-
-.row:hover,
-.row--on {
-	background: var(--surface-sunken);
-}
-
-.row--on::before {
-	content: '';
-	position: absolute;
-	top: 14px;
-	bottom: 14px;
-	left: 0;
-	width: 3px;
-	border-radius: 2px;
-	background: var(--accent);
-}
-
 .row__name {
 	font: 600 15px / 1.35 var(--font-body);
 	color: var(--text-strong);
@@ -255,26 +182,5 @@ watch(
 	height: 1px;
 	overflow: hidden;
 	clip-path: inset(50%);
-}
-.row:focus-visible {
-	outline-offset: -3px;
-}
-@container (max-width:940px) {
-	.layout {
-		grid-template-columns: minmax(min-content, 31%) minmax(0, 1fr);
-		gap: 16px;
-	}
-}
-.layout--empty {
-	grid-template-columns: 1fr;
-}
-.empty {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	justify-content: center;
-	flex-direction: column;
-	gap: var(--space-3);
-	color: var(--text-muted);
 }
 </style>

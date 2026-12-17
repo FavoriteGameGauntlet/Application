@@ -3,26 +3,27 @@ import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref } from 'vue'
 import { Temporal } from '@js-temporal/polyfill'
 import type { Party } from '../../../api-facade/contracts'
-import ColorPicker from '../../../components/ColorPicker.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiPeriodCalendar from '../../../components/ui/UiPeriodCalendar.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import { interfacePages } from '../../../interface/application'
-import { useAuthStore } from '../../../stores/authStore'
 import { usePartiesStore } from '../../../stores/partiesStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { dayOf, timeOf, today } from '../../../utils/calendar'
-import { isMemberColor, nextMemberColor } from '../../../utils/memberColor'
 
 const { party } = defineProps<{ party?: Party }>()
 const emit = defineEmits<{ close: [] }>()
 const locations = interfacePages.parties.children
 const store = usePartiesStore()
-const auth = useAuthStore()
 const toast = useToastStore()
 const name = ref(party?.name ?? '')
-const color = ref(nextMemberColor([]))
+const creationMode = ref('')
+const creationModes = [
+	{ value: 'template', label: 'По шаблону' },
+	{ value: 'empty', label: 'Пустая партия' },
+]
 const start = ref(party ? dayOf(party.startsAt) : today())
 const end = ref(party?.endsAt ? dayOf(party.endsAt) : '')
 const startTime = ref(party ? timeOf(party.startsAt) : '00:00')
@@ -68,7 +69,7 @@ const problem = computed(() => {
 		return 'Укажите время окончания в формате ЧЧ:ММ'
 	if (endsAt.value === undefined) return 'Укажите местное время окончания'
 	if (orderInvalid.value) return 'Окончание должно быть позже начала'
-	if (!party && !isMemberColor(color.value)) return 'Укажите цвет участника'
+	if (!party && !creationMode.value) return 'Выберите способ создания'
 	return ''
 })
 const close = () => {
@@ -90,7 +91,8 @@ const save = async () => {
 	saving.value = true
 	try {
 		if (party) await store.update(party.id, input)
-		else await store.create({ ...input, creatorColor: color.value })
+		else
+			await store.create({ ...input, isEmpty: creationMode.value === 'empty' })
 		emit('close')
 	} catch (e) {
 		toast.error(e)
@@ -150,12 +152,13 @@ const save = async () => {
 						compact
 				/></template>
 			</UiPeriodCalendar>
-			<ColorPicker
+			<UiPicker
 				v-if="!party"
-				v-model="color"
-				label="Твой цвет"
-				:name="auth.login"
-				:invalid="!isMemberColor(color)"
+				v-model="creationMode"
+				label="Способ создания"
+				placeholder="Выберите вариант"
+				:options="creationModes"
+				:disabled="saving"
 			/>
 		</div>
 		<template #footer>

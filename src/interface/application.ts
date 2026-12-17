@@ -119,6 +119,8 @@ const transferCreator = {
 }
 
 export const catalogInterface = {
+	filters: { label: 'Фильтры каталога' },
+	card: { label: 'Карточка записи' },
 	points: playerInterface.points,
 	shared: resourceInterface.shared,
 	items: playerInterface.items,

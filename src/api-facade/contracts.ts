@@ -447,10 +447,9 @@ export type WheelApply = ItemUse & {
 
 export type PartyRole = 'creator' | 'admin' | 'user'
 
-/** a party to create: the creator joins it as a member, so they pick their color too */
 export type PartyCreateInput = PartyInput & {
-	/** lowercase hex: `#ffb000` */
-	creatorColor: string
+	/** true skips the default catalogues */
+	isEmpty: boolean
 }
 
 export type PartyInput = {
