@@ -19,7 +19,7 @@ type Props = {
 	variant?: 'underline' | 'pill' | 'vertical'
 	arrowNavigation?: boolean
 	iconsOnly?: boolean
-	/** 40px high instead of 44, for the tabs of a dialog */
+	/** Match the height of a form control. */
 	compact?: boolean
 }
 
@@ -146,6 +146,13 @@ function onKeydown(event: KeyboardEvent) {
 	overflow-wrap: anywhere;
 }
 
+.ui-tabs--compact.ui-tabs--pill {
+	padding-block: 3px;
+	white-space: nowrap;
+}
+.ui-tabs--compact.ui-tabs--pill .ui-tabs__tab:hover {
+	color: var(--text-strong);
+}
 .ui-tabs--vertical .ui-tabs__tab:hover {
 	background: var(--surface-sunken);
 }

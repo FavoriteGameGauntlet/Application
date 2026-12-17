@@ -1147,6 +1147,13 @@
 			"priority": 147,
 			"status": "done",
 			"evidence": "Done 2026-12-17. Full record: harness/archive/features-done.json"
+		},
+		{
+			"id": "player-catalog",
+			"title": "Browse the player catalogue with shared filters, resource links and individual wheel entries",
+			"priority": 148,
+			"status": "in_progress",
+			"evidence": ""
 		}
 	]
 }

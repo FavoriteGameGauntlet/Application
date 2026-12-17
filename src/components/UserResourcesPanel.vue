@@ -449,6 +449,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	</aside>
 </template>
 
+<style scoped src="../styles/resourceSummary.css"></style>
 <style scoped>
 .player-panel {
 	height: 100%;
@@ -581,26 +582,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	outline-offset: -2px;
 	box-shadow: none;
 }
-.headline,
-.meter,
-.summary,
-.clock {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	justify-content: space-between;
-}
-.headline {
-	font: var(--form-control-font);
-}
-.headline b {
-	font-weight: var(--fw-semibold);
-}
-.headline strong {
-	font: var(--type-mono);
-	white-space: nowrap;
-	flex: none;
-}
 .item-count {
 	display: inline-grid;
 	grid-template-columns: max-content var(--space-4);
@@ -611,51 +592,14 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 .item-count .ui-icon {
 	color: var(--text-muted);
 }
-.headline .quantity {
-	background: var(--surface-sunken);
-	font-weight: var(--fw-bold);
-	padding: 2px 7px;
-	border-radius: var(--radius-sm);
-}
-.summary {
-	font: var(--type-body-sm);
-	color: var(--text-body);
-}
-.more {
-	font: var(--type-caption);
-	white-space: nowrap;
-	color: var(--text-muted);
-}
-.plus {
-	color: var(--success-text);
-}
-.minus {
-	color: var(--danger-text);
-}
-.perk-type,
-.meter,
-.clock {
+.meter {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	color: var(--text-muted);
 	font: 500 13px/1.45 var(--font-body);
-}
-.perk-type {
-	flex: none;
-	align-self: baseline;
-}
-.meter {
 	--counter-width: min(152px, calc(var(--use-limit) * 39px - 3px));
 	justify-content: flex-end;
-}
-.clock {
-	justify-content: flex-start;
-	gap: 6px;
-}
-.condition {
-	align-items: flex-start;
-	text-wrap: balance;
-}
-.condition .ui-icon {
-	margin-top: 2px;
 }
 .empty {
 	display: grid;
