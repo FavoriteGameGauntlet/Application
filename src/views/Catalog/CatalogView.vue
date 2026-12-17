@@ -204,7 +204,7 @@ watch(
 				:label="field.label"
 				v-model="picked[i]"
 				:active="!!picked[i]"
-				:panel-width="224"
+				:panel-width="wheel ? undefined : 224"
 			/>
 			<template #actions>
 				<UiIconButton
@@ -379,14 +379,7 @@ watch(
 	--filter-search-width: 100%;
 	display: grid;
 	grid-template-columns:
-		max-content minmax(0, 416px) minmax(var(--form-control-height), 1fr)
+		max-content max-content minmax(var(--form-control-height), 1fr)
 		minmax(0, var(--list-search-width));
-}
-@container (max-width: 880px) {
-	.filters.filters--wheel {
-		grid-template-columns:
-			max-content minmax(0, 1.5fr)
-			var(--form-control-height) minmax(0, 1fr);
-	}
 }
 </style>
