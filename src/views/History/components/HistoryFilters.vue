@@ -65,7 +65,11 @@ const names = computed(() =>
 	(filters.resource === 'points'
 		? resources.visiblePointTypes
 		: catalog.value
-	).map(({ id, name }) => ({ value: String(id), label: name })),
+	).map(({ id, name }) => ({
+		value: String(id),
+		label: name,
+		resource: filters.resource ? { kind: filters.resource, id } : undefined,
+	})),
 )
 watch(
 	() => resources.visiblePointIds,

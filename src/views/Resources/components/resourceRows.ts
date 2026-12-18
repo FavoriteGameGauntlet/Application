@@ -1,3 +1,4 @@
+import { type CardSource } from '../../../composables/useResourceCard'
 import type {
 	CatalogEntry,
 	Effect,
@@ -8,6 +9,7 @@ import type {
 	UserResources,
 } from '../../../api-facade/contracts'
 import {
+	resourceOfEntry,
 	catalogTags,
 	entryRecipient,
 	itemEntryTone,
@@ -81,6 +83,7 @@ export function resourceRows(
 					ability?.entries.map((action, i) => ({
 						text: ability.changes?.[i] ?? action.text ?? '',
 						tone: itemEntryTone(action),
+						resource: resourceOfEntry(action),
 					})) ?? []
 				if (ability?.isManualChange)
 					abilityChanges.push({ text: 'Ручное изменение', tone: 'plain' })
@@ -119,6 +122,7 @@ export function resourceRows(
 				const lines = change.entries.map((e, i) => ({
 					text: change.changes?.[i] ?? e.text ?? '',
 					tone: itemEntryTone(e),
+					resource: resourceOfEntry(e),
 					recipient: entryRecipient(e),
 				}))
 				// Completion freezes the changes. Later edits to the catalogue must not replace them.
@@ -144,6 +148,18 @@ export function resourceRows(
 	}
 }
 
+export function rowCard(row: ResourceRow): CardSource | undefined {
+	switch (row.kind) {
+		case 'pending':
+			return row.entry && { kind: 'catalog', view: 'effects', entry: row.entry }
+		case 'items':
+			return { kind: 'item', id: row.id }
+		case 'perks':
+			return { kind: 'perk', id: row.id }
+		case 'effects':
+			return { kind: 'effect', id: row.effect.effectId }
+	}
+}
 type Column = {
 	label: string
 	direction: TableSortDirection

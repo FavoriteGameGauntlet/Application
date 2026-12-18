@@ -76,16 +76,19 @@ function typeOf(row: FormRow): ResourceType {
 
 const options = computed(() => {
 	const { points, item, perk, effect } = store.targets
-	const option = ({ id, name }: { id: number; name: string }) => ({
-		value: String(id),
-		label: name,
-	})
+	const option =
+		(kind: 'points' | 'item' | 'perk' | 'effect') =>
+		({ id, name }: { id: number; name: string }) => ({
+			value: String(id),
+			label: name,
+			resource: { kind, id },
+		})
 	return {
-		points: points.filter((p) => !p.isShared).map(option),
-		'shared-points': points.filter((p) => p.isShared).map(option),
-		item: item.map(option),
-		perk: perk.map(option),
-		effect: effect.map(option),
+		points: points.filter((p) => !p.isShared).map(option('points')),
+		'shared-points': points.filter((p) => p.isShared).map(option('points')),
+		item: item.map(option('item')),
+		perk: perk.map(option('perk')),
+		effect: effect.map(option('effect')),
 		'user-item': [],
 	}
 })

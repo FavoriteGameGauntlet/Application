@@ -1,25 +1,58 @@
 import {
 	computed,
+	inject,
 	onBeforeUnmount,
+	provide,
 	shallowRef,
+	shallowReactive,
 	useId,
+	type InjectionKey,
 	type VNode,
 	watch,
 } from 'vue'
-import type { ItemEntryRow, ResourceRef } from '../api-facade/contracts'
+import { api } from '../api-facade/api'
+import type {
+	JournalEntry,
+	JournalSource,
+	ResourceRef,
+	WheelCatalogGroup,
+} from '../api-facade/contracts'
 import {
 	entryKey,
+	type CatalogCardView,
+	type CatalogCardEntry,
 	type CatalogView,
-	type WheelEntry,
+	wheelEntry,
 } from '../components/catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
+import { useSessionStore } from '../stores/sessionStore'
+import { useToastStore } from '../stores/toastStore'
+import { historyResourceKind } from '../utils/historyEvent'
 
 type Resource = Pick<ResourceRef, 'kind' | 'id'>
-export type CardSource = Resource | { kind: 'wheel'; entry: WheelEntry }
+type WheelRef = {
+	kind: 'wheel-ref'
+	category: WheelCatalogGroup['kind']
+	groupId?: number
+	id?: number
+}
+export type CardSource =
+	| Resource
+	| { kind: 'catalog'; view: CatalogCardView; entry: CatalogCardEntry }
+	| { kind: 'group'; group: WheelCatalogGroup }
+	| {
+			kind: 'wishlist'
+			name: string
+			count: number
+			cost: WheelCatalogGroup['cost']
+	  }
+	| WheelRef
+
 type Disclosure = { expanded: boolean; toggle: () => void }
 type Target = {
 	resource: CardSource
 	anchor: HTMLElement
+	owner: HTMLElement
 	focus: boolean
 	key: string
 }
@@ -31,17 +64,78 @@ const resourceViews = {
 	effect: 'effects',
 } as const satisfies Record<ResourceRef['kind'], CatalogView>
 
-/** The anchor and the teleported card share the delay while the pointer crosses the gap. */
-export const useResourceCard = () => {
+export function historyCard(
+	event: JournalEntry | JournalSource,
+): CardSource | undefined {
+	const id = 'createdDate' in event ? event.subjectId : event.id
+	if (id == null) return
+	const kind = historyResourceKind(event.eventKind)
+	if (kind) return { kind, id }
+	if (event.eventKind === 'wheel_row_applied')
+		return {
+			kind: 'wheel-ref',
+			category: 'changes',
+			id,
+			groupId: 'wheelGroupId' in event ? event.wheelGroupId : undefined,
+		}
+}
+
+function sourceKey(source: CardSource) {
+	switch (source.kind) {
+		case 'wishlist':
+			return 'wishlist'
+		case 'catalog':
+			return source.view + entryKey(source.entry)
+		case 'group':
+			return 'group-' + source.group.id
+		case 'wheel-ref':
+			return [source.category, source.groupId, source.id].join('-')
+		default:
+			return source.kind + source.id
+	}
+}
+
+function groupDetails(group: WheelCatalogGroup) {
+	return {
+		view: 'wheel' as const,
+		entry: {
+			id: group.id,
+			name: group.name,
+			description: '',
+			deleted: false,
+			group,
+		},
+		groupOnly: true,
+	}
+}
+
+const controller: InjectionKey<ReturnType<typeof createController>> =
+	Symbol('resourceCard')
+export const useResourceCard = () => inject(controller)!
+
+/** One target across screens, dialogs and teleported menus. */
+export function provideResourceCard(admin: () => boolean) {
+	const value = createController(admin)
+	provide(controller, value)
+	return value
+}
+
+function createController(admin: () => boolean) {
 	const resourcesStore = useResourcesStore()
+	const session = useSessionStore()
 	const id = useId()
 	const target = shallowRef<Target>()
 	let pointed: Target | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
 	const keep = () => clearTimeout(timer)
-	function close() {
+	// The popover closes during scroll capture, before the list can schedule a new preview.
+	function hide() {
 		keep()
 		target.value = undefined
+	}
+	function close() {
+		hide()
+		pointed = undefined
 	}
 	function leave() {
 		keep()
@@ -49,68 +143,190 @@ export const useResourceCard = () => {
 	}
 	onBeforeUnmount(close)
 
-	// Retry a missing entry once per opening, even if it is absent from the response.
+	// A wheel history row can already be excluded from the player's next spin.
+	let wheels = shallowReactive<
+		Partial<Record<WheelRef['category'], WheelCatalogGroup[]>>
+	>({})
+	const loading = new Set<WheelRef['category']>()
+	function reset() {
+		close()
+		wheels = shallowReactive({})
+		loading.clear()
+	}
+	watch([() => session.season?.id, () => session.login], reset)
+	async function loadWheel(category: WheelRef['category']) {
+		const cache = wheels
+		if (cache[category] || loading.has(category)) return
+		loading.add(category)
+		try {
+			const groups = await api.wheel.catalog(category)
+			if (cache === wheels) cache[category] = groups
+		} catch (error) {
+			if (cache === wheels) useToastStore().error(error)
+		} finally {
+			if (cache === wheels) loading.delete(category)
+		}
+	}
+
 	watch(target, (current) => {
-		if (!current || current.resource.kind === 'wheel') return
-		const { kind, id } = current.resource
-		resourcesStore.ensureCatalogEntry(resourceViews[kind], id)
+		const source = current?.resource
+		if (!source) return
+		if (source.kind === 'wheel-ref') void loadWheel(source.category)
+		else if ('id' in source)
+			resourcesStore.ensureCatalogEntry(resourceViews[source.kind], source.id)
 	})
+
+	function details(source: CardSource) {
+		switch (source.kind) {
+			case 'wishlist':
+				return {
+					view: 'wheel' as const,
+					entry: { id: 0, name: source.name, description: '', deleted: false },
+					wishlist: source,
+				}
+			case 'catalog':
+				return { view: source.view, entry: source.entry }
+			case 'group':
+				return groupDetails(source.group)
+			case 'wheel-ref': {
+				const group = wheels[source.category]?.find((g) =>
+					source.groupId !== undefined
+						? g.id === source.groupId
+						: g.entries.some((e) => e.id === source.id),
+				)
+				if (!group) return
+				if (source.id === undefined) return groupDetails(group)
+				const entry = group.entries.find((e) => e.id === source.id)
+				if (entry)
+					return { view: 'wheel' as const, entry: wheelEntry(group, entry) }
+				return
+			}
+			default: {
+				const view = resourceViews[source.kind]
+				const entry = resourcesStore.catalogEntryOf(
+					view,
+					source.id,
+					admin() && session.isAdmin,
+				)
+				if (entry)
+					return { view: entry.isShared ? ('shared' as const) : view, entry }
+			}
+		}
+	}
 
 	const card = computed(() => {
 		if (!target.value) return
 		const { resource, anchor, focus, key } = target.value
-		const common = {
+		const content = details(resource)
+		if (!content) return
+		return {
 			id,
 			anchor,
 			focus,
 			key,
+			...content,
+			side:
+				anchor.getBoundingClientRect().left < window.innerWidth / 2
+					? ('right' as const)
+					: ('left' as const),
 			onKeep: keep,
 			onLeave: leave,
-			onClose: close,
-		}
-		if (resource.kind === 'wheel')
-			return { ...common, view: resource.kind, entry: resource.entry }
-		const view = resourceViews[resource.kind]
-		const entry = resourcesStore.catalogEntryOf(view, resource.id)
-		if (!entry) return
-		return {
-			...common,
-			view: entry.isShared ? ('shared' as const) : view,
-			entry,
+			onClose: hide,
 		}
 	})
 
-	function scrollList() {
-		close()
+	function scrollList(event: Event) {
 		const row = pointed
-		if (row)
+		if (row && (event.currentTarget as HTMLElement).contains(row.owner)) {
+			hide()
 			timer = setTimeout(() => {
 				if (row.anchor.isConnected && row.anchor.matches(':hover'))
 					target.value = row
 			}, 260)
+		}
 	}
+
+	function detach(node: VNode) {
+		if (node.el === pointed?.owner) pointed = undefined
+		if (node.el === target.value?.owner) close()
+	}
+
+	function bindings(
+		resource: CardSource,
+		key: string,
+		control: boolean,
+		disclosure?: Disclosure,
+	) {
+		function show(event: Event, focus = false) {
+			keep()
+			const owner = event.currentTarget as HTMLElement
+			const anchor =
+				focus && event.target instanceof HTMLElement ? event.target : owner
+			target.value = { resource, anchor, owner, focus, key }
+		}
+		return {
+			onMouseenter(event: MouseEvent) {
+				keep()
+				const anchor = event.currentTarget as HTMLElement
+				pointed = { resource, anchor, owner: anchor, focus: false, key }
+				timer = setTimeout(
+					() => {
+						if (anchor.isConnected && pointed?.anchor === anchor)
+							target.value = pointed
+					},
+					target.value ? 105 : 205,
+				)
+			},
+			onMouseleave() {
+				pointed = undefined
+				leave()
+			},
+			onFocusin(event: FocusEvent) {
+				if ((event.target as HTMLElement).matches(':focus-visible')) show(event)
+			},
+			onFocusout: leave,
+			onClick(event: MouseEvent) {
+				close()
+				if (disclosure) disclosure.toggle()
+				else if (!control) show(event)
+			},
+			onKeydown(event: KeyboardEvent) {
+				// Selection, expansion and form submission stay with the control.
+				const enterCard =
+					control || disclosure
+						? event.key === 'ArrowLeft'
+						: event.key === 'Enter' || event.key === ' '
+				if (!enterCard || event.target instanceof HTMLInputElement) return
+				event.preventDefault()
+				event.stopPropagation()
+				show(event, true)
+			},
+			onVnodeBeforeUnmount: detach,
+			onVnodeUpdated(node: VNode) {
+				if (node.el === pointed?.owner && pointed?.key !== key)
+					pointed = undefined
+				if (node.el === target.value?.owner && target.value?.key !== key)
+					close()
+			},
+		}
+	}
+
+	/** Existing controls retain their clicks, roles and tab order. */
+	function preview(resource?: CardSource) {
+		if (!resource) return { onVnodeUpdated: detach }
+		return bindings(resource, sourceKey(resource), true)
+	}
+
 	function trigger(
 		row?: CardSource & { disclosure?: Disclosure },
-		rowId?: number,
+		rowId?: string,
 	) {
-		if (!row) return {}
+		if (!row) return { onVnodeUpdated: detach }
 		const { disclosure } = row
-		const resource = row.kind === 'wheel' ? row : { kind: row.kind, id: row.id }
-		const key =
-			resource.kind === 'wheel'
-				? 'wheel-' + entryKey(resource.entry)
-				: resource.kind + (rowId ?? resource.id)
-		const show = (event: Event, focus = false) => {
-			keep()
-			target.value = {
-				resource,
-				anchor: event.currentTarget as HTMLElement,
-				focus,
-				key,
-			}
-		}
+		const key = sourceKey(row) + (rowId === undefined ? '' : '-' + rowId)
 		const cardOpen = rowId !== undefined && card.value?.key === key
 		return {
+			...bindings(row, key, false, disclosure),
 			tabindex: 0,
 			role: rowId === undefined ? 'button' : undefined,
 			'aria-expanded':
@@ -119,57 +335,7 @@ export const useResourceCard = () => {
 			'aria-describedby': cardOpen && disclosure ? id : undefined,
 			'aria-keyshortcuts': disclosure ? 'ArrowLeft' : undefined,
 			'data-card-open': cardOpen || undefined,
-			onMouseenter: (event: MouseEvent) => {
-				keep()
-				const anchor = event.currentTarget as HTMLElement
-				pointed = { resource, anchor, focus: false, key }
-				timer = setTimeout(
-					() => {
-						if (anchor.isConnected) target.value = pointed
-					},
-					target.value ? 105 : 205,
-				)
-			},
-			onMouseleave: () => {
-				pointed = undefined
-				leave()
-			},
-			onFocus: (event: FocusEvent) => {
-				if ((event.currentTarget as HTMLElement).matches(':focus-visible'))
-					show(event)
-			},
-			onBlur: leave,
-			onClick: (event: MouseEvent) => {
-				if (!disclosure) return show(event)
-				pointed = undefined
-				close()
-				disclosure.toggle()
-			},
-			onKeydown: (event: KeyboardEvent) => {
-				// A disclosure button keeps native Enter and Space for its click.
-				const enterCard = disclosure
-					? event.key === 'ArrowLeft'
-					: event.key === 'Enter' || event.key === ' '
-				if (!enterCard) return
-				event.preventDefault()
-				show(event, true)
-			},
-			onVnodeBeforeUnmount: (node: VNode) => {
-				if (node.el === pointed?.anchor) pointed = undefined
-				if (node.el === target.value?.anchor) close()
-			},
 		}
 	}
-
-	return { card, trigger, close, scrollList }
-}
-
-/** The resource an item entry changes; an action on a picked copy names none. */
-export const resourceOfEntry = (row: ItemEntryRow): Resource | undefined => {
-	if (row.targetId === undefined) return undefined
-	if (row.kind === 'user-item' || row.kind === 'user-item-transfer') {
-		return undefined
-	}
-
-	return { kind: row.kind, id: row.targetId }
+	return { card, trigger, preview, close, reset, scrollList }
 }

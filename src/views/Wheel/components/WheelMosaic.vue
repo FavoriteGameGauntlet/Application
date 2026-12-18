@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
+
 import {
 	computed,
 	onBeforeUnmount,
@@ -10,6 +12,8 @@ import {
 import { loadWheelLaser, playWheelAudio } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
+
+const { preview } = useResourceCard()
 
 const { entries, animating, target, winner, busy, loading, emptyText } =
 	defineProps<WheelDisplayProps>()
@@ -369,6 +373,7 @@ watch(
 				v-for="tile in layout"
 				:key="tile.index"
 				class="mosaic__tile"
+				v-bind="preview(cardsByName?.get(displayedEntries[tile.index]))"
 				:class="{
 					'mosaic__tile--empty': !entries.length,
 					'mosaic__tile--dense': !tile.showName,
@@ -383,7 +388,10 @@ watch(
 					'--burn-delay': `${burns.get(tile.index) ?? 0}ms`,
 				}"
 				:title="
-					!animating || tile.showName ? displayedEntries[tile.index] : undefined
+					!cardsByName?.has(displayedEntries[tile.index]) &&
+					(!animating || tile.showName)
+						? displayedEntries[tile.index]
+						: undefined
 				"
 			>
 				<span

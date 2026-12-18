@@ -2,6 +2,8 @@
 import type { InjectionKey } from 'vue'
 
 type ContainsTarget = (target: Node) => boolean
+// A shared preview is mounted at the app root, outside the menu that owns its anchor.
+const panelChildren = new WeakMap<Element, Set<ContainsTarget>>()
 const childPanels: InjectionKey<Set<ContainsTarget>> = Symbol('childPanels')
 </script>
 <script setup lang="ts">
@@ -40,7 +42,8 @@ const {
 const emit = defineEmits<{ close: [] }>()
 
 const panel = useTemplateRef<HTMLElement>('panel')
-const siblings = inject(childPanels, null)
+const parentPanels = inject(childPanels, null)
+let siblings = parentPanels
 const children = new Set<ContainsTarget>()
 provide(childPanels, children)
 
@@ -83,6 +86,22 @@ function place() {
 		const onLeft =
 			side === 'left' ? fitsLeft || !fitsRight : !fitsRight && fitsLeft
 		const sideLeft = onLeft ? left : right
+		if (!fitsLeft && !fitsRight) {
+			const above = rect.top - EDGE - GAP
+			const below = viewHeight - rect.bottom - EDGE - GAP
+			const room = Math.max(above, below)
+			if (room >= 100) {
+				style.value = {
+					left: `${Math.max(EDGE, Math.min(rect.left + (rect.width - width) / 2, viewWidth - EDGE - width))}px`,
+					...(below >= above
+						? { top: `${rect.bottom + GAP}px` }
+						: { bottom: `${viewHeight - rect.top + GAP}px` }),
+					width: `${width}px`,
+					maxHeight: `${Math.min(room, 570)}px`,
+				}
+				return
+			}
+		}
 		const top = (rect.top + rect.bottom - height) / 2
 
 		style.value = {
@@ -159,7 +178,9 @@ function onPanelKeydown(event: KeyboardEvent) {
 	if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
 	const items = [
-		...(panel.value?.querySelectorAll('input:enabled, button:enabled') ?? []),
+		...(panel.value?.querySelectorAll(
+			'input:enabled, button:enabled, [role="button"][tabindex="0"]',
+		) ?? []),
 	]
 	const index = items.indexOf(document.activeElement as Element)
 	const next = index + (event.key === 'ArrowDown' ? 1 : -1)
@@ -171,6 +192,8 @@ function onPanelKeydown(event: KeyboardEvent) {
 }
 
 function listen() {
+	const parent = anchor?.closest('.ui-popover')
+	siblings = parentPanels ?? (parent && panelChildren.get(parent)) ?? null
 	siblings?.add(contains)
 	document.addEventListener('pointerdown', onPointerDown, true)
 	document.addEventListener('keydown', onKeydown, true)
@@ -189,11 +212,13 @@ function unlisten() {
 watch(
 	[() => open, () => (side === 'below' ? null : anchor)],
 	async ([isOpen]) => {
-		if (!isOpen) return unlisten()
+		unlisten()
+		if (!isOpen) return
 
 		place()
 		listen()
 		await nextTick()
+		if (panel.value) panelChildren.set(panel.value, children)
 		place()
 	},
 	{ immediate: true },
@@ -243,7 +268,7 @@ onBeforeUnmount(unlisten)
 }
 
 .ui-popover--side {
-	z-index: 90;
+	z-index: 111;
 	padding: 0;
 	border-width: 1px;
 	border-radius: var(--radius-lg);

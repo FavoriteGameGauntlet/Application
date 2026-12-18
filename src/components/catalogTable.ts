@@ -1,9 +1,12 @@
+import type { CardSource } from '../composables/useResourceCard'
 import type {
 	CatalogEntry,
 	CatalogKind,
 	ItemEntryRow,
 	ResourceKind,
 	WheelCatalogGroup,
+	WheelCatalogEntry,
+	ResourceRef,
 } from '../api-facade/contracts'
 import { catalogInterface, resourceInterface } from '../interface/application'
 
@@ -23,7 +26,11 @@ export const entryKey = (entry: CatalogCardEntry) =>
 export type CatalogTone = 'plus' | 'minus' | 'plain'
 
 /** a change of the entry in its row: green adds, red takes */
-export type CatalogTag = { text: string; tone: CatalogTone }
+export type CatalogTag = {
+	text: string
+	tone: CatalogTone
+	resource?: CardSource
+}
 
 export const pointVisibility = {
 	all: 'Все игроки',
@@ -92,6 +99,9 @@ export const modifierTags = (
 	(entry.changes ?? []).slice(0, count).map((text, i) => ({
 		text,
 		tone: changeTone(entry.modifiers?.[i]?.amount ?? 0),
+		resource: entry.modifiers?.[i]
+			? { kind: 'points', id: entry.modifiers[i].pointTypeId }
+			: undefined,
 	}))
 
 /** what the entry changes; the point types show the forms of their unit instead */
@@ -113,6 +123,7 @@ export const catalogTags = (
 			return (entry.entries ?? []).map((row, i) => ({
 				text: entry.changes?.[i] ?? '',
 				tone: itemEntryTone(row),
+				resource: resourceOfEntry(row),
 			}))
 		case 'perks':
 			return modifierTags(entry)
@@ -135,4 +146,37 @@ export const filterCatalogEntries = (
 				s.toLowerCase().includes(q),
 			),
 	)
+}
+
+export function triggerResource({
+	pointTypeId,
+	itemId,
+}: {
+	pointTypeId?: number
+	itemId?: number
+}): CardSource | undefined {
+	if (pointTypeId != null) return { kind: 'points', id: pointTypeId }
+	if (itemId != null) return { kind: 'item', id: itemId }
+}
+
+export function wheelEntry(
+	group: WheelCatalogGroup,
+	entry: WheelCatalogEntry,
+): WheelEntry {
+	return {
+		...entry,
+		group,
+		description: entry.description ?? '',
+		deleted: false,
+	}
+}
+
+/** The resource an item entry changes; an action on a picked copy names none. */
+export const resourceOfEntry = (
+	row: ItemEntryRow,
+): Pick<ResourceRef, 'kind' | 'id'> | undefined => {
+	if (row.targetId === undefined) return undefined
+	if (row.kind === 'user-item' || row.kind === 'user-item-transfer')
+		return undefined
+	return { kind: row.kind, id: row.targetId }
 }

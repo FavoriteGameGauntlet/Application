@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { useResourceCard } from '../../composables/useResourceCard'
+import { computed, ref, useTemplateRef, mergeProps } from 'vue'
 import UiCounter, { counterDescription } from './UiCounter.vue'
 import UiField from './UiField.vue'
 import UiIcon from './UiIcon.vue'
 import UiOptionList, { type OptionGroup } from './UiOptionList.vue'
 import UiPopover from './UiPopover.vue'
+
+const { preview } = useResourceCard()
 
 defineOptions({ inheritAttrs: false })
 
@@ -74,7 +77,7 @@ function onSelect(value: string) {
 			aria-haspopup="listbox"
 			:aria-invalid="invalid || undefined"
 			:aria-expanded="open"
-			v-bind="$attrs"
+			v-bind="mergeProps($attrs, preview(open ? undefined : chosen?.resource))"
 			@keydown.down.prevent="open = true"
 			@click="open = !open"
 		>

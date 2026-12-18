@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useResourceCard, historyCard } from '../composables/useResourceCard'
 import { computed } from 'vue'
 import type { JournalSource } from '../api-facade/contracts'
 import { journalSourceParts } from '../utils/journalSource'
+
+const { trigger } = useResourceCard()
 
 type Props = {
 	source: JournalSource
@@ -15,11 +18,14 @@ const parts = computed(() => journalSourceParts(source, correctsEntryId))
 </script>
 
 <template>
-	<span class="source">
+	<span class="source" v-bind="trigger(historyCard(source))">
 		<span class="source__kind">{{ parts.kind }}</span>
-		<span v-if="parts.name" class="source__name" :title="parts.name">{{
-			parts.name
-		}}</span>
+		<span
+			v-if="parts.name"
+			class="source__name"
+			:title="historyCard(source) ? undefined : parts.name"
+			>{{ parts.name }}</span
+		>
 	</span>
 </template>
 

@@ -17,7 +17,7 @@ import { useToastStore } from '../../../stores/toastStore'
 import ItemSelection from './ItemSelection.vue'
 import ResourceDrawer from './ResourceDrawer.vue'
 import ResourceTable from './ResourceTable.vue'
-import { resourceRows, type ResourceRow } from './resourceRows'
+import { rowCard, resourceRows, type ResourceRow } from './resourceRows'
 import { useResourceActions } from './useResourceActions'
 
 const { kind } = defineProps<{ kind: ResourceKind }>()
@@ -247,6 +247,7 @@ watch(selected, (row) => {
 	<ConfirmDialog
 		v-if="dialog?.command === 'discard' && itemGroup"
 		:location="resourceInterface.items.children.discard"
+		:text-resource="rowCard(dialog.row)"
 		open
 		:text="`«${itemGroup.name}» исчезнет без применения у игрока ${members.nameOf(user)}.`"
 		:confirm-disabled="blocked"
@@ -266,6 +267,7 @@ watch(selected, (row) => {
 	<ConfirmDialog
 		v-if="dialog?.command === 'end'"
 		:location="effects.end"
+		:text-resource="rowCard(dialog.row)"
 		open
 		:text="`Завершить эффект «${dialog.row.name}» у игрока ${members.nameOf(user)}? При досрочном завершении изменения не применятся.`"
 		:confirm-disabled="blocked"

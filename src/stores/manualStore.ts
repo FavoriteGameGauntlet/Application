@@ -1,3 +1,4 @@
+import type { CardSource } from '../composables/useResourceCard'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
@@ -22,6 +23,8 @@ type FixDraft = {
 
 type WheelDraft = {
 	kind: 'wheel'
+	groupId: number
+	resource?: CardSource
 	name: string
 	group: string
 	description: string
@@ -30,6 +33,7 @@ type WheelDraft = {
 /** the holder used an item or the ability of a perk, or the end change of an effect was applied; a manual change follows */
 type UseDraft = {
 	kind: 'use'
+	resource: CardSource
 	/** the tab of the resources the form goes back to */
 	source: 'items' | 'perks' | 'effects'
 	name: string

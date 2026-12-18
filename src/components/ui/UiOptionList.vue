@@ -1,12 +1,19 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	type CardSource,
+} from '../../composables/useResourceCard'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiInput from './UiInput.vue'
+
+const { preview } = useResourceCard()
 
 export type OptionGroup = {
 	title?: string
 	options: {
 		value: string
+		resource?: CardSource
 		label: string
 		hint?: string
 		meta?: string
@@ -88,6 +95,7 @@ onMounted(async () => {
 					v-for="o in group.options"
 					:key="o.value"
 					class="ui-option-list__option"
+					v-bind="preview(o.resource)"
 					:class="{ 'ui-option-list__option--on': o.value === selected }"
 					type="button"
 					role="option"

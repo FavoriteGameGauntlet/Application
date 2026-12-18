@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -34,6 +35,8 @@ import {
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
+
+const { trigger } = useResourceCard()
 
 const sessionStore = useSessionStore()
 
@@ -128,6 +131,7 @@ const initial = computed<FormValues>(() => ({
 watch(initial, onChange)
 
 const side = (refs: AdminExchange['sourceEntries'], mode: ApplyMode) => ({
+	refs,
 	labels: refs.map((r) => formatResource(r, resourcesStore.pointTypes)),
 	selection: refs.length ? applyModeFacts[mode] : undefined,
 })
@@ -261,7 +265,13 @@ void loadRows()
 						{{ row[key].selection }}
 					</span>
 					<ul v-if="row[key].labels.length" class="table-cell-list" role="list">
-						<li v-for="(label, i) in row[key].labels" :key="i">{{ label }}</li>
+						<li
+							v-for="(label, i) in row[key].labels"
+							v-bind="trigger(row[key].refs[i])"
+							:key="i"
+						>
+							{{ label }}
+						</li>
 					</ul>
 					<span v-else>—</span>
 				</div>

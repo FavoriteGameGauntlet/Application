@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, reactive, ref, watch } from 'vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -25,6 +26,8 @@ import UiRowMenu, {
 } from '../../../components/ui/UiRowMenu.vue'
 import AdminList from './AdminList.vue'
 import { column } from './sort'
+
+const { preview, trigger } = useResourceCard()
 
 const { active } = defineProps<{ active: boolean }>()
 const store = useAdminWheelStore()
@@ -175,9 +178,20 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 					:items="menu(group)"
 					:disabled-reason="disabled"
 				>
-					<span role="cell" class="primary">{{ group.name }}</span>
+					<span
+						role="cell"
+						class="primary"
+						tabindex="0"
+						v-bind="preview({ kind: 'group', group })"
+						>{{ group.name }}</span
+					>
 					<div v-if="changes" role="cell" class="table-cell-list">
-						<span v-for="(cost, i) in costs(group)" :key="i">{{ cost }}</span>
+						<span
+							v-for="(cost, i) in costs(group)"
+							v-bind="trigger(group.cost[i])"
+							:key="i"
+							>{{ cost }}</span
+						>
 					</div>
 					<span role="cell">{{ repeatLabel(group) }}</span>
 					<span class="num" role="cell">{{ entryCount(group) ?? '—' }}</span>
@@ -197,6 +211,7 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 		/>
 		<ConfirmDialog
 			:location="places.removeGroup"
+			:title-resource="removal && { kind: 'group', group: removal }"
 			:open="!!removal"
 			:title="'Удалить группу «' + removal?.name + '»?'"
 			:text="

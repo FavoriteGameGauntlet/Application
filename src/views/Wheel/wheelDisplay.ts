@@ -1,9 +1,11 @@
+import type { CardSource } from '../../composables/useResourceCard'
 import { onMounted, watch } from 'vue'
 import { playWheelAudio, preloadWheelSound } from '../../services/wheelSound'
 import { useWheelSoundStore } from '../../stores/wheelSoundStore'
 
 export type WheelDisplayProps = {
 	entries: string[]
+	cardsByName?: Map<string, CardSource>
 	animating: boolean
 	target?: number
 	winner?: number

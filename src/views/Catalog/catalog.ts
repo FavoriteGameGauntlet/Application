@@ -5,7 +5,6 @@ import type {
 	ItemEntryRow,
 	ResourceKind,
 	WheelCatalogGroup,
-	WheelCatalogEntry,
 	PointType,
 } from '../../api-facade/contracts'
 import {
@@ -13,6 +12,7 @@ import {
 	type CatalogCardEntry as Entry,
 	type CatalogCardView as Tab,
 	type WheelEntry,
+	wheelEntry,
 	changeTone,
 } from '../../components/catalogTable'
 import {
@@ -30,18 +30,6 @@ export type WheelKind = WheelCatalogGroup['kind']
 export type Index = Map<Entry, Link[]>
 export const period = (entry: Entry) =>
 	entry.duration ? formatSpan(entry.duration, 'мин') : ''
-
-function wheelEntry(
-	group: WheelCatalogGroup,
-	entry: WheelCatalogEntry,
-): WheelEntry {
-	return {
-		...entry,
-		group,
-		description: entry.description ?? '',
-		deleted: false,
-	}
-}
 
 export function wheelEntries(groups: WheelCatalogGroup[]) {
 	return groups.flatMap((group) =>
@@ -111,9 +99,10 @@ export function indexCatalog(
 			from = { id: source.id, kind: resourceKinds[view] }
 			iconLabel = catalogEditors[view].label
 		} else if ('group' in source) {
-			from = { kind: 'wheel', entry: source }
+			from = { kind: 'catalog', view: 'wheel', entry: source }
 			iconLabel = source.group.name
 		} else {
+			if ('cost' in source) from = { kind: 'group', group: source }
 			iconLabel = catalogInterface.wheel.label
 		}
 		for (const row of rows ?? []) {
@@ -270,12 +259,17 @@ function picker(
 	options: Record<string, string>,
 	test: (entry: Entry, value: string) => boolean,
 	all = 'Все',
+	resource?: (id: number) => CardSource | undefined,
 ) {
 	return {
 		label,
 		options: withAll(
 			all,
-			Object.entries(options).map(([value, label]) => ({ value, label })),
+			Object.entries(options).map(([value, label]) => ({
+				value,
+				label,
+				resource: resource?.(Number(value)),
+			})),
 		),
 		test,
 	}
@@ -300,6 +294,7 @@ export function filters(
 			),
 			usesPoint,
 			'Любые',
+			(id) => ({ kind: 'points', id }),
 		)
 	switch (view) {
 		case 'points':
@@ -376,6 +371,10 @@ export function filters(
 					options(groups),
 					(e, v) => String(e.group?.id) === v,
 					'Все группы',
+					(id) => {
+						const group = groups.find((g) => g.id === id)
+						return group && { kind: 'group', group }
+					},
 				),
 			]
 	}

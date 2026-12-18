@@ -54,6 +54,7 @@ const types = computed(() =>
 	resourcesStore.personalTypes.map((type) => ({
 		value: String(type.id),
 		label: type.name,
+		resource: { kind: 'points' as const, id: type.id },
 	})),
 )
 
@@ -262,7 +263,6 @@ const formatDiff = (value: number) =>
 				label="Тип очков"
 				:options="types"
 				:disabled="!selected"
-				:title="selected?.name"
 				placeholder="Нет типов очков"
 			/>
 		</FilterPanel>

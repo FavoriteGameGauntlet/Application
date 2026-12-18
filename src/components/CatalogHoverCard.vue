@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CostRef } from '../api-facade/contracts'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
 import { type CatalogCardView, type CatalogCardEntry } from './catalogTable'
@@ -9,10 +10,15 @@ import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
-const { anchor, entry, view, focus } = defineProps<{
+const { anchor, entry, view, focus, groupOnly, wishlist } = defineProps<{
 	id: string
 	anchor: HTMLElement
 	focus: boolean
+	groupOnly?: boolean
+	wishlist?: {
+		count: number
+		cost: CostRef[]
+	}
 	view: CatalogCardView
 	entry: CatalogCardEntry
 	side: 'left' | 'right'
@@ -22,21 +28,41 @@ const scroll = useTemplateRef('scroll')
 watchPostEffect(() => {
 	if (focus) scroll.value?.el?.focus({ preventScroll: true })
 })
-function returnFocus() {
+function onKeydown(event: KeyboardEvent) {
+	// Enter must not submit a dialog behind the focused preview.
+	if (event.key === 'Enter') event.stopPropagation()
+	if (event.key !== 'Tab') return
+	event.stopPropagation()
+	event.preventDefault()
 	anchor.focus({ preventScroll: true })
 	emit('close')
 }
 const resources = useResourcesStore()
 const sections = computed(() => {
 	const result = catalogSections(view, entry)
-	if (entry.group?.kind === 'changes') {
-		const costs = price(entry.group, resources.pointTypes)
+	const costSource = wishlist ?? entry.group
+	if (
+		costSource &&
+		(entry.group?.kind === 'changes' || wishlist || costSource.cost.length)
+	) {
+		const costs = price(costSource, resources.pointTypes)
 		result.push({
 			title: 'Цена прокрута',
 			lines: (costs.length ? costs : ['Бесплатно']).map((text) => ({ text })),
 		})
 	}
 	return result
+})
+const facts = computed(() => {
+	if (wishlist) return [{ label: 'Игр', value: String(wishlist.count) }]
+	const group = entry.group
+	if (!group) return []
+	if (!groupOnly) return wheelFacts(group)
+	const count = {
+		label: group.kind === 'games' ? 'Игр' : 'Пунктов',
+		value: String(group.entries.length),
+	}
+	return group.system ? [] : [count, ...wheelFacts(group).slice(1)]
 })
 const limits = computed(() =>
 	[
@@ -60,14 +86,20 @@ const limits = computed(() =>
 			@mouseleave="emit('leave')"
 			@focus="emit('keep')"
 			@blur="emit('leave')"
-			@keydown.tab.prevent="returnFocus"
+			@keydown="onKeydown"
 		>
 			<article class="detail">
-				<CatalogIdentity class="identity" :view :entry compact />
+				<CatalogIdentity
+					class="identity"
+					:view
+					:entry
+					compact
+					:kind-label="groupOnly || wishlist ? 'Группа колеса' : undefined"
+				/>
 				<p v-if="entry.description">{{ entry.description }}</p>
 
-				<div v-if="entry.group" class="limits">
-					<div v-for="fact in wheelFacts(entry.group)" :key="fact.label">
+				<div v-if="facts.length" class="limits">
+					<div v-for="fact in facts" :key="fact.label">
 						<span>{{ fact.label }}</span>
 						<strong>{{ fact.value }}</strong>
 					</div>

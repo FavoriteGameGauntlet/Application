@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import CatalogEntryDrawer from '../../../components/CatalogEntryDrawer.vue'
 import CatalogEntryCard from '../../../components/CatalogEntryCard.vue'
@@ -13,6 +14,8 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { formatMoment } from '../../../utils/format'
 import ItemSelection from './ItemSelection.vue'
 import type { ResourceRow } from './resourceRows'
+
+const { trigger } = useResourceCard()
 
 defineProps<{
 	user: string
@@ -71,7 +74,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 			<strong>{{ row.name }}</strong>
 			<span v-if="row.description">{{ row.description }}</span>
 			<template v-if="row.kind === 'pending'">
-				<div class="fact" v-for="(line, i) in row.lines" :key="i">
+				<div
+					class="fact"
+					v-bind="trigger(line.resource)"
+					v-for="(line, i) in row.lines"
+					:key="i"
+				>
 					<span>{{ line.recipient }}</span
 					>{{ line.text }}
 				</div>

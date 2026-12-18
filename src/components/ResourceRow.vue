@@ -34,7 +34,7 @@ defineProps<{ content: ResourceRowContent }>()
 		}"
 	>
 		<span class="headline">
-			<b :title="content.name">{{ content.name }}</b>
+			<b>{{ content.name }}</b>
 			<span v-if="content.perkKind" class="perk-type">
 				{{ content.perkKind === 'active' ? 'Активный' : 'Пассивный'
 				}}<span class="perk-unit"> перк</span>

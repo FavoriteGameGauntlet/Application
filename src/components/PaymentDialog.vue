@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../composables/useResourceCard'
 import { paymentInterface } from '../interface/application'
 import { computed } from 'vue'
 import FormDialog from './FormDialog.vue'
@@ -36,16 +37,12 @@ const rows = computed(() =>
 const costText = (choice: PaymentChoice) =>
 	formatCost(choice.cost, resourcesStore.pointTypes)
 
-const subtitle = computed(() => {
-	const fixed = rows.value
-		.filter((r) => !r.choose)
-		.map((r) => costText(r.choice))
-		.join(', ')
-	const all = rows.value.map((r) => costText(r.choice)).join(', ')
-
-	return fixed
-		? `${subject} стоит ${all}. Спишется само: ${fixed}.`
-		: `${subject} стоит ${all}.`
+const { trigger } = useResourceCard()
+const costs = computed(() => {
+	const fixed = rows.value.filter((row) => !row.choose)
+	const lines = [{ label: subject + ' стоит ', entries: rows.value }]
+	if (fixed.length) lines.push({ label: ' Спишется само: ', entries: fixed })
+	return lines
 })
 
 /** the rows with copies to choose from; the rest is taken whole */
@@ -53,6 +50,7 @@ const sections = computed<FormSection[]>(() =>
 	rows.value
 		.filter((r) => r.choose)
 		.map((r) => ({
+			titleResource: r.choice.cost,
 			title: `Отдать: ${costText(r.choice)}`,
 			fields: [
 				{
@@ -67,6 +65,7 @@ const sections = computed<FormSection[]>(() =>
 					options: r.choice.options.map((o) => ({
 						value: String(o.id),
 						label: o.label,
+						resource: r.choice.cost,
 						counter: o.counter,
 					})),
 				},
@@ -91,12 +90,23 @@ const onSave = (values: FormValues) => {
 	<FormDialog
 		:location="paymentInterface"
 		:open="!!choices"
-		:subtitle
 		:sections
 		:initial="{}"
 		submit-label="Заплатить"
 		:width="480"
 		@close="emit('close')"
 		@save="onSave"
-	/>
+	>
+		<template #subtitle>
+			<template v-for="line in costs" :key="line.label"
+				>{{ line.label
+				}}<template v-for="({ choice, index }, i) in line.entries" :key="index"
+					>{{ i ? ', ' : ''
+					}}<span v-bind="trigger(choice.cost)">{{
+						costText(choice)
+					}}</span></template
+				>.</template
+			>
+		</template>
+	</FormDialog>
 </template>

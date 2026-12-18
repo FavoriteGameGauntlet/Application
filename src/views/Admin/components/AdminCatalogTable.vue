@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { useAdminRows } from './useAdminRows'
 import { choices } from '../../../components/filterOptions'
 import { column } from './sort'
@@ -9,6 +10,7 @@ import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '../../../api-facade/contracts'
 import {
 	type CatalogView,
+	resourceOfEntry,
 	catalogKindOf,
 	pointVisibility as access,
 	itemEntryTone,
@@ -33,6 +35,8 @@ import {
 	catalogPageNames,
 } from '../../../interface/application'
 
+const { preview, trigger, close } = useResourceCard()
+
 type Props = {
 	/** the page of the catalogue: its own route picks it */
 	view: CatalogView
@@ -55,6 +59,10 @@ const toast = useToastStore()
 const query = ref('')
 /** the entry in the drawer */
 const openId = ref<number>()
+function openRow(id: number) {
+	close()
+	openId.value = id
+}
 /** the entry that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
 const editing = ref<{ entry?: CatalogEntry }>()
 
@@ -260,15 +268,16 @@ const catalogTitles = {
 				:class="{ chosen: entry.id === openId, 'row--dead': entry.deleted }"
 				:label="'Действия с записью «' + entry.name + '»'"
 				:items="menuOf(entry)"
-				@click="openId = entry.id"
+				@open="close"
+				@click="openRow(entry.id)"
 			>
-				<div class="cell name" role="cell">
+				<div
+					class="cell name"
+					role="cell"
+					v-bind="preview({ kind: 'catalog', view, entry })"
+				>
 					<div class="name-line">
-						<button
-							class="resource-link primary"
-							type="button"
-							:title="view === 'perks' ? entry.name : undefined"
-						>
+						<button class="resource-link primary" type="button">
 							{{ entry.name }}
 						</button>
 						<UiBadge v-if="view === 'perks' && entry.deleted" tone="danger"
@@ -312,6 +321,7 @@ const catalogTitles = {
 						<UiChange
 							v-for="(tag, i) in catalogTags(view, entry)"
 							:key="i"
+							v-bind="trigger(tag.resource)"
 							:tone="tone(tag.tone)"
 							>{{ tag.text }}</UiChange
 						>
@@ -338,6 +348,7 @@ const catalogTitles = {
 							<UiChange
 								v-for="(action, i) in entry.ability?.entries"
 								:key="i"
+								v-bind="trigger(resourceOfEntry(action))"
 								:tone="tone(itemEntryTone(action))"
 								>{{ entry.ability?.changes?.[i] ?? action.text }}</UiChange
 							>

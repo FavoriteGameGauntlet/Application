@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard, historyCard } from '../../composables/useResourceCard'
 import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { JournalEntry, JournalQuery } from '../../api-facade/contracts'
@@ -17,6 +18,8 @@ import { dayOf, formatHistoryDay, timeOf } from '../../utils/calendar'
 import HistoryChain from './components/HistoryChain.vue'
 import HistoryFilters from './components/HistoryFilters.vue'
 import historyHeaderUrl from './history-header.svg?no-inline'
+
+const { preview } = useResourceCard()
 
 const location = interfacePages.history
 const members = useMembersStore()
@@ -102,6 +105,7 @@ const days = computed(() => {
 							v-for="event in group.rows"
 							:key="event.id"
 							class="feed__row"
+							v-bind="preview(event && historyCard(event))"
 							type="button"
 							:data-event="event.id"
 							:aria-pressed="selected?.id === event.id"

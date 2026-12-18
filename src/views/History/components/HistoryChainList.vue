@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	historyCard,
+} from '../../../composables/useResourceCard'
 import { computed, ref, useId, useTemplateRef, watchPostEffect } from 'vue'
 import type { JournalEntry } from '../../../api-facade/contracts'
 import HistoryEventSummary from '../../../components/HistoryEventSummary.vue'
 import { useMembersStore } from '../../../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../../../utils/calendar'
 import { otherParticipant } from '../../../utils/historyEvent'
+
+const { preview } = useResourceCard()
 
 const { events, selected } = defineProps<{
 	events: JournalEntry[]
@@ -118,6 +124,7 @@ const drawing = computed(() => {
 					ref="buttons"
 					type="button"
 					class="step"
+					v-bind="preview(event && historyCard(event))"
 					:data-event="event.id"
 					:aria-pressed="event.id === selected"
 					@click="emit('select', event)"

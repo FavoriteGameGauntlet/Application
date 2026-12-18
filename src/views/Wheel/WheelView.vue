@@ -9,7 +9,6 @@ import {
 	watch,
 } from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
-import CatalogHoverCard from '../../components/CatalogHoverCard.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -20,7 +19,7 @@ import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
 import {
-	resourceOfEntry,
+	type CardSource,
 	useResourceCard,
 } from '../../composables/useResourceCard'
 import { RouteName } from '../../router/routeNames'
@@ -37,7 +36,11 @@ import {
 	type WheelTab,
 } from '../../stores/wheelStore'
 import { useWheelSoundStore } from '../../stores/wheelSoundStore'
-import { type CatalogTone, itemEntryTone } from '../../components/catalogTable'
+import {
+	resourceOfEntry,
+	type CatalogTone,
+	itemEntryTone,
+} from '../../components/catalogTable'
 import { formatCost, type Change } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
 import { quantityUnit } from '../../utils/quantity'
@@ -163,7 +166,22 @@ const resultChanges = computed(() =>
 	})),
 )
 
-const { trigger, card } = useResourceCard()
+const { trigger, preview, close } = useResourceCard()
+const groupCard = (group: WheelGroup): CardSource =>
+	group.kind === 'wishlist'
+		? {
+				kind: 'wishlist',
+				name: groupName(group),
+				count: wheelStore.availableCount(group),
+				cost: group.cost,
+			}
+		: { kind: 'wheel-ref', category: group.kind, groupId: group.id }
+const costChanges = (group: WheelGroup): Change[] =>
+	costRows(group).map((text, index) => ({
+		text: '−' + text,
+		tone: 'minus',
+		resource: group.cost[index],
+	}))
 
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
@@ -207,6 +225,29 @@ watch(
 	},
 )
 
+const entryCards = computed(() => {
+	const group = wheelStore.group
+	if (
+		!group ||
+		group.kind === 'wishlist' ||
+		wheelStore.spinning ||
+		wheelStore.loading
+	)
+		return
+	const cards = new Map<string, CardSource>()
+	for (const entry of group.entries) {
+		if (resultClosed.value && entry.name === wheelStore.result?.result.name)
+			continue
+		cards.set(entry.name, {
+			kind: 'wheel-ref',
+			category: group.kind,
+			groupId: group.id,
+			id: entry.id,
+		})
+	}
+	return cards
+})
+watch([() => wheelStore.spinning, () => wheelStore.group?.id], close)
 const onResultAction = () => {
 	if (resultClosed.value) resultOpen.value = true
 	else wheelStore.apply()
@@ -231,75 +272,6 @@ const updateStrip = () => {
 
 	canPrev.value = el.scrollLeft > 1
 	canNext.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
-
-type CostTip = { changes: Change[]; style: { left: string; top: string } }
-
-const COST_TIP_WIDTH = 240
-const COST_TIP_GAP = 6
-
-const stripEl = ref<HTMLElement>()
-
-/** the whole cost of a ticket in the form of the timer reward, shown at once while the pointer is on the cost row */
-const costTip = ref<CostTip | null>(null)
-
-/**
- * The tip lives in the strip, so it is placed from the offsets of the row, which are layout
- * units like the tip's own. The interface scale is a CSS zoom, and a mouse event or a
- * rectangle may be in screen pixels instead, which put a `fixed` tip off by the scale.
- */
-const costTipStyle = (row: HTMLElement) => {
-	const strip = stripEl.value
-	const tickets = ticketsEl.value
-
-	if (!strip || !tickets) return null
-
-	let left = 0
-	let top = 0
-
-	for (
-		let el: HTMLElement | null = row;
-		el && el !== strip;
-		el = el.offsetParent as HTMLElement | null
-	) {
-		left += el.offsetLeft
-		top += el.offsetTop
-	}
-
-	// the offsets ignore the scroll of the ticket row, which moves the tickets under the strip
-	left -= tickets.scrollLeft
-
-	return {
-		left: `${Math.max(0, Math.min(left, strip.clientWidth - COST_TIP_WIDTH))}px`,
-		top: `${top + row.offsetHeight + COST_TIP_GAP}px`,
-	}
-}
-
-const showCost = (e: MouseEvent, group: WheelGroup) => {
-	// one item is already on the ticket in full
-	if (group.cost.length < 2) return
-
-	const style = costTipStyle(e.currentTarget as HTMLElement)
-
-	if (!style) return
-
-	costTip.value = {
-		changes: costRows(group).map((text) => ({
-			text: `−${text}`,
-			tone: 'minus',
-		})),
-		style,
-	}
-}
-
-const hideCost = () => {
-	costTip.value = null
-}
-
-// the tip is placed once, so it would hang in the air while the strip moves
-const onStripScroll = () => {
-	hideCost()
-	updateStrip()
 }
 
 const scrollStrip = (direction: -1 | 1) =>
@@ -366,7 +338,7 @@ onBeforeUnmount(() => {
 			@update:model-value="wheelStore.setTab($event as WheelTab)"
 		/>
 
-		<div ref="stripEl" class="strip">
+		<div class="strip">
 			<UiIconButton
 				v-if="canPrev || canNext"
 				icon="chevron-left"
@@ -378,7 +350,7 @@ onBeforeUnmount(() => {
 			<div
 				ref="ticketsEl"
 				class="tickets"
-				@scroll="onStripScroll"
+				@scroll="updateStrip"
 				@wheel="onStripWheel"
 			>
 				<div
@@ -402,24 +374,35 @@ onBeforeUnmount(() => {
 						<span
 							class="ticket__name"
 							:class="{ 'ticket__name--link': group.kind === 'wishlist' }"
-							:title="groupName(group)"
+							v-bind="preview(groupCard(group))"
 							>{{ groupName(group) }}</span
 						>
-						<span
-							class="ticket__cost"
-							@mouseenter="showCost($event, group)"
-							@mouseleave="hideCost"
+						<RewardPopover
+							v-if="group.cost.length > 1"
+							v-slot="{ bindings }"
+							:title="pages.wheel.children.cost.label"
+							:changes="costChanges(group)"
 						>
-							<template v-if="group.cost.length">
+							<span class="ticket__cost" v-bind="bindings">
 								<UiChange tone="minus" class="ticket__pill"
 									><span class="ticket__ellipsis"
 										>−{{ costRows(group)[0] }}</span
 									></UiChange
 								>
-								<UiChange v-if="group.cost.length > 1" class="ticket__more"
+								<UiChange class="ticket__more"
 									>+{{ group.cost.length - 1 }}</UiChange
 								>
-							</template>
+							</span>
+						</RewardPopover>
+						<span v-else class="ticket__cost" v-bind="preview(group.cost[0])">
+							<UiChange
+								v-if="group.cost.length"
+								tone="minus"
+								class="ticket__pill"
+								><span class="ticket__ellipsis"
+									>−{{ costRows(group)[0] }}</span
+								></UiChange
+							>
 							<UiChange v-else tone="plus">бесплатно</UiChange>
 						</span>
 						<span class="ticket__stats">
@@ -439,9 +422,7 @@ onBeforeUnmount(() => {
 									>{{ spins === null ? '—' : (spins ?? '∞') }}</span
 								>
 								<span class="ticket__label">{{
-									spins == null
-										? 'прокрутов'
-										: quantityUnit(spins, 'прокрут')
+									spins == null ? 'прокрутов' : quantityUnit(spins, 'прокрут')
 								}}</span>
 								<span v-if="spins === undefined" class="ticket__accessible"
 									>без ограничений</span
@@ -468,14 +449,6 @@ onBeforeUnmount(() => {
 				:disabled="!canNext"
 				@click="scrollStrip(1)"
 			/>
-			<!-- beside the scrolling row of tickets, which clips what sticks out of it -->
-			<RewardPopover
-				v-if="costTip"
-				class="cost-tip"
-				:title="pages.wheel.children.cost.label"
-				:changes="costTip.changes"
-				:style="costTip.style"
-			/>
 		</div>
 
 		<component
@@ -487,6 +460,7 @@ onBeforeUnmount(() => {
 			role="region"
 			:aria-label="pages.wheel.children.display.label"
 			:entries="wheelStore.pool"
+			:cards-by-name="entryCards"
 			:animating="wheelStore.animating"
 			:target="wheelStore.landing?.resultIndex"
 			:winner="showResult ? wheelStore.shownResult?.resultIndex : undefined"
@@ -547,7 +521,12 @@ onBeforeUnmount(() => {
 				<span class="result__accent"></span>
 
 				<div class="result__head">
-					<div class="result__name">{{ wheelStore.result.result.name }}</div>
+					<div
+						class="result__name"
+						v-bind="trigger(entryCards?.get(wheelStore.result.result.name))"
+					>
+						{{ wheelStore.result.result.name }}
+					</div>
 					<div class="result__actions">
 						<UiButton
 							variant="outline"
@@ -609,8 +588,6 @@ onBeforeUnmount(() => {
 			</div>
 		</Transition>
 	</div>
-
-	<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 
 	<UseDialog
 		:location="pages.wheel.children.result"
@@ -747,13 +724,6 @@ onBeforeUnmount(() => {
 
 .ticket__more {
 	flex: none;
-}
-
-/* the pointer passes through, so the tip never takes the hover from the row */
-.cost-tip {
-	position: absolute;
-	z-index: 10;
-	pointer-events: none;
 }
 
 .ticket__stats {

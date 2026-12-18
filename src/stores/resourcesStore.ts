@@ -207,6 +207,10 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const catalogReads = new Map<ResourceKind, symbol>()
+	const invalidateCatalog = (kind: ResourceKind) => {
+		catalogReads.delete(kind)
+		delete catalogEntries.value[kind]
+	}
 	const loadCatalogEntries = async (kind: ResourceKind) => {
 		const request = Symbol()
 		catalogReads.set(kind, request)
@@ -235,9 +239,11 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	const catalogEntryOf = (
 		kind: 'points' | ResourceKind,
 		id: number,
+		configuration = false,
 	): CatalogEntry | undefined => {
 		if (kind === 'points') {
-			const type = visiblePointTypes.value.find((t) => t.id === id)
+			const types = configuration ? pointTypes : visiblePointTypes
+			const type = types.value.find((t) => t.id === id)
 
 			return type && { ...type, deleted: false }
 		}
@@ -283,6 +289,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			if (item.isManualChange) {
 				await useManualStore().startUse({
 					source: 'items',
+					resource: { kind: 'item', id: item.itemId },
 					name: item.name,
 					description: item.useText,
 				})
@@ -312,6 +319,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			if (perk.ability?.isManualChange) {
 				await useManualStore().startUse({
 					source: 'perks',
+					resource: { kind: 'perk', id: perk.id },
 					name: perk.name,
 					description: perk.description,
 				})
@@ -380,6 +388,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 			if (change.isManualChange && manual.canAccess) {
 				await manual.startUse({
 					source: 'effects',
+					resource: { kind: 'effect', id: change.effectId },
 					name: change.effectName,
 					description: change.entries
 						.map((e) => e.text ?? '')
@@ -413,6 +422,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		loadMine,
 		loadStandings,
 		loadCatalog,
+		invalidateCatalog,
 		loadCatalogEntries,
 		catalogEntryOf,
 		ensureCatalogEntry,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch, useId } from 'vue'
 import type { ResourceKind, UserResources } from '../api-facade/contracts'
-import type { useResourceCard } from '../composables/useResourceCard'
+import { useResourceCard } from '../composables/useResourceCard'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { effectThreshold } from '../utils/effectCondition'
 import { groupItems } from '../utils/userItems'
@@ -13,16 +13,16 @@ const {
 	resources,
 	category,
 	query = '',
-	trigger,
 } = defineProps<{
 	resources?: UserResources
 	category: 'points' | ResourceKind
 	query?: string
-	trigger: ReturnType<typeof useResourceCard>['trigger']
 }>()
 
+const listId = useId()
+const { trigger, scrollList } = useResourceCard()
 const resourcesStore = useResourcesStore()
-defineEmits<{ scroll: [] }>()
+
 const results = useTemplateRef('results')
 const expandedItems = ref(new Set<number>())
 const owner = computed(() => resources?.user.login)
@@ -177,13 +177,13 @@ watch([owner, () => category, () => query], () => {
 		<UiScrollArea
 			ref="results"
 			class="resource-list__rows"
-			@scroll="$emit('scroll')"
+			@scroll="scrollList"
 		>
 			<ResourceRow
 				v-for="row in rows"
 				:key="row.kind + row.key"
 				:content="row.content"
-				v-bind="trigger(row, row.key)"
+				v-bind="trigger(row, listId + '-' + row.key)"
 			/>
 			<slot v-if="!rows.length" name="empty" />
 		</UiScrollArea>

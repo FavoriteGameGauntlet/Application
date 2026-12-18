@@ -9,11 +9,10 @@ import {
 } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { JournalEntry } from '../api-facade/contracts'
-import { useResourceCard } from '../composables/useResourceCard'
+import { useResourceCard, historyCard } from '../composables/useResourceCard'
 import { useMembersStore } from '../stores/membersStore'
 import { formatMoment } from '../utils/format'
-import { historyResourceKind } from '../utils/historyEvent'
-import CatalogHoverCard from './CatalogHoverCard.vue'
+
 import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
@@ -41,7 +40,7 @@ const emit = defineEmits<{
 const MORE_AHEAD = 200
 
 const membersStore = useMembersStore()
-const { trigger, card } = useResourceCard()
+const { trigger } = useResourceCard()
 
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
@@ -81,13 +80,6 @@ watch(
 	},
 )
 
-const resourceOfSource = (entry: JournalEntry) => {
-	const kind = historyResourceKind(entry.eventKind)
-	return kind && entry.subjectId != null
-		? { kind, id: entry.subjectId }
-		: undefined
-}
-
 const showsEnd = computed(() => ended && !loading && entries.length > 0)
 const showsEmpty = computed(() => ended && !loading && !entries.length)
 </script>
@@ -108,7 +100,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 				v-for="entry in entries"
 				:key="entry.id"
 				class="event"
-				v-bind="trigger(resourceOfSource(entry))"
+				v-bind="trigger(historyCard(entry))"
 			>
 				<span
 					class="event__dot"
@@ -140,8 +132,6 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 
 			<span v-if="showsEnd && endText" class="feed__end">{{ endText }}</span>
 		</UiScrollArea>
-
-		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</div>
 </template>
 

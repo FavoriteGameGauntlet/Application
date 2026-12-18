@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -24,6 +25,8 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { grantModifierConflict } from '../../utils/condition'
 import UiBadge from '../../components/ui/UiBadge.vue'
+
+const { preview } = useResourceCard()
 
 const sessionStore = useSessionStore()
 
@@ -65,6 +68,7 @@ const perkOptions = computed(() =>
 			return {
 				value: String(perk.id),
 				label: perk.name,
+				resource: { kind: 'perk' as const, id: perk.id },
 				disabled: !!hint,
 				hint,
 			}
@@ -258,7 +262,13 @@ const removalText = computed(() =>
 					(store.busy || opening ? 'Выполняется запрос' : undefined)
 				"
 			>
-				<span class="name" role="cell">{{ perkName(grant.perkId) }}</span>
+				<span
+					class="name"
+					role="cell"
+					tabindex="0"
+					v-bind="preview({ kind: 'perk', id: grant.perkId })"
+					>{{ perkName(grant.perkId) }}</span
+				>
 				<div class="links" role="cell">
 					<RouterLink
 						class="link"
@@ -295,6 +305,7 @@ const removalText = computed(() =>
 	<ConfirmDialog
 		:location="pages['admin-conditional-grants'].children.remove"
 		:open="!!removing"
+		:text-resource="removing && { kind: 'perk', id: removing.perkId }"
 		:text="removalText"
 		:busy="store.busy"
 		@close="removing = undefined"

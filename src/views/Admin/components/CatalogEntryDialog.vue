@@ -798,6 +798,18 @@ const onSave = async (values: FormValues) => {
 <template>
 	<FormDialog
 		:location="catalogEditors[kind]"
+		:title-resource="
+			entry && {
+				kind: 'catalog',
+				entry,
+				view:
+					kind === 'point-types'
+						? entry.isShared
+							? 'shared'
+							: 'points'
+						: kind,
+			}
+		"
 		:open
 		:title
 		:sections

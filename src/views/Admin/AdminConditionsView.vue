@@ -59,6 +59,7 @@ const pointOptions = computed(() => {
 		return {
 			value: String(p.id),
 			label: p.name,
+			resource: { kind: 'points' as const, id: p.id },
 			disabled: !!conflict,
 			hint: conflict ?? (p.isShared ? 'Общие очки' : undefined),
 		}
@@ -168,9 +169,14 @@ const columns = [
 	col('Порог', (c) => c.threshold, true),
 	col('Выдачи', (c) => linkedGrants(c.id).length),
 ]
-const filterOptions = computed(() =>
-	choices(...resources.pointTypes.map((p) => [String(p.id), p.name])),
-)
+const filterOptions = computed(() => [
+	...choices(),
+	...resources.pointTypes.map((p) => ({
+		value: String(p.id),
+		label: p.name,
+		resource: { kind: 'points' as const, id: p.id },
+	})),
+])
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 	return store.list.filter(

@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	type CardSource,
+} from '../composables/useResourceCard'
 import UiButton from './ui/UiButton.vue'
 import UiDialog from './ui/UiDialog.vue'
 import UiHoldButton from './ui/UiHoldButton.vue'
 import type { InterfaceLocation } from '../interface/locations'
 
+const { trigger } = useResourceCard()
 type Props = {
+	textResource?: CardSource
+	titleResource?: CardSource
 	location: InterfaceLocation
 	open: boolean
 	title?: string
@@ -22,8 +29,15 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 </script>
 
 <template>
-	<UiDialog :location :open :title :width="440" @close="!busy && emit('close')">
-		<span class="confirm__text">{{ text }}</span>
+	<UiDialog
+		:title-resource
+		:location
+		:open
+		:title
+		:width="440"
+		@close="!busy && emit('close')"
+	>
+		<span class="confirm__text" v-bind="trigger(textResource)">{{ text }}</span>
 		<slot name="details" />
 
 		<template #footer>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useAdminWheelStore } from '../../stores/adminWheelStore'
@@ -17,6 +18,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import WheelGroups from './components/WheelGroups.vue'
 import CatalogBrowser from '../Catalog/CatalogBrowser.vue'
+import { wheelEntry } from '../../components/catalogTable'
 import { wheelEntries, type Index } from '../Catalog/catalog'
 import type {
 	WheelCatalogGroup,
@@ -33,6 +35,7 @@ import UiTabs from '../../components/ui/UiTabs.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import { motifs } from './components/headers'
 
+const { trigger } = useResourceCard()
 const store = useAdminWheelStore()
 const session = useSessionStore()
 const places = pages['admin-wheel'].children
@@ -98,6 +101,7 @@ const sections = computed<FormSection[]>(() => {
 					required: 'группу',
 					options: editable.value.map((g) => ({
 						label: g.name,
+						resource: { kind: 'group' as const, group: g },
 						value: String(g.id),
 					})),
 				},
@@ -231,9 +235,6 @@ async function confirmRemoval() {
 					? 'Изменить игру'
 					: 'Добавить игру'
 		"
-		:subtitle="
-			dialog?.entry ? 'Группа «' + dialog.target?.name + '»' : undefined
-		"
 		:submit-label="dialog?.entry ? 'Сохранить' : 'Добавить'"
 		:sections
 		:busy="store.busy"
@@ -241,11 +242,24 @@ async function confirmRemoval() {
 		@close="dialog = undefined"
 		@save="save"
 		@change="hasRows = !!($event.entries as FormRow[] | undefined)?.length"
-	/>
+	>
+		<template v-if="dialog?.entry && dialog.target" #subtitle>
+			<span v-bind="trigger({ kind: 'group', group: dialog.target })"
+				>Группа «{{ dialog.target.name }}»</span
+			>
+		</template></FormDialog
+	>
 	<ConfirmDialog
 		:location="changes ? places.removeEntry : places.removeGame"
 		:open="!!removal"
 		:busy="store.busy"
+		:text-resource="
+			removal && {
+				kind: 'catalog',
+				view: 'wheel',
+				entry: wheelEntry(removal.group, removal.entry),
+			}
+		"
 		:text="'«' + removal?.entry.name + '» больше не выпадет на колесе.'"
 		@close="removal = undefined"
 		@confirm="confirmRemoval"

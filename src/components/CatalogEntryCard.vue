@@ -2,7 +2,6 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import UiIcon from './ui/UiIcon.vue'
-import CatalogHoverCard from './CatalogHoverCard.vue'
 import {
 	price,
 	wheelFacts,
@@ -19,8 +18,8 @@ import {
 	pointVisibilityBadge,
 } from './catalogTable'
 import {
-	resourceOfEntry,
 	useResourceCard,
+	type CardSource,
 } from '../composables/useResourceCard'
 import CatalogIdentity from './CatalogIdentity.vue'
 import { pointVisibility } from './catalogTable'
@@ -43,7 +42,7 @@ const { view, entry, query, source, links, incomplete, drawer } = defineProps<{
 const emit = defineEmits<{ retry: [] }>()
 const store = useResourcesStore()
 const body = useTemplateRef<InstanceType<typeof UiScrollArea>>('body')
-const { trigger, card, close, scrollList } = useResourceCard()
+const { trigger, close, scrollList } = useResourceCard()
 watch([() => query, () => source], () => {
 	body.value?.el?.scrollTo(0, 0)
 	close()
@@ -62,7 +61,9 @@ const units = computed(() => {
 	]
 })
 const ability = computed(() => entry.ability)
-const facts = computed(() => {
+const facts = computed<
+	{ label: string; value: string; resource?: CardSource }[]
+>(() => {
 	if (entry.unitForms)
 		return [
 			{ label: 'Старт', value: entry.startValue },
@@ -87,7 +88,7 @@ const facts = computed(() => {
 
 type LineGroup = {
 	label: string
-	lines: (Line & { resource?: ReturnType<typeof resourceOfEntry> })[]
+	lines: Line[]
 }
 const sections = computed(() => {
 	if (view === 'wheel' && !outcome.value) return []
@@ -106,7 +107,7 @@ const sections = computed(() => {
 		if (!(recoveryLines ?? lines).length && !message) return []
 		const groups: LineGroup[] = []
 		for (const line of recoveryLines ? [] : lines) {
-			const { row, pointTypeId } = line
+			const { row } = line
 			const label = outcome.value
 				? (line.label ?? '')
 				: line.label && row
@@ -121,14 +122,7 @@ const sections = computed(() => {
 				group = { label, lines: [] }
 				groups.push(group)
 			}
-			const resource = drawer
-				? undefined
-				: row
-					? resourceOfEntry(row)
-					: pointTypeId != null
-						? { kind: 'points' as const, id: pointTypeId }
-						: undefined
-			group.lines.push({ ...line, resource })
+			group.lines.push(line)
 		}
 		return [
 			{
@@ -172,7 +166,9 @@ const sections = computed(() => {
 			<dl v-if="facts.length" class="facts">
 				<div v-for="fact in facts" :key="fact.label">
 					<dt>{{ fact.label }}</dt>
-					<dd>{{ fact.value }}</dd>
+					<dd v-bind="trigger(fact.resource)">
+						{{ fact.value }}
+					</dd>
 				</div>
 			</dl>
 			<template v-if="drawer && entry.unitForms">
@@ -211,7 +207,7 @@ const sections = computed(() => {
 				<h3>{{ s.title }}</h3>
 				<dl v-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
-						<dt>{{ line.label }}</dt>
+						<dt v-bind="trigger(line.resource)">{{ line.label }}</dt>
 						<dd>{{ line.text }}</dd>
 					</div>
 				</dl>
@@ -295,7 +291,6 @@ const sections = computed(() => {
 				</div>
 			</section>
 		</UiScrollArea>
-		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</section>
 </template>
 <style scoped src="../styles/resourceLink.css"></style>
