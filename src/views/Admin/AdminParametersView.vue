@@ -188,12 +188,14 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 								: undefined
 					"
 				>
-					<div role="cell">
-						<div class="name">
-							{{ p.name }}
-							<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
-						</div>
-						<div class="description">{{ p.description }}</div>
+					<div
+						class="name"
+						role="cell"
+						:title="p.description || undefined"
+						:aria-description="p.description || undefined"
+					>
+						{{ p.name }}
+						<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
 					</div>
 					<div class="value" role="cell">
 						<UiSwitch
@@ -272,15 +274,9 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 	font: 600 15px/1.45 var(--font-body);
 	flex-wrap: wrap;
 }
-.description,
 .empty {
 	font: var(--type-body-sm);
 	color: var(--text-muted);
-}
-.description {
-	margin-top: 2px;
-}
-.empty {
 	padding: 20px;
 	text-align: center;
 }

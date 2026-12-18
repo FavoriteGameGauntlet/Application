@@ -132,14 +132,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 					<button type="button" class="name resource-link">
 						{{ row.name }}
 					</button>
-					<span
-						v-if="
-							(row.kind === 'items' || row.kind === 'perks') && row.description
-						"
-						class="desc"
-						:title="row.description"
-						>{{ row.description }}</span
-					>
 					<UiBadge v-if="row.kind === 'pending' && row.change.isManualChange"
 						>Ручное изменение</UiBadge
 					>
@@ -338,14 +330,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	color: var(--text-strong);
 	text-align: left;
 	overflow-wrap: anywhere;
-	max-width: 100%;
-}
-.desc {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	font: var(--type-caption);
-	color: var(--text-muted);
 	max-width: 100%;
 }
 .value {

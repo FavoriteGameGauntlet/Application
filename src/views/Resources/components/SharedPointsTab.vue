@@ -134,11 +134,13 @@ watch(
 				role="row"
 				:label="`Действия с типом очков «${row.type.name}»`"
 			>
-				<span class="col" role="cell">
-					<span class="name">{{ row.type.name }}</span>
-					<span v-if="row.type.description" class="text">{{
-						row.type.description
-					}}</span>
+				<span
+					class="name"
+					role="cell"
+					:title="row.type.description || undefined"
+					:aria-description="row.type.description || undefined"
+				>
+					{{ row.type.name }}
 				</span>
 
 				<span class="bound" role="cell">{{

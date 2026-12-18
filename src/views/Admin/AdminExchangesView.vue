@@ -242,14 +242,14 @@ void loadRows()
 				label="Действия с обменом"
 				:items="menuOf(row.exchange)"
 			>
-				<div class="cell cell--name" role="cell">
-					<span class="name">
-						<span class="name__title">{{ row.exchange.name }}</span>
-						<UiBadge v-if="row.exchange.deleted" tone="danger">Удалено</UiBadge>
-					</span>
-					<span v-if="row.exchange.description" class="desc">{{
-						row.exchange.description
-					}}</span>
+				<div
+					class="cell name"
+					role="cell"
+					:title="row.exchange.description || undefined"
+					:aria-description="row.exchange.description || undefined"
+				>
+					<span class="primary">{{ row.exchange.name }}</span>
+					<UiBadge v-if="row.exchange.deleted" tone="danger">Удалено</UiBadge>
 				</div>
 
 				<div
@@ -314,29 +314,10 @@ void loadRows()
 	min-width: 0;
 }
 
-.cell--name {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
 .name {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-}
-
-.name__title {
-	font: 600 15px / 1.45 var(--font-body);
-	color: var(--text-strong);
-}
-
-.desc {
-	font: var(--type-caption);
-	color: var(--text-muted);
-}
-
-.name {
 	flex-wrap: wrap;
 }
 </style>

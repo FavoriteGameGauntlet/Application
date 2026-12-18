@@ -281,12 +281,6 @@ const catalogTitles = {
 						}}</UiBadge>
 						<UiBadge v-if="entry.ability?.chargesMax">Заряды</UiBadge>
 					</div>
-					<span
-						v-if="entry.description"
-						class="subtle desc"
-						:title="entry.description"
-						>{{ entry.description }}</span
-					>
 					<UiBadge v-if="view !== 'perks' && entry.deleted" tone="danger"
 						>Удалено</UiBadge
 					>
@@ -451,16 +445,6 @@ const catalogTitles = {
 .entries.perks .name-line .resource-link {
 	min-width: 0;
 	align-self: center;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-@container (max-width: 740px) {
-	.entries.perks .desc {
-		display: none;
-	}
-}
-.desc {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
