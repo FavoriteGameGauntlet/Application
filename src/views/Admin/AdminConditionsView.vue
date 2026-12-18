@@ -270,7 +270,7 @@ const removalText = computed(() => {
 			>
 				<span class="name" role="cell">{{ condition.name }}</span>
 				<ConditionCheck :condition />
-				<div class="links last-column" role="cell">
+				<div class="links last-column table-cell-list" role="cell">
 					<RouterLink
 						v-for="grant in linkedGrants(condition.id)"
 						:key="grant.id"

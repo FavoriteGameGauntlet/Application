@@ -124,6 +124,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				:class="[view, { chosen: row.id === selectedId }]"
 				show-trigger
 				role="row"
+				:align-top="row.kind === 'pending' && row.lines.length > 1"
 				:items="menu(row)"
 				:label="'Действия с ресурсом «' + row.name + '»'"
 				@click="$emit('open', row)"

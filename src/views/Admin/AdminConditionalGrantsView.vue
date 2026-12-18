@@ -259,7 +259,7 @@ const removalText = computed(() =>
 				"
 			>
 				<span class="name" role="cell">{{ perkName(grant.perkId) }}</span>
-				<div class="links" role="cell">
+				<div class="links table-cell-list" role="cell">
 					<RouterLink
 						class="link"
 						:to="{
