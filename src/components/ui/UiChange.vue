@@ -39,11 +39,11 @@ const amountText = (value: number) =>
 	display: inline-block;
 	max-width: 100%;
 	min-width: 0;
-	padding: 4px 10px;
-	font: var(--fw-medium) var(--fs-14)/20px var(--font-body);
+	padding: 2px 7px;
+	font: var(--fw-regular) var(--fs-12)/18px var(--font-body);
 	color: var(--text-body);
 	background: var(--navy-200);
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-sm);
 	letter-spacing: normal;
 	text-transform: none;
 	text-align: left;
@@ -54,7 +54,7 @@ const amountText = (value: number) =>
 }
 .ui-change--compact {
 	text-align: center;
-	min-width: 44px;
+	min-width: 36px;
 }
 .ui-change:has(.truncate) {
 	display: inline-flex;
@@ -66,7 +66,7 @@ b:has(+ span) {
 }
 b {
 	white-space: normal;
-	font-weight: var(--fw-bold);
+	font-weight: var(--fw-semibold);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-strong);
 }
