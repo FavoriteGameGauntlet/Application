@@ -17,8 +17,13 @@ import {
 } from '../../../components/catalogTable'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
-import { formatPointBound, formatSpan } from '../../../utils/format'
+import {
+	formatPointBound,
+	formatSpan,
+	formatSpanExact,
+} from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
+import { quantity } from '../../../utils/quantity'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import { useEntryStatus, entryMenu } from './useEntryStatus'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
@@ -342,16 +347,19 @@ const catalogTitles = {
 							<span
 								v-if="
 									!entry.ability?.entries.length &&
-									!entry.ability?.isManualChange
+									!entry.ability?.isManualChange &&
+									!entry.ability?.chargesMax &&
+									!entry.ability?.renewalPeriod
 								"
 								>—</span
 							>
 							<span v-if="entry.ability?.chargesMax" class="subtle"
-								>Заряды {{ entry.ability.chargesMax }}</span
+								>За {{ quantity(entry.ability.chargesMax, 'заряд') }} вернётся 1
+								применение</span
 							>
 							<span v-if="entry.ability?.renewalPeriod" class="subtle"
-								>Восстановление
-								{{ formatSpan(entry.ability.renewalPeriod) }}</span
+								>Полное восстановление через
+								{{ formatSpanExact(entry.ability.renewalPeriod) }}</span
 							>
 						</div>
 						<span role="cell" class="num">{{
@@ -410,8 +418,7 @@ const catalogTitles = {
 	--row-width: 735px;
 }
 .entries.perks {
-	--columns: minmax(143px, 1.25fr) 100px minmax(142px, 1fr) minmax(126px, 1fr)
-		94px;
+	--columns: minmax(143px, 1.25fr) 100px repeat(2, minmax(134px, 1fr)) 94px;
 	--row-width: 735px;
 }
 .entries.effects {
