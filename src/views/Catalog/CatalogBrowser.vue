@@ -269,6 +269,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 			<CatalogEntryCard
 				:links
 				:incomplete
+				:preview-group="!admin || kind !== 'changes'"
 				@retry="$emit('retry')"
 				:key="key + '-' + current.id"
 				class="card"

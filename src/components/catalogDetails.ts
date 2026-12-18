@@ -87,11 +87,11 @@ export function repeatRule(group: WheelCatalogGroup) {
 export const repeatLabel = (group: WheelCatalogGroup) =>
 	group.system ? '—' : group.noRepeat ? 'Запрещены' : 'Разрешены'
 
-export const wheelFacts = (group: WheelCatalogGroup) => [
+export const wheelFacts = (group: WheelCatalogGroup, previewGroup = true) => [
 	{
 		label: 'Группа',
 		value: group.name,
-		resource: { kind: 'group' as const, group },
+		resource: previewGroup ? { kind: 'group' as const, group } : undefined,
 	},
 	{ label: 'Повторы', value: repeatLabel(group) },
 ]

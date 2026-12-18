@@ -31,9 +31,19 @@ import UiBadge from './ui/UiBadge.vue'
 import { quantity } from '../utils/quantity'
 import { formatPointValue } from '../utils/format'
 
-const { view, entry, query, source, links, incomplete, drawer } = defineProps<{
+const {
+	view,
+	entry,
+	query,
+	source,
+	links,
+	incomplete,
+	drawer,
+	previewGroup = true,
+} = defineProps<{
 	view: CatalogCardView
 	entry: CatalogCardEntry
+	previewGroup?: boolean
 	links?: { title: string; rows: CatalogLink[] }[]
 	incomplete?: boolean
 	query?: string
@@ -76,7 +86,7 @@ const facts = computed<
 		}))
 	const wheelGroup = entry.group
 	const ability = entry.ability
-	if (wheelGroup) return wheelFacts(wheelGroup)
+	if (wheelGroup) return wheelFacts(wheelGroup, previewGroup)
 	if (!ability?.uses) return []
 	return [
 		{
