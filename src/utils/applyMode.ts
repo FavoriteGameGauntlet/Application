@@ -25,9 +25,9 @@ export const isPickComplete = (mode: ApplyMode | undefined, picked: number[]) =>
 	!picksEntries(mode) ||
 	(mode === 'one' ? picked.length === 1 : picked.length > 0)
 
-/** a label for alternatives; a list with no label shows everything that applies */
-export const applyModeFacts: Record<ApplyMode, string | undefined> = {
-	all: undefined,
+/** how a side of an exchange applies its listed resources */
+export const applyModeFacts: Record<ApplyMode, string> = {
+	all: 'Все перечисленные ресурсы',
 	any: 'Один или несколько вариантов',
 	one: 'Один вариант на выбор',
 }

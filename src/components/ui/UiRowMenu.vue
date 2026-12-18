@@ -21,7 +21,6 @@ type Props = {
 	label?: string
 	disabledReason?: string
 	showTrigger?: boolean
-	alignTop?: boolean
 }
 
 const {
@@ -29,7 +28,6 @@ const {
 	label = 'Действия',
 	disabledReason,
 	showTrigger,
-	alignTop,
 } = defineProps<Props>()
 const emit = defineEmits<{ open: [] }>()
 
@@ -83,7 +81,6 @@ function pick(item: RowMenuItem) {
 		:class="{
 			'ui-row-menu--open': isOpen,
 			'ui-row-menu--show-trigger': showTrigger,
-			'ui-row-menu--align-top': alignTop,
 		}"
 		@contextmenu="onContextMenu"
 	>
@@ -157,17 +154,6 @@ function pick(item: RowMenuItem) {
 	right: 16px;
 	display: flex;
 	transform: translateY(-50%);
-}
-
-.ui-row-menu[role='row']:is(
-		.ui-row-menu--align-top,
-		:has(.table-cell-list > :nth-child(2))
-	) {
-	align-items: start;
-
-	> .ui-row-menu__action {
-		top: calc(var(--space-3) + 0.5lh);
-	}
 }
 
 .ui-row-menu__kebab {

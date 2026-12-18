@@ -254,7 +254,7 @@ void loadRows()
 				<div
 					v-for="key in ['give', 'get'] as const"
 					:key="key"
-					class="cell exchange-side table-cell-list"
+					class="cell exchange-side"
 					role="cell"
 				>
 					<span v-if="row[key].selection" class="subtle">
@@ -298,6 +298,7 @@ void loadRows()
 }
 
 .exchange-side {
+	display: grid;
 	gap: 4px;
 }
 
