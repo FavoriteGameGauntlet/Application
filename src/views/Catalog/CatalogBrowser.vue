@@ -199,8 +199,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 <template>
 	<FilterPanel
 		v-model:query="query"
-		class="filters"
-		:class="{ 'filters--wheel': wheel, 'filters--admin': admin }"
+		:class="{ 'filters--wheel': wheel }"
 		:aria-label="catalogInterface.filters.label"
 		:search-label="
 			wheel
@@ -295,33 +294,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 	max-width: 100%;
 	padding-inline: var(--space-4);
 }
-@container (max-width:820px) {
-	.filters {
-		--filter-field-width: calc(
-			(100% - var(--form-control-height) - 3 * var(--space-3)) / 3
-		);
-		--filter-search-width: var(--filter-field-width);
-	}
-}
-
-.filters--wheel.filters {
+.filters--wheel {
 	--filter-field-width: auto;
-	--filter-search-width: 100%;
-	display: grid;
-	grid-template-columns:
-		max-content max-content minmax(var(--form-control-height), 1fr)
-		minmax(0, var(--list-search-width));
-}
-
-.filters--wheel.filters--admin {
-	grid-template-columns: minmax(145px, 224px) 1fr minmax(
-			155px,
-			var(--list-search-width)
-		);
-}
-@container (max-width:940px) {
-	.filters--wheel.filters--admin {
-		grid-template-columns: minmax(145px, 224px) 1fr minmax(160px, 32%);
-	}
 }
 </style>

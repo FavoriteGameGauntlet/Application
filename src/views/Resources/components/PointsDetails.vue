@@ -189,7 +189,7 @@ watch([query, selected, direction], () => {
 					class="row player"
 					:class="{ active: row.login === user }"
 					:label="'Действия с игроком «' + row.name + '»'"
-					show-trigger
+					context-only
 					:items="[
 						{
 							label: 'Открыть профиль',
@@ -312,7 +312,7 @@ dd {
 		);
 	align-items: center;
 	gap: var(--space-3);
-	padding: 0 60px 0 var(--inset);
+	padding: 0 var(--inset);
 }
 .row--head {
 	position: sticky;
@@ -398,16 +398,12 @@ dd {
 	.row {
 		grid-template-columns: 24px minmax(0, 1fr) 68px 78px 68px;
 		gap: 8px;
-		padding-right: 48px;
 	}
 	.row--head {
 		letter-spacing: 0.03em;
 	}
 	.row--head :deep(.column-header__button) {
 		gap: 0;
-	}
-	.player :deep(.ui-row-menu__action) {
-		right: 6px;
 	}
 	dl > div {
 		padding: 0 var(--space-3);

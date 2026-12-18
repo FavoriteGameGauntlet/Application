@@ -154,12 +154,11 @@ watch(
 			<UiRowMenu
 				v-if="choice.items"
 				:items="choice.items"
-				show-trigger
+				context-only
 				:label="'Действия с ресурсом «' + choice.row.name + '»'"
 				@open="close"
 			>
 				<ResourceRow
-					class="with-menu"
 					:aria-pressed="selected"
 					:content="content(choice.row)"
 					@click="selectedId = choice.id"
@@ -195,9 +194,6 @@ watch(
 .sort > .ui-picker-field {
 	flex: 1;
 }
-.with-menu {
-	--resource-row-padding: 14px 54px 14px 20px;
-}
 .resource-details {
 	display: flex;
 	flex-direction: column;
@@ -212,18 +208,10 @@ watch(
 	}
 	.filters:has(.ui-tabs) {
 		--filter-field-width: 165px;
-		flex-wrap: nowrap;
-	}
-	.filters:has(.ui-tabs) :deep(.filter-panel__search) {
-		flex-basis: 100px;
 	}
 }
-@container (max-width:830px) {
-	.filters:has(.ui-tabs) .sort {
-		width: 165px;
-	}
+@container (max-width:760px) {
 	.filters:has(.ui-tabs) {
-		--filter-field-width: 120px;
 		gap: var(--space-2);
 		padding-inline: var(--space-3);
 	}
