@@ -30,10 +30,7 @@ watch(
 )
 </script>
 <template>
-	<div
-		class="layout"
-		:class="{ 'layout--empty': !current, 'with-actions': !!$slots.actions }"
-	>
+	<div class="layout" :class="{ 'with-actions': !!$slots.actions }">
 		<section class="card list">
 			<UiTableHeader
 				class="list__header"
@@ -155,12 +152,9 @@ watch(
 }
 @container (max-width:940px) {
 	.layout {
-		grid-template-columns: minmax(min-content, 31%) minmax(0, 1fr);
+		grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
 		gap: 16px;
 	}
-}
-.layout--empty {
-	grid-template-columns: 1fr;
 }
 .empty {
 	display: flex;
@@ -169,6 +163,8 @@ watch(
 	justify-content: center;
 	flex-direction: column;
 	gap: var(--space-3);
+	padding: var(--space-4);
+	text-align: center;
 	color: var(--text-muted);
 }
 .with-actions .empty {
@@ -180,7 +176,7 @@ watch(
 	gap: 6px;
 }
 @container (max-width:940px) {
-	.layout.with-actions:not(.layout--empty) {
+	.layout.with-actions {
 		grid-template-columns: minmax(310px, 35%) minmax(0, 1fr);
 	}
 	.with-actions .list__header {
