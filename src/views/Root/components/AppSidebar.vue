@@ -184,7 +184,7 @@ const isActive = (item: NavItem) =>
 
 .sidebar__logo {
 	align-self: flex-start;
-	margin: 0 8px 24px;
+	margin: -4px 0 20px;
 }
 
 .sidebar--collapsed .sidebar__logo {
@@ -234,7 +234,8 @@ const isActive = (item: NavItem) =>
 	opacity: 0.5;
 }
 
-.nav-item--active::before {
+.nav-item--active::before,
+.sidebar__logo[aria-current='page']::before {
 	content: '';
 	position: absolute;
 	left: 0;

@@ -24,6 +24,7 @@ const themeStore = useThemeStore()
 	<component
 		:is="homeLink ? RouterLink : 'span'"
 		class="logo"
+		:class="{ 'logo--home': homeLink }"
 		:to="homeLink ? { name: RouteName.Home } : undefined"
 		:aria-label="homeLink ? interfacePages.home.label : undefined"
 		:title="homeLink ? interfacePages.home.label : undefined"
@@ -49,6 +50,16 @@ const themeStore = useThemeStore()
 	display: inline-flex;
 	flex: none;
 	border-radius: var(--radius-xs);
+}
+.logo--home {
+	position: relative;
+	padding: 4px 8px;
+	cursor: pointer;
+	border-radius: var(--radius-sm);
+	transition: background var(--dur-fast) var(--ease-out);
+}
+.logo--home:is(:hover, :focus-visible, [aria-current='page']) {
+	background: var(--surface-sunken);
 }
 img {
 	width: auto;
