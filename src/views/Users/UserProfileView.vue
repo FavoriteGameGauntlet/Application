@@ -36,7 +36,6 @@ const backLink = computed<RouteLocationRaw>(() =>
 				query: {
 					user: route.query.user,
 					pointType: route.query.pointType,
-					q: route.query.q,
 					sort: route.query.sort,
 					direction: route.query.direction,
 				},

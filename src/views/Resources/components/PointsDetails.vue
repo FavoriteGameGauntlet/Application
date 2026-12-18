@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, useTemplateRef } from 'vue'
 import { type LocationQuery, useRouter } from 'vue-router'
-import UiInput from '../../../components/ui/UiInput.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import UiSortableHeader from '../../../components/ui/UiSortableHeader.vue'
@@ -9,7 +8,6 @@ import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 
 import type { PointType, Login } from '../../../api-facade/contracts'
-import { usePageState } from '../../../composables/usePageState'
 import {
 	useTableSort,
 	compareTableText,
@@ -39,8 +37,6 @@ const members = useMembersStore()
 const store = useResourcesStore()
 const session = useSessionStore()
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
-const query = usePageState('rankingQuery', '')
-if (typeof initial?.q === 'string') query.value = initial.q
 const columns = [
 	{ key: 'place', label: '№', direction: 'ascending' },
 	{ key: 'name', label: 'Игрок', direction: 'ascending' },
@@ -67,7 +63,6 @@ function profileLink(login: Login) {
 			from: RouteName.Resources,
 			user: user === session.login ? undefined : user,
 			pointType: String(point.id),
-			q: query.value || undefined,
 			sort: selected.value.key,
 			direction: direction.value,
 		},
@@ -98,26 +93,19 @@ const ranking = computed(() => {
 	})
 })
 const rows = computed(() => {
-	const q = query.value.trim().toLowerCase()
 	const key = selected.value.key
 	const order = direction.value === 'ascending' ? 1 : -1
-	return ranking.value
-		.filter(
-			(row) =>
-				row.name.toLowerCase().includes(q) ||
-				row.login.toLowerCase().includes(q),
-		)
-		.sort(
-			(a, b) =>
-				order *
-				(key === 'name'
-					? compareTableText(a.name, b.name)
-					: (a[key] ?? 0) - (b[key] ?? 0)),
-		)
+	return [...ranking.value].sort(
+		(a, b) =>
+			order *
+			(key === 'name'
+				? compareTableText(a.name, b.name)
+				: (a[key] ?? 0) - (b[key] ?? 0)),
+	)
 })
 watch([() => point.id, () => user], () => scroll.value?.el?.scrollTo(0, 0))
 const table = useTemplateRef('table')
-watch([query, selected, direction], () => {
+watch([selected, direction], () => {
 	const el = scroll.value?.el
 	if (el && table.value) {
 		const over =
@@ -161,21 +149,9 @@ watch([query, selected, direction], () => {
 			<UiTableHeader
 				:title="resourceInterface.points.children.ranking.title"
 				:count="rows.length"
-				:total="ranking.length"
 				count-label="Количество игроков"
 				live-count
-			>
-				<template #actions>
-					<UiInput
-						v-model="query"
-						icon="search"
-						placeholder="Поиск игрока"
-						aria-label="Поиск по имени или логину игрока"
-						list-search
-						clear-search
-					/>
-				</template>
-			</UiTableHeader>
+			/>
 			<div
 				ref="table"
 				role="table"
@@ -236,7 +212,7 @@ watch([query, selected, direction], () => {
 				</UiRowMenu>
 			</div>
 			<div v-if="!rows.length" class="empty" role="status">
-				{{ ranking.length ? 'Игроки не найдены' : 'В пати пока нет игроков' }}
+				В пати пока нет игроков
 			</div>
 		</template>
 	</UiScrollArea>
@@ -296,13 +272,6 @@ dd {
 }
 .table-header {
 	padding-inline: var(--inset);
-}
-.table-header :deep(.table-header__actions) {
-	width: min(216px, 48%);
-}
-.table-header :deep(.ui-field) {
-	width: 100%;
-	min-width: 0;
 }
 .row {
 	display: grid;
