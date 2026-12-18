@@ -298,6 +298,7 @@ void loadRows()
 }
 
 .exchange-side {
+	align-self: start;
 	display: grid;
 	gap: 4px;
 }
