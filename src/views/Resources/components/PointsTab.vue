@@ -305,9 +305,11 @@ const formatDiff = (value: number) =>
 					<RouterLink
 						class="user"
 						:to="profileLink(row.user.login)"
-						:title="row.name"
+						:title="`Открыть профиль игрока «${row.name}»`"
 					>
 						<UiUserAvatar
+							:title="undefined"
+							aria-hidden="true"
 							:name="row.name"
 							:color="row.user.color"
 							:src="membersStore.avatarOf(row.user.login)"
@@ -429,19 +431,13 @@ const formatDiff = (value: number) =>
 	align-items: center;
 	gap: var(--space-2);
 	max-width: 100%;
-	color: inherit;
 	text-decoration: none;
-}
-
-.user:hover {
-	text-decoration: underline;
 }
 
 .user__name {
 	overflow: hidden;
 	font: var(--type-body-sm);
 	font-weight: var(--fw-semibold);
-	color: var(--text-strong);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
