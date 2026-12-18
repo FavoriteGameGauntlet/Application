@@ -2,7 +2,7 @@
 import { computed, ref, watch, shallowRef } from 'vue'
 import { useRoute, type LocationQuery } from 'vue-router'
 import type { PointType } from '../../../api-facade/contracts'
-import { providePageTab } from '../../../composables/usePageState'
+import { useResourceList } from './useResourceList'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useToastStore } from '../../../stores/toastStore'
@@ -18,10 +18,7 @@ const route = useRoute()
 // Apply the profile return link only once, even if a search temporarily hides the card.
 const rankingLink = shallowRef<LocationQuery | undefined>(route.query)
 const kind = shared ? 'shared' : 'points'
-const scope = computed(() =>
-	shared ? kind : JSON.stringify([user.value, kind]),
-)
-providePageTab(() => scope.value)
+const { scope, order, reset } = useResourceList(user, () => kind)
 const retry = ref(0)
 const failed = ref(false)
 const loading = ref(true)
@@ -69,6 +66,7 @@ const columns: Column<Balance>[] = [
 	<ResourceBrowser
 		:key="scope"
 		v-model:user="user"
+		v-model:order="order"
 		:kind
 		:rows
 		:columns
@@ -83,6 +81,7 @@ const columns: Column<Balance>[] = [
 		:failed
 		:empty="shared ? 'В пати нет общих очков' : 'В пати пока нет типов очков'"
 		@retry="retry++"
+		@reset="reset()"
 	>
 		<template #default="{ row }">
 			<PointsDetails

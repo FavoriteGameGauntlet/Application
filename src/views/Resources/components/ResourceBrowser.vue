@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { useMembersStore } from '../../../stores/membersStore'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { resourceInterface } from '../../../interface/application'
 import ChoiceList from '../../../components/ChoiceList.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
@@ -15,6 +16,7 @@ import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
 import { sortedRows, type Column } from './resourceRows'
+import type { ResourceOrder } from './useResourceList'
 
 const {
 	kind,
@@ -38,25 +40,34 @@ const {
 	loading: boolean
 	initialId?: number
 	showAll?: boolean
+	stateActive?: boolean
 }>()
-const emit = defineEmits<{ retry: []; change: [] }>()
+const emit = defineEmits<{ retry: []; change: []; reset: [] }>()
 const user = defineModel<string>('user', { required: true })
+const order = defineModel<ResourceOrder>('order', { required: true })
+const session = useSessionStore()
+const otherPlayer = computed(
+	() => kind !== 'shared' && user.value !== session.login,
+)
 const members = useMembersStore()
 const { close } = useResourceCard()
 const query = usePageState('query', '')
 const selectedId = usePageState<number>('selected')
 if (showAll) query.value = ''
 if (initialId !== undefined) selectedId.value = initialId
-const sortKey = usePageState('order', '')
-const descending = usePageState('descending', false)
+const sortKey = computed(() => order.value.key)
+const descending = computed(() => order.value.descending)
 const options = computed(() => [
 	{ value: '', label: 'По умолчанию' },
 	...columns.map((c) => ({ value: c.label, label: c.label })),
 ])
 const column = computed(() => columns.find((c) => c.label === sortKey.value))
 function changeSort(key: string) {
-	sortKey.value = key
-	descending.value = column.value?.direction === 'descending'
+	order.value = {
+		key,
+		descending:
+			columns.find((c) => c.label === key)?.direction === 'descending',
+	}
 }
 const visible = computed(() => {
 	if (loading || failed) return []
@@ -106,11 +117,14 @@ watch(
 		v-model:query="query"
 		:aria-label="resourceInterface[kind].children.filters.label"
 		search-label="Поиск по названию ресурса"
+		:filters-active="otherPlayer || !!column || !!stateActive"
+		@reset="emit('reset')"
 	>
 		<UiPicker
 			v-if="kind !== 'shared'"
 			v-model="user"
 			label="Игрок"
+			:active="otherPlayer"
 			:options="members.userOptions"
 			:title="members.nameOf(user)"
 		/>
@@ -118,6 +132,7 @@ watch(
 		<div class="sort">
 			<UiPicker
 				label="Сортировка"
+				:active="!!column"
 				:options
 				:model-value="sortKey"
 				:panel-width="220"
@@ -127,7 +142,7 @@ watch(
 				v-if="column"
 				:icon="descending ? 'chevron-down' : 'chevron-up'"
 				:label="descending ? 'По убыванию' : 'По возрастанию'"
-				@click="descending = !descending"
+				@click="order = { key: sortKey, descending: !descending }"
 			/>
 		</div>
 	</FilterPanel>
@@ -212,8 +227,12 @@ watch(
 }
 @container (max-width:760px) {
 	.filters:has(.ui-tabs) {
+		--filter-field-width: 120px;
 		gap: var(--space-2);
 		padding-inline: var(--space-3);
+	}
+	.filters:has(.ui-tabs) .sort {
+		width: 165px;
 	}
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { providePageTab, usePageState } from '../../../composables/usePageState'
+import { usePageState } from '../../../composables/usePageState'
 import { computed, ref, watch } from 'vue'
 import type { Login, ResourceKind } from '../../../api-facade/contracts'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
@@ -26,6 +26,7 @@ import {
 	type ResourceRow,
 } from './resourceRows'
 import { useResourceActions } from './useResourceActions'
+import { useResourceList } from './useResourceList'
 
 const { kind } = defineProps<{ kind: ResourceKind }>()
 const user = defineModel<string>('user', { required: true })
@@ -42,8 +43,19 @@ const effectStates = usePageState(
 const view = computed(() =>
 	kind === 'effects' ? (effectStates.get(user.value) ?? 'effects') : kind,
 )
-const listKey = computed(() => JSON.stringify([user.value, view.value]))
-providePageTab(() => listKey.value)
+const { scope, order, reset } = useResourceList(user, () => view.value)
+function defaultState(login: Login) {
+	return !store.byUser[login]?.effects.length &&
+		store.pendingEndChanges[login]?.length
+		? 'pending'
+		: 'effects'
+}
+function resetFilters() {
+	if (kind !== 'effects') return reset()
+	const state = defaultState(session.login)
+	reset(state)
+	if (effectStates.has(session.login)) effectStates.set(session.login, state)
+}
 function selectState(value: string | undefined) {
 	if (value === 'effects' || value === 'pending')
 		effectStates.set(user.value, value)
@@ -92,9 +104,7 @@ watch(
 				kind === 'effects' && store.loadCatalogEntries(kind),
 			])
 			if (active && kind === 'effects' && !effectStates.has(login)) {
-				const onlyPending =
-					!inventory.value?.effects.length && pending.value?.length
-				effectStates.set(login, onlyPending ? 'pending' : 'effects')
+				effectStates.set(login, defaultState(login))
 			}
 		} catch (e) {
 			if (!active) return
@@ -177,7 +187,10 @@ watch([user, view], () => {
 </script>
 <template>
 	<ResourceBrowser
-		:key="listKey"
+		:key="scope"
+		v-model:order="order"
+		:state-active="kind === 'effects' && view !== defaultState(user)"
+		@reset="resetFilters"
 		:kind
 		:title="view === 'pending' ? 'Изменения' : undefined"
 		v-model:user="user"
