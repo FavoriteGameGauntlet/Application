@@ -58,7 +58,7 @@ const themeStore = useThemeStore()
 	border-radius: var(--radius-sm);
 	transition: background var(--dur-fast) var(--ease-out);
 }
-.logo--home:is(:hover, :focus-visible, [aria-current='page']) {
+.logo--home:is(:hover, :focus-visible) {
 	background: var(--surface-sunken);
 }
 img {

@@ -183,13 +183,13 @@ const isActive = (item: NavItem) =>
 }
 
 .sidebar__logo {
-	align-self: flex-start;
 	margin: -4px 0 20px;
+	padding-inline: 12px;
 }
 
 .sidebar--collapsed .sidebar__logo {
-	align-self: center;
-	margin-inline: 0;
+	justify-content: center;
+	padding-inline: 0;
 }
 
 .sidebar--collapsed .label {
