@@ -14,7 +14,7 @@ import {
 	type WheelEntry,
 	entryKey,
 	wheelEntry,
-	changeTone,
+	catalogChanges,
 } from '../../components/catalogTable'
 import {
 	type CatalogLink as Link,
@@ -23,7 +23,8 @@ import {
 	perkSummary,
 } from '../../components/catalogDetails'
 import { catalogEditors, catalogInterface } from '../../interface/application'
-import { formatSpan, formatPointValue } from '../../utils/format'
+import { changeText, normalizeChangeSearch } from '../../utils/formatResource'
+import { formatSpan } from '../../utils/format'
 import type { CardSource } from '../../composables/useResourceCard'
 import { effectThreshold } from '../../utils/effectCondition'
 
@@ -48,8 +49,7 @@ export function summary(entry: Entry) {
 	return perkSummary(entry)
 }
 
-const normalized = (s: string) =>
-	s.toLowerCase().replaceAll('ё', 'е').replaceAll('−', '-').trim()
+const normalized = (s: string) => normalizeChangeSearch(s).replaceAll('ё', 'е')
 export function matches(query: string, values: (string | undefined)[]) {
 	const q = normalized(query)
 	return !q || values.some((s) => s && normalized(s).includes(q))
@@ -125,7 +125,7 @@ export function indexCatalog(
 				modifier,
 				changes: [
 					{
-						value: (row.amount > 0 ? '+' : '') + formatPointValue(row.amount),
+						amount: row.amount,
 						who:
 							row.who === 'chosen'
 								? row.amount < 0
@@ -134,7 +134,6 @@ export function indexCatalog(
 								: undefined,
 					},
 				],
-				tone: changeTone(row.amount),
 				note:
 					mode === 'one'
 						? 'На выбор'
@@ -219,7 +218,7 @@ function groupWheelLinks(rows: Link[]) {
 	for (const link of byEntry.values()) {
 		if (link.changes.length < 2 || !link.changes.some((change) => change.who))
 			continue
-		const self = link.tone === 'minus' ? 'У тебя' : 'Тебе'
+		const self = link.changes[0].amount < 0 ? 'У тебя' : 'Тебе'
 		link.changes = link.changes.map((change) =>
 			change.who ? change : { ...change, who: self },
 		)
@@ -239,11 +238,11 @@ export function related(
 	return [
 		{
 			title: entry.unitForms ? 'Как получить' : 'Где получить',
-			rows: links.filter((r) => !r.modifier && r.tone === 'plus'),
+			rows: links.filter((r) => !r.modifier && r.changes[0].amount > 0),
 		},
 		{
 			title: 'За что списывают',
-			rows: links.filter((r) => !r.modifier && r.tone === 'minus'),
+			rows: links.filter((r) => !r.modifier && r.changes[0].amount < 0),
 		},
 		{ title: 'Модификаторы', rows: links.filter((r) => r.modifier) },
 	]
@@ -273,11 +272,11 @@ export function searchTerms(
 	const terms = [
 		entry.name,
 		entry.description,
-		...(entry.changes ?? []),
+		...catalogChanges(entry).map(changeText),
 		...changes(entry).map((row) =>
 			row.kind === 'points'
 				? types.find((p) => p.id === row.targetId)?.name
-				: row.text,
+				: row.label,
 		),
 	]
 	if (view === 'wheel')

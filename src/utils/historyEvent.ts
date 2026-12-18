@@ -56,11 +56,6 @@ export const historyResourceKind = (
 export const otherParticipant = (entry: JournalEntry) =>
 	entry.affectedLogin !== entry.actorLogin ? entry.affectedLogin : undefined
 
-export const historyValue = (entry: JournalEntry, value: number) =>
-	entry.eventKind === 'point_changed' && value > 0
-		? `+${value}`
-		: String(value).replace('-', '−')
-
 export const historyDetails = (
 	entry: JournalEntry,
 	nameOf: (login: string) => string,
@@ -96,17 +91,13 @@ export const historyDetails = (
 		},
 		{
 			label: 'Запрошено',
-			value:
-				entry.desiredChangeValue != null
-					? historyValue(entry, entry.desiredChangeValue)
-					: undefined,
+			value: entry.desiredChangeValue,
+			change: true,
 		},
 		{
 			label: 'Применено',
-			value:
-				entry.actualChangeValue != null
-					? historyValue(entry, entry.actualChangeValue)
-					: undefined,
+			value: entry.actualChangeValue,
+			change: true,
 		},
 		{ label: 'Итоговый баланс', value: entry.finalValue },
 	].filter((fact) => fact.value != null && fact.value !== '')

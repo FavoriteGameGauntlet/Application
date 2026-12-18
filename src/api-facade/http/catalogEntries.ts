@@ -11,11 +11,9 @@ import { http } from '../http'
 import {
 	type NamedItemEntryDto,
 	type NamedPointModifierDto,
-	toItemEntryText,
-	toModifierText,
 } from './changeEntry'
 import { getMembers, partyPath, toSeconds } from './context'
-import { toItemEntryRow, toModifierRow } from './rows'
+import { toUseEntries, toModifiers } from './rows'
 
 export type ItemDto = {
 	id: number
@@ -93,8 +91,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 
 			return {
 				...base,
-				changes: item.entries.map((e) => toItemEntryText(e, pointTypes)),
-				entries: item.entries.map(toItemEntryRow),
+				entries: toUseEntries(item.entries, pointTypes),
 				applyMode: item.applyMode,
 				isManualChange: item.isManualChange,
 				conditions: item.conditions,
@@ -104,27 +101,16 @@ export const toCatalogEntry = <K extends ResourceKind>(
 		case 'perks': {
 			const perk = dto as PerkDto
 			const { ability } = perk
-			const abilityChanges = (ability?.entries ?? []).map((e) =>
-				toItemEntryText(e, pointTypes),
-			)
 
 			return {
 				...base,
-				changes: [
-					...perk.modifiers.map((m) => toModifierText(m, pointTypes)),
-					...abilityChanges,
-				],
-				modifiers: perk.modifiers.map(toModifierRow),
+				modifiers: toModifiers(perk.modifiers, pointTypes),
 				perkKind: ability ? 'active' : 'passive',
 				...(ability && {
 					ability: {
 						applyMode: ability.applyMode,
 						isManualChange: ability.isManualChange,
-						entries: ability.entries.map((entry, i) => ({
-							...toItemEntryRow(entry),
-							text: abilityChanges[i],
-						})),
-						changes: abilityChanges,
+						entries: toUseEntries(ability.entries, pointTypes),
 						...(ability.uses && { uses: ability.uses }),
 						chargesMax: ability.chargesMax,
 						...(ability.renewalPeriod && {
@@ -141,16 +127,12 @@ export const toCatalogEntry = <K extends ResourceKind>(
 			const endChange: EffectEndChange | undefined = effect.endChange && {
 				applyMode: effect.endChange.applyMode,
 				isManualChange: effect.endChange.isManualChange,
-				entries: effect.endChange.entries.map(toItemEntryRow),
-				changes: effect.endChange.entries.map((e) =>
-					toItemEntryText(e, pointTypes),
-				),
+				entries: toUseEntries(effect.endChange.entries, pointTypes),
 			}
 
 			return {
 				...base,
-				changes: effect.modifiers.map((m) => toModifierText(m, pointTypes)),
-				modifiers: effect.modifiers.map(toModifierRow),
+				modifiers: toModifiers(effect.modifiers, pointTypes),
 				duration: effect.duration ? toSeconds(effect.duration) : null,
 				endCondition: effect.endCondition ?? null,
 				...(endChange && { endChange }),

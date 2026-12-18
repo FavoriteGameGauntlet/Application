@@ -1,11 +1,11 @@
 <script lang="ts">
 import type { Perk } from '../api-facade/contracts'
-import type { CatalogTone } from './catalogTable'
+import type { Change } from '../utils/formatResource'
 
 export type ResourceRowContent = {
 	name: string
 	perkKind?: Perk['kind']
-	brief?: { text: string; tone?: CatalogTone; more?: number }
+	brief?: Change & { more?: number }
 	count?: { value: number; title?: string }
 	balance?: number | null
 	expanded?: boolean
@@ -20,6 +20,7 @@ import { computed } from 'vue'
 import type { CardTrigger } from '../composables/useResourceCard'
 import { formatPointValue } from '../utils/format'
 import { quantity } from '../utils/quantity'
+import UiChange from './ui/UiChange.vue'
 import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 
@@ -87,9 +88,10 @@ const nameOnly = computed(() => !!card && content.expanded === undefined)
 				}}</strong
 			>
 		</span>
-		<span v-if="content.brief" class="summary" :class="content.brief.tone">
-			{{ content.brief.text
-			}}<template v-if="content.brief.more"
+		<span v-if="content.brief" class="summary">
+			<UiChange v-if="content.brief.amount != null" :change="content.brief" />
+			<template v-else>{{ content.brief.text }}</template>
+			<template v-if="content.brief.more"
 				>{{ ' '
 				}}<span class="more"
 					>и ещё {{ quantity(content.brief.more, 'изменение') }}</span
@@ -216,9 +218,6 @@ button.resource-row {
 	font: var(--type-caption);
 	white-space: nowrap;
 	color: var(--text-muted);
-}
-.plus {
-	color: var(--success-text);
 }
 .minus {
 	color: var(--danger-text);

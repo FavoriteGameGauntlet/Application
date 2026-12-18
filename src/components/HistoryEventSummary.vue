@@ -3,12 +3,8 @@ import { computed } from 'vue'
 import type { CardTrigger } from '../composables/useResourceCard'
 import type { JournalEntry } from '../api-facade/contracts'
 import { useMembersStore } from '../stores/membersStore'
-import {
-	historyEventTitle,
-	historyValue,
-	otherParticipant,
-} from '../utils/historyEvent'
-import UiBadge from './ui/UiBadge.vue'
+import { historyEventTitle, otherParticipant } from '../utils/historyEvent'
+import UiChange from './ui/UiChange.vue'
 
 const { entry, showAffected = true } = defineProps<{
 	entry: JournalEntry
@@ -28,19 +24,11 @@ const members = useMembersStore()
 				historyEventTitle(entry)
 			}}</span></span
 		>
-		<UiBadge
+		<UiChange
 			v-if="entry.actualChangeValue != null"
 			class="summary__amount"
-			:tone="
-				entry.eventKind !== 'point_changed' || !entry.actualChangeValue
-					? 'neutral'
-					: entry.actualChangeValue > 0
-						? 'success'
-						: 'danger'
-			"
-		>
-			{{ historyValue(entry, entry.actualChangeValue) }}
-		</UiBadge>
+			:change="entry.actualChangeValue"
+		/>
 		<span v-if="entry.subjectName" class="summary__fact" data-card-label
 			><span v-bind="card">{{ entry.subjectName }}</span></span
 		>

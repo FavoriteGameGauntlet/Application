@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { changeText } from '../../../utils/formatResource'
+import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, reactive, ref, watch } from 'vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
@@ -44,14 +46,20 @@ const disabled = computed(
 		session.readOnlyReason ??
 		(store.busy || store.state ? 'Данные недоступны' : undefined),
 )
-const costs = (g: WheelCatalogGroup) =>
-	g.cost.length ? price(g, resources.pointTypes) : ['Бесплатно']
+const costs = (g: WheelCatalogGroup) => price(g, resources.pointTypes)
 const entryCount = (g: WheelCatalogGroup) =>
 	g.system ? undefined : g.entries.length
 const col = column<WheelCatalogGroup>
 const columns = computed(() => [
 	col('Название', (g) => g.name),
-	...(changes.value ? [col('Цена прокрута', (g) => costs(g).join(' '))] : []),
+	...(changes.value
+		? [
+				col(
+					'Цена прокрута',
+					(g) => costs(g).map(changeText).join(' ') || 'Бесплатно',
+				),
+			]
+		: []),
 	col('Повторы', (g) => (g.system ? undefined : repeatLabel(g))),
 	col(changes.value ? 'Пунктов' : 'Игр', entryCount, true),
 ])
@@ -180,12 +188,13 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 				>
 					<span role="cell" class="primary">{{ group.name }}</span>
 					<div v-if="changes" role="cell" class="table-cell-list">
-						<span
+						<span v-if="!group.cost.length">Бесплатно</span>
+						<UiChange
 							v-for="(cost, i) in costs(group)"
-							v-bind="trigger(group.cost[i])"
+							v-bind="trigger(cost.resource)"
 							:key="i"
-							>{{ cost }}</span
-						>
+							:change="cost"
+						/>
 					</div>
 					<span role="cell">{{ repeatLabel(group) }}</span>
 					<span class="num" role="cell">{{ entryCount(group) ?? '—' }}</span>

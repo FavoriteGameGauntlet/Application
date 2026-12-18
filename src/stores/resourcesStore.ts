@@ -291,7 +291,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 					source: 'items',
 					resource: { kind: 'item', id: item.itemId },
 					name: item.name,
-					description: item.useText,
+					description: item.description,
+					entries: item.entries,
 				})
 			}
 		} catch (e) {
@@ -390,10 +391,8 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 					source: 'effects',
 					resource: { kind: 'effect', id: change.effectId },
 					name: change.effectName,
-					description: change.entries
-						.map((e) => e.text ?? '')
-						.filter(Boolean)
-						.join(', '),
+					entries: change.entries,
+					description: '',
 				})
 			}
 		} catch (e) {

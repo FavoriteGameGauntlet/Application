@@ -477,7 +477,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				<UiFormSection
 					v-if="isSectionShown(section)"
 					:title="section.title"
-					:title-resource="section.titleResource"
+					:title-change="section.titleChange"
 				>
 					<template v-if="section.aside || countOf(section)" #aside>
 						<UiSegmented

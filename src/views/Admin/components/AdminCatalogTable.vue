@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type Change, changeText } from '../../../utils/formatResource'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { useAdminRows } from './useAdminRows'
 import { choices } from '../../../components/filterOptions'
@@ -10,10 +11,10 @@ import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '../../../api-facade/contracts'
 import {
 	type CatalogView,
-	resourceOfEntry,
+	actionTags,
 	catalogKindOf,
 	pointVisibility as access,
-	itemEntryTone,
+	modifierTags,
 	catalogTags,
 	filterCatalogEntries,
 } from '../../../components/catalogTable'
@@ -46,8 +47,8 @@ const sessionStore = useSessionStore()
 
 const { view } = defineProps<Props>()
 
-const tone = (value: 'plus' | 'minus' | 'plain') =>
-	value === 'plain' ? 'neutral' : value
+const firstChange = (changes: Change[]) =>
+	changes.length ? changeText(changes[0]) : undefined
 const bounds = ['minimum', 'maximum', 'startValue'] as const
 
 const store = useAdminCatalogStore()
@@ -133,7 +134,7 @@ const total = (e: CatalogEntry) =>
 const col = column<CatalogEntry>
 const heads = (() => {
 	const name = col('Название', (e) => e.name)
-	const mods = col('Модификаторы', (e) => e.changes?.[0])
+	const mods = col('Модификаторы', (e) => firstChange(modifierTags(e)))
 	if (isPoints.value)
 		return [
 			name,
@@ -147,7 +148,7 @@ const heads = (() => {
 	if (view === 'items')
 		return [
 			name,
-			col('Изменения', (e) => e.changes?.[0]),
+			col('Изменения', (e) => firstChange(actionTags(e.entries))),
 			col('Применение', (e) => modes[e.applyMode ?? 'all']),
 			col('Лимит', (e) => e.usesMax ?? 1, true),
 			col('У игроков', total, true),
@@ -156,7 +157,7 @@ const heads = (() => {
 		return [
 			name,
 			mods,
-			col('Способность', (e) => e.ability?.changes?.[0]),
+			col('Способность', (e) => firstChange(actionTags(e.ability?.entries))),
 			col('Лимит', (e) => e.ability?.uses?.max, true),
 		]
 	return [
@@ -322,9 +323,8 @@ const catalogTitles = {
 							v-for="(tag, i) in catalogTags(view, entry)"
 							:key="i"
 							v-bind="trigger(tag.resource)"
-							:tone="tone(tag.tone)"
-							>{{ tag.text }}</UiChange
-						>
+							:change="tag"
+						/>
 						<span
 							v-if="!catalogTags(view, entry).length && !entry.isManualChange"
 							>—</span
@@ -346,12 +346,11 @@ const catalogTitles = {
 					<template v-else-if="view === 'perks'">
 						<div class="table-cell-list" role="cell">
 							<UiChange
-								v-for="(action, i) in entry.ability?.entries"
+								v-for="(action, i) in actionTags(entry.ability?.entries)"
 								:key="i"
-								v-bind="trigger(resourceOfEntry(action))"
-								:tone="tone(itemEntryTone(action))"
-								>{{ entry.ability?.changes?.[i] ?? action.text }}</UiChange
-							>
+								v-bind="trigger(action.resource)"
+								:change="action"
+							/>
 							<UiBadge v-if="entry.ability?.isManualChange"
 								>Ручное изменение</UiBadge
 							>

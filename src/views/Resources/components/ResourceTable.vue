@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import ItemUses from '../../../components/ItemUses.vue'
@@ -163,13 +164,12 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						class="table-cell-list"
 						role="cell"
 					>
-						<span
+						<UiChange
 							v-for="(tag, i) in tags"
 							:key="i"
 							v-bind="trigger(tag.resource)"
-							:class="['change', tag.tone]"
-							>{{ tag.text }}</span
-						>
+							:change="tag"
+						/>
 						<span v-if="!tags.length">—</span>
 					</div>
 				</template>
@@ -206,12 +206,8 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						<template v-for="(line, index) in row.lines" :key="index">
 							<span role="cell">{{ line.recipient }}</span>
 							<span role="cell"
-								><span
-									v-bind="trigger(line.resource)"
-									:class="['change', line.tone]"
-									>{{ line.text }}</span
-								></span
-							>
+								><UiChange :change="line" v-bind="trigger(line.resource)"
+							/></span>
 						</template>
 						<template v-if="!row.lines.length"
 							><span role="cell">—</span><span role="cell">—</span></template
@@ -307,23 +303,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 	grid-template-columns: subgrid;
 	row-gap: var(--space-1);
 	align-items: center;
-}
-.change {
-	display: inline-flex;
-	font: var(--type-caption);
-	font-weight: var(--fw-semibold);
-	color: var(--text-body);
-	background: var(--surface-sunken);
-	padding: 4px 8px;
-	border-radius: var(--radius-sm);
-}
-.plus {
-	color: var(--success-text);
-	background: var(--success-soft);
-}
-.minus {
-	background: var(--danger-soft);
-	color: var(--danger-text);
 }
 .col {
 	display: flex;

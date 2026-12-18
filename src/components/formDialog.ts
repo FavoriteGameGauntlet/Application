@@ -127,7 +127,7 @@ export type FormCheck = {
  * With `FormDialog.tabs` the section belongs to the tab `tab`, the first by default.
  */
 export type FormSection = {
-	titleResource?: PickOption['resource']
+	titleChange?: PickOption['change']
 	title?: string
 	columns?: string
 	aside?: FormField

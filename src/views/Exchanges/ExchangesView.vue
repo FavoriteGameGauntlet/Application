@@ -9,7 +9,11 @@ import { interfacePages } from '../../interface/application'
 import { useExchangesStore } from '../../stores/exchangesStore'
 import { useJournalStore } from '../../stores/journalStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { formatResource } from '../../utils/formatResource'
+import {
+	exchangeChange,
+	changeText,
+	normalizeChangeSearch,
+} from '../../utils/formatResource'
 import ExchangeDetails from './components/ExchangeDetails.vue'
 import exchangesHeaderUrl from './exchanges-header.svg?no-inline'
 
@@ -26,7 +30,7 @@ const filters = [
 	{ value: 'unavailable', label: 'Недоступные' },
 ]
 const offers = computed(() => {
-	const text = query.value.trim().toLowerCase()
+	const text = normalizeChangeSearch(query.value)
 	return exchanges.list.filter((offer) => {
 		if (
 			availability.value !== 'all' &&
@@ -37,10 +41,13 @@ const offers = computed(() => {
 		return [
 			offer.name,
 			offer.description,
-			...[...offer.sourceEntries, ...offer.targetEntries].map((entry) =>
-				formatResource(entry, resources.pointTypes),
+			...offer.sourceEntries.map((e) =>
+				changeText(exchangeChange(e, true, resources.pointTypes)),
 			),
-		].some((value) => value.toLowerCase().includes(text))
+			...offer.targetEntries.map((e) =>
+				changeText(exchangeChange(e, false, resources.pointTypes)),
+			),
+		].some((value) => normalizeChangeSearch(value).includes(text))
 	})
 })
 const current = computed(() => {

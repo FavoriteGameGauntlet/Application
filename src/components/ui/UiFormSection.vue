@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import {
-	useResourceCard,
-	type CardSource,
-} from '../../composables/useResourceCard'
+import { useResourceCard } from '../../composables/useResourceCard'
+import UiChange from './UiChange.vue'
+import type { Change } from '../../utils/formatResource'
 import UiAddLink from './UiAddLink.vue'
 
 type Props = {
 	title?: string
-	titleResource?: CardSource
+	titleChange?: Change
 	/** what the section is for, shown while `isEmpty` */
 	empty?: string
 	isEmpty?: boolean
@@ -29,11 +28,12 @@ const emit = defineEmits<{ add: [] }>()
 		<div v-if="title || $slots.aside" class="ui-form-section__head">
 			<h3
 				v-if="title"
-				v-bind="trigger(titleResource)"
+				v-bind="trigger(titleChange?.resource)"
 				class="ui-form-section__title"
 				:class="{ 'ui-form-section__title--invalid': invalid }"
 			>
 				{{ title }}
+				<UiChange v-if="titleChange" card-label :change="titleChange" />
 			</h3>
 			<div v-if="$slots.aside" class="ui-form-section__aside">
 				<slot name="aside" />
@@ -65,6 +65,13 @@ const emit = defineEmits<{ add: [] }>()
 	min-height: 24px;
 }
 
+.ui-form-section__title:has(.ui-change) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	align-items: center;
+	min-width: 0;
+}
 .ui-form-section__aside {
 	margin-left: auto;
 }

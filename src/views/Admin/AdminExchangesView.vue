@@ -28,7 +28,12 @@ import { useEntryStatus, entryMenu } from './components/useEntryStatus'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { applyModeFacts, applyModeOptions } from '../../utils/applyMode'
-import { formatResource } from '../../utils/formatResource'
+import UiChange from '../../components/ui/UiChange.vue'
+import {
+	exchangeChange,
+	changeText,
+	normalizeChangeSearch,
+} from '../../utils/formatResource'
 import {
 	changeRowsToForm,
 	parseCostRows,
@@ -130,11 +135,20 @@ const initial = computed<FormValues>(() => ({
 
 watch(initial, onChange)
 
-const side = (refs: AdminExchange['sourceEntries'], mode: ApplyMode) => ({
-	refs,
-	labels: refs.map((r) => formatResource(r, resourcesStore.pointTypes)),
-	selection: refs.length ? applyModeFacts[mode] : undefined,
-})
+const side = (
+	refs: AdminExchange['sourceEntries'],
+	mode: ApplyMode,
+	giving: boolean,
+) => {
+	const changes = refs.map((r) =>
+		exchangeChange(r, giving, resourcesStore.pointTypes),
+	)
+	return {
+		changes,
+		labels: changes.map(changeText),
+		selection: refs.length ? applyModeFacts[mode] : undefined,
+	}
+}
 
 const query = ref('')
 
@@ -150,16 +164,14 @@ const matching = computed(() =>
 		.map((exchange) => ({
 			exchange,
 			deleted: exchange.deleted,
-			give: side(exchange.sourceEntries, exchange.sourceApplyMode),
-			get: side(exchange.targetEntries, exchange.targetApplyMode),
+			give: side(exchange.sourceEntries, exchange.sourceApplyMode, true),
+			get: side(exchange.targetEntries, exchange.targetApplyMode, false),
 		}))
 		.filter(
 			({ exchange: x, give, get }) =>
 				(!kind.value || x.targetEntries.some((e) => e.kind === kind.value)) &&
 				[x.name, x.description, ...give.labels, ...get.labels].some((t) =>
-					t
-						.toLocaleLowerCase()
-						.includes(query.value.toLocaleLowerCase().trim()),
+					normalizeChangeSearch(t).includes(normalizeChangeSearch(query.value)),
 				),
 		),
 )
@@ -265,12 +277,8 @@ void loadRows()
 						{{ row[key].selection }}
 					</span>
 					<ul v-if="row[key].labels.length" class="table-cell-list" role="list">
-						<li
-							v-for="(label, i) in row[key].labels"
-							v-bind="trigger(row[key].refs[i])"
-							:key="i"
-						>
-							{{ label }}
+						<li v-for="(change, i) in row[key].changes" :key="i">
+							<UiChange v-bind="trigger(change.resource)" :change="change" />
 						</li>
 					</ul>
 					<span v-else>—</span>

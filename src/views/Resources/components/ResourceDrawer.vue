@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import CatalogEntryDrawer from '../../../components/CatalogEntryDrawer.vue'
@@ -81,7 +82,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 					:key="i"
 				>
 					<span>{{ line.recipient }}</span>
-					<span data-card-label>{{ line.text }}</span>
+					<UiChange card-label :change="line" />
 				</div>
 				<span v-if="row.change.isManualChange">Ручное изменение</span>
 			</template>

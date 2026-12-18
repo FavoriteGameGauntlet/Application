@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from '../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { catalogInterface } from '../../interface/application'
@@ -250,12 +251,12 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 					<span v-if="!emptyGroup.cost.length">Бесплатно</span>
 					<template v-else>
 						<span>Цена прокрута</span>
-						<span
+						<UiChange
 							v-for="(cost, i) in price(emptyGroup, resources.pointTypes)"
-							v-bind="trigger(emptyGroup.cost[i])"
+							v-bind="trigger(cost.resource)"
 							:key="i"
-							>{{ cost }}</span
-						>
+							:change="cost"
+						/>
 					</template>
 				</template>
 			</div>

@@ -11,14 +11,11 @@ import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
 import { triggerEventText } from '../utils/perkTrigger'
-import { formatCost } from '../utils/formatResource'
+import { costChange, entryChange } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
 	type CatalogCardView,
-	type CatalogTone,
-	itemEntryTone,
 	triggerResource,
-	resourceOfEntry,
 	modifierTags,
 } from './catalogTable'
 
@@ -27,10 +24,9 @@ export type CatalogLink = {
 	iconLabel: string
 	from?: CardSource
 	name: string
-	changes: { value: string; who?: string }[]
+	changes: { amount: number; who?: string }[]
 	context?: string
 	note?: string
-	tone: CatalogTone
 	modifier: boolean
 }
 
@@ -40,7 +36,7 @@ export type Line = {
 	label?: string
 	hint?: string
 	text: string
-	tone?: CatalogTone
+	amount?: number
 	icon?: 'flag' | 'clock'
 }
 type Section = {
@@ -51,21 +47,17 @@ type Section = {
 }
 type Actions = Pick<
 	CatalogEntry,
-	'entries' | 'changes' | 'applyMode' | 'isManualChange' | 'conditions'
+	'entries' | 'applyMode' | 'isManualChange' | 'conditions'
 >
 
 function actions(title: string, source: Actions): Section {
-	const lines: Line[] = (source.entries ?? []).map((row, i) => {
-		const text = source.changes?.[i] ?? row.text ?? ''
-		if (row.kind === 'user-item-transfer' || row.kind === 'user-item')
-			return { text }
-		const chosen = row.who === 'chosen'
+	const lines: Line[] = (source.entries ?? []).map((row) => {
+		const change = entryChange(row, false)
+		if (change.amount == null) return change
 		return {
+			...change,
 			row,
-			resource: resourceOfEntry(row),
-			label: chosen ? 'Выбранному игроку' : 'Владельцу',
-			text: chosen ? text.replace(/ \(выбранным игрокам\)$/, '') : text,
-			tone: itemEntryTone(row),
+			label: row.who === 'chosen' ? 'Выбранному игроку' : 'Владельцу',
 		}
 	})
 	if (source.isManualChange) lines.push({ text: 'Ручное изменение' })
@@ -83,7 +75,7 @@ function actions(title: string, source: Actions): Section {
 export const price = (
 	group: Pick<WheelCatalogGroup, 'cost'>,
 	types: PointType[],
-) => group.cost.map((c) => formatCost(c, types))
+) => group.cost.map((c) => costChange(c, types))
 
 export function repeatRule(group: WheelCatalogGroup) {
 	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
@@ -146,24 +138,16 @@ export function actionSummary(source: Actions) {
 			text: row.amount < 0 ? 'Удаление предмета' : 'Копирование предмета',
 			more,
 		}
-	if (row.kind === 'effect' && row.amount < 0)
-		return { text: 'Снятие эффекта', more }
-	return {
-		text: row.text ?? source.changes?.[0] ?? '',
-		tone: itemEntryTone(row),
-		more,
-	}
+	return { ...entryChange(row), more }
 }
 
-export function modifierSummary(
-	source: Pick<CatalogEntry, 'modifiers' | 'changes'>,
-) {
+export function modifierSummary(source: Pick<CatalogEntry, 'modifiers'>) {
 	const tags = modifierTags(source)
 	if (tags.length) return { ...tags[0], more: tags.length - 1 }
 }
 
 export function perkSummary(
-	source: Pick<CatalogEntry, 'modifiers' | 'changes' | 'ability'>,
+	source: Pick<CatalogEntry, 'modifiers' | 'ability'>,
 ) {
 	const { ability } = source
 	const modifiers = modifierSummary(source)
@@ -180,7 +164,8 @@ export function perkRecovery(ability: PerkAbility): Line[] {
 	if (chargesMax > 0)
 		lines.push({
 			label: 'За ' + quantity(chargesMax, 'заряд'),
-			text: '+1 применение',
+			amount: 1,
+			text: 'применение',
 		})
 	for (const trigger of triggers) {
 		const completed =
@@ -188,7 +173,9 @@ export function perkRecovery(ability: PerkAbility): Line[] {
 		lines.push({
 			resource: triggerResource(trigger),
 			label: completed ? 'За прохождение игры' : triggerEventText(trigger),
-			text: trigger.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
+			...(trigger.action === 'add_charge'
+				? { amount: 1, text: 'заряд' }
+				: { text: 'Сброс зарядов' }),
 		})
 	}
 	if (renewalPeriod)

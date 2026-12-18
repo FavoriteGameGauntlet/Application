@@ -39,8 +39,6 @@ export type ResourceRef = (
 	 * entries to apply (`applyMode` is not `all`) names them by it
 	 */
 	entryId?: number
-	/** the entry with its sign as text («−1 золото»), set where the user picks among entries and the amount alone would hide the sign */
-	text?: string
 }
 
 /**
@@ -234,8 +232,6 @@ export type UserItem = {
 	itemId: number
 	name: string
 	description: string
-	/** What the action applies, also used in the manual change draft. */
-	useText: string
 	usesLeft: number
 	usesMax: number
 	applyMode: ApplyMode
@@ -249,7 +245,7 @@ export type UserItem = {
 
 export type Perk = Pick<
 	CatalogEntry,
-	'id' | 'name' | 'description' | 'modifiers' | 'changes' | 'ability'
+	'id' | 'name' | 'description' | 'modifiers' | 'ability'
 > & {
 	kind: 'active' | 'passive'
 	/** Omitted on passive perks and on abilities without a limit. */
@@ -259,7 +255,7 @@ export type Perk = Pick<
 
 export type Effect = Pick<
 	CatalogEntry,
-	'name' | 'description' | 'modifiers' | 'changes' | 'duration' | 'endChange'
+	'name' | 'description' | 'modifiers' | 'duration' | 'endChange'
 > & {
 	/** id of the copy */
 	id: number
@@ -496,8 +492,8 @@ export type ItemEntryWho = 'self' | 'chosen'
 export type ItemEntryRow = {
 	/** set on an entry read from the backend, see `ResourceRef.entryId` */
 	entryId?: number
-	/** the entry as text («+50 золота»), set on the entries of a held item or perk so a user can pick among them */
-	text?: string
+	/** Read only: resource name or inflected point unit, absent for picked copies. */
+	label?: string
 	/**
 	 * `user-item`: no target in the catalogue, the copies are picked when the item
 	 * is used. `user-item-transfer`: the picked copies move from one player to
@@ -526,6 +522,8 @@ export type ItemCondition =
 
 /** A point change an effect or a perk applies passively while it is active. */
 export type PointModifierRow = {
+	/** Read only: inflected point unit. */
+	label?: string
 	pointTypeId: number
 	/** keeps the sign */
 	amount: number
@@ -537,8 +535,6 @@ export type PerkAbility = {
 	/** the manual change form has to be opened after a use */
 	isManualChange: boolean
 	entries: ItemEntryRow[]
-	/** read only: the text of `entries`, built by the facade from the resource names in the response */
-	changes?: string[]
 	/** how often it can be used; not set = without limit, then no charges and no renewal */
 	uses?: { max: number; start: number }
 	/** events that charge the ability: this many give one use; 0 = no charges */
@@ -577,8 +573,6 @@ export type EffectEndChange = {
 	/** the manual change form has to be opened after the change is applied */
 	isManualChange: boolean
 	entries: ItemEntryRow[]
-	/** read only: the text of `entries`, built by the facade from the resource names in the response */
-	changes?: string[]
 }
 
 /**
@@ -629,8 +623,6 @@ export type CatalogEntry = {
 	minimum?: number | null
 	/** point-types, null = no upper bound */
 	maximum?: number | null
-	/** items, effects, perks: «+50 Золото», «блок негативных предметов» */
-	changes?: string[]
 	/** effects, null = no expiry */
 	duration?: Seconds | null
 	/** effects, null = the effect does not end by a counter of point changes */
@@ -657,13 +649,12 @@ export type CatalogEntry = {
 }
 
 /**
- * `changes` is the text of `entries`, `modifiers` and `ability`, the backend
- * builds it. For an existing perk a left-out `ability` keeps the saved one and
+ * For an existing perk a left-out `ability` keeps the saved one and
  * null removes it; a saved ability resets the uses and charges of every holder.
  */
 export type CatalogEntryInput = Omit<
 	CatalogEntry,
-	'id' | 'deleted' | 'holdersTotal' | 'changes' | 'ability'
+	'id' | 'deleted' | 'holdersTotal' | 'ability'
 > & { ability?: PerkAbility | null }
 
 /** An independent point condition; it does not grant resources by itself. */
@@ -713,8 +704,6 @@ export type WheelCatalogEntry = {
 	id: number
 	name: string
 	description?: string
-	/** the text of `entries`; empty = nothing changes by itself */
-	changes: string[]
 	/** a change group only: what applying the item does, the user who spun is the holder */
 	entries: ItemEntryRow[]
 	/** the user makes a change by hand after the item fell, see `manual` */

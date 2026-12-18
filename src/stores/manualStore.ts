@@ -2,7 +2,12 @@ import type { CardSource } from '../composables/useResourceCard'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
-import type { JournalEntry, Login, ManualChange } from '../api-facade/contracts'
+import type {
+	ItemEntryRow,
+	JournalEntry,
+	Login,
+	ManualChange,
+} from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { router } from '../router/router'
 import { RouteName } from '../router/routeNames'
@@ -36,6 +41,7 @@ type UseDraft = {
 	resource: CardSource
 	/** the tab of the resources the form goes back to */
 	source: 'items' | 'perks' | 'effects'
+	entries?: ItemEntryRow[]
 	name: string
 	description: string
 }

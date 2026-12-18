@@ -75,9 +75,8 @@ onBeforeUnmount(keep)
 				:key="i"
 				v-bind="trigger(change.resource)"
 				class="reward-popover__change"
-				:tone="change.tone"
-				>{{ change.text }}</UiChange
-			>
+				:change="change"
+			/>
 		</div>
 	</UiPopover>
 </template>

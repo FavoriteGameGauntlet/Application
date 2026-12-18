@@ -24,6 +24,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
+import { signedAmount } from '../../../utils/formatResource'
 import { formatPointBound, formatPointValue } from '../../../utils/format'
 
 const route = useRoute()
@@ -241,12 +242,7 @@ const menuOf = (login: Login): RowMenuItems => [
 	},
 ]
 
-const formatDiff = (value: number) =>
-	value > 0
-		? `+${formatPointValue(value)}`
-		: value < 0
-			? formatPointValue(value)
-			: '—'
+const formatDiff = (value: number) => (value === 0 ? '—' : signedAmount(value))
 </script>
 
 <template>
@@ -335,8 +331,6 @@ const formatDiff = (value: number) =>
 				<span
 					class="num right"
 					:class="{
-						'num--gain': row.diff > 0,
-						'num--loss': row.diff < 0,
 						'num--muted': row.diff === 0,
 					}"
 					role="cell"
@@ -447,14 +441,6 @@ const formatDiff = (value: number) =>
 
 .num--muted {
 	color: var(--text-muted);
-}
-
-.num--gain {
-	color: var(--success-text);
-}
-
-.num--loss {
-	color: var(--danger-text);
 }
 
 .meter {

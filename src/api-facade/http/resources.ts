@@ -11,11 +11,7 @@ import type {
 	UserItem,
 } from '../contracts'
 import { http } from '../http'
-import {
-	type NamedItemEntryDto,
-	toChangeText,
-	toItemEntryText,
-} from './changeEntry'
+import type { NamedItemEntryDto } from './changeEntry'
 import { type CatalogDto, toCatalogEntry } from './catalogEntries'
 import {
 	getMembers,
@@ -59,7 +55,6 @@ const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
 		itemId: dto.itemId,
 		name: dto.name,
 		description: dto.description,
-		useText: entries.map((e) => e.text).join(', ') || dto.description,
 		usesLeft: dto.usesLeft,
 		usesMax: dto.usesMax,
 		applyMode: dto.applyMode,
@@ -70,7 +65,7 @@ const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
 }
 
 const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
-	const { id, name, description, modifiers, changes, ability } = toCatalogEntry(
+	const { id, name, description, modifiers, ability } = toCatalogEntry(
 		'perks',
 		{ ...dto, id: dto.perkId },
 		pointTypes,
@@ -80,7 +75,6 @@ const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
 		name,
 		description,
 		modifiers,
-		changes,
 		ability,
 		kind: ability ? 'active' : 'passive',
 		usesMax: ability?.uses?.max,
@@ -89,15 +83,17 @@ const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
 }
 
 const toUserEffect = (dto: UserEffectDto, pointTypes: PointType[]): Effect => {
-	const { name, description, modifiers, changes, duration, endChange } =
-		toCatalogEntry('effects', dto, pointTypes)
+	const { name, description, modifiers, duration, endChange } = toCatalogEntry(
+		'effects',
+		dto,
+		pointTypes,
+	)
 	return {
 		id: dto.id,
 		effectId: dto.effectId,
 		name,
 		description,
 		modifiers,
-		changes,
 		duration,
 		endChange,
 		source: dto.source,
@@ -218,12 +214,6 @@ export const resources: Api['resources'] = {
 				applyMode: dto.applyMode,
 				isManualChange: dto.isManualChange,
 				entries: toUseEntries(dto.entries, pointTypes),
-				// The table and drawer state the recipient separately. The picker needs the full text.
-				changes: dto.entries.map((e) =>
-					e.kind === 'catalog'
-						? toChangeText(e, pointTypes)
-						: toItemEntryText(e, pointTypes),
-				),
 			}),
 		)
 	},

@@ -1,3 +1,4 @@
+import { pointUnit } from '../../utils/formatResource'
 import type {
 	ChangeRow,
 	ItemEntryRow,
@@ -9,7 +10,7 @@ import {
 	type NamedChangeEntryDto,
 	type NamedItemEntryDto,
 	type NamedPointModifierDto,
-	toItemEntryText,
+	entryName,
 } from './changeEntry'
 
 /** ChangeEntry of the backend: exactly one target id is set */
@@ -57,7 +58,10 @@ export const toChangeRow = (entry: NamedChangeEntryDto): ChangeRow => {
 	throw new Error('A change entry has no target')
 }
 
-export const toItemEntryRow = (entry: NamedItemEntryDto): ItemEntryRow => {
+const toItemEntryRow = (
+	entry: NamedItemEntryDto,
+	types: PointType[],
+): ItemEntryRow => {
 	const who = entry.target
 	const entryId = entry.entryId === undefined ? {} : { entryId: entry.entryId }
 
@@ -69,25 +73,33 @@ export const toItemEntryRow = (entry: NamedItemEntryDto): ItemEntryRow => {
 		return { kind: 'user-item-transfer', amount: entry.amount, who, ...entryId }
 	}
 
-	return { ...toChangeRow(entry), who, ...entryId }
+	const row = toChangeRow(entry)
+	const name = entryName(entry)
+	return {
+		...row,
+		who,
+		...entryId,
+		label:
+			row.kind === 'points'
+				? pointUnit(row.targetId, row.amount, name, types)
+				: name,
+	}
 }
 
-/** the entries of a held item or perk or of a wheel item, with the text a user picks them by */
 export const toUseEntries = (
 	entries: NamedItemEntryDto[],
 	pointTypes: PointType[],
-): ItemEntryRow[] =>
-	entries.map((e) => ({
-		...toItemEntryRow(e),
-		text: toItemEntryText(e, pointTypes),
-	}))
+): ItemEntryRow[] => entries.map((e) => toItemEntryRow(e, pointTypes))
 
-export const toModifierRow = (
-	modifier: NamedPointModifierDto,
-): PointModifierRow => ({
-	pointTypeId: modifier.pointTypeId,
-	amount: modifier.amount,
-})
+export const toModifiers = (
+	modifiers: NamedPointModifierDto[],
+	types: PointType[],
+): PointModifierRow[] =>
+	modifiers.map(({ pointTypeId, pointTypeName, amount }) => ({
+		pointTypeId,
+		amount,
+		label: pointUnit(pointTypeId, amount, pointTypeName ?? '', types),
+	}))
 
 export const fromChangeRow = ({
 	kind,

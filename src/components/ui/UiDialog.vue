@@ -285,6 +285,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	color: var(--text-muted);
 }
 
+.ui-dialog__subtitle:has(.change-list) {
+	max-height: min(28vh, 180px);
+	overflow-y: auto;
+	padding: 4px;
+	margin: -4px;
+}
+
 .ui-dialog__tabs {
 	flex: none;
 	margin-top: 14px;

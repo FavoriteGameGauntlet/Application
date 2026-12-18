@@ -13,6 +13,7 @@ import { useTimerSoundStore } from '../stores/timerSoundStore'
 import { useTimerStore } from '../stores/timerStore'
 import { useWheelStore } from '../stores/wheelStore'
 import { formatHours } from '../utils/format'
+import { useResourcesStore } from '../stores/resourcesStore'
 import { rewardChange } from '../utils/formatResource'
 import RewardPopover from './RewardPopover.vue'
 import UiBadge from './ui/UiBadge.vue'
@@ -31,6 +32,7 @@ defineProps<Props>()
 
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
+const resources = useResourcesStore()
 const rewardsStore = useRewardsStore()
 const timerStore = useTimerStore()
 const sessionStore = useSessionStore()
@@ -98,7 +100,11 @@ const onCancel = () => {
 					<RewardPopover
 						v-slot="{ bindings }"
 						:title="location.children.reward.label"
-						:changes="rewardsStore.gameCompletion.map(rewardChange)"
+						:changes="
+							rewardsStore.gameCompletion.map((e) =>
+								rewardChange(e, resources.pointTypes),
+							)
+						"
 					>
 						<button
 							class="info-button"
@@ -194,7 +200,11 @@ const onCancel = () => {
 						v-if="!timerSoundStore.ringing"
 						v-slot="{ bindings }"
 						:title="location.children.timer.children.reward.label"
-						:changes="rewardsStore.timerEnd.map(rewardChange)"
+						:changes="
+							rewardsStore.timerEnd.map((e) =>
+								rewardChange(e, resources.pointTypes),
+							)
+						"
 					>
 						<button
 							class="info-button"

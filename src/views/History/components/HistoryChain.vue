@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from '../../../components/ui/UiChange.vue'
 import {
 	useResourceCard,
 	historyCard,
@@ -140,7 +141,12 @@ const openParent = async () => {
 				</dd>
 				<template v-for="fact in details" :key="fact.label"
 					><dt>{{ fact.label }}</dt>
-					<dd v-bind="trigger(fact.resource)">{{ fact.value }}</dd></template
+					<dd v-bind="trigger(fact.resource)">
+						<UiChange
+							v-if="fact.change && typeof fact.value === 'number'"
+							:change="fact.value"
+						/><template v-else>{{ fact.value }}</template>
+					</dd></template
 				>
 			</dl>
 			<UiButton

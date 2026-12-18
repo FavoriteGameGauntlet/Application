@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from './ui/UiChange.vue'
 import { computed, useTemplateRef, watch } from 'vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import UiIcon from './ui/UiIcon.vue'
@@ -208,7 +209,12 @@ const sections = computed(() => {
 				<dl v-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
 						<dt v-bind="trigger(line.resource)">{{ line.label }}</dt>
-						<dd>{{ line.text }}</dd>
+						<dd>
+							<UiChange v-if="line.amount != null" :change="line" /><template
+								v-else
+								>{{ line.text }}</template
+							>
+						</dd>
 					</div>
 				</dl>
 				<div v-else class="groups">
@@ -220,7 +226,11 @@ const sections = computed(() => {
 								<span v-if="s.alternative && line.icon === 'flag'" class="quiet"
 									>или</span
 								>
-								<strong v-bind="trigger(line.resource)" :class="line.tone">
+								<UiChange
+									v-if="line.amount != null"
+									v-bind="trigger(line.resource)"
+									:change="line"
+								/><strong v-else v-bind="trigger(line.resource)">
 									<UiIcon
 										v-if="line.icon || s.conditions"
 										:name="line.icon || 'check'"
@@ -240,12 +250,12 @@ const sections = computed(() => {
 				<h3>Цена прокрута</h3>
 				<div class="values">
 					<strong v-if="!wheelGroup.cost.length">Бесплатно</strong>
-					<strong
+					<UiChange
 						v-for="(cost, i) in price(wheelGroup, store.pointTypes)"
 						:key="i"
 						v-bind="trigger(wheelGroup.cost[i])"
-						>{{ cost }}</strong
-					>
+						:change="cost"
+					/>
 				</div>
 			</section>
 			<section v-if="incomplete && view !== 'wheel'" class="section">
@@ -273,7 +283,7 @@ const sections = computed(() => {
 							<UiIcon :name="catalogIcon(link.view)" :size="16" />
 						</span>
 						<template v-for="(change, j) in link.changes" :key="j">
-							<b :class="link.tone">{{ change.value }}</b>
+							<UiChange class="related-amount" :change="change.amount" />
 							<div v-if="j === 0 || change.who" class="source">
 								<template v-if="j === 0">
 									<strong v-bind="trigger(link.from)">{{ link.name }}</strong>
@@ -487,22 +497,15 @@ dt,
 	display: flex;
 	margin-top: 2px;
 }
-.relation > b {
+.related-amount {
 	grid-column: 2;
-	text-align: right;
+	justify-self: end;
 }
 .source {
 	gap: 2px 10px;
 }
 .meta {
 	font: var(--type-caption);
-}
-
-.plus {
-	color: var(--success-text);
-}
-.minus {
-	color: var(--danger-text);
 }
 
 @container (max-width: 540px) {

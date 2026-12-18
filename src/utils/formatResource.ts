@@ -3,25 +3,10 @@ import type {
 	RewardEntry,
 	ResourceRef,
 	CostRef,
+	ItemEntryRow,
 } from '../api-facade/contracts'
 import { plural } from './plural'
-
-/** «80 золота», «Щит ×2», «перк Коллекционер» */
-export const formatResource = (ref: ResourceRef, pointTypes: PointType[]) => {
-	switch (ref.kind) {
-		case 'points': {
-			const type = pointTypes.find((t) => t.id === ref.id)
-
-			return `${ref.amount} ${type ? plural(ref.amount, [type.unitForms.one, type.unitForms.several, type.unitForms.many]) : ref.name.toLowerCase()}`
-		}
-		case 'item':
-			return ref.amount > 1 ? `${ref.name} ×${ref.amount}` : ref.name
-		case 'perk':
-			return `перк ${ref.name}`
-		case 'effect':
-			return ref.name
-	}
-}
+import { formatPointValue } from './format'
 
 export const usesCounter = (item: { usesLeft: number; usesMax: number }) => ({
 	label: 'Осталось применений',
@@ -30,37 +15,113 @@ export const usesCounter = (item: { usesLeft: number; usesMax: number }) => ({
 	showMeter: true,
 })
 
-/** «50 золота», «Щит ×2», «перк Коллекционер», «Благословение ×2» */
-export const formatCost = (cost: CostRef, pointTypes: PointType[]) => {
-	if (cost.kind === 'points' || cost.kind === 'item')
-		return formatResource(cost, pointTypes)
-
-	const text = formatResource(
-		{ kind: cost.kind, id: cost.id, name: cost.name },
-		pointTypes,
-	)
-
-	return cost.amount > 1 ? `${text} ×${cost.amount}` : text
-}
-
-/** one fact of a change as a plate: green adds, red takes */
 export type Change = {
 	resource?: Pick<ResourceRef, 'kind' | 'id'>
+	amount?: number
+	chosen?: boolean
 	text: string
-	tone: 'plus' | 'minus' | 'neutral'
 }
 
-export const rewardChange = ({
-	amount,
-	name,
-	kind,
-	targetId,
-}: RewardEntry): Change => {
-	const sign = amount < 0 ? '−' : amount > 0 ? '+' : ''
+export const signedAmount = (value: number) =>
+	(value > 0 ? '+' : '') + formatPointValue(value)
 
+// Match signed amounts typed with a keyboard or copied from a badge.
+export const normalizeChangeSearch = (text: string) =>
+	text
+		.toLowerCase()
+		.trim()
+		.replaceAll('−', '-')
+		.replace(/(\d)[ \u00a0\u202f](?=\d)/g, '$1')
+
+export const changeRecipient = '(выбранным игрокам)'
+
+export const changeText = ({ amount, text, chosen }: Change) => {
+	const label = chosen ? `${text} ${changeRecipient}` : text
+	return amount == null ? label : `${signedAmount(amount)} ${label}`
+}
+
+export function pointUnit(
+	id: number,
+	amount: number,
+	name: string,
+	types: PointType[],
+) {
+	const forms = types.find((t) => t.id === id)?.unitForms
+	return forms
+		? plural(amount, [forms.one, forms.several, forms.many])
+		: name.toLowerCase()
+}
+
+export const resourceAmount = (ref: ResourceRef | CostRef) =>
+	'amount' in ref ? ref.amount : 1
+
+export function namedChange(
+	kind: ResourceRef['kind'],
+	id: number | undefined,
+	amount: number,
+	label?: string,
+): Change {
 	return {
-		resource: name ? { kind, id: targetId } : undefined,
-		text: `${sign}${Math.abs(amount)} ${name || 'Удалённый ресурс'}`,
-		tone: amount < 0 ? 'minus' : amount > 0 ? 'plus' : 'neutral',
+		amount,
+		text: label || 'Удалённый ресурс',
+		resource: label && id != null ? { kind, id } : undefined,
+	}
+}
+
+function resourceChange(
+	{ kind, id, name }: Pick<ResourceRef, 'kind' | 'id' | 'name'>,
+	amount: number,
+	types: PointType[],
+): Change {
+	const label = kind === 'points' ? pointUnit(id, amount, name, types) : name
+	return namedChange(kind, id, amount, label)
+}
+
+export const costChange = (cost: CostRef, types: PointType[]) =>
+	resourceChange(cost, -cost.amount, types)
+
+export const exchangeChange = (
+	ref: ResourceRef,
+	giving: boolean,
+	types: PointType[],
+) =>
+	resourceChange(
+		ref,
+		giving ? -resourceAmount(ref) : resourceAmount(ref),
+		types,
+	)
+
+export const rewardChange = (
+	{ kind, targetId, amount, name }: RewardEntry,
+	types: PointType[],
+) => resourceChange({ kind, id: targetId, name }, amount, types)
+
+function pickedAction(entry: ItemEntryRow) {
+	const count = Math.abs(entry.amount) > 1 ? ` ×${Math.abs(entry.amount)}` : ''
+
+	if (entry.kind === 'user-item-transfer') {
+		return entry.who === 'chosen'
+			? `забрать у выбранных игроков выбранный предмет${count}`
+			: `передать выбранным игрокам выбранный предмет${count}`
+	}
+
+	if (entry.amount < 0) {
+		return entry.who === 'chosen'
+			? `удалить у выбранных игроков выбранный предмет${count}`
+			: `удалить выбранный предмет${count}`
+	}
+
+	return entry.who === 'chosen'
+		? `скопировать выбранным игрокам выбранный предмет${count}`
+		: `скопировать выбранный предмет${count}`
+}
+
+export function entryChange(entry: ItemEntryRow, withRecipient = true): Change {
+	if (entry.kind === 'user-item' || entry.kind === 'user-item-transfer')
+		return { text: pickedAction(entry) }
+	const { amount, label, kind, targetId } = entry
+	return {
+		...namedChange(kind, targetId, amount, label),
+		chosen: withRecipient && entry.who === 'chosen',
 	}
 }

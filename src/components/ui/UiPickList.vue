@@ -3,6 +3,8 @@ import {
 	useResourceCard,
 	type CardSource,
 } from '../../composables/useResourceCard'
+import UiChange from './UiChange.vue'
+import type { Change } from '../../utils/formatResource'
 import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiIcon from './UiIcon.vue'
 import UiUserAvatar from './UiUserAvatar.vue'
@@ -13,6 +15,8 @@ export type PickOption = {
 	value: string
 	resource?: CardSource
 	label: string
+	change?: Change
+	labelResource?: CardSource
 	/** the quiet text at the end of the row */
 	meta?: string
 	counter?: CounterProps
@@ -96,9 +100,18 @@ const toggle = (option: PickOption) => {
 				:src="o.avatarUrl"
 				:size="26"
 			/>
-			<span class="ui-pick-list__label" data-card-label
-				><slot name="label" :index>{{ o.label }}</slot></span
+			<span
+				class="ui-pick-list__label"
+				:data-card-label="!o.change || undefined"
 			>
+				<UiChange
+					v-if="o.change"
+					v-bind="preview(o.labelResource)"
+					card-label
+					:change="o.change"
+				/>
+				<template v-else>{{ o.label }}</template>
+			</span>
 			<slot name="meta" :index>
 				<UiCounter
 					v-if="o.counter"

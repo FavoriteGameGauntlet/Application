@@ -187,12 +187,6 @@ watch([query, status, () => props.filters?.join(), selected, direction], () =>
 	--filter-field-width: clamp(165px, 21cqw, 224px);
 	flex: none;
 }
-.admin-list :deep(.ui-change) {
-	font-weight: var(--fw-semibold);
-	border-radius: var(--radius-sm);
-	padding: 4px 8px;
-	max-width: 100%;
-}
 @container (max-width:850px) {
 	.row,
 	.admin-list :deep(.scroll-table__scroll > .ui-row-menu) {
