@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
@@ -24,7 +25,7 @@ const journalStore = useJournalStore()
 
 const location = resourceInterface.shared
 const title = location.label
-const query = ref('')
+const query = usePageState('query', '')
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
 const balances = computed(() =>
@@ -83,7 +84,10 @@ const columns = [
 	},
 ] as const
 type Column = (typeof columns)[number]
-const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(typeColumn)
+const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	columns,
+	typeColumn,
+)
 
 const rows = computed(() => {
 	const column = sortColumn.value

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { usePageState } from '../../composables/usePageState'
+import { computed, watch } from 'vue'
 import FilterPanel from '../../components/FilterPanel.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
@@ -9,7 +10,11 @@ import { interfacePages } from '../../interface/application'
 import { useExchangesStore } from '../../stores/exchangesStore'
 import { useJournalStore } from '../../stores/journalStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { formatResource } from '../../utils/formatResource'
+import {
+	exchangeChange,
+	changeText,
+	normalizeChangeSearch,
+} from '../../utils/formatResource'
 import ExchangeDetails from './components/ExchangeDetails.vue'
 import exchangesHeaderUrl from './exchanges-header.svg?no-inline'
 
@@ -17,16 +22,16 @@ const location = interfacePages.exchanges
 const exchanges = useExchangesStore()
 const resources = useResourcesStore()
 const journal = useJournalStore()
-const availability = ref('all')
-const query = ref('')
-const selectedId = ref<number>()
+const availability = usePageState('availability', 'all')
+const query = usePageState('query', '')
+const selectedId = usePageState<number>('selectedId')
 const filters = [
 	{ value: 'all', label: 'Все' },
 	{ value: 'available', label: 'Доступные' },
 	{ value: 'unavailable', label: 'Недоступные' },
 ]
 const offers = computed(() => {
-	const text = query.value.trim().toLowerCase()
+	const text = normalizeChangeSearch(query.value)
 	return exchanges.list.filter((offer) => {
 		if (
 			availability.value !== 'all' &&
@@ -37,10 +42,13 @@ const offers = computed(() => {
 		return [
 			offer.name,
 			offer.description,
-			...[...offer.sourceEntries, ...offer.targetEntries].map((entry) =>
-				formatResource(entry, resources.pointTypes),
+			...offer.sourceEntries.map((e) =>
+				changeText(exchangeChange(e, true, resources.pointTypes)),
 			),
-		].some((value) => value.toLowerCase().includes(text))
+			...offer.targetEntries.map((e) =>
+				changeText(exchangeChange(e, false, resources.pointTypes)),
+			),
+		].some((value) => normalizeChangeSearch(value).includes(text))
 	})
 })
 const current = computed(() => {
@@ -66,6 +74,18 @@ watch(
 	() => journal.revision,
 	() => exchanges.load(),
 	{ immediate: true },
+)
+watch(
+	[() => exchanges.loading, () => exchanges.failed, () => exchanges.list],
+	([loading, failed, list]) => {
+		if (
+			!loading &&
+			!failed &&
+			selectedId.value != null &&
+			!list.some((offer) => offer.id === selectedId.value)
+		)
+			selectedId.value = undefined
+	},
 )
 watch([availability, query], () => {
 	selectedId.value = current.value?.id

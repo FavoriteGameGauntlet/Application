@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Login } from '../../../api-facade/contracts'
@@ -24,6 +25,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
+import { signedAmount } from '../../../utils/formatResource'
 import { formatPointBound, formatPointValue } from '../../../utils/format'
 
 const route = useRoute()
@@ -36,8 +38,22 @@ const toast = useToastStore()
 const location = resourceInterface.points.children
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const requestedType = ref(route.query.pointType)
+const query = usePageState('query', '')
+if (typeof route.query.q === 'string') query.value = route.query.q
+const requestedType = usePageState<string>('pointType')
+if (typeof route.query.pointType === 'string')
+	requestedType.value = route.query.pointType
+watch(
+	() => resourcesStore.personalTypes,
+	(types) => {
+		if (
+			requestedType.value &&
+			!types.some((type) => String(type.id) === requestedType.value)
+		)
+			requestedType.value = undefined
+	},
+	{ immediate: true },
+)
 const selected = computed(
 	() =>
 		resourcesStore.personalTypes.find(
@@ -184,6 +200,7 @@ const columns = [
 type Column = (typeof columns)[number]
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	columns,
 	initialColumn ?? placeColumn,
 	initialColumn ? route.query.direction : undefined,
 )
@@ -241,12 +258,7 @@ const menuOf = (login: Login): RowMenuItems => [
 	},
 ]
 
-const formatDiff = (value: number) =>
-	value > 0
-		? `+${formatPointValue(value)}`
-		: value < 0
-			? formatPointValue(value)
-			: '—'
+const formatDiff = (value: number) => (value === 0 ? '—' : signedAmount(value))
 </script>
 
 <template>
@@ -335,8 +347,6 @@ const formatDiff = (value: number) =>
 				<span
 					class="num right"
 					:class="{
-						'num--gain': row.diff > 0,
-						'num--loss': row.diff < 0,
 						'num--muted': row.diff === 0,
 					}"
 					role="cell"
@@ -447,14 +457,6 @@ const formatDiff = (value: number) =>
 
 .num--muted {
 	color: var(--text-muted);
-}
-
-.num--gain {
-	color: var(--success-text);
-}
-
-.num--loss {
-	color: var(--danger-text);
 }
 
 .meter {

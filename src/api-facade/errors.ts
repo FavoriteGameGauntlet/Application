@@ -1,6 +1,6 @@
 import type { ApiError, PointType, SystemParameter } from './contracts'
 import { formatBounds, formatSpanExact } from '../utils/format'
-import { formatResource } from '../utils/formatResource'
+import { pointUnit } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 
 export type ErrorDetails = {
@@ -144,10 +144,7 @@ const messages: Record<string, Explanation> = {
 		const type = points?.find((p) => p.name === name)
 		if (!type || !points)
 			return `Недостаточно очков «${name}». Для оплаты нужно ${requiredPoints}.`
-		const cost = formatResource(
-			{ kind: 'points', id: type.id, name, amount: requiredPoints },
-			points,
-		)
+		const cost = `${requiredPoints} ${pointUnit(type.id, requiredPoints, name, points)}`
 		return `Недостаточно очков. Для оплаты нужно ${cost}.`
 	},
 	POINT_TYPE_ALREADY_EXISTS: ({ name }) =>

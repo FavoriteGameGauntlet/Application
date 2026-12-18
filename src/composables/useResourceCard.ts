@@ -404,5 +404,5 @@ function createController(admin: () => boolean) {
 			'aria-keyshortcuts': disclosure ? 'ArrowLeft' : undefined,
 		}
 	}
-	return { card, trigger, preview, close, reset, scrollList }
+	return { card, trigger, preview, hasPreview, close, reset, scrollList }
 }

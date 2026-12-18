@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { interfacePages as pages } from '../../interface/application'
 import type { SystemParameter } from '../../api-facade/contracts'
@@ -18,9 +19,9 @@ import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
 const page = pages['admin-parameters']
 const store = useParametersStore()
-const overrides = ref('')
-const query = ref(''),
-	group = ref(''),
+const overrides = usePageState('overrides', '')
+const query = usePageState('query', ''),
+	group = usePageState('group', ''),
 	draft = ref(''),
 	editing = ref<string>(),
 	busy = ref(false)
@@ -32,6 +33,14 @@ const options = computed(() => [
 		label: value,
 	})),
 ])
+watch(
+	options,
+	(items) => {
+		if (group.value && !items.some((o) => o.value === group.value))
+			group.value = ''
+	},
+	{ immediate: true },
+)
 const groups = computed(() => {
 	const q = query.value.trim().toLocaleLowerCase()
 	const result = new Map<string, SystemParameter[]>()

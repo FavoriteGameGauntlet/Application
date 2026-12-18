@@ -38,9 +38,19 @@ function reset() {
 }
 const filtered = computed(() => props.filters?.some(Boolean))
 const table = useTemplateRef('table')
-const { sorted, selected, direction, sort } = useColumns(toRef(props, 'rows'))
-watch([query, status, () => props.filters?.join(), selected, direction], () =>
-	table.value?.scrollToTop(),
+const { sorted, selected, direction, sort } = useColumns(
+	toRef(props, 'rows'),
+	props.columns,
+)
+watch(
+	[
+		() => query.value,
+		() => status.value,
+		() => props.filters?.join(),
+		() => selected.value,
+		direction,
+	],
+	() => table.value?.scrollToTop(),
 )
 </script>
 
@@ -186,12 +196,6 @@ watch([query, status, () => props.filters?.join(), selected, direction], () =>
 .admin-list :deep(.filter-panel) {
 	--filter-field-width: clamp(165px, 21cqw, 224px);
 	flex: none;
-}
-.admin-list :deep(.ui-change) {
-	font-weight: var(--fw-semibold);
-	border-radius: var(--radius-sm);
-	padding: 4px 8px;
-	max-width: 100%;
 }
 @container (max-width:850px) {
 	.row,

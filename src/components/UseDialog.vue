@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { resourceOfEntry } from './catalogTable'
+import ChangeList from './ChangeList.vue'
+import { actionTags } from './catalogTable'
 import { type CardSource } from '../composables/useResourceCard'
 import { useParametersStore } from '../stores/parametersStore'
 import { computed, ref, watch } from 'vue'
@@ -17,7 +18,7 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { picksEntries, pickLimit } from '../utils/applyMode'
 import { itemActionSkips } from '../utils/itemCondition'
-import { usesCounter } from '../utils/formatResource'
+import { entryChange, changeText, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
@@ -258,11 +259,15 @@ const sections = computed<FormSection[]>(() => {
 					limit: pickLimit(subject?.applyMode),
 					required: allowActionSkips.value ? undefined : 'пункт',
 					options: [
-						...(subject?.entries ?? []).map((e) => ({
-							value: String(e.entryId),
-							label: e.text ?? '',
-							resource: resourceOfEntry(e),
-						})),
+						...(subject?.entries ?? []).map((e) => {
+							const change = entryChange(e)
+							return {
+								value: String(e.entryId),
+								label: changeText(change),
+								resource: change.resource,
+								change,
+							}
+						}),
 						...(allowActionSkips.value && subject?.applyMode === 'one'
 							? [{ value: noActionChoice, label: 'Без действий' }]
 							: []),
@@ -450,6 +455,16 @@ watch(
 		@save="onSave"
 		:submit-disabled
 		@change="onChange"
-		><slot
-	/></FormDialog>
+	>
+		<template
+			v-if="
+				subject?.resource?.kind === 'item' &&
+				subject.entries.length &&
+				!choosesEntries
+			"
+			#subtitle
+			><ChangeList :changes="actionTags(subject.entries)"
+		/></template>
+		<slot />
+	</FormDialog>
 </template>

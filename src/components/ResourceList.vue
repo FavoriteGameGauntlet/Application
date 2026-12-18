@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, useId } from 'vue'
+import { usePageState } from '../composables/usePageState'
+import { computed, useTemplateRef, watch, useId } from 'vue'
 import type { ResourceKind, UserResources } from '../api-facade/contracts'
 import { useResourceCard } from '../composables/useResourceCard'
 import { useResourcesStore } from '../stores/resourcesStore'
@@ -24,9 +25,11 @@ const { trigger, scrollList } = useResourceCard()
 const resourcesStore = useResourcesStore()
 
 const results = useTemplateRef('results')
-const expandedItems = ref(new Set<number>())
+const expandedItems = usePageState('expanded:' + category, new Set<number>())
 const owner = computed(() => resources?.user.login)
-watch(owner, () => expandedItems.value.clear())
+watch(owner, (_, previous) => {
+	if (previous) expandedItems.value.clear()
+})
 
 // The effect catalogue carries the event threshold, which is absent from the inventory.
 watch(
@@ -176,6 +179,7 @@ watch([owner, () => category, () => query], () => {
 		<slot name="header" :count="rows.length" />
 		<UiScrollArea
 			ref="results"
+			:remember="category"
 			class="resource-list__rows"
 			@scroll="scrollList"
 		>

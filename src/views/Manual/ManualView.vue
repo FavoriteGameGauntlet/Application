@@ -4,6 +4,8 @@ import { interfacePages as pages } from '../../interface/application'
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Login, ManualChange } from '../../api-facade/contracts'
+import ChangeList from '../../components/ChangeList.vue'
+import { actionTags } from '../../components/catalogTable'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
@@ -51,6 +53,12 @@ const page = computed(() =>
 		? { ...pages.manual, title: 'Исправить запись' }
 		: pages.manual,
 )
+
+const useLabels = {
+	items: 'Использован предмет',
+	perks: 'Использован перк',
+	effects: 'Завершён эффект',
+}
 
 const parentLabel = computed(() => {
 	switch (draft.value?.kind) {
@@ -492,7 +500,7 @@ watch(
 				@add="addRow"
 			/>
 
-			<UiScrollArea ref="editor" class="card__rows">
+			<UiScrollArea ref="editor" remember="rows" class="card__rows">
 				<div v-if="hiddenSource" class="card card--quiet">
 					Исходная запись скрыта
 				</div>
@@ -525,15 +533,15 @@ watch(
 
 				<div v-else-if="draft.kind === 'use'" class="hero">
 					<span class="hero__accent"></span>
-					<span class="card__label">{{
-						draft.source === 'items'
-							? 'Использован предмет'
-							: 'Использован перк'
-					}}</span>
+					<span class="card__label">{{ useLabels[draft.source] }}</span>
 					<span class="hero__name" v-bind="trigger(draft.resource)">{{
 						draft.name
 					}}</span>
-					<span v-if="draft.description" class="hero__desc">{{
+					<ChangeList
+						v-if="draft.entries?.length"
+						:changes="actionTags(draft.entries)"
+					/>
+					<span v-else-if="draft.description" class="hero__desc">{{
 						draft.description
 					}}</span>
 				</div>

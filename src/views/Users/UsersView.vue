@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Member, UserStatus } from '../../api-facade/contracts'
@@ -41,11 +42,12 @@ const statusOptions = Object.entries(statusLabels).map(([value, label]) => ({
 	value,
 	label,
 }))
-const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const status = ref(
-	statusOptions.find(({ value }) => value === route.query.status)?.value ??
-		'all',
-)
+const query = usePageState('query', '')
+if (typeof route.query.q === 'string') query.value = route.query.q
+const status = usePageState('status', 'all')
+if (typeof route.query.status === 'string')
+	status.value =
+		statusOptions.find((o) => o.value === route.query.status)?.value ?? 'all'
 
 const statusOrder: Record<UserStatus, number> = {
 	playing: 0,
@@ -107,6 +109,7 @@ type Column = (typeof columns)[number]
 
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	columns,
 	initialColumn ?? playedColumn,
 	initialColumn ? route.query.direction : undefined,
 )

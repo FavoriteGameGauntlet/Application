@@ -23,8 +23,6 @@ type Props = {
 	sub?: boolean
 	placeholder?: string
 	showSelectedHint?: boolean
-	/** colours the chosen text: gaining is green, losing is red */
-	tone?: 'get' | 'lose'
 	/** the list is at least this wide, whatever the width of the button */
 	panelWidth?: number
 }
@@ -55,10 +53,7 @@ function onSelect(value: string) {
 		<button
 			ref="trigger"
 			class="ui-picker"
-			:class="[
-				{ 'ui-picker--active': active, 'ui-picker--invalid': invalid },
-				tone && `ui-picker--${tone}`,
-			]"
+			:class="{ 'ui-picker--active': active, 'ui-picker--invalid': invalid }"
 			type="button"
 			:aria-label="
 				label
@@ -161,14 +156,6 @@ function onSelect(value: string) {
 
 .ui-picker--active {
 	border-color: var(--accent);
-}
-
-.ui-picker--get {
-	color: var(--success-text);
-}
-
-.ui-picker--lose {
-	color: var(--danger-text);
 }
 
 .ui-picker__text {

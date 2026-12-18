@@ -6,7 +6,7 @@ import UiChange from './ui/UiChange.vue'
 import UiPopover from './ui/UiPopover.vue'
 
 defineProps<{ title: string; changes: Change[] }>()
-const { trigger, card, close } = useResourceCard()
+const { card, close } = useResourceCard()
 const anchor = ref<HTMLElement | null>(null)
 const list = useTemplateRef('list')
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -73,11 +73,9 @@ onBeforeUnmount(keep)
 			<UiChange
 				v-for="(change, i) in changes"
 				:key="i"
-				v-bind="trigger(change.resource)"
 				class="reward-popover__change"
-				:tone="change.tone"
-				>{{ change.text }}</UiChange
-			>
+				:change="change"
+			/>
 		</div>
 	</UiPopover>
 </template>

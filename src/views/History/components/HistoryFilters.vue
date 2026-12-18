@@ -1,15 +1,8 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import { withAll } from '../../../components/filterOptions'
 import { Temporal } from '@js-temporal/polyfill'
-import {
-	computed,
-	nextTick,
-	reactive,
-	ref,
-	useId,
-	useTemplateRef,
-	watch,
-} from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import type {
 	CatalogOption,
 	JournalQuery,
@@ -41,7 +34,14 @@ const empty = {
 	from: '',
 	to: '',
 }
-const filters = reactive({ ...empty, user: user ?? '' })
+const filters = usePageState('filters', { ...empty }).value
+if (user) Object.assign(filters, empty, { user })
+else if (
+	filters.user &&
+	!members.userOptions.some((o) => o.value === filters.user)
+)
+	filters.user = ''
+
 const open = ref(false)
 const anchor = ref<HTMLButtonElement | null>(null)
 const extraLabelId = useId()
@@ -81,6 +81,7 @@ watch(
 		)
 			filters.id = ''
 	},
+	{ immediate: true },
 )
 async function toggleExtra(event: MouseEvent) {
 	anchor.value = event.currentTarget as HTMLButtonElement
@@ -106,8 +107,8 @@ watch(
 )
 watch(
 	() => filters.resource,
-	async (kind, _, onCleanup) => {
-		filters.id = ''
+	async (kind, previous, onCleanup) => {
+		if (previous !== undefined) filters.id = ''
 		catalog.value = []
 		if (!kind || kind === 'points') return
 		let active = true
@@ -116,12 +117,16 @@ watch(
 		})
 		try {
 			const entries = await resources.loadCatalog(catalogKinds[kind])
-			if (active) catalog.value = entries
+			if (active) {
+				catalog.value = entries
+				if (filters.id && !entries.some((e) => String(e.id) === filters.id))
+					filters.id = ''
+			}
 		} catch (e) {
 			if (active) toast.error(e)
 		}
 	},
-	{ flush: 'sync' },
+	{ flush: 'sync', immediate: true },
 )
 watch(
 	(): JournalQuery => ({

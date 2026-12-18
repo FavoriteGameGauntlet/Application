@@ -1,13 +1,19 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
+import { vScrollPosition } from '../../composables/useScrollPosition'
 import { useTemplateRef } from 'vue'
 
+const { remember } = defineProps<{ remember?: string }>()
+const position = remember
+	? usePageState('scroll:' + remember, { top: 0, left: 0 }).value
+	: undefined
 const el = useTemplateRef<HTMLElement>('el')
 
 defineExpose({ el })
 </script>
 
 <template>
-	<div ref="el" class="ui-scroll-area">
+	<div ref="el" v-scroll-position="position" class="ui-scroll-area">
 		<slot />
 	</div>
 </template>

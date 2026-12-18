@@ -1,3 +1,8 @@
+import {
+	type Change,
+	entryChange,
+	changeText,
+} from '../../../utils/formatResource'
 import { type CardSource } from '../../../composables/useResourceCard'
 import type {
 	CatalogEntry,
@@ -9,11 +14,9 @@ import type {
 	UserResources,
 } from '../../../api-facade/contracts'
 import {
-	resourceOfEntry,
+	actionTags,
 	catalogTags,
 	entryRecipient,
-	itemEntryTone,
-	type CatalogTag,
 } from '../../../components/catalogTable'
 import {
 	compareTableBounds,
@@ -35,14 +38,14 @@ export type ResourceRow = {
 	| {
 			kind: 'perks'
 			perk: Perk
-			modifiers: CatalogTag[]
-			abilityChanges: CatalogTag[]
+			modifiers: Change[]
+			abilityChanges: Change[]
 	  }
-	| { kind: 'effects'; effect: Effect; modifiers: CatalogTag[] }
+	| { kind: 'effects'; effect: Effect; modifiers: Change[] }
 	| {
 			kind: 'pending'
 			change: PendingEffectEndChange
-			lines: (CatalogTag & { recipient: string })[]
+			lines: (Change & { recipient: string })[]
 	  }
 )
 
@@ -61,7 +64,6 @@ export function resourceRows(
 					...item,
 					id: group.itemId,
 					deleted: false,
-					changes: item.entries?.map((e) => e.text ?? ''),
 					usesMax: group.copies.every((copy) => copy.usesMax === item.usesMax)
 						? item.usesMax
 						: null,
@@ -79,14 +81,9 @@ export function resourceRows(
 			return (resources?.perks ?? []).map((perk) => {
 				const entry = { ...perk, perkKind: perk.kind, deleted: false }
 				const { ability } = perk
-				const abilityChanges: CatalogTag[] =
-					ability?.entries.map((action, i) => ({
-						text: ability.changes?.[i] ?? action.text ?? '',
-						tone: itemEntryTone(action),
-						resource: resourceOfEntry(action),
-					})) ?? []
+				const abilityChanges = actionTags(ability?.entries)
 				if (ability?.isManualChange)
-					abilityChanges.push({ text: 'Ручное изменение', tone: 'plain' })
+					abilityChanges.push({ text: 'Ручное изменение' })
 				return {
 					kind: 'perks',
 					id: perk.id,
@@ -119,10 +116,8 @@ export function resourceRows(
 		case 'pending':
 			return pending.map((change) => {
 				const entry = catalog.get(change.effectId)
-				const lines = change.entries.map((e, i) => ({
-					text: change.changes?.[i] ?? e.text ?? '',
-					tone: itemEntryTone(e),
-					resource: resourceOfEntry(e),
+				const lines = change.entries.map((e) => ({
+					...entryChange(e, false),
 					recipient: entryRecipient(e),
 				}))
 				// Completion freezes the changes. Later edits to the catalogue must not replace them.
@@ -140,7 +135,6 @@ export function resourceRows(
 							entries: change.entries,
 							applyMode: change.applyMode,
 							isManualChange: change.isManualChange,
-							changes: lines.map((line) => line.text),
 						},
 					},
 				}
@@ -187,7 +181,7 @@ const modifiers: Column = {
 	direction: 'ascending',
 	value: (r) =>
 		r.kind === 'perks' || r.kind === 'effects'
-			? r.modifiers.map((m) => m.text).join(' ')
+			? r.modifiers.map(changeText).join(' ')
 			: null,
 }
 export const columns: Record<InventoryView, Column[]> = {
@@ -208,9 +202,7 @@ export const columns: Record<InventoryView, Column[]> = {
 			label: 'Способность',
 			direction: 'ascending',
 			value: (r) =>
-				r.kind === 'perks'
-					? r.abilityChanges.map((a) => a.text).join(' ')
-					: null,
+				r.kind === 'perks' ? r.abilityChanges.map(changeText).join(' ') : null,
 		},
 		uses,
 	],
@@ -251,7 +243,7 @@ export const columns: Record<InventoryView, Column[]> = {
 			label: 'Изменения',
 			direction: 'ascending',
 			value: (r) =>
-				r.kind === 'pending' ? r.lines.map((l) => l.text).join(' ') : null,
+				r.kind === 'pending' ? r.lines.map(changeText).join(' ') : null,
 		},
 		{
 			label: 'Завершён',

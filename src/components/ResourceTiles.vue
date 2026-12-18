@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
+import { providePageTab } from '../composables/usePageState'
 import { useResourceCard } from '../composables/useResourceCard'
 import { useJournalStore } from '../stores/journalStore'
 import ResourceList from './ResourceList.vue'
@@ -16,6 +17,7 @@ type Props = {
 
 const { resources, mine } = defineProps<Props>()
 
+providePageTab(() => resources?.user.login ?? '')
 const categories = ['points', 'items', 'perks', 'effects'] as const
 const locations = computed(() =>
 	mine ? pages.home.children : pages['user-detail'].children,
@@ -38,7 +40,12 @@ watch([() => resources?.user.login, () => journal.revision], close)
 				<h2 class="tile__title">{{ locations[category].label }}</h2>
 				<RouterLink class="tile__link" :to="linkTo(category)">Все</RouterLink>
 			</div>
-			<ResourceList class="tile__list" :resources :category>
+			<ResourceList
+				:key="resources?.user.login"
+				class="tile__list"
+				:resources
+				:category
+			>
 				<template #empty>
 					<span class="tile__empty" role="status">Пусто</span>
 				</template>

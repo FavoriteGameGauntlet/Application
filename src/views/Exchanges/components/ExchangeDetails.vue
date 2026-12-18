@@ -19,9 +19,9 @@ import {
 } from '../../../utils/payment'
 import { paymentCosts, useExchangeSide, confirmationRows } from '../exchange'
 import ExchangeBalance from './ExchangeBalance.vue'
-import ExchangeLabel from './ExchangeLabel.vue'
+import UiChange from '../../../components/ui/UiChange.vue'
 
-const { preview, trigger } = useResourceCard()
+const { preview } = useResourceCard()
 
 const { offer } = defineProps<{ offer: ExchangeOffer }>()
 const location = interfacePages.exchanges.children
@@ -121,6 +121,7 @@ async function pay(picked: Record<number, number[]>) {
 	<section class="details" :aria-label="location.preview.label">
 		<UiScrollArea
 			class="body"
+			:remember="'offer:' + offer.id"
 			tabindex="0"
 			:inert="confirming || !!choices || busy"
 		>
@@ -131,7 +132,10 @@ async function pay(picked: Record<number, number[]>) {
 			<div class="sections">
 				<section v-for="side in sides" :key="side.label" class="options">
 					<span class="label side-head">{{ side.label }}</span>
-					<UiScrollArea class="option-scroll">
+					<UiScrollArea
+						class="option-scroll"
+						:remember="'offer:' + offer.id + ':' + side.label"
+					>
 						<UiPickList
 							v-if="side.chooses"
 							v-model="side.picked.value"
@@ -139,11 +143,6 @@ async function pay(picked: Record<number, number[]>) {
 							:options="side.options.value"
 							:limit="side.limit"
 						>
-							<template #label="{ index }"
-								><ExchangeLabel
-									v-bind="preview(side.options.value[index].labelResource)"
-									:item="side.options.value[index]"
-							/></template>
 							<template #meta="{ index }"
 								><ExchangeBalance :row="side.options.value[index]" in-list
 							/></template>
@@ -156,9 +155,10 @@ async function pay(picked: Record<number, number[]>) {
 								v-bind="preview(row.resource)"
 								:tabindex="row.resource ? 0 : undefined"
 							>
-								<strong v-bind="trigger(row.labelResource)" data-card-label
-									><ExchangeLabel :item="row"
-								/></strong>
+								<UiChange
+									:preview="row.resource ? 'passive' : 'standalone'"
+									:change="row.change"
+								/>
 								<ExchangeBalance :row />
 							</div>
 						</template>
@@ -197,12 +197,9 @@ async function pay(picked: Record<number, number[]>) {
 					<span class="dialog__name" data-card-label role="cell">{{
 						row.name
 					}}</span>
-					<span
-						class="dialog__right dialog__delta"
-						:class="row.gain ? 'dialog__delta--gain' : 'dialog__delta--loss'"
-						role="cell"
-						>{{ row.delta }}</span
-					>
+					<span class="dialog__right" role="cell"
+						><UiChange :change="row.delta"
+					/></span>
 					<span
 						v-if="row.was === undefined"
 						class="dialog__right dialog__was"
@@ -298,10 +295,6 @@ h2 {
 	color: var(--text-strong);
 	flex-wrap: wrap;
 }
-.item strong {
-	font: 500 16px/1.45 var(--font-body);
-	overflow-wrap: anywhere;
-}
 .action {
 	display: flex;
 	justify-content: flex-end;
@@ -376,22 +369,9 @@ h2 {
 	color: var(--text-strong);
 }
 
-.dialog__delta,
 .dialog__was {
 	font: 500 14px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
-}
-
-.dialog__delta {
-	font-weight: 600;
-}
-
-.dialog__delta--gain {
-	color: var(--success-text);
-}
-
-.dialog__delta--loss {
-	color: var(--danger-text);
 }
 
 .dialog__was {

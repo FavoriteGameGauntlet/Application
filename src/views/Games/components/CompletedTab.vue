@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import GameTableSection from './GameTableSection.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { computed, ref, watch } from 'vue'
@@ -54,8 +55,8 @@ const stateOptions = (Object.keys(stateLabels) as StateFilter[]).map(
 	(value) => ({ value, label: stateLabels[value] }),
 )
 
-const query = ref('')
-const state = ref<StateFilter>('all')
+const query = usePageState('query', '')
+const state = usePageState<StateFilter>('state', 'all')
 
 const reviewing = ref<{ game: GameHistoryEntry; editing: boolean }>()
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { providePageTab, usePageState } from '../../composables/usePageState'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -43,7 +44,8 @@ const catalog = ref<InstanceType<typeof CatalogBrowser>>()
 const tabs = (['changes', 'changeGroups', 'games', 'gameGroups'] as const).map(
 	(value) => ({ value, label: places[value].label }),
 )
-const tab = ref('changes')
+const tab = usePageState('tab', 'changes')
+providePageTab(() => tab.value)
 const showGroups = computed(
 	() => tab.value === 'changeGroups' || tab.value === 'gameGroups',
 )
@@ -180,8 +182,9 @@ async function confirmRemoval() {
 			arrow-navigation
 			:aria-label="pages['admin-wheel'].label"
 		/>
-		<WheelGroups :active="showGroups" />
+		<WheelGroups v-if="showGroups" :key="kind" />
 		<CatalogBrowser
+			:key="kind"
 			v-if="!showGroups"
 			ref="catalog"
 			view="wheel"

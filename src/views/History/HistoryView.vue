@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { useResourceCard, historyCard } from '../../composables/useResourceCard'
 import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
@@ -28,9 +29,20 @@ const user = computed(() =>
 	typeof route.query.user === 'string' ? route.query.user : undefined,
 )
 const query = ref<JournalQuery | null>(null)
+const depth = usePageState('depth', 1)
+const selectedId = usePageState<number>('selected')
+const feedPosition = usePageState('scroll:feed', { top: 0, left: 0 })
 const { entries, cursor, pending, ended, failed, more, retry } =
-	useJournalPages(() => query.value)
+	useJournalPages(() => query.value, depth)
 const selected = ref<JournalEntry>()
+watch(selected, (entry) => {
+	selectedId.value = entry?.id
+})
+watch([pending, failed], ([busy, error]) => {
+	if (busy || error || selected.value || selectedId.value == null) return
+	selected.value = entries.value.find((e) => e.id === selectedId.value)
+	if (!selected.value) selectedId.value = undefined
+})
 const resources = useResourcesStore()
 watch(
 	() => resources.visiblePointIds,
@@ -48,6 +60,11 @@ watch(
 const feed = useTemplateRef<InstanceType<typeof UiScrollArea>>('feed')
 let trigger: HTMLButtonElement | null = null
 function filter(value: JournalQuery) {
+	if (query.value || user.value) {
+		depth.value = 1
+		selectedId.value = undefined
+		feedPosition.value.top = 0
+	}
 	query.value = value
 	selected.value = undefined
 	trigger = null
@@ -94,7 +111,12 @@ const days = computed(() => {
 				<div class="feed__columns" aria-hidden="true">
 					<span>Время</span><span>Инициатор</span><span>Событие</span>
 				</div>
-				<UiScrollArea ref="feed" class="feed__scroll" :aria-busy="!!pending">
+				<UiScrollArea
+					ref="feed"
+					remember="feed"
+					class="feed__scroll"
+					:aria-busy="!!pending"
+				>
 					<template v-for="group in days" :key="group.day">
 						<h3 class="feed__day">
 							<UiIcon name="calendar" :size="14" />{{

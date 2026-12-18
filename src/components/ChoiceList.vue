@@ -58,6 +58,7 @@ watch(
 			<UiScrollArea
 				v-else
 				ref="choices"
+				remember="choices"
 				class="choices"
 				role="group"
 				:aria-label="listLabel ?? title"

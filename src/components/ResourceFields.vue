@@ -114,7 +114,6 @@ function normalizeAmount(event: Event) {
 		label="Действие"
 		:sub
 		:groups="picked ? pickedActions : changes"
-		:tone="action === 'get' || action === 'lose' ? action : undefined"
 		:model-value="action"
 		:panel-width="190"
 		:invalid="invalidAction"

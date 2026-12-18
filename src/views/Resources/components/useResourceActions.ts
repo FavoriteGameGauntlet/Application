@@ -178,7 +178,7 @@ export function useResourceActions(
 				const item = chosenItem.value
 				return {
 					...base,
-					text: item?.useText ?? row.description,
+					text: item?.entries?.length ? '' : row.description,
 					entries: item?.entries ?? [],
 					applyMode: item?.applyMode ?? 'all',
 					conditions: item?.conditions ?? [],

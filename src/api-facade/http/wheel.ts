@@ -13,11 +13,10 @@ import { toPaymentBody } from './payment'
 import {
 	type NamedChangeEntryDto,
 	type NamedItemEntryDto,
-	toItemEntryText,
 	toResourceRef,
 } from './changeEntry'
 import { currentLogin, getPointTypes, partyPath } from './context'
-import { toItemEntryRow, toUseEntries } from './rows'
+import { toUseEntries } from './rows'
 
 type RolledWheelRowDto = {
 	name: string
@@ -124,8 +123,7 @@ export const toCatalogGroup = (
 		id: row.id,
 		name: row.name,
 		...(row.description !== undefined && { description: row.description }),
-		changes: (row.entries ?? []).map((e) => toItemEntryText(e, pointTypes)),
-		entries: (row.entries ?? []).map(toItemEntryRow),
+		entries: toUseEntries(row.entries ?? [], pointTypes),
 		isManualChange: row.isManualChange === true,
 		applyMode: row.applyMode ?? 'all',
 	})),

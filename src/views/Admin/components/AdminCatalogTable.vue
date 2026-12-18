@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
+import { type Change, changeText } from '../../../utils/formatResource'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { useAdminRows } from './useAdminRows'
 import { choices } from '../../../components/filterOptions'
@@ -10,10 +12,10 @@ import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '../../../api-facade/contracts'
 import {
 	type CatalogView,
-	resourceOfEntry,
+	actionTags,
 	catalogKindOf,
 	pointVisibility as access,
-	itemEntryTone,
+	modifierTags,
 	catalogTags,
 	filterCatalogEntries,
 } from '../../../components/catalogTable'
@@ -35,7 +37,7 @@ import {
 	catalogPageNames,
 } from '../../../interface/application'
 
-const { preview, trigger, close } = useResourceCard()
+const { preview, close } = useResourceCard()
 
 type Props = {
 	/** the page of the catalogue: its own route picks it */
@@ -46,8 +48,8 @@ const sessionStore = useSessionStore()
 
 const { view } = defineProps<Props>()
 
-const tone = (value: 'plus' | 'minus' | 'plain') =>
-	value === 'plain' ? 'neutral' : value
+const firstChange = (changes: Change[]) =>
+	changes.length ? changeText(changes[0]) : undefined
 const bounds = ['minimum', 'maximum', 'startValue'] as const
 
 const store = useAdminCatalogStore()
@@ -56,9 +58,9 @@ const resources = useResourcesStore()
 const grants = useConditionalGrantsStore()
 const toast = useToastStore()
 
-const query = ref('')
+const query = usePageState('query', '')
 /** the entry in the drawer */
-const openId = ref<number>()
+const openId = usePageState<number>('openId')
 function openRow(id: number) {
 	close()
 	openId.value = id
@@ -79,7 +81,7 @@ const entries = computed((): CatalogEntry[] | undefined => {
 	return list?.filter((e) => e.isShared === (view === 'shared'))
 })
 
-const selection = ref('')
+const selection = usePageState('selection', '')
 const isPoints = computed(() => kind.value === 'point-types')
 const modes = {
 	all: 'Все сразу',
@@ -133,7 +135,7 @@ const total = (e: CatalogEntry) =>
 const col = column<CatalogEntry>
 const heads = (() => {
 	const name = col('Название', (e) => e.name)
-	const mods = col('Модификаторы', (e) => e.changes?.[0])
+	const mods = col('Модификаторы', (e) => firstChange(modifierTags(e)))
 	if (isPoints.value)
 		return [
 			name,
@@ -147,7 +149,7 @@ const heads = (() => {
 	if (view === 'items')
 		return [
 			name,
-			col('Изменения', (e) => e.changes?.[0]),
+			col('Изменения', (e) => firstChange(actionTags(e.entries))),
 			col('Применение', (e) => modes[e.applyMode ?? 'all']),
 			col('Лимит', (e) => e.usesMax ?? 1, true),
 			col('У игроков', total, true),
@@ -156,7 +158,7 @@ const heads = (() => {
 		return [
 			name,
 			mods,
-			col('Способность', (e) => e.ability?.changes?.[0]),
+			col('Способность', (e) => firstChange(actionTags(e.ability?.entries))),
 			col('Лимит', (e) => e.ability?.uses?.max, true),
 		]
 	return [
@@ -217,6 +219,15 @@ watch(
 const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
 	store.loadCatalog(kind.value),
 )
+watch([loadingRows, failedRows, entries], ([loading, failed, list]) => {
+	if (
+		!loading &&
+		!failed &&
+		list &&
+		!list.some((entry) => entry.id === openId.value)
+	)
+		openId.value = undefined
+})
 void loadRows()
 const catalogTitles = {
 	points: 'Типы личных очков',
@@ -321,10 +332,8 @@ const catalogTitles = {
 						<UiChange
 							v-for="(tag, i) in catalogTags(view, entry)"
 							:key="i"
-							v-bind="trigger(tag.resource)"
-							:tone="tone(tag.tone)"
-							>{{ tag.text }}</UiChange
-						>
+							:change="tag"
+						/>
 						<span
 							v-if="!catalogTags(view, entry).length && !entry.isManualChange"
 							>—</span
@@ -346,12 +355,10 @@ const catalogTitles = {
 					<template v-else-if="view === 'perks'">
 						<div class="table-cell-list" role="cell">
 							<UiChange
-								v-for="(action, i) in entry.ability?.entries"
+								v-for="(action, i) in actionTags(entry.ability?.entries)"
 								:key="i"
-								v-bind="trigger(resourceOfEntry(action))"
-								:tone="tone(itemEntryTone(action))"
-								>{{ entry.ability?.changes?.[i] ?? action.text }}</UiChange
-							>
+								:change="action"
+							/>
 							<UiBadge v-if="entry.ability?.isManualChange"
 								>Ручное изменение</UiBadge
 							>
@@ -387,7 +394,8 @@ const catalogTitles = {
 		</template></AdminList
 	>
 	<CatalogEntryDrawer
-		v-if="current"
+		v-if="current && !loadingRows && !failedRows"
+		:key="current.id"
 		:view
 		:entry="current"
 		@close="openId = undefined"

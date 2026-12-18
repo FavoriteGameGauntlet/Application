@@ -8,17 +8,18 @@ import type {
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { isPickComplete, pickLimit, picksEntries } from '../../utils/applyMode'
-import { formatResource } from '../../utils/formatResource'
+import {
+	resourceAmount,
+	exchangeChange,
+	changeText,
+} from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
-
-const amountOf = (entry: ResourceRef) =>
-	entry.kind === 'points' || entry.kind === 'item' ? entry.amount : 1
 
 // Only payment uses totals. The choice on each side still refers to individual entries.
 export function paymentCosts(entries: ResourceRef[]) {
 	const costs: CostRef[] = []
 	for (const entry of entries) {
-		const amount = amountOf(entry)
+		const amount = resourceAmount(entry)
 		const existing = costs.find(
 			(cost) => cost.kind === entry.kind && cost.id === entry.id,
 		)
@@ -70,7 +71,7 @@ export function useExchangeSide(
 
 	const options = computed(() =>
 		entries.map((entry) => {
-			const amount = amountOf(entry)
+			const amount = resourceAmount(entry)
 			const type =
 				entry.kind === 'points'
 					? resources.visiblePointTypes.find((t) => t.id === entry.id)
@@ -100,7 +101,7 @@ export function useExchangeSide(
 								(r) =>
 									r !== entry && r.kind === entry.kind && r.id === entry.id,
 							)
-							.reduce((sum, r) => sum + amountOf(r), 0)
+							.reduce((sum, r) => sum + resourceAmount(r), 0)
 					: 0
 			const needed = amount + others
 			const spendable =
@@ -113,10 +114,7 @@ export function useExchangeSide(
 					: 0
 			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
-			const label =
-				entry.kind === 'item'
-					? entry.name
-					: formatResource(entry, resources.pointTypes)
+			const change = exchangeChange(entry, giving, resources.pointTypes)
 			const was = entry.kind === 'perk' ? (before ? 'Есть' : 'Нет') : before
 			const now = entry.kind === 'perk' ? 'Есть' : after
 			// Keep the balance hint accessible when the payment row has a counter.
@@ -124,9 +122,9 @@ export function useExchangeSide(
 			return {
 				entry,
 				resource: hasBalance ? undefined : entry,
-				labelResource: hasBalance ? entry : undefined,
 				value,
-				label,
+				label: changeText(change),
+				change,
 				amount,
 				maximum,
 				meta:
@@ -182,8 +180,7 @@ export function confirmationRows(sides: ExchangeSide[]) {
 				return {
 					entry: row.entry,
 					name,
-					gain: !side.giving,
-					delta: (side.giving ? '−' : '+') + row.amount,
+					delta: side.giving ? -row.amount : row.amount,
 					was: undefined,
 					now: undefined,
 				}
@@ -195,11 +192,10 @@ export function confirmationRows(sides: ExchangeSide[]) {
 			balances.set(key, after)
 			return {
 				entry: row.entry,
-				name: kind === 'perk' ? row.label : name,
+				name: kind === 'perk' ? 'перк ' + name : name,
 				was: kind === 'perk' ? (before ? 'Есть' : 'Нет') : before,
 				now: kind === 'perk' ? (after ? 'Есть' : 'Нет') : after,
-				gain: !side.giving,
-				delta: (side.giving ? '−' : '+') + Math.abs(after - before),
+				delta: after - before,
 			}
 		}),
 	)

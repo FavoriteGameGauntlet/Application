@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { triggerResource } from '../../components/catalogTable'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { choices } from '../../components/filterOptions'
@@ -42,7 +43,12 @@ import {
 	triggerFilterValue,
 	type Parsed,
 } from '../../utils/formRows'
-import { rewardChange } from '../../utils/formatResource'
+import { useResourcesStore } from '../../stores/resourcesStore'
+import {
+	changeText,
+	rewardChange,
+	normalizeChangeSearch,
+} from '../../utils/formatResource'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 
 const { trigger } = useResourceCard()
@@ -50,6 +56,9 @@ const { trigger } = useResourceCard()
 const sessionStore = useSessionStore()
 
 const location = interfacePages['admin-rewards']
+const resources = useResourcesStore()
+const changesOf = (rule: RewardRule) =>
+	rule.entries.map((e) => rewardChange(e, resources.pointTypes))
 const rewards = useRewardsStore()
 const catalog = useAdminCatalogStore()
 const toast = useToastStore()
@@ -272,8 +281,8 @@ const remove = async () => {
 	if (removing.value && (await rewards.remove(removing.value.id)))
 		removing.value = undefined
 }
-const query = ref('')
-const category = ref('')
+const query = usePageState('query', '')
+const category = usePageState('category', '')
 const eventOptions = computed(() =>
 	choices(
 		...Array.from(
@@ -282,7 +291,7 @@ const eventOptions = computed(() =>
 		),
 	),
 )
-watch(eventOptions, (opts) => {
+watch([eventOptions, isLoaded], ([opts]) => {
 	if (isLoaded.value && !opts.some((o) => o.value === category.value))
 		category.value = ''
 })
@@ -290,11 +299,11 @@ const col = column<RewardRule>
 const columns = [
 	col('Событие', (r) => triggerEventLabel(r.trigger.eventKind)),
 	col('Уточнение', (r) => filterLabel(r.trigger) || null),
-	col('Изменения', (r) => r.entries.map((e) => rewardChange(e).text).join(' ')),
+	col('Изменения', (r) => changesOf(r).map(changeText).join(' ')),
 ]
 
 const rows = computed(() => {
-	const q = query.value.toLowerCase().trim()
+	const q = normalizeChangeSearch(query.value)
 	return rewards.list
 		.filter((r) => !category.value || r.trigger.eventKind === category.value)
 		.filter(
@@ -303,8 +312,9 @@ const rows = computed(() => {
 				[
 					triggerEventLabel(rule.trigger.eventKind),
 					filterLabel(rule.trigger),
-					...rule.entries.map((entry) => rewardChange(entry).text),
-				].some((text) => text.toLowerCase().includes(q)),
+					...rule.entries.map((entry) => entry.name),
+					...changesOf(rule).map(changeText),
+				].some((text) => normalizeChangeSearch(text).includes(q)),
 		)
 })
 </script>
@@ -360,12 +370,10 @@ const rows = computed(() => {
 				<template v-if="rule.entries.length">
 					<div class="table-cell-list" role="cell">
 						<UiChange
-							v-for="(change, index) in rule.entries.map(rewardChange)"
+							v-for="(change, index) in changesOf(rule)"
 							:key="index"
-							v-bind="trigger(change.resource)"
-							:tone="change.tone"
-							>{{ change.text }}</UiChange
-						>
+							:change="change"
+						/>
 					</div>
 				</template>
 				<span v-else class="filter" role="cell">Без изменений</span>

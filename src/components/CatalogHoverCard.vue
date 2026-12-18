@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChange from './ui/UiChange.vue'
 import type { CostRef } from '../api-facade/contracts'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
@@ -28,6 +29,9 @@ const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
 // The active cell can stretch across a column, even when its label is just one word.
 function labelRect() {
 	const label = owner.querySelector('[data-card-label]') ?? owner
+	// Keep the signed amount visible when the card opens to the left of a badge.
+	const anchorBox = label.closest('[data-card-anchor]')
+	if (anchorBox) return anchorBox.getBoundingClientRect()
 	const bounds = label.getBoundingClientRect()
 	if (bounds.width <= 1 || bounds.height <= 1)
 		return owner.getBoundingClientRect()
@@ -68,7 +72,7 @@ const sections = computed(() => {
 		const costs = price(costSource, resources.pointTypes)
 		result.push({
 			title: 'Цена прокрута',
-			lines: (costs.length ? costs : ['Бесплатно']).map((text) => ({ text })),
+			lines: costs.length ? costs : [{ text: 'Бесплатно' }],
 		})
 	}
 	return result
@@ -155,7 +159,12 @@ const limits = computed(() =>
 						>
 							<UiIcon v-if="line.icon" :name="line.icon" :size="15" />
 							<span v-if="line.label">{{ line.label }}</span>
-							<strong :class="line.tone">{{ line.text }}</strong>
+							<UiChange
+								v-if="line.amount != null"
+								class="amount"
+								preview="passive"
+								:change="line"
+							/><strong v-else>{{ line.text }}</strong>
 						</div>
 					</section>
 				</template>
@@ -264,10 +273,7 @@ strong {
 	font-weight: var(--fw-semibold);
 	color: var(--text-strong);
 }
-.plus {
-	color: var(--success-text);
-}
-.minus {
-	color: var(--danger-text);
+.line--labelled .amount {
+	justify-self: end;
 }
 </style>

@@ -1,5 +1,4 @@
-import type { PointType, ResourceRef } from '../contracts'
-import { formatResource } from '../../utils/formatResource'
+import type { ResourceRef } from '../contracts'
 
 /** NamedChangeEntry: exactly one target is set, the name is left out when the target is gone */
 export type NamedChangeEntryDto = {
@@ -16,7 +15,7 @@ export type NamedChangeEntryDto = {
 	amount: number
 }
 
-/** the backend keeps a cost negative, the client shows the amount without the sign */
+/** Exchange quantities are absolute. The side determines the displayed sign. */
 export const toResourceRef = (entry: NamedChangeEntryDto): ResourceRef => {
 	const amount = Math.abs(entry.amount)
 	const entryId = entry.entryId === undefined ? {} : { entryId: entry.entryId }
@@ -77,61 +76,9 @@ export const entryName = (entry: NamedChangeEntryDto) =>
 	entry.effectName ??
 	''
 
-export const signOf = (amount: number) => (amount < 0 ? '−' : '+')
-
-/** «+50 золота», «−Щит ×2», «+перк Коллекционер» */
-export const toChangeText = (
-	entry: NamedChangeEntryDto,
-	pointTypes: PointType[],
-) =>
-	`${signOf(entry.amount)}${formatResource(toResourceRef(entry), pointTypes)}`
-
-/** an entry of an item or of a perk ability, which may act on the chosen users */
-export const toItemEntryText = (
-	entry: NamedItemEntryDto,
-	pointTypes: PointType[],
-) => {
-	const count = Math.abs(entry.amount) > 1 ? ` ×${Math.abs(entry.amount)}` : ''
-
-	if (entry.kind === 'user_item_transfer') {
-		return entry.target === 'chosen'
-			? `забрать у выбранных игроков выбранный предмет${count}`
-			: `передать выбранным игрокам выбранный предмет${count}`
-	}
-
-	if (entry.kind === 'user_item') {
-		if (entry.amount < 0) {
-			return entry.target === 'chosen'
-				? `удалить у выбранных игроков выбранный предмет${count}`
-				: `удалить выбранный предмет${count}`
-		}
-
-		return entry.target === 'chosen'
-			? `скопировать выбранным игрокам выбранный предмет${count}`
-			: `скопировать выбранный предмет${count}`
-	}
-
-	const text = toChangeText(entry, pointTypes)
-
-	return entry.target === 'chosen' ? `${text} (выбранным игрокам)` : text
-}
-
 /** PointModifier: a point change an effect or a perk applies while it is active */
 export type NamedPointModifierDto = {
 	pointTypeId: number
 	pointTypeName?: string | null
 	amount: number
 }
-
-export const toModifierText = (
-	modifier: NamedPointModifierDto,
-	pointTypes: PointType[],
-) =>
-	toChangeText(
-		{
-			pointTypeId: modifier.pointTypeId,
-			pointTypeName: modifier.pointTypeName,
-			amount: modifier.amount,
-		},
-		pointTypes,
-	)

@@ -9,6 +9,7 @@ import {
 	watch,
 } from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
+import ChangeList from '../../components/ChangeList.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -36,12 +37,8 @@ import {
 	type WheelTab,
 } from '../../stores/wheelStore'
 import { useWheelSoundStore } from '../../stores/wheelSoundStore'
-import {
-	resourceOfEntry,
-	type CatalogTone,
-	itemEntryTone,
-} from '../../components/catalogTable'
-import { formatCost, type Change } from '../../utils/formatResource'
+import { actionTags } from '../../components/catalogTable'
+import { costChange } from '../../utils/formatResource'
 import { affordableSpins } from '../../utils/payment'
 import { quantityUnit } from '../../utils/quantity'
 import { wheelEntryNoun } from '../../utils/wheelLabels'
@@ -103,10 +100,6 @@ const spinButtonProps = computed(() =>
 		: { onClick: spin },
 )
 
-/** «Билет на колесо ×2», «50 золота»: a fact each; none when the spin of the group is free */
-const costRows = (group: WheelGroup) =>
-	group.cost.map((r) => formatCost(r, resourcesStore.pointTypes))
-
 const sessionStore = useSessionStore()
 
 const tickets = computed(() => {
@@ -116,6 +109,7 @@ const tickets = computed(() => {
 
 	return groups.map((group) => ({
 		group,
+		costs: group.cost.map((c) => costChange(c, resourcesStore.pointTypes)),
 		count: wheelStore.availableCount(group),
 		spins: group.cost.some(
 			(c) => c.kind === 'points' && !resourcesStore.visiblePointIds.has(c.id),
@@ -151,19 +145,8 @@ const emptyText = computed(() => {
 	}
 })
 
-const changeTones: Record<CatalogTone, Change['tone']> = {
-	plus: 'plus',
-	minus: 'minus',
-	plain: 'neutral',
-}
-
-/** what the entry changes by itself: green adds, red takes, an action on a picked copy has no colour */
 const resultChanges = computed(() =>
-	(wheelStore.resultEntry?.entries ?? []).map((r) => ({
-		text: r.text ?? '',
-		tone: changeTones[itemEntryTone(r)],
-		resource: resourceOfEntry(r),
-	})),
+	actionTags(wheelStore.resultEntry?.entries),
 )
 
 const { trigger, preview, close } = useResourceCard()
@@ -176,13 +159,6 @@ const groupCard = (group: WheelGroup): CardSource =>
 				cost: group.cost,
 			}
 		: { kind: 'wheel-ref', category: group.kind, groupId: group.id }
-const costChanges = (group: WheelGroup): Change[] =>
-	costRows(group).map((text, index) => ({
-		text: '−' + text,
-		tone: 'minus',
-		resource: group.cost[index],
-	}))
-
 const showResult = computed(
 	() => !!wheelStore.shownResult && !wheelStore.spinning && !wheelStore.loading,
 )
@@ -354,7 +330,7 @@ onBeforeUnmount(() => {
 				@wheel="onStripWheel"
 			>
 				<div
-					v-for="{ group, count, spins } in tickets"
+					v-for="{ group, count, spins, costs } in tickets"
 					:key="group.id"
 					class="ticket"
 				>
@@ -381,29 +357,23 @@ onBeforeUnmount(() => {
 							v-if="group.cost.length > 1"
 							v-slot="{ bindings }"
 							:title="pages.wheel.children.cost.label"
-							:changes="costChanges(group)"
+							:changes="costs"
 						>
 							<span class="ticket__cost" data-card-source v-bind="bindings">
-								<UiChange tone="minus" class="ticket__pill"
-									><span class="ticket__ellipsis" data-card-label
-										>−{{ costRows(group)[0] }}</span
-									></UiChange
-								>
-								<UiChange class="ticket__more"
-									>+{{ group.cost.length - 1 }}</UiChange
+								<UiChange :change="costs[0]" truncate preview="passive" />
+								<UiBadge class="ticket__more"
+									>+{{ group.cost.length - 1 }}</UiBadge
 								>
 							</span>
 						</RewardPopover>
 						<span v-else class="ticket__cost" v-bind="preview(group.cost[0])">
 							<UiChange
-								v-if="group.cost.length"
-								tone="minus"
-								class="ticket__pill"
-								><span class="ticket__ellipsis" data-card-label
-									>−{{ costRows(group)[0] }}</span
-								></UiChange
-							>
-							<UiChange v-else tone="plus">бесплатно</UiChange>
+								v-if="costs.length"
+								:change="costs[0]"
+								truncate
+								preview="passive"
+							/>
+							<UiChange v-else :change="{ text: 'бесплатно' }" />
 						</span>
 						<span class="ticket__stats">
 							<span class="ticket__stat">
@@ -568,15 +538,11 @@ onBeforeUnmount(() => {
 					<div v-if="wheelStore.result.result.description" class="result__desc">
 						{{ wheelStore.result.result.description }}
 					</div>
-					<div v-if="resultChanges.length" class="result__changes">
-						<UiChange
-							v-for="(change, i) in resultChanges"
-							:key="i"
-							:tone="change.tone"
-							v-bind="trigger(change.resource)"
-							>{{ change.text }}</UiChange
-						>
-					</div>
+					<ChangeList
+						v-if="resultChanges.length"
+						class="result__changes"
+						:changes="resultChanges"
+					/>
 					<div
 						v-if="wheelStore.result.result.isManualChange"
 						class="result__manual"
@@ -709,17 +675,6 @@ onBeforeUnmount(() => {
 	gap: 6px;
 	align-items: center;
 	min-width: 0;
-}
-
-.ticket__pill {
-	min-width: 0;
-	max-width: 100%;
-}
-
-.ticket__ellipsis {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .ticket__more {
@@ -890,8 +845,6 @@ onBeforeUnmount(() => {
 }
 
 .result__changes {
-	display: flex;
-	flex-wrap: wrap;
 	gap: 6px;
 }
 

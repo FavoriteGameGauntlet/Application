@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useResourceCard } from '../composables/useResourceCard'
 import { paymentInterface } from '../interface/application'
 import { computed } from 'vue'
 import FormDialog from './FormDialog.vue'
 import type { FormSection, FormValues } from './formDialog'
 import { useResourcesStore } from '../stores/resourcesStore'
-import { formatCost } from '../utils/formatResource'
+import ChangeList from './ChangeList.vue'
+import { costChange, changeText } from '../utils/formatResource'
 import { isPicked, type PaymentChoice } from '../utils/payment'
 
 type Props = {
@@ -31,17 +31,14 @@ const rows = computed(() =>
 		choice,
 		index,
 		choose: isPicked(choice),
+		change: costChange(choice.cost, resourcesStore.pointTypes),
 	})),
 )
 
-const costText = (choice: PaymentChoice) =>
-	formatCost(choice.cost, resourcesStore.pointTypes)
-
-const { trigger } = useResourceCard()
 const costs = computed(() => {
 	const fixed = rows.value.filter((row) => !row.choose)
-	const lines = [{ label: subject + ' стоит ', entries: rows.value }]
-	if (fixed.length) lines.push({ label: ' Спишется само: ', entries: fixed })
+	const lines = [{ label: subject + ' стоит', entries: rows.value }]
+	if (fixed.length) lines.push({ label: 'Спишется само', entries: fixed })
 	return lines
 })
 
@@ -50,12 +47,12 @@ const sections = computed<FormSection[]>(() =>
 	rows.value
 		.filter((r) => r.choose)
 		.map((r) => ({
-			titleResource: r.choice.cost,
-			title: `Отдать: ${costText(r.choice)}`,
+			title: 'Отдать',
+			titleChange: r.change,
 			fields: [
 				{
 					key: `row-${r.index}`,
-					label: costText(r.choice),
+					label: changeText(r.change),
 					type: 'pick',
 					limit: r.choice.cost.amount,
 					required:
@@ -98,15 +95,20 @@ const onSave = (values: FormValues) => {
 		@save="onSave"
 	>
 		<template #subtitle>
-			<template v-for="line in costs" :key="line.label"
-				>{{ line.label
-				}}<template v-for="({ choice, index }, i) in line.entries" :key="index"
-					>{{ i ? ', ' : ''
-					}}<span v-bind="trigger(choice.cost)">{{
-						costText(choice)
-					}}</span></template
-				>.</template
-			>
+			<div class="costs">
+				<ChangeList
+					v-for="line in costs"
+					:key="line.label"
+					:changes="line.entries.map((r) => r.change)"
+					>{{ line.label }}</ChangeList
+				>
+			</div>
 		</template>
 	</FormDialog>
 </template>
+<style scoped>
+.costs {
+	display: grid;
+	gap: var(--space-2);
+}
+</style>

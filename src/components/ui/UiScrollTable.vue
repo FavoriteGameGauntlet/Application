@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cancelRestore } from '../../composables/useScrollPosition'
 import { useTemplateRef } from 'vue'
 import UiScrollArea from './UiScrollArea.vue'
 
@@ -6,7 +7,10 @@ defineProps<{ label: string; rowsLabel?: string }>()
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
 function scrollToTop() {
-	scroll.value?.el?.scrollTo(0, 0)
+	const el = scroll.value?.el
+	if (!el) return
+	cancelRestore(el)
+	el.scrollTo(0, 0)
 }
 defineExpose({ scrollToTop })
 </script>
@@ -17,6 +21,7 @@ defineExpose({ scrollToTop })
 		<div role="table" :aria-label="label" class="scroll-table__body">
 			<UiScrollArea
 				ref="scroll"
+				remember="table"
 				class="scroll-table__scroll"
 				tabindex="0"
 				role="rowgroup"

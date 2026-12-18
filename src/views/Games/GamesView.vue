@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { providePageTab, usePageState } from '../../composables/usePageState'
 import { nameField } from '../../components/formDialog'
 import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
@@ -22,7 +23,7 @@ const membersStore = useMembersStore()
 const sessionStore = useSessionStore()
 const wishlistStore = useWishlistStore()
 
-const tab = ref(tabs[0])
+const tab = usePageState('tab', tabs[0])
 
 /** the current user comes first, the list opens on their own games */
 const users = computed(() => [
@@ -34,8 +35,17 @@ const users = computed(() => [
 ])
 
 /** whose lists the tabs show */
-const user = ref(sessionStore.login)
+const user = usePageState('user', sessionStore.login)
 
+providePageTab(() => tab.value)
+watch(
+	users,
+	(options) => {
+		if (!options.some((option) => option.value === user.value))
+			user.value = sessionStore.login
+	},
+	{ immediate: true },
+)
 const mine = computed(() => user.value === sessionStore.login)
 
 const isWishlistTab = computed(() => tab.value === page.children.wishlist.label)

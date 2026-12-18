@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { providePanelState, providePageTab } from '../composables/usePageState'
+import { computed, ref, useTemplateRef, watch, toRefs } from 'vue'
 import { partyInterface, resourceInterface } from '../interface/application'
 import { useJournalStore } from '../stores/journalStore'
 import { useMembersStore } from '../stores/membersStore'
@@ -38,9 +39,19 @@ const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
 const session = useSessionStore()
 
-const user = ref(session.login)
-const category = ref<ResourceCategory>('items')
-const query = ref('')
+const { user, category, queries } = toRefs(
+	providePanelState('resources-panel', {
+		user: session.login,
+		category: 'items' as ResourceCategory,
+		queries: new Map<string, string>(),
+	}),
+)
+const listKey = computed(() => JSON.stringify([user.value, category.value]))
+providePageTab(() => listKey.value)
+const query = computed({
+	get: () => queries.value.get(listKey.value) ?? '',
+	set: (text: string) => queries.value.set(listKey.value, text),
+})
 const playersOpen = ref(false)
 const playerButton = useTemplateRef<HTMLButtonElement>('playerButton')
 const searchButton = useTemplateRef('searchButton')
@@ -88,6 +99,7 @@ watch(
 		if (!options.some((option) => option.value === user.value))
 			user.value = session.login
 	},
+	{ immediate: true },
 )
 
 const emptyLabel = computed(() => {
@@ -97,14 +109,18 @@ const emptyLabel = computed(() => {
 })
 
 const retry = ref(0)
-watch([category, () => journalStore.revision, retry], async ([kind]) => {
-	if (kind !== 'effects') return
-	try {
-		await resourcesStore.loadCatalogEntries('effects')
-	} catch (e) {
-		useToastStore().error(e)
-	}
-})
+watch(
+	[category, () => journalStore.revision, retry],
+	async ([kind]) => {
+		if (kind !== 'effects') return
+		try {
+			await resourcesStore.loadCatalogEntries('effects')
+		} catch (e) {
+			useToastStore().error(e)
+		}
+	},
+	{ immediate: true },
+)
 watch(
 	[user, () => journalStore.revision, retry],
 	async ([login], _, onCleanup) => {
@@ -126,7 +142,7 @@ watch(
 )
 
 watch([user, category], () => {
-	query.value = ''
+	editing.value = false
 })
 
 watch([user, category, query, playersOpen, () => journalStore.revision], close)
@@ -226,7 +242,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				clear-search
 				@clear="clearSearch"
 				compact
-				auto-focus
+				:auto-focus="editing"
 				aria-label="Поиск ресурсов"
 				placeholder="Поиск ресурсов"
 				autocomplete="off"
@@ -237,7 +253,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				"
 			/>
 		</div>
-		<ResourceList :resources="selected" :category :query>
+		<ResourceList :key="listKey" :resources="selected" :category :query>
 			<template #header="{ count }">
 				<UiTableHeader
 					class="player-panel__header"
