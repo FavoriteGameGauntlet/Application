@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { catalogInterface } from '../../interface/application'
 import ChoiceList from '../../components/ChoiceList.vue'
-import UiIcon from '../../components/ui/UiIcon.vue'
+import ResourceRow, {
+	type ResourceRowContent,
+} from '../../components/ResourceRow.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import FilterPanel from '../../components/FilterPanel.vue'
 import CatalogEntryCard from '../../components/CatalogEntryCard.vue'
@@ -12,7 +14,6 @@ import {
 	type CatalogCardView as Tab,
 	type CatalogCardEntry as Entry,
 } from '../../components/catalogTable'
-import { quantity } from '../../utils/quantity'
 import { effectThreshold } from '../../utils/effectCondition'
 import {
 	related,
@@ -108,6 +109,30 @@ const filtered = computed(() =>
 				),
 			),
 )
+function rowContent(entry: Entry): ResourceRowContent {
+	const facts: NonNullable<ResourceRowContent['facts']> = []
+	if (entry.group && entry.isManualChange && entry.entries?.length)
+		facts.push({ text: 'Затем ручное изменение' })
+	if (entry.group) facts.push({ text: entry.group.name })
+	if (entry.duration) facts.push({ text: period(entry), icon: 'clock' })
+	if (entry.endCondition)
+		facts.push({ text: effectThreshold(entry.endCondition), icon: 'flag' })
+	if (view === 'effects' && !entry.duration && !entry.endCondition)
+		facts.push({ text: 'Пока не снимут' })
+	return {
+		name: entry.name,
+		perkKind: entry.perkKind,
+		brief: summary(entry),
+		count:
+			view === 'items' && entry.usesMax != null
+				? {
+						value: entry.usesMax,
+						title: 'Максимум применений: ' + entry.usesMax,
+					}
+				: undefined,
+		facts,
+	}
+}
 const rows = computed(() =>
 	filtered.value
 		.filter(
@@ -118,7 +143,11 @@ const rows = computed(() =>
 					searchTerms(view, e, index, resources.visiblePointTypes),
 				),
 		)
-		.map((entry) => ({ entry, id: entryKey(entry), brief: summary(entry) })),
+		.map((entry) => ({
+			entry,
+			id: entryKey(entry),
+			content: rowContent(entry),
+		})),
 )
 const current = computed(
 	() =>
@@ -199,16 +228,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		:filters="listFilters"
 		:empty
 		:failed="state === 'error'"
-		stacked
-		:row-class="
-			view === 'items'
-				? 'row--item'
-				: view === 'perks'
-					? 'row--perk'
-					: undefined
-		"
 		@retry="$emit('retry')"
-		@select="selected[key] = $event.id"
 	>
 		<template v-if="$slots.add && !state && !pickedGroup?.system" #actions
 			><slot name="add" :group="pickedGroup"
@@ -233,47 +253,12 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 				</template>
 			</div>
 		</template>
-		<template #default="{ row: { entry, brief } }">
-			<span class="headline"
-				><b :title="entry.name">{{ entry.name }}</b>
-				<strong
-					v-if="view === 'items' && entry.usesMax != null"
-					class="quantity"
-					:title="'Максимум применений: ' + entry.usesMax"
-					>×{{ entry.usesMax }}</strong
-				>
-				<span v-if="entry.perkKind" class="perk-type"
-					>{{ entry.perkKind === 'active' ? 'Активный' : 'Пассивный'
-					}}<span class="perk-unit"> перк</span></span
-				>
-			</span>
-			<span v-if="brief" class="summary" :class="brief.tone">
-				{{ brief.text }}
-				<span v-if="brief.more" class="more">{{
-					view === 'perks'
-						? 'и ещё ' + quantity(brief.more, 'изменение')
-						: 'ещё ' + brief.more
-				}}</span>
-			</span>
-			<span
-				v-if="wheel && entry.isManualChange && entry.entries?.length"
-				class="clock"
-				>Затем ручное изменение</span
-			>
-			<span v-if="entry.group" class="clock">{{ entry.group.name }}</span>
-			<span v-if="entry.duration" class="clock"
-				><UiIcon name="clock" :size="15" />{{ period(entry) }}</span
-			>
-			<span v-if="entry.endCondition" class="clock condition"
-				><UiIcon name="flag" :size="15" />{{
-					effectThreshold(entry.endCondition)
-				}}</span
-			>
-			<span
-				v-if="view === 'effects' && !entry.duration && !entry.endCondition"
-				class="clock"
-				>Пока не снимут</span
-			>
+		<template #row="{ row, selected: isSelected }">
+			<ResourceRow
+				:content="row.content"
+				:aria-pressed="isSelected"
+				@click="selected[key] = row.id"
+			/>
 		</template>
 		<template #details="{ current }">
 			<CatalogEntryCard
@@ -295,7 +280,6 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		</template>
 	</ChoiceList>
 </template>
-<style scoped src="../../styles/resourceSummary.css"></style>
 <style scoped>
 .empty-group {
 	display: grid;
@@ -306,20 +290,6 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 	max-width: 100%;
 	padding-inline: var(--space-4);
 }
-.headline {
-	flex-wrap: wrap;
-	row-gap: var(--space-1);
-}
-.headline b {
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-}
-.row--item .headline {
-	flex-wrap: nowrap;
-}
-
 @container (max-width:820px) {
 	.filters {
 		--filter-field-width: calc(

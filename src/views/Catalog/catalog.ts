@@ -13,14 +13,13 @@ import {
 	type CatalogCardEntry as Entry,
 	type CatalogCardView as Tab,
 	type WheelEntry,
-	type CatalogTone,
 	changeTone,
 } from '../../components/catalogTable'
 import {
 	type CatalogLink as Link,
 	actionSummary,
 	catalogSections,
-	modifierSummary,
+	perkSummary,
 } from '../../components/catalogDetails'
 import { catalogEditors, catalogInterface } from '../../interface/application'
 import { formatSpan, formatPointValue } from '../../utils/format'
@@ -50,21 +49,14 @@ export function wheelEntries(groups: WheelCatalogGroup[]) {
 	)
 }
 
-export function summary(
-	entry: Entry,
-): { text: string; tone?: CatalogTone; more?: number } | undefined {
+export function summary(entry: Entry) {
 	if (entry.entries)
 		return actionSummary(
 			entry.group && entry.entries.length
 				? { ...entry, isManualChange: false }
 				: entry,
 		)
-	const modifiers = modifierSummary(entry)
-	if (!modifiers) return entry.ability && actionSummary(entry.ability)
-	const count = entry.ability
-		? entry.ability.entries.length + Number(entry.ability.isManualChange)
-		: 0
-	return { ...modifiers, more: modifiers.more + count }
+	return perkSummary(entry)
 }
 
 const normalized = (s: string) =>

@@ -14,8 +14,6 @@ const props = defineProps<{
 	empty: string
 	failed?: boolean
 	filters: string[]
-	stacked?: boolean
-	rowClass?: string
 }>()
 defineEmits<{ retry: []; select: [row: Row] }>()
 const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
@@ -67,20 +65,19 @@ watch(
 				role="group"
 				:aria-label="listLabel ?? title"
 			>
-				<button
-					v-for="row in rows"
-					:key="row.id"
-					type="button"
-					class="row"
-					:class="[
-						rowClass,
-						{ 'row--on': row.id === current.id, 'row--stacked': stacked },
-					]"
-					:aria-pressed="row.id === current.id"
-					@click="$emit('select', row)"
-				>
-					<slot :row />
-				</button>
+				<template v-for="row in rows" :key="row.id">
+					<slot name="row" :row :selected="row.id === current.id">
+						<button
+							type="button"
+							class="row"
+							:class="{ 'row--on': row.id === current.id }"
+							:aria-pressed="row.id === current.id"
+							@click="$emit('select', row)"
+						>
+							<slot :row />
+						</button>
+					</slot>
+				</template>
 			</UiScrollArea>
 		</section>
 		<slot v-if="current" name="details" :current />
@@ -137,20 +134,9 @@ watch(
 	cursor: pointer;
 }
 
-.row--stacked {
-	grid-template-columns: minmax(0, 1fr);
-	gap: 5px;
-	overflow-wrap: anywhere;
-}
-
 .row:hover,
 .row--on {
 	background: var(--surface-sunken);
-}
-
-.row--item:hover,
-.row--item.row--on {
-	background: var(--surface-page);
 }
 
 .row--on::before {

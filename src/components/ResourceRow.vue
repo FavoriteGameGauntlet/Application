@@ -1,0 +1,246 @@
+<script lang="ts">
+import type { Perk } from '../api-facade/contracts'
+import type { CatalogTone } from './catalogTable'
+
+export type ResourceRowContent = {
+	name: string
+	perkKind?: Perk['kind']
+	brief?: { text: string; tone?: CatalogTone; more?: number }
+	count?: { value: number; title?: string }
+	balance?: number | null
+	expanded?: boolean
+	meters?: { id: number; max: number; value: number; label: string }[]
+	unlimited?: boolean
+	facts?: { text: string; icon?: string; label?: string }[]
+}
+</script>
+
+<script setup lang="ts">
+import { formatPointValue } from '../utils/format'
+import { quantity } from '../utils/quantity'
+import UiCounter from './ui/UiCounter.vue'
+import UiIcon from './ui/UiIcon.vue'
+
+defineProps<{ content: ResourceRowContent }>()
+</script>
+
+<template>
+	<button
+		type="button"
+		class="resource-row"
+		:class="{
+			perk: content.perkKind,
+			expandable: content.expanded !== undefined,
+		}"
+	>
+		<span class="headline">
+			<b :title="content.name">{{ content.name }}</b>
+			<span v-if="content.perkKind" class="perk-type">
+				{{ content.perkKind === 'active' ? 'Активный' : 'Пассивный'
+				}}<span class="perk-unit"> перк</span>
+			</span>
+			<span v-if="content.count" class="item-count">
+				<strong class="quantity" :title="content.count.title"
+					>×{{ content.count.value }}</strong
+				>
+				<UiIcon
+					v-if="content.expanded !== undefined"
+					:name="content.expanded ? 'chevron-up' : 'chevron-down'"
+					:size="16"
+				/>
+			</span>
+			<strong
+				v-if="content.balance !== undefined"
+				:class="{ minus: (content.balance ?? 0) < 0 }"
+				>{{
+					content.balance === null ? '—' : formatPointValue(content.balance)
+				}}</strong
+			>
+		</span>
+		<span v-if="content.brief" class="summary" :class="content.brief.tone">
+			<span>{{ content.brief.text }}</span>
+			<span v-if="content.brief.more" class="more">{{
+				content.perkKind
+					? 'и ещё ' + quantity(content.brief.more, 'изменение')
+					: 'ещё ' + content.brief.more
+			}}</span>
+		</span>
+		<span
+			v-for="meter in content.meters"
+			:key="meter.id"
+			class="meter"
+			:style="{
+				'--counter-width': 'min(152px, calc(' + meter.max + ' * 39px - 3px))',
+			}"
+		>
+			<UiCounter
+				show-meter
+				:max="meter.max"
+				:value="meter.value"
+				:label="meter.label"
+			/>
+		</span>
+		<span v-if="content.unlimited" class="meter">Без лимита</span>
+		<span
+			v-for="(fact, index) in content.facts"
+			:key="index"
+			class="fact"
+			:class="{ condition: fact.icon === 'flag' }"
+			:aria-label="fact.label"
+		>
+			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />
+			<span>{{ fact.text }}</span>
+		</span>
+	</button>
+</template>
+
+<style scoped>
+.resource-row {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 5px;
+	width: 100%;
+	padding: var(--resource-row-padding, 14px 16px 14px 20px);
+	text-align: left;
+	font: var(--type-body-sm);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+.resource-row[aria-pressed],
+.expandable {
+	cursor: pointer;
+}
+.resource-row[aria-pressed] {
+	border-top: 1px solid var(--border-subtle);
+}
+.resource-row + .resource-row:not([aria-pressed])::before {
+	content: '';
+	position: absolute;
+	inset: 0 10px auto;
+	height: 1px;
+	background: var(--border-subtle);
+}
+.resource-row:hover,
+.resource-row:is([aria-pressed='true'], [data-card-open]) {
+	background: var(--surface-sunken);
+}
+.resource-row:has(.quantity):hover,
+.resource-row:has(.quantity)[aria-pressed='true'],
+.resource-row:not([aria-pressed]):hover,
+.resource-row[data-card-open] {
+	background: var(--surface-page);
+}
+.resource-row:is([aria-pressed='true'], [data-card-open])::after {
+	content: '';
+	position: absolute;
+	inset: 10px auto 10px 0;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--accent);
+}
+.resource-row:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+	box-shadow: none;
+}
+.headline,
+.summary {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+.headline {
+	font: var(--form-control-font);
+}
+.headline b {
+	min-width: 0;
+	font-weight: var(--fw-semibold);
+}
+.headline strong {
+	flex: none;
+	font: var(--type-mono);
+	white-space: nowrap;
+}
+.item-count {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-1);
+}
+.headline .quantity {
+	color: var(--text-strong);
+	background: var(--surface-sunken);
+	font-weight: var(--fw-bold);
+	padding: 2px 7px;
+	border-radius: var(--radius-sm);
+}
+.summary {
+	flex-wrap: wrap;
+	row-gap: 2px;
+	color: var(--text-body);
+}
+.perk .summary {
+	justify-content: flex-start;
+	column-gap: var(--space-1);
+}
+.more {
+	font: var(--type-caption);
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+.plus {
+	color: var(--success-text);
+}
+.minus {
+	color: var(--danger-text);
+}
+.perk-type,
+.fact,
+.meter,
+.item-count .ui-icon {
+	color: var(--text-muted);
+	font: var(--type-caption);
+}
+.perk-type {
+	flex: none;
+}
+.perk-unit {
+	display: none;
+}
+.fact {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.fact .ui-icon {
+	flex: none;
+}
+.condition {
+	align-items: flex-start;
+	text-wrap: balance;
+}
+.condition .ui-icon {
+	margin-top: 2px;
+}
+.meter {
+	display: flex;
+	justify-content: flex-end;
+}
+@container (max-width: 290px) {
+	.perk .headline {
+		flex-direction: column-reverse;
+		align-items: flex-start;
+		gap: var(--space-1);
+	}
+	.perk-type {
+		font: var(--type-label);
+		letter-spacing: var(--tracking-label);
+		text-transform: uppercase;
+	}
+	.perk-unit {
+		display: inline;
+	}
+}
+</style>

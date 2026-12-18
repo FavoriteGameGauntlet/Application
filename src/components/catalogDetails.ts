@@ -154,6 +154,18 @@ export function modifierSummary(
 	if (tags.length) return { ...tags[0], more: tags.length - 1 }
 }
 
+export function perkSummary(
+	source: Pick<CatalogEntry, 'modifiers' | 'changes' | 'ability'>,
+) {
+	const { ability } = source
+	const modifiers = modifierSummary(source)
+	if (!modifiers) return ability && actionSummary(ability)
+	const actions = ability
+		? ability.entries.length + Number(ability.isManualChange)
+		: 0
+	return { ...modifiers, more: modifiers.more + actions }
+}
+
 function recovery(ability: PerkAbility): Section {
 	const { uses, chargesMax, renewalPeriod, triggers } = ability
 	const lines: Line[] = []
