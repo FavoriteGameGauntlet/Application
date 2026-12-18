@@ -338,12 +338,8 @@ onMounted(() => {
 	cursor: pointer;
 }
 
-.row--body:not(.row--me):is(:hover, :focus-within) {
+.row--body:is(:hover, :focus-within) {
 	background: var(--surface-sunken);
-}
-
-.row--me {
-	background: var(--accent-soft);
 }
 
 .row--me::before {
