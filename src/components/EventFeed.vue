@@ -205,10 +205,6 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	background: var(--surface-sunken);
 }
 
-.event[data-card-open] {
-	outline-offset: -2px;
-}
-
 .event__dot {
 	flex: none;
 	width: 8px;

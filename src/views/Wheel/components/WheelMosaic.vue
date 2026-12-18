@@ -464,7 +464,7 @@ watch(
 	content: '';
 	position: absolute;
 	inset: auto 20% 12%;
-	border-bottom: 2px var(--card-line) var(--card-color);
+	border-bottom: var(--card-line);
 }
 
 .mosaic__tile--empty {

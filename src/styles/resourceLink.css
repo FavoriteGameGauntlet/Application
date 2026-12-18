@@ -1,24 +1,17 @@
 /* A composite target previews one object. Mark its name, leaving balances,
    counters and other actions in the same row alone. */
 [data-card-source] {
-	--card-line: dotted;
-	--card-color: var(--amber-700);
+	--card-line: 1px dotted color-mix(in srgb, currentColor 40%, transparent);
 }
 
-[data-theme='dark'] [data-card-source] {
-	--card-color: var(--accent);
-}
-
-[data-card-source]:is(:hover, [data-card-open]) {
-	--card-line: solid;
-	--card-color: var(--accent);
+[data-card-open] {
+	--card-line: 2px solid var(--accent);
 }
 
 [data-card-source]:not(:has([data-card-label])),
 [data-card-source] [data-card-label] {
-	text-decoration: underline var(--card-line) var(--card-color) 2px;
+	text-decoration: underline var(--card-line);
 	text-underline-offset: 0.22em;
-	text-decoration-skip-ink: none;
 }
 
 /* Controls retain their action or disabled cursor. */
@@ -32,19 +25,4 @@
 
 button [data-card-source] {
 	cursor: inherit;
-}
-
-:root [data-card-open] {
-	outline: 2px solid var(--accent);
-	outline-offset: 1px;
-}
-
-[role='cell'][data-card-open] {
-	outline-offset: var(--space-1);
-	border-radius: var(--radius-xs);
-}
-
-/* Full-width controls sit flush against the edge of their scroll area. */
-:root button[data-card-open] {
-	outline-offset: -2px;
 }

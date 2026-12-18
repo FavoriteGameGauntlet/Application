@@ -128,8 +128,7 @@ defineProps<{ content: ResourceRowContent }>()
 }
 .resource-row:has(.quantity):hover,
 .resource-row:has(.quantity)[aria-pressed='true'],
-.resource-row:not([aria-pressed]):hover,
-.resource-row[data-card-open] {
+.resource-row:not([aria-pressed]):hover {
 	background: var(--surface-page);
 }
 .resource-row[aria-pressed='true']::after {
