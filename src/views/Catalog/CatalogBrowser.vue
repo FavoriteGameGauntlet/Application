@@ -32,7 +32,7 @@ import { useSessionStore } from '../../stores/sessionStore'
 
 import type { WheelCatalogGroup } from '../../api-facade/contracts'
 
-const { trigger, preview } = useResourceCard()
+const { trigger } = useResourceCard()
 
 const {
 	view,
@@ -263,7 +263,6 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		<template #row="{ row, selected: isSelected }">
 			<ResourceRow
 				:content="row.content"
-				v-bind="preview({ kind: 'catalog', view, entry: row.entry })"
 				:aria-pressed="isSelected"
 				@click="selected[key] = row.id"
 			/>
