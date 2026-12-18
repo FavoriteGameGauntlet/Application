@@ -385,6 +385,25 @@ function createController(admin: () => boolean) {
 		return bindings(resource, sourceKey(resource), true)
 	}
 
+	/** Keep keyboard focus on the row, but only preview its inline label on hover. */
+	function previewLabel(resource?: CardSource) {
+		const handlers = preview(resource)
+		if (!('onMouseenter' in handlers)) return handlers
+		const { onMouseenter, onMouseleave, ...control } = handlers
+		const overLabel = (event: MouseEvent) =>
+			event.target instanceof Element &&
+			event.target.matches('[data-card-label]')
+		return {
+			...control,
+			onMouseover(event: MouseEvent) {
+				if (overLabel(event)) onMouseenter(event)
+			},
+			onMouseout(event: MouseEvent) {
+				if (overLabel(event)) onMouseleave()
+			},
+		}
+	}
+
 	function trigger(
 		row?: CardSource & { disclosure?: Disclosure },
 		rowId?: string,
@@ -404,5 +423,14 @@ function createController(admin: () => boolean) {
 			'aria-keyshortcuts': disclosure ? 'ArrowLeft' : undefined,
 		}
 	}
-	return { card, trigger, preview, hasPreview, close, reset, scrollList }
+	return {
+		card,
+		trigger,
+		preview,
+		previewLabel,
+		hasPreview,
+		close,
+		reset,
+		scrollList,
+	}
 }

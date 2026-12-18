@@ -17,20 +17,20 @@ const members = useMembersStore()
 
 <template>
 	<span class="summary">
-		<span
-			class="summary__title"
-			:data-card-label="!entry.subjectName || undefined"
-			><span v-bind="entry.subjectName ? undefined : card">{{
-				historyEventTitle(entry)
-			}}</span></span
+		<span class="summary__title"
+			><span
+				:data-card-label="!entry.subjectName || undefined"
+				v-bind="entry.subjectName ? undefined : card"
+				>{{ historyEventTitle(entry) }}</span
+			></span
 		>
 		<UiChange
 			v-if="entry.actualChangeValue != null"
 			class="summary__amount"
 			:change="entry.actualChangeValue"
 		/>
-		<span v-if="entry.subjectName" class="summary__fact" data-card-label
-			><span v-bind="card">{{ entry.subjectName }}</span></span
+		<span v-if="entry.subjectName" class="summary__fact"
+			><span data-card-label v-bind="card">{{ entry.subjectName }}</span></span
 		>
 		<span v-if="entry.receiverLogin" class="summary__fact"
 			>Получатель {{ members.nameOf(entry.receiverLogin) }}</span

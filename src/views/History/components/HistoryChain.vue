@@ -18,7 +18,7 @@ import { useToastStore } from '../../../stores/toastStore'
 import { formatHistoryMoment } from '../../../utils/calendar'
 import { historyDetails, historyEventTitle } from '../../../utils/historyEvent'
 
-const { preview, trigger } = useResourceCard()
+const { previewLabel, trigger } = useResourceCard()
 
 const { entry } = defineProps<{ entry: JournalEntry }>()
 const emit = defineEmits<{ close: []; select: [entry: JournalEntry] }>()
@@ -155,7 +155,7 @@ const openParent = async () => {
 				type="button"
 				:disabled="entry.parent?.eventId == null"
 				@click="openParent"
-				v-bind="preview(parent && historyCard(parent))"
+				v-bind="previewLabel(parent && historyCard(parent))"
 			>
 				<span v-if="!entry.parent">Нет причины</span>
 				<template v-else-if="entry.parent.eventId != null">
