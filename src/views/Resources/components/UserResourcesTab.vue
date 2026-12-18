@@ -3,11 +3,12 @@ import { providePageTab, usePageState } from '../../../composables/usePageState'
 import { computed, ref, watch } from 'vue'
 import type { Login, ResourceKind } from '../../../api-facade/contracts'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
-import FilterPanel from '../../../components/FilterPanel.vue'
+import { actionSummary } from '../../../components/catalogDetails'
+import { effectContent, perkContent } from '../../../components/resourceContent'
+import type { ResourceRowContent } from '../../../components/ResourceRow.vue'
+import { formatMoment } from '../../../utils/format'
 import UseDialog from '../../../components/UseDialog.vue'
 import UiField from '../../../components/ui/UiField.vue'
-import UiPicker from '../../../components/ui/UiPicker.vue'
-import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
 import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
@@ -16,17 +17,23 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useToastStore } from '../../../stores/toastStore'
 import ItemSelection from './ItemSelection.vue'
-import ResourceDrawer from './ResourceDrawer.vue'
-import ResourceTable from './ResourceTable.vue'
-import { rowCard, resourceRows, type ResourceRow } from './resourceRows'
+import ResourceDetails from './ResourceDetails.vue'
+import ResourceBrowser from './ResourceBrowser.vue'
+import {
+	columns,
+	rowCard,
+	resourceRows,
+	type ResourceRow,
+} from './resourceRows'
 import { useResourceActions } from './useResourceActions'
 
 const { kind } = defineProps<{ kind: ResourceKind }>()
 const user = defineModel<string>('user', { required: true })
 const store = useResourcesStore()
 const session = useSessionStore()
-const members = useMembersStore()
+
 const journal = useJournalStore()
+const members = useMembersStore()
 
 const effectStates = usePageState(
 	'effectStates',
@@ -37,25 +44,6 @@ const view = computed(() =>
 )
 const listKey = computed(() => JSON.stringify([user.value, view.value]))
 providePageTab(() => listKey.value)
-const saved = usePageState(
-	'lists',
-	new Map<string, { query: string; selectedId?: number }>(),
-).value
-watch(
-	listKey,
-	(key) => {
-		if (!saved.has(key)) saved.set(key, { query: '' })
-	},
-	{ immediate: true, flush: 'sync' },
-)
-const list = computed(() => saved.get(listKey.value)!)
-const query = computed({
-	get: () => list.value.query,
-	set: (value: string) => {
-		list.value.query = value
-		list.value.selectedId = undefined
-	},
-})
 function selectState(value: string | undefined) {
 	if (value === 'effects' || value === 'pending')
 		effectStates.set(user.value, value)
@@ -125,21 +113,48 @@ const rows = computed(() =>
 		catalog.value ?? [],
 	),
 )
-const selectedId = computed({
-	get: () => list.value.selectedId,
-	set: (id: number | undefined) => {
-		list.value.selectedId = id
-	},
-})
 const itemId = ref<number>()
-const selected = computed(() =>
-	rows.value.find((row) => row.id === selectedId.value),
-)
-const selectedItem = computed(() =>
-	selected.value?.kind === 'items'
-		? selected.value.copies.find((item) => item.id === itemId.value)
+const slotsLeft = computed(() =>
+	kind === 'items' && !loading.value && !failed.value
+		? store.itemSlotsLeft(user.value)
 		: undefined,
 )
+function itemFor(row: ResourceRow) {
+	if (row.kind === 'items')
+		return row.copies.length === 1
+			? row.copies[0]
+			: row.copies.find((item) => item.id === itemId.value)
+}
+function content(row: ResourceRow): ResourceRowContent {
+	switch (row.kind) {
+		case 'items':
+			return {
+				name: row.name,
+				brief: actionSummary(row.copies[0]),
+				count: { value: row.copies.length },
+			}
+		case 'perks':
+			return perkContent(row.perk)
+		case 'effects':
+			return effectContent(
+				row.effect,
+				store.effectTimeLeft(user.value, row.effect, 'мин'),
+				row.entry?.endCondition,
+			)
+		case 'pending':
+			return {
+				name: row.name,
+				brief: actionSummary(row.change),
+				facts: [{ text: formatMoment(row.change.completedDate) }],
+			}
+	}
+}
+const empty = {
+	items: 'Нет предметов',
+	perks: 'Нет перков',
+	effects: 'Нет активных эффектов',
+	pending: 'Нет ожидающих изменений',
+}
 const {
 	commands,
 	dialog,
@@ -158,68 +173,32 @@ const useLocation = computed(() =>
 			? resourceInterface.perks.children.use
 			: effects.changes,
 )
-let origin: HTMLElement | undefined
-function open(row: ResourceRow) {
-	origin =
-		document.activeElement instanceof HTMLElement
-			? document.activeElement
-			: undefined
-	selectedId.value = row.id
-	itemId.value =
-		row.kind === 'items' && row.copies.length === 1
-			? row.copies[0].id
-			: undefined
+function menu(row: ResourceRow, selected: boolean) {
+	return commands(row, false, selected ? itemFor(row) : undefined)
 }
-function close() {
-	selectedId.value = undefined
+watch([user, view], () => {
+	closeDialog()
 	itemId.value = undefined
-	origin?.focus({ preventScroll: true })
-	origin = undefined
-}
-function menu(row: ResourceRow): RowMenuItems {
-	return [
-		{ label: 'Открыть', icon: 'eye', select: () => open(row) },
-		...commands(
-			row,
-			false,
-			selected.value === row ? selectedItem.value : undefined,
-		),
-	]
-}
-watch([user, view], closeDialog)
-watch([user, view, query, failed], () => {
-	itemId.value = undefined
-	origin = undefined
 })
-watch(
-	[selected, loading],
-	([row]) => {
-		if (!row) {
-			if (!loading.value && !failed.value) selectedId.value = undefined
-			return
-		}
-		if (row.kind === 'items' && !selectedItem.value)
-			itemId.value = row.copies.length === 1 ? row.copies[0].id : undefined
-	},
-	{ immediate: true },
-)
 </script>
 <template>
-	<FilterPanel
-		v-model:query="query"
-		class="filters"
-		:class="{ 'filters--effects': kind === 'effects' }"
-		:aria-label="resourceInterface[kind].children.filters.label"
-		search-label="Поиск по названию ресурса"
+	<ResourceBrowser
+		:key="listKey"
+		:kind
+		:title="view === 'pending' ? 'Изменения' : undefined"
+		v-model:user="user"
+		:rows
+		:columns="columns[view]"
+		:content
+		:menu
+		:loading
+		:failed
+		:empty="empty[view]"
+		@retry="retry++"
+		@change="itemId = undefined"
 	>
-		<UiPicker
-			v-model="user"
-			label="Игрок"
-			:options="members.userOptions"
-			:title="members.nameOf(user)"
-		/>
-		<template v-if="kind === 'effects'" #actions>
-			<UiField group label="Состояние">
+		<template v-if="kind === 'effects'" #state>
+			<UiField group label="Состояние" class="state">
 				<UiTabs
 					compact
 					variant="pill"
@@ -231,29 +210,21 @@ watch(
 				/>
 			</UiField>
 		</template>
-	</FilterPanel>
-	<ResourceTable
-		:key="listKey"
-		:view
-		:user
-		:rows
-		:query
-		:menu
-		:selected-id
-		:loading
-		:failed
-		@open="open"
-		@retry="retry++"
-	/>
-	<ResourceDrawer
-		v-if="selected"
-		:key="listKey + selected.id"
-		v-model="itemId"
-		:user
-		:row="selected"
-		:commands="commands(selected, true, selectedItem)"
-		@close="close"
-	/>
+		<template v-if="slotsLeft !== undefined" #actions>
+			<span class="slots"
+				>Свободно мест <b>{{ slotsLeft }}</b></span
+			>
+		</template>
+		<template #default="{ row }">
+			<ResourceDetails
+				:key="row.id"
+				v-model="itemId"
+				:user
+				:row
+				:commands="commands(row, true, itemFor(row))"
+			/>
+		</template>
+	</ResourceBrowser>
 	<UseDialog
 		v-if="subject"
 		:key="'use-' + chosenId"
@@ -313,17 +284,19 @@ watch(
 	/>
 </template>
 <style scoped>
-.filters {
-	flex-shrink: 0;
-}
-.filters.filters--effects {
-	flex-wrap: nowrap;
-}
-.filters--effects :deep(.filter-panel__actions) {
+.state.state {
 	flex: none;
+	width: auto;
 }
-.filters--effects :deep(.filter-panel__search) {
-	min-width: 0;
+.slots {
+	color: var(--text-muted);
+	font: var(--type-body-sm);
+	white-space: normal;
+	text-align: right;
+}
+.slots b {
+	color: var(--text-strong);
+	font: var(--type-mono);
 }
 .caption {
 	font: var(--type-label);

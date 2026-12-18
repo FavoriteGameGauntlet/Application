@@ -125,9 +125,9 @@ export function useResourceActions(
 
 	function commands(
 		row: ResourceRow,
-		fromDrawer = false,
+		fromDetails = false,
 		item?: UserItem,
-	): RowMenuItems[number][] {
+	): RowMenuItems | undefined {
 		const action = (
 			command: Command,
 			label: string,
@@ -139,7 +139,7 @@ export function useResourceActions(
 			danger,
 			disabledReason:
 				reason(command, row, item) ??
-				(fromDrawer && row.kind === 'items' && !item
+				(fromDetails && row.kind === 'items' && !item
 					? 'Выбери номер предмета'
 					: undefined),
 			select: () => start(command, row, item),
@@ -152,7 +152,7 @@ export function useResourceActions(
 				]
 			case 'perks':
 				return row.perk.kind === 'passive'
-					? []
+					? undefined
 					: [action('use', 'Использовать', 'play')]
 			case 'effects':
 				return [action('end', 'Завершить', 'x', true)]

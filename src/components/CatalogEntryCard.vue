@@ -49,6 +49,7 @@ const {
 	query?: string
 	source?: string
 	drawer?: boolean
+	inventoryId?: number
 }>()
 const emit = defineEmits<{ retry: [] }>()
 const store = useResourcesStore()
@@ -159,7 +160,9 @@ const sections = computed(() => {
 		<UiScrollArea
 			ref="body"
 			:remember="
-				'card:' + view + ':' + (entry.group?.id ?? '') + ':' + entry.id
+				inventoryId !== undefined
+					? 'details:' + inventoryId
+					: 'card:' + view + ':' + (entry.group?.id ?? '') + ':' + entry.id
 			"
 			class="body"
 			:class="{ drawer }"
@@ -202,7 +205,10 @@ const sections = computed(() => {
 					<strong>{{ pointVisibility[entry.visibility ?? 'all'] }}</strong>
 				</section>
 			</template>
-			<section v-if="view === 'items'" class="section">
+			<section
+				v-if="view === 'items' && inventoryId === undefined"
+				class="section"
+			>
 				<h3>Максимум применений</h3>
 				<b>{{ entry.usesMax == null ? 'Без лимита' : '×' + entry.usesMax }}</b>
 			</section>
@@ -251,9 +257,11 @@ const sections = computed(() => {
 									/>
 									{{ line.text }}
 								</strong>
-								<span v-if="drawer && line.hint" class="quiet">{{
-									line.hint
-								}}</span>
+								<span
+									v-if="(drawer || inventoryId !== undefined) && line.hint"
+									class="quiet"
+									>{{ line.hint }}</span
+								>
 							</template>
 						</div>
 					</div>
@@ -312,6 +320,7 @@ const sections = computed(() => {
 					</div>
 				</div>
 			</section>
+			<slot name="inventory" />
 		</UiScrollArea>
 	</section>
 </template>

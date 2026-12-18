@@ -11,22 +11,25 @@ import { interfacePages as pages } from '../interface/application'
 
 type Props = {
 	resources?: UserResources
-	/** links to the current user's resources omit the user query */
-	mine?: boolean
+	/** Keep profile links available while the inventory is loading. */
+	profileLogin?: string
 }
 
-const { resources, mine } = defineProps<Props>()
+const { resources, profileLogin } = defineProps<Props>()
 
-providePageTab(() => resources?.user.login ?? '')
+providePageTab(() => profileLogin ?? resources?.user.login ?? '')
 const categories = ['points', 'items', 'perks', 'effects'] as const
 const locations = computed(() =>
-	mine ? pages.home.children : pages['user-detail'].children,
+	profileLogin ? pages['user-detail'].children : pages.home.children,
 )
 
 const linkTo = (tab: string): RouteLocationRaw => ({
 	name: RouteName.Resources,
 	params: { tab },
-	query: mine || tab === 'points' ? undefined : { user: resources?.user.login },
+	query: {
+		user: profileLogin,
+		all: tab === 'points' ? '1' : undefined,
+	},
 })
 const journal = useJournalStore()
 const { close } = useResourceCard()

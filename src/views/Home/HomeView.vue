@@ -14,10 +14,7 @@ const sessionStore = useSessionStore()
 		<CurrentGameCard with-timer />
 
 		<div class="home__grid">
-			<ResourceTiles
-				mine
-				:resources="resourcesStore.byUser[sessionStore.login]"
-			/>
+			<ResourceTiles :resources="resourcesStore.byUser[sessionStore.login]" />
 
 			<PlayerEvents class="home__events" :login="sessionStore.login" />
 		</div>

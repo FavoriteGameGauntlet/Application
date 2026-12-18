@@ -40,7 +40,7 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 		'Фильтры ресурсов',
 		'Карточка ресурса',
 		'Активные эффекты',
-		'Ожидают',
+		'Ожидающие',
 	])
 		assert.equal(
 			resources.filter((option) => option === label).length,
@@ -128,7 +128,9 @@ test('The points tabs own their filters and standings', () => {
 	const labels = locationOptions(interfacePages.resources).map(
 		({ label }) => label,
 	)
-	assert.ok(labels.includes('Фильтры рейтинга'))
+	assert.ok(labels.includes('Фильтры личных очков'))
+	assert.ok(labels.includes('Карточка личных очков'))
+	assert.ok(labels.includes('Карточка общих очков'))
 	assert.ok(labels.includes('Фильтры общих очков'))
 	assert.ok(labels.includes('Рейтинг по очкам'))
 	assert.ok(

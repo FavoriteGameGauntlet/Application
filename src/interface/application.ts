@@ -55,14 +55,18 @@ export const resourceInterface = {
 		label: 'Очки',
 		icon: 'coins',
 		children: {
-			filters: { label: 'Фильтры рейтинга' },
-			ranking: { label: 'Рейтинг по очкам' },
+			filters: { label: 'Фильтры личных очков' },
+			card: { label: 'Карточка личных очков' },
+			ranking: { label: 'Рейтинг по очкам', title: 'Рейтинг' },
 		},
 	},
 	shared: {
 		label: 'Общие очки',
 		icon: 'users',
-		children: { filters: { label: 'Фильтры общих очков' } },
+		children: {
+			filters: { label: 'Фильтры общих очков' },
+			card: { label: 'Карточка общих очков' },
+		},
 	},
 	items: {
 		label: 'Предметы',
@@ -84,7 +88,7 @@ export const resourceInterface = {
 		children: {
 			...inventoryBlocks,
 			active: { label: 'Активные эффекты' },
-			pending: { label: 'Ожидают' },
+			pending: { label: 'Ожидающие' },
 			end: { label: 'Завершение эффекта', title: 'Завершить эффект?' },
 			changes: { label: 'Изменения завершения эффекта' },
 		},
