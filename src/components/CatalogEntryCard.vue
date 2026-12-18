@@ -272,13 +272,21 @@ const sections = computed(() => {
 						>
 							<UiIcon :name="catalogIcon(link.view)" :size="16" />
 						</span>
-						<b :class="link.tone">{{ link.value }}</b>
-						<div class="source">
-							<strong v-bind="trigger(link.from)">{{ link.name }}</strong>
-							<span v-if="link.context" class="meta">{{ link.context }}</span>
-							<span v-if="link.who" class="meta">{{ link.who }}</span>
-							<span v-if="link.note" class="meta">{{ link.note }}</span>
-						</div>
+						<template v-for="(change, j) in link.changes" :key="j">
+							<b :class="link.tone">{{ change.value }}</b>
+							<div v-if="j === 0 || change.who" class="source">
+								<template v-if="j === 0">
+									<strong v-bind="trigger(link.from)">{{ link.name }}</strong>
+									<span v-if="link.context" class="meta">{{
+										link.context
+									}}</span>
+								</template>
+								<span v-if="change.who" class="meta">{{ change.who }}</span>
+								<span v-if="j === 0 && link.note" class="meta">{{
+									link.note
+								}}</span>
+							</div>
+						</template>
 					</div>
 				</div>
 			</section>
@@ -480,6 +488,7 @@ dt,
 	margin-top: 2px;
 }
 .relation > b {
+	grid-column: 2;
 	text-align: right;
 }
 .source {

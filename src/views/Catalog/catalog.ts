@@ -12,6 +12,7 @@ import {
 	type CatalogCardEntry as Entry,
 	type CatalogCardView as Tab,
 	type WheelEntry,
+	entryKey,
 	wheelEntry,
 	changeTone,
 } from '../../components/catalogTable'
@@ -122,7 +123,17 @@ export function indexCatalog(
 				name: source.name,
 				context,
 				modifier,
-				value: (row.amount > 0 ? '+' : '') + formatPointValue(row.amount),
+				changes: [
+					{
+						value: (row.amount > 0 ? '+' : '') + formatPointValue(row.amount),
+						who:
+							row.who === 'chosen'
+								? row.amount < 0
+									? 'У выбранного игрока'
+									: 'Выбранному игроку'
+								: undefined,
+					},
+				],
 				tone: changeTone(row.amount),
 				note:
 					mode === 'one'
@@ -130,12 +141,6 @@ export function indexCatalog(
 						: mode === 'any'
 							? 'По выбору'
 							: undefined,
-				who:
-					row.who === 'chosen'
-						? row.amount < 0
-							? 'У выбранного игрока'
-							: 'Выбранному игроку'
-						: undefined,
 			})
 			index.set(target, list)
 		}
@@ -185,6 +190,43 @@ const linkTerms = (link: Link) => [
 	link.view === 'wheel' ? catalogInterface.wheel.label : undefined,
 ]
 
+// Group within a section: a single wheel entry can both grant and spend a resource.
+function groupWheelLinks(rows: Link[]) {
+	const byEntry = new Map<string, Link>()
+	const byName = new Map<string, Link>()
+	const result: Link[] = []
+	for (const row of rows) {
+		if (row.from?.kind !== 'catalog' || row.from.view !== 'wheel') {
+			result.push(row)
+			continue
+		}
+		const key = entryKey(row.from.entry)
+		const existing = byEntry.get(key)
+		if (existing) {
+			existing.changes.push(...row.changes)
+			continue
+		}
+		const link = { ...row, changes: [...row.changes] }
+		const other = byName.get(row.name)
+		if (other) {
+			other.context = other.iconLabel
+			link.context = link.iconLabel
+		}
+		byName.set(row.name, link)
+		byEntry.set(key, link)
+		result.push(link)
+	}
+	for (const link of byEntry.values()) {
+		if (link.changes.length < 2 || !link.changes.some((change) => change.who))
+			continue
+		const self = link.tone === 'minus' ? 'У тебя' : 'Тебе'
+		link.changes = link.changes.map((change) =>
+			change.who ? change : { ...change, who: self },
+		)
+	}
+	return result
+}
+
 export function related(
 	entry: Entry,
 	links: Link[],
@@ -206,7 +248,10 @@ export function related(
 		{ title: 'Модификаторы', rows: links.filter((r) => r.modifier) },
 	]
 		.filter((s) => s.rows.length)
-		.map((s) => ({ ...s, rows: s.rows.sort((a, b) => rank(b) - rank(a)) }))
+		.map((s) => ({
+			...s,
+			rows: groupWheelLinks(s.rows).sort((a, b) => rank(b) - rank(a)),
+		}))
 		.sort((a, b) => rank(b.rows[0]) - rank(a.rows[0]))
 }
 

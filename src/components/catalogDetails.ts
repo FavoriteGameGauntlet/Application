@@ -27,10 +27,9 @@ export type CatalogLink = {
 	iconLabel: string
 	from?: CardSource
 	name: string
-	value: string
+	changes: { value: string; who?: string }[]
 	context?: string
 	note?: string
-	who?: string
 	tone: CatalogTone
 	modifier: boolean
 }
