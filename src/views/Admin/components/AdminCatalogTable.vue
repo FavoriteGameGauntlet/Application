@@ -355,7 +355,7 @@ const catalogTitles = {
 							>
 						</div>
 						<span role="cell" class="num">{{
-							entry.ability ? (entry.ability.uses?.max ?? 'Без лимита') : '—'
+							entry.ability?.uses?.max ?? '—'
 						}}</span>
 					</template>
 					<template v-else>

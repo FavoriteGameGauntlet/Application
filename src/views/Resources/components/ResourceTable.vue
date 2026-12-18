@@ -186,9 +186,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 							:max="row.perk.usesMax"
 							:value="row.perk.usesLeft ?? 0"
 						/>
-						<template v-else>{{
-							row.perk.kind === 'active' ? 'Без лимита' : '—'
-						}}</template>
+						<template v-else>—</template>
 					</span>
 				</template>
 				<template v-else-if="row.kind === 'effects'">
