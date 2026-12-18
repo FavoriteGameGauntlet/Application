@@ -38,7 +38,7 @@ export function useResourceActions(
 			return 'Действия за другого игрока доступны администратору'
 		if (busy.value) return 'Действие выполняется'
 		if (command === 'discard' && !store.canDiscard(user.value))
-			return 'Сброс предметов запрещён в этой партии'
+			return 'В этой партии нельзя удалять предметы'
 		if (command === 'end') {
 			if (!store.canEndEffect(user.value))
 				return 'Досрочное завершение эффектов запрещено в этой партии'
@@ -148,14 +148,26 @@ export function useResourceActions(
 			case 'items':
 				return [
 					action('use', 'Использовать', 'play'),
-					action('discard', 'Сбросить', 'trash-2', true),
+					action(
+						'discard',
+						fromDetails ? 'Удалить предмет' : 'Удалить',
+						'trash-2',
+						true,
+					),
 				]
 			case 'perks':
 				return row.perk.kind === 'passive'
 					? undefined
 					: [action('use', 'Использовать', 'play')]
 			case 'effects':
-				return [action('end', 'Завершить', 'x', true)]
+				return [
+					action(
+						'end',
+						fromDetails ? 'Завершить эффект' : 'Завершить',
+						'trash-2',
+						true,
+					),
+				]
 			case 'pending':
 				return [action('apply', 'Применить', 'play')]
 		}

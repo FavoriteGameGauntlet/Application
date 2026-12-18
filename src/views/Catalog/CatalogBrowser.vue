@@ -258,6 +258,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		</template>
 		<template #row="{ row, selected: isSelected }">
 			<ResourceRow
+				perk-type-text
 				:content="row.content"
 				:aria-pressed="isSelected"
 				@click="selected = row.id"

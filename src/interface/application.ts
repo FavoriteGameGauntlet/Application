@@ -74,7 +74,7 @@ export const resourceInterface = {
 		children: {
 			...inventoryBlocks,
 			use: { label: 'Использование предмета' },
-			discard: { label: 'Сброс предмета', title: 'Сбросить предмет?' },
+			discard: { label: 'Удаление предмета', title: 'Удалить предмет?' },
 		},
 	},
 	perks: {

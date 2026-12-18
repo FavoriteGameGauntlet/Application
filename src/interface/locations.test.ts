@@ -49,13 +49,13 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 		)
 	assert.ok(resources.includes('Использование предмета'))
 	assert.ok(resources.includes('Применение перка'))
-	assert.ok(resources.includes('Сброс предмета'))
+	assert.ok(resources.includes('Удаление предмета'))
 	assert.ok(resources.includes('Завершение эффекта'))
 	assert.ok(resources.includes('Изменения завершения эффекта'))
 	for (const page of [interfacePages.catalog, interfacePages['user-detail']]) {
 		const labels = locationOptions(page).map((option) => option.label)
 		assert.ok(!labels.includes('Использование предмета'))
-		assert.ok(!labels.includes('Сброс предмета'))
+		assert.ok(!labels.includes('Удаление предмета'))
 		assert.ok(!labels.includes('Таймер'))
 	}
 })

@@ -194,7 +194,7 @@ const messages: Record<string, Explanation> = {
 	ITEM_NOT_FOUND: 'Предмет не найден в каталоге.',
 	USER_ITEM_NOT_FOUND: 'У участника больше нет этого экземпляра предмета.',
 	ITEM_CONDITIONS_INVALID: 'Проверь условия использования предмета.',
-	ITEM_DISCARD_DISABLED: 'В этой партии нельзя сбрасывать предметы.',
+	ITEM_DISCARD_DISABLED: 'В этой партии нельзя удалять предметы.',
 	ITEM_HOLDER_PLAYING:
 		'Чтобы использовать предмет, владелец должен закончить текущую игру.',
 	ITEM_REMOVAL_NOT_SUPPORTED:

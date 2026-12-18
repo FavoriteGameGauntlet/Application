@@ -251,10 +251,9 @@ watch([user, view], () => {
 		:text="{
 			resource: rowCard(dialog.row),
 			name: itemGroup.name,
-			after: ` исчезнет без применения у игрока ${members.nameOf(user)}.`,
+			after: ` будет удалён у игрока ${members.nameOf(user)} без применения.`,
 		}"
 		:confirm-disabled="blocked"
-		ok-label="Сбросить"
 		@close="closeDialog"
 		@confirm="confirm"
 	>

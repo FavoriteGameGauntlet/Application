@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import {
 	useResourceCard,
 	type CardSource,
@@ -32,10 +33,11 @@ type Props = {
 	options: PickOption[]
 	/** how many are picked at most; 1 makes it a choice of one */
 	limit?: number
+	arrowNavigation?: boolean
 	label?: string
 }
 
-const { options, limit } = defineProps<Props>()
+const { options, limit, arrowNavigation } = defineProps<Props>()
 
 const model = defineModel<string[]>({ default: () => [] })
 
@@ -62,10 +64,42 @@ const toggle = (option: PickOption) => {
 			: [...model.value, value]
 	}
 }
+
+const tabStop = computed(() => {
+	if (!arrowNavigation || limit !== 1) return
+	const enabled = options.filter((option) => !isLocked(option))
+	return enabled.find((option) => isOn(option.value)) ?? enabled[0]
+})
+
+function onKeydown(event: KeyboardEvent) {
+	if (!tabStop.value || !(event.target instanceof HTMLButtonElement)) return
+	const step = ['ArrowUp', 'ArrowLeft'].includes(event.key)
+		? -1
+		: ['ArrowDown', 'ArrowRight'].includes(event.key)
+			? 1
+			: 0
+	if (!step) return
+	const buttons = Array.from(
+		(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+			'button[role="radio"]:enabled:not([aria-disabled="true"])',
+		),
+	)
+	const index = buttons.indexOf(event.target)
+	if (index < 0) return
+	event.preventDefault()
+	const next = buttons[(index + step + buttons.length) % buttons.length]
+	next.focus()
+	next.click()
+}
 </script>
 
 <template>
-	<div class="ui-pick-list" role="group" :aria-label="label">
+	<div
+		class="ui-pick-list"
+		:role="arrowNavigation && limit === 1 ? 'radiogroup' : 'group'"
+		:aria-label="label"
+		@keydown="onKeydown"
+	>
 		<button
 			v-for="(o, index) in options"
 			:key="o.value"
@@ -78,6 +112,7 @@ const toggle = (option: PickOption) => {
 			type="button"
 			:role="limit === 1 ? 'radio' : 'checkbox'"
 			:aria-checked="isOn(o.value)"
+			:tabindex="tabStop && tabStop !== o ? -1 : undefined"
 			:disabled="isLocked(o) && !o.focusableWhenDisabled"
 			:aria-disabled="(o.focusableWhenDisabled && isLocked(o)) || undefined"
 			@click="toggle(o)"
@@ -149,7 +184,7 @@ const toggle = (option: PickOption) => {
 }
 
 .ui-pick-list__row--on {
-	background: var(--accent-soft);
+	background: var(--pick-list-selected-bg, var(--accent-soft));
 }
 
 .ui-pick-list__row--off {

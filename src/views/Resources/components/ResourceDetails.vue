@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
@@ -14,11 +16,13 @@ import type { ResourceRow } from './resourceRows'
 
 const { trigger, scrollList } = useResourceCard()
 
-defineProps<{
+const { commands } = defineProps<{
 	user: string
 	row: ResourceRow
 	commands?: RowMenuItems
 }>()
+const primary = computed(() => commands?.find((action) => !action.danger))
+const destructive = computed(() => commands?.find((action) => action.danger))
 const itemId = defineModel<number>()
 const store = useResourcesStore()
 </script>
@@ -30,6 +34,17 @@ const store = useResourcesStore()
 		:view="row.kind === 'pending' ? 'effects' : row.kind"
 		:entry="row.entry"
 	>
+		<template #default>
+			<UiIconButton
+				v-if="destructive"
+				type="button"
+				:icon="destructive.icon"
+				:label="destructive.label"
+				:title="destructive.disabledReason ?? destructive.label"
+				:disabled="!!destructive.disabledReason"
+				@click="destructive.select()"
+			/>
+		</template>
 		<template #inventory>
 			<div class="detail">
 				<template v-if="row.kind === 'items'">
@@ -98,15 +113,12 @@ const store = useResourcesStore()
 			</template>
 		</div>
 	</UiScrollArea>
-	<footer v-if="commands">
+	<footer v-if="primary">
 		<UiButton
-			v-for="action in commands"
-			:key="action.label"
-			:variant="action.danger ? 'outline' : 'primary'"
-			:title="action.disabledReason"
-			:disabled="!!action.disabledReason"
-			@click="action.select()"
-			>{{ action.label }}</UiButton
+			:title="primary.disabledReason"
+			:disabled="!!primary.disabledReason"
+			@click="primary.select()"
+			>{{ primary.label }}</UiButton
 		>
 	</footer>
 </template>
