@@ -25,9 +25,9 @@ export const isPickComplete = (mode: ApplyMode | undefined, picked: number[]) =>
 	!picksEntries(mode) ||
 	(mode === 'one' ? picked.length === 1 : picked.length > 0)
 
-/** the mode as a quiet fact of a row: nothing when every entry applies */
+/** a label for alternatives; a list with no label shows everything that applies */
 export const applyModeFacts: Record<ApplyMode, string | undefined> = {
 	all: undefined,
-	any: 'на выбор',
-	one: 'одна на выбор',
+	any: 'Один или несколько вариантов',
+	one: 'Один вариант на выбор',
 }

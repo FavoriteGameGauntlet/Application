@@ -22,7 +22,6 @@ import {
 } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
-import UiChange from '../../components/ui/UiChange.vue'
 import UiRowMenu from '../../components/ui/UiRowMenu.vue'
 import { useEntryStatus, entryMenu } from './components/useEntryStatus'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
@@ -128,10 +127,10 @@ const initial = computed<FormValues>(() => ({
 
 watch(initial, onChange)
 
-const side = (refs: AdminExchange['sourceEntries']) =>
-	refs.length
-		? refs.map((r) => formatResource(r, resourcesStore.pointTypes))
-		: ['—']
+const side = (refs: AdminExchange['sourceEntries'], mode: ApplyMode) => ({
+	labels: refs.map((r) => formatResource(r, resourcesStore.pointTypes)),
+	selection: refs.length ? applyModeFacts[mode] : undefined,
+})
 
 const query = ref('')
 
@@ -147,13 +146,13 @@ const matching = computed(() =>
 		.map((exchange) => ({
 			exchange,
 			deleted: exchange.deleted,
-			give: side(exchange.sourceEntries),
-			get: side(exchange.targetEntries),
+			give: side(exchange.sourceEntries, exchange.sourceApplyMode),
+			get: side(exchange.targetEntries, exchange.targetApplyMode),
 		}))
 		.filter(
 			({ exchange: x, give, get }) =>
 				(!kind.value || x.targetEntries.some((e) => e.kind === kind.value)) &&
-				[x.name, x.description, ...give, ...get].some((t) =>
+				[x.name, x.description, ...give.labels, ...get.labels].some((t) =>
 					t
 						.toLocaleLowerCase()
 						.includes(query.value.toLocaleLowerCase().trim()),
@@ -164,8 +163,8 @@ const { rows, status, statuses } = useEntryStatus(matching)
 const col = column<(typeof matching.value)[number]>
 const columns = [
 	col('Обмен', (r) => r.exchange.name),
-	col('Игрок отдаёт', (r) => r.give[0]),
-	col('Игрок получает', (r) => r.get[0]),
+	col('Игрок отдаёт', (r) => r.give.labels[0] ?? '—'),
+	col('Игрок получает', (r) => r.get.labels[0] ?? '—'),
 ]
 const menuOf = (exchange: AdminExchange) =>
 	entryMenu(
@@ -253,34 +252,18 @@ void loadRows()
 				</div>
 
 				<div
-					v-for="side in ['give', 'get']"
-					:key="side"
-					class="cell table-cell-list"
+					v-for="key in ['give', 'get'] as const"
+					:key="key"
+					class="cell exchange-side"
 					role="cell"
 				>
-					<UiChange
-						v-for="(label, i) in row[side]"
-						:key="i"
-						:tone="side === 'give' ? 'minus' : 'plus'"
-						>{{ label }}</UiChange
-					>
-					<small
-						class="subtle"
-						v-if="
-							applyModeFacts[
-								side === 'give'
-									? row.exchange.sourceApplyMode
-									: row.exchange.targetApplyMode
-							]
-						"
-						>{{
-							applyModeFacts[
-								side === 'give'
-									? row.exchange.sourceApplyMode
-									: row.exchange.targetApplyMode
-							]
-						}}</small
-					>
+					<span v-if="row[key].selection" class="subtle">
+						{{ row[key].selection }}
+					</span>
+					<ul v-if="row[key].labels.length" class="table-cell-list" role="list">
+						<li v-for="(label, i) in row[key].labels" :key="i">{{ label }}</li>
+					</ul>
+					<span v-else>—</span>
 				</div>
 			</UiRowMenu>
 		</template></AdminList
@@ -312,6 +295,19 @@ void loadRows()
 
 .cell {
 	min-width: 0;
+}
+
+.exchange-side {
+	align-self: start;
+	display: grid;
+	gap: 4px;
+}
+
+.exchange-side ul {
+	gap: 3px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
 .name {
