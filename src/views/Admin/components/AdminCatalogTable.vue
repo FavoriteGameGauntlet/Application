@@ -17,13 +17,8 @@ import {
 } from '../../../components/catalogTable'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
-import {
-	formatPointBound,
-	formatSpan,
-	formatSpanExact,
-} from '../../../utils/format'
+import { formatPointBound, formatSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
-import { quantity } from '../../../utils/quantity'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import { useEntryStatus, entryMenu } from './useEntryStatus'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
@@ -152,7 +147,6 @@ const heads = (() => {
 	if (view === 'perks')
 		return [
 			name,
-			col('Тип', (e) => e.perkKind),
 			mods,
 			col('Способность', (e) => e.ability?.changes?.[0]),
 			col('Лимит', (e) => e.ability?.uses?.max, true),
@@ -269,16 +263,33 @@ const catalogTitles = {
 				@click="openId = entry.id"
 			>
 				<div class="cell name" role="cell">
-					<button class="resource-link primary" type="button">
-						{{ entry.name }}
-					</button>
+					<div class="name-line">
+						<button
+							class="resource-link primary"
+							type="button"
+							:title="view === 'perks' ? entry.name : undefined"
+						>
+							{{ entry.name }}
+						</button>
+						<UiBadge v-if="view === 'perks' && entry.deleted" tone="danger"
+							>Удалено</UiBadge
+						>
+					</div>
+					<div v-if="view === 'perks'" class="perk-tags">
+						<UiBadge :tone="entry.ability ? 'info' : 'neutral'">{{
+							entry.ability ? 'Активный' : 'Пассивный'
+						}}</UiBadge>
+						<UiBadge v-if="entry.ability?.chargesMax">Заряды</UiBadge>
+					</div>
 					<span
 						v-if="entry.description"
 						class="subtle desc"
 						:title="entry.description"
 						>{{ entry.description }}</span
 					>
-					<UiBadge v-if="entry.deleted" tone="danger">Удалено</UiBadge>
+					<UiBadge v-if="view !== 'perks' && entry.deleted" tone="danger"
+						>Удалено</UiBadge
+					>
 				</div>
 				<template v-if="isPoints">
 					<div role="cell" class="units">
@@ -303,11 +314,6 @@ const catalogTitles = {
 					}}</span>
 				</template>
 				<template v-else>
-					<span v-if="view === 'perks'" role="cell"
-						><UiBadge :tone="entry.ability ? 'info' : 'neutral'">{{
-							entry.ability ? 'Активный' : 'Пассивный'
-						}}</UiBadge></span
-					>
 					<div class="table-cell-list" role="cell">
 						<UiChange
 							v-for="(tag, i) in catalogTags(view, entry)"
@@ -347,19 +353,9 @@ const catalogTitles = {
 							<span
 								v-if="
 									!entry.ability?.entries.length &&
-									!entry.ability?.isManualChange &&
-									!entry.ability?.chargesMax &&
-									!entry.ability?.renewalPeriod
+									!entry.ability?.isManualChange
 								"
 								>—</span
-							>
-							<span v-if="entry.ability?.chargesMax" class="subtle"
-								>За {{ quantity(entry.ability.chargesMax, 'заряд') }} вернётся 1
-								применение</span
-							>
-							<span v-if="entry.ability?.renewalPeriod" class="subtle"
-								>Полное восстановление через
-								{{ formatSpanExact(entry.ability.renewalPeriod) }}</span
 							>
 						</div>
 						<span role="cell" class="num">{{
@@ -418,8 +414,8 @@ const catalogTitles = {
 	--row-width: 735px;
 }
 .entries.perks {
-	--columns: minmax(143px, 1.25fr) 100px repeat(2, minmax(134px, 1fr)) 94px;
-	--row-width: 735px;
+	--columns: minmax(152px, 1.15fr) repeat(2, minmax(128px, 1fr)) 68px;
+	--row-width: 580px;
 }
 .entries.effects {
 	--columns: minmax(174px, 1.3fr) minmax(160px, 1fr) 100px 142px;
@@ -437,6 +433,32 @@ const catalogTitles = {
 .units {
 	font: var(--type-caption);
 	color: var(--text-body);
+}
+.name-line {
+	display: contents;
+}
+.entries.perks .name-line,
+.perk-tags {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-width: 0;
+}
+.name-line .ui-badge,
+.perk-tags .ui-badge {
+	flex: none;
+}
+.entries.perks .name-line .resource-link {
+	min-width: 0;
+	align-self: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+@container (max-width: 740px) {
+	.entries.perks .desc {
+		display: none;
+	}
 }
 .desc {
 	overflow: hidden;

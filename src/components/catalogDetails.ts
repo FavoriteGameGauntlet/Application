@@ -10,7 +10,7 @@ import type {
 import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
-import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
+import { triggerEventText } from '../utils/perkTrigger'
 import { formatCost } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
@@ -166,28 +166,36 @@ export function perkSummary(
 	return { ...modifiers, more: modifiers.more + actions }
 }
 
-function recovery(ability: PerkAbility): Section {
-	const { uses, chargesMax, renewalPeriod, triggers } = ability
+export function perkRecovery(ability: PerkAbility): Line[] {
+	const { chargesMax, renewalPeriod, triggers } = ability
 	const lines: Line[] = []
-	if (uses)
-		lines.push({
-			label: 'При получении',
-			text: quantity(uses.start, 'применение'),
-		})
 	if (chargesMax > 0)
 		lines.push({
-			label: 'На применение',
-			text: quantity(chargesMax, 'заряд'),
+			label: 'За ' + quantity(chargesMax, 'заряд'),
+			text: '+1 применение',
 		})
+	for (const trigger of triggers) {
+		const completed =
+			trigger.eventKind === 'game_ended' && trigger.gameEndState === 'completed'
+		lines.push({
+			label: completed ? 'За прохождение игры' : triggerEventText(trigger),
+			text: trigger.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
+		})
+	}
 	if (renewalPeriod)
 		lines.push({
-			label: 'Полное',
+			label: 'Полное восстановление',
 			text: 'Через ' + formatSpanExact(renewalPeriod),
 		})
-	for (const trigger of triggers)
-		lines.push({
-			label: triggerActionLabels[trigger.action],
-			text: triggerEventText(trigger),
+	return lines
+}
+
+function recovery(ability: PerkAbility): Section {
+	const lines = perkRecovery(ability)
+	if (ability.uses)
+		lines.unshift({
+			label: 'При получении',
+			text: quantity(ability.uses.start, 'применение'),
 		})
 	return { kind: 'recovery', title: 'Восстановление', lines }
 }

@@ -7,6 +7,7 @@ import {
 	price,
 	wheelFacts,
 	catalogSections,
+	perkRecovery,
 	type Line,
 	type CatalogLink,
 } from './catalogDetails'
@@ -24,13 +25,11 @@ import {
 import CatalogIdentity from './CatalogIdentity.vue'
 import { pointVisibility } from './catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
-import type { PerkAbility } from '../api-facade/contracts'
 import UiButton from './ui/UiButton.vue'
 import { catalogInterface } from '../interface/application'
 import UiBadge from './ui/UiBadge.vue'
 import { quantity } from '../utils/quantity'
-import { triggerEventText } from '../utils/perkTrigger'
-import { formatSpanExact, formatPointValue } from '../utils/format'
+import { formatPointValue } from '../utils/format'
 
 const { view, entry, query, source, links, incomplete, drawer } = defineProps<{
 	view: CatalogCardView
@@ -77,43 +76,14 @@ const facts = computed(() => {
 	const ability = entry.ability
 	if (wheelGroup) return wheelFacts(wheelGroup)
 	if (!ability?.uses) return []
-	const list = [
+	return [
 		{
 			label: 'При получении',
 			value: quantity(ability.uses.start, 'применение'),
 		},
 		{ label: 'Максимум', value: quantity(ability.uses.max, 'применение') },
 	]
-	if (ability.chargesMax)
-		list.push({
-			label: 'На применение',
-			value: quantity(ability.chargesMax, 'заряд'),
-		})
-	return list
 })
-
-function recovery(ability: PerkAbility) {
-	const lines = []
-	if (!ability.uses && ability.chargesMax)
-		lines.push({
-			label: 'На применение',
-			text: quantity(ability.chargesMax, 'заряд'),
-		})
-	for (const t of ability.triggers) {
-		const completed =
-			t.eventKind === 'game_ended' && t.gameEndState === 'completed'
-		lines.push({
-			label: completed ? 'За прохождение игры' : triggerEventText(t),
-			text: t.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
-		})
-	}
-	if (ability.renewalPeriod)
-		lines.push({
-			label: 'Полное восстановление',
-			text: 'Через ' + formatSpanExact(ability.renewalPeriod),
-		})
-	return lines
-}
 
 type LineGroup = {
 	label: string
@@ -125,7 +95,9 @@ const sections = computed(() => {
 	return content.flatMap((section) => {
 		const { kind, lines, note } = section
 		const recoveryLines =
-			kind === 'recovery' && entry.ability ? recovery(entry.ability) : undefined
+			kind === 'recovery' && entry.ability
+				? perkRecovery(entry.ability)
+				: undefined
 		const message =
 			note ??
 			(drawer && kind === 'actions' && lines.length
