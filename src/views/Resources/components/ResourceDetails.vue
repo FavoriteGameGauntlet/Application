@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
@@ -24,6 +24,8 @@ const { commands } = defineProps<{
 const primary = computed(() => commands?.find((action) => !action.danger))
 const destructive = computed(() => commands?.find((action) => action.danger))
 const itemId = defineModel<number>()
+const useHovered = ref(false)
+const useKeyboardFocus = ref(false)
 const store = useResourcesStore()
 </script>
 <template>
@@ -54,7 +56,11 @@ const store = useResourcesStore()
 						v-model="itemId"
 						:copies="row.copies"
 						compact
-						:preview-use="!!primary && !primary.disabledReason"
+						:preview-use="
+							!!primary &&
+							!primary.disabledReason &&
+							(row.copies.length > 1 || useHovered || useKeyboardFocus)
+						"
 					/>
 				</template>
 				<div
@@ -123,6 +129,14 @@ const store = useResourcesStore()
 		<UiButton
 			:title="primary.disabledReason"
 			:disabled="!!primary.disabledReason"
+			@mouseenter="useHovered = true"
+			@mouseleave="useHovered = false"
+			@focus="
+				useKeyboardFocus = ($event.target as HTMLElement).matches(
+					':focus-visible',
+				)
+			"
+			@blur="useKeyboardFocus = false"
 			@click="primary.select()"
 			>{{ primary.label }}</UiButton
 		>

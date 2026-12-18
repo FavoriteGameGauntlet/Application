@@ -102,6 +102,14 @@ export function useResourceActions(
 	function start(command: Command, row: ResourceRow, item?: UserItem) {
 		if (dialog.value || reason(command, row, item)) return
 		if (
+			command === 'use' &&
+			item &&
+			!needsUseForm(item.entries, user.value, item.applyMode)
+		) {
+			void run({ command, row, itemId: item.id }, {})
+			return
+		}
+		if (
 			(row.kind === 'perks' &&
 				!needsUseForm(
 					row.perk.ability?.entries,
@@ -114,20 +122,20 @@ export function useResourceActions(
 			void run({ command, row })
 			return
 		}
-		const itemId =
-			item?.id ??
-			(row.kind === 'items' && row.copies.length === 1
-				? row.copies[0].id
-				: undefined)
-		chosenId.value = itemId
-		dialog.value = { command, row, itemId }
+		chosenId.value = item?.id
+		dialog.value = { command, row, itemId: item?.id }
 	}
 
 	function commands(
 		row: ResourceRow,
 		fromDetails = false,
-		item?: UserItem,
+		selectedId?: number,
 	): RowMenuItems | undefined {
+		const copies = row.kind === 'items' ? row.copies : []
+		const item =
+			copies.length === 1
+				? copies[0]
+				: copies.find((copy) => copy.id === selectedId)
 		const action = (
 			command: Command,
 			label: string,

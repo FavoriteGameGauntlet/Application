@@ -56,6 +56,8 @@ type Props = {
 	checks?: FormCheck[]
 	/** values that the form opens with */
 	initial: FormValues
+	/** Reinitialize dependent fields without remounting the picker in the slot. */
+	resetKey?: number | string
 	/** the text of the main button */
 	submitLabel?: string
 	/** the width in px; by default the rows and the columns get more room than a single line */
@@ -70,6 +72,7 @@ const {
 	tabs = [],
 	checks = [],
 	initial,
+	resetKey,
 	submitLabel = 'Сохранить',
 	width: fixedWidth,
 	busy = false,
@@ -173,12 +176,28 @@ const readTargetsIfNeeded = () => {
 }
 
 const chosenTab = ref('')
+let lastTold = ''
 
 watch(
-	() => open,
-	(isOpen) => {
+	[() => open, () => resetKey],
+	([isOpen, key], [, previousKey]) => {
 		if (!isOpen) return
 
+		if (key !== previousKey) {
+			// A field hidden now can reappear when the next choice is made.
+			for (const values of [
+				texts,
+				lists,
+				flags,
+				drafts,
+				rowLists,
+				triggerLists,
+				unfolded,
+			]) {
+				for (const name of Object.keys(values)) delete values[name]
+			}
+			lastTold = ''
+		}
 		chosenTab.value = ''
 		hasReadTargets = false
 
@@ -405,8 +424,6 @@ const onSubmit = () => {
 }
 
 /** the parent that builds the sections from the values may answer a change with new sections, so only a real change is told */
-let lastTold = ''
-
 watch(
 	() => JSON.stringify(valuesNow()),
 	(json) => {

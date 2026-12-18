@@ -119,12 +119,6 @@ const slotsLeft = computed(() =>
 		? store.itemSlotsLeft(user.value)
 		: undefined,
 )
-function itemFor(row: ResourceRow) {
-	if (row.kind === 'items')
-		return row.copies.length === 1
-			? row.copies[0]
-			: row.copies.find((item) => item.id === itemId.value)
-}
 function content(row: ResourceRow): ResourceRowContent {
 	switch (row.kind) {
 		case 'items':
@@ -174,7 +168,7 @@ const useLocation = computed(() =>
 			: effects.changes,
 )
 function menu(row: ResourceRow, selected: boolean) {
-	return commands(row, false, selected ? itemFor(row) : undefined)
+	return commands(row, false, selected ? itemId.value : undefined)
 }
 watch([user, view], () => {
 	closeDialog()
@@ -221,26 +215,25 @@ watch([user, view], () => {
 				v-model="itemId"
 				:user
 				:row
-				:commands="commands(row, true, itemFor(row))"
+				:commands="commands(row, true, itemId)"
 			/>
 		</template>
 	</ResourceBrowser>
 	<UseDialog
 		v-if="subject"
-		:key="'use-' + chosenId"
 		:location="useLocation"
 		:subject
 		:submit-disabled="blocked"
 		@close="closeDialog"
 		@confirm="confirm"
 	>
-		<template v-if="itemGroup">
-			<span v-if="choosing" class="caption">Выбери номер предмета</span>
+		<template v-if="itemGroup && choosing">
+			<span class="caption">Выбери экземпляр предмета</span>
 			<ItemSelection
 				v-model="chosenId"
 				:copies="itemGroup.copies"
-				:fixed="!choosing"
 				require-uses
+				preview-use
 			/>
 		</template>
 	</UseDialog>
@@ -257,13 +250,9 @@ watch([user, view], () => {
 		@close="closeDialog"
 		@confirm="confirm"
 	>
-		<template #details>
-			<span v-if="choosing" class="caption">Выбери номер предмета</span>
-			<ItemSelection
-				v-model="chosenId"
-				:copies="itemGroup.copies"
-				:fixed="!choosing"
-			/>
+		<template v-if="choosing" #details>
+			<span class="caption">Выбери экземпляр предмета</span>
+			<ItemSelection v-model="chosenId" :copies="itemGroup.copies" />
 		</template>
 	</ConfirmDialog>
 	<ConfirmDialog
