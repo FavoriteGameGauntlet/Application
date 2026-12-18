@@ -43,12 +43,14 @@ const disabled = computed(
 )
 const costs = (g: WheelCatalogGroup) =>
 	g.cost.length ? price(g, resources.pointTypes) : ['Бесплатно']
+const entryCount = (g: WheelCatalogGroup) =>
+	g.system ? undefined : g.entries.length
 const col = column<WheelCatalogGroup>
 const columns = computed(() => [
 	col('Название', (g) => g.name),
 	...(changes.value ? [col('Цена прокрута', (g) => costs(g).join(' '))] : []),
 	col('Повторы', (g) => (g.system ? undefined : repeatLabel(g))),
-	...(changes.value ? [col('Пунктов', (g) => g.entries.length, true)] : []),
+	col(changes.value ? 'Пунктов' : 'Игр', entryCount, true),
 ])
 const rows = computed(() => {
 	const q = queries[store.kind].trim().toLowerCase()
@@ -178,9 +180,7 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 						<span v-for="(cost, i) in costs(group)" :key="i">{{ cost }}</span>
 					</div>
 					<span role="cell">{{ repeatLabel(group) }}</span>
-					<span v-if="changes" class="num" role="cell">{{
-						group.entries.length
-					}}</span>
+					<span class="num" role="cell">{{ entryCount(group) ?? '—' }}</span>
 				</UiRowMenu>
 			</template>
 		</AdminList>
@@ -215,11 +215,14 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 	</template>
 </template>
 <style scoped>
-.groups.changes {
-	--columns: minmax(180px, 1.35fr) minmax(160px, 1fr) minmax(130px, 0.62fr) 92px;
+.groups {
 	--row-width: 670px;
 }
+
+.groups.changes {
+	--columns: minmax(180px, 1.35fr) minmax(160px, 1fr) minmax(130px, 0.62fr) 92px;
+}
 .groups.games {
-	--columns: minmax(180px, 2.35fr) minmax(130px, 0.62fr);
+	--columns: minmax(180px, 2.35fr) minmax(130px, 0.62fr) 92px;
 }
 </style>
