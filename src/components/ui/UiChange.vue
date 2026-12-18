@@ -42,12 +42,15 @@ const amountText = (value: number) =>
 	padding: 4px 10px;
 	font: var(--fw-medium) var(--fs-14)/20px var(--font-body);
 	color: var(--text-body);
-	background: var(--surface-sunken);
+	background: var(--navy-200);
 	border-radius: var(--radius-md);
 	letter-spacing: normal;
 	text-transform: none;
 	text-align: left;
 	overflow-wrap: anywhere;
+}
+[data-theme='dark'] .ui-change {
+	background: var(--navy-700);
 }
 .ui-change--compact {
 	text-align: center;
