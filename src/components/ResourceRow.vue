@@ -58,12 +58,13 @@ defineProps<{ content: ResourceRowContent }>()
 			>
 		</span>
 		<span v-if="content.brief" class="summary" :class="content.brief.tone">
-			<span>{{ content.brief.text }}</span>
-			<span v-if="content.brief.more" class="more">{{
-				content.perkKind
-					? 'и ещё ' + quantity(content.brief.more, 'изменение')
-					: 'ещё ' + content.brief.more
-			}}</span>
+			{{ content.brief.text
+			}}<template v-if="content.brief.more"
+				>{{ ' '
+				}}<span class="more"
+					>и ещё {{ quantity(content.brief.more, 'изменение') }}</span
+				></template
+			>
 		</span>
 		<span
 			v-for="meter in content.meters"
@@ -144,15 +145,15 @@ defineProps<{ content: ResourceRowContent }>()
 	outline-offset: -2px;
 	box-shadow: none;
 }
-.headline,
-.summary {
+.headline {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 8px;
-}
-.headline {
 	font: var(--form-control-font);
+}
+.headline:has(.item-count) {
+	align-items: center;
 }
 .headline b {
 	min-width: 0;
@@ -169,6 +170,10 @@ defineProps<{ content: ResourceRowContent }>()
 	align-items: center;
 	gap: var(--space-1);
 }
+.resource-row:not([aria-pressed]) .item-count {
+	display: inline-grid;
+	grid-template-columns: max-content var(--space-4);
+}
 .headline .quantity {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
@@ -177,13 +182,7 @@ defineProps<{ content: ResourceRowContent }>()
 	border-radius: var(--radius-sm);
 }
 .summary {
-	flex-wrap: wrap;
-	row-gap: 2px;
 	color: var(--text-body);
-}
-.perk .summary {
-	justify-content: flex-start;
-	column-gap: var(--space-1);
 }
 .more {
 	font: var(--type-caption);
