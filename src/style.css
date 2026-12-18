@@ -63,3 +63,18 @@ body,
 .table-cell-list > * {
 	max-width: 100%;
 }
+
+:root [data-card-open] {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+[role='cell'][data-card-open] {
+	outline-offset: var(--space-1);
+	border-radius: var(--radius-xs);
+}
+
+/* Full-width controls sit flush against the edge of their scroll area. */
+:root button[data-card-open] {
+	outline-offset: -2px;
+}

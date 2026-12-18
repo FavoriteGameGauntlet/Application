@@ -235,6 +235,16 @@ function createController(admin: () => boolean) {
 		}
 	})
 
+	// The same entry can appear several times. Mark only the element whose preview is visible.
+	watch(
+		() => card.value && target.value?.owner,
+		(owner, _, onCleanup) => {
+			if (!owner) return
+			owner.setAttribute('data-card-open', '')
+			onCleanup(() => owner.removeAttribute('data-card-open'))
+		},
+	)
+
 	function scrollList(event: Event) {
 		const row = pointed
 		if (row && (event.currentTarget as HTMLElement).contains(row.owner)) {
@@ -334,7 +344,6 @@ function createController(admin: () => boolean) {
 			'aria-controls': cardOpen && !disclosure ? id : undefined,
 			'aria-describedby': cardOpen && disclosure ? id : undefined,
 			'aria-keyshortcuts': disclosure ? 'ArrowLeft' : undefined,
-			'data-card-open': cardOpen || undefined,
 		}
 	}
 	return { card, trigger, preview, close, reset, scrollList }

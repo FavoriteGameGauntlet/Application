@@ -123,7 +123,7 @@ defineProps<{ content: ResourceRowContent }>()
 	background: var(--border-subtle);
 }
 .resource-row:hover,
-.resource-row:is([aria-pressed='true'], [data-card-open]) {
+.resource-row[aria-pressed='true'] {
 	background: var(--surface-sunken);
 }
 .resource-row:has(.quantity):hover,
@@ -132,7 +132,7 @@ defineProps<{ content: ResourceRowContent }>()
 .resource-row[data-card-open] {
 	background: var(--surface-page);
 }
-.resource-row:is([aria-pressed='true'], [data-card-open])::after {
+.resource-row[aria-pressed='true']::after {
 	content: '';
 	position: absolute;
 	inset: 10px auto 10px 0;
