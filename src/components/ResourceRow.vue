@@ -21,7 +21,7 @@ import { quantity } from '../utils/quantity'
 import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 
-defineProps<{ content: ResourceRowContent }>()
+defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
 </script>
 
 <template>
@@ -29,13 +29,29 @@ defineProps<{ content: ResourceRowContent }>()
 		type="button"
 		class="resource-row"
 		:class="{
-			perk: content.perkKind,
+			perk: content.perkKind && !perkIcon,
 			expandable: content.expanded !== undefined,
 		}"
 	>
 		<span class="headline">
 			<b data-card-label>{{ content.name }}</b>
-			<span v-if="content.perkKind" class="perk-type">
+			<span
+				v-if="content.perkKind && perkIcon"
+				class="perk-icon"
+				role="img"
+				:aria-label="
+					content.perkKind === 'active' ? 'Активный перк' : 'Пассивный перк'
+				"
+			>
+				<UiIcon
+					v-if="content.perkKind === 'active'"
+					name="star-filled"
+					:size="16"
+					color="var(--accent-press)"
+				/>
+				<UiIcon v-else name="star" :size="16" />
+			</span>
+			<span v-else-if="content.perkKind" class="perk-type">
 				{{ content.perkKind === 'active' ? 'Активный' : 'Пассивный'
 				}}<span class="perk-unit"> перк</span>
 			</span>
@@ -200,6 +216,13 @@ defineProps<{ content: ResourceRowContent }>()
 .item-count .ui-icon {
 	color: var(--text-muted);
 	font: var(--type-caption);
+}
+.perk-icon {
+	display: flex;
+	align-self: flex-start;
+	align-items: center;
+	height: 1lh;
+	color: var(--text-muted);
 }
 .perk-type {
 	flex: none;

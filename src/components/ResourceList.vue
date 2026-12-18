@@ -183,6 +183,7 @@ watch([owner, () => category, () => query], () => {
 				v-for="row in rows"
 				:key="row.kind + row.key"
 				:content="row.content"
+				perk-icon
 				v-bind="trigger(row, listId + '-' + row.key)"
 			/>
 			<slot v-if="!rows.length" name="empty" />
