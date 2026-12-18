@@ -7,6 +7,7 @@ import { usesCounter } from '../../../utils/formatResource'
 
 const { copies, fixed, requireUses } = defineProps<{
 	copies: UserItem[]
+	compact?: boolean
 	fixed?: boolean
 	requireUses?: boolean
 }>()
@@ -29,6 +30,7 @@ const current = computed(() =>
 	<UiPickList
 		v-if="!fixed && copies.length > 1"
 		class="copies"
+		:class="{ compact }"
 		label="Выбери номер предмета"
 		:options
 		:limit="1"
@@ -36,7 +38,7 @@ const current = computed(() =>
 		:model-value="selected === undefined ? [] : [String(selected)]"
 		@update:model-value="selected = Number($event[0])"
 	/>
-	<div v-else-if="current" class="copy">
+	<div v-else-if="current" class="copy" :class="{ compact }">
 		<span>{{ current.label }}</span>
 		<UiCounter v-bind="current.counter" />
 	</div>
@@ -50,5 +52,19 @@ const current = computed(() =>
 	align-items: center;
 	justify-content: space-between;
 	min-height: 44px;
+}
+.copy.compact,
+.copies.compact :deep(.ui-pick-list__row) {
+	min-height: var(--space-8);
+	justify-content: flex-start;
+	gap: var(--space-3);
+}
+.copies.compact :deep(.ui-pick-list__label) {
+	min-width: 2ch;
+	font-variant-numeric: tabular-nums;
+}
+.copies.compact :deep(.ui-pick-list__counter) {
+	margin-left: 0;
+	--counter-width: 68px;
 }
 </style>

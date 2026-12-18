@@ -49,7 +49,7 @@ const store = useResourcesStore()
 			<div class="detail">
 				<template v-if="row.kind === 'items'">
 					<span class="caption">Осталось применений</span>
-					<ItemSelection v-model="itemId" :copies="row.copies" />
+					<ItemSelection v-model="itemId" :copies="row.copies" compact />
 				</template>
 				<div
 					v-else-if="row.kind === 'perks' && row.perk.usesMax !== undefined"
@@ -166,7 +166,6 @@ footer {
 	text-transform: uppercase;
 	letter-spacing: var(--tracking-label);
 	color: var(--text-muted);
-	margin-bottom: var(--space-1);
 }
 footer {
 	justify-content: flex-end;
