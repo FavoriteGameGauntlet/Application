@@ -158,6 +158,10 @@ const expandable = computed(() => content.expanded !== undefined)
 	position: absolute;
 	inset: 0;
 }
+/* The masked chevron paints above the stack button's click area. */
+.expandable .item-count .ui-icon {
+	pointer-events: none;
+}
 .expandable .ui-change[data-card-source] {
 	position: relative;
 }
