@@ -181,8 +181,8 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 					<span
 						role="cell"
 						class="primary"
-						tabindex="0"
-						v-bind="preview({ kind: 'group', group })"
+						:tabindex="changes ? undefined : 0"
+						v-bind="preview(changes ? undefined : { kind: 'group', group })"
 						>{{ group.name }}</span
 					>
 					<div v-if="changes" role="cell" class="table-cell-list">
