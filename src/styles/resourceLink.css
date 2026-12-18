@@ -14,12 +14,8 @@
 	text-underline-offset: 0.22em;
 }
 
-/* Controls retain their action or disabled cursor. */
-:where([data-card-source]) {
-	cursor: help;
-}
-
-:where(button[data-card-source], button[data-card-label]) {
+/* Keep the same pointer across a preview, unless the control is disabled. */
+:where([data-card-source], button[data-card-label]) {
 	cursor: pointer;
 }
 

@@ -65,6 +65,7 @@ const group = useId()
 	border-color: var(--accent);
 }
 input {
+	cursor: inherit;
 	accent-color: var(--accent);
 	height: 16px;
 	width: 16px;

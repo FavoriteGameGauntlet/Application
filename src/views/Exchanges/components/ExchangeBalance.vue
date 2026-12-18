@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
 		v-else
 		ref="anchor"
 		class="stock"
-		:class="{ 'stock--short': row.missing, 'stock--hint': hint }"
+		:class="{ 'stock--short': row.missing, 'stock--hint': hint && !inList }"
 		:tabindex="hint && !inList ? 0 : undefined"
 		@mouseenter="show"
 		@mouseleave="hide"
@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 	border-radius: var(--radius-xs);
 }
 .stock--hint {
-	cursor: help;
+	cursor: pointer;
 }
 .stock--short :deep(strong),
 .amount--danger {
