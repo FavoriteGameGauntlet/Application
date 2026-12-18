@@ -383,9 +383,9 @@ onBeforeUnmount(() => {
 							:title="pages.wheel.children.cost.label"
 							:changes="costChanges(group)"
 						>
-							<span class="ticket__cost" v-bind="bindings">
+							<span class="ticket__cost" data-card-source v-bind="bindings">
 								<UiChange tone="minus" class="ticket__pill"
-									><span class="ticket__ellipsis"
+									><span class="ticket__ellipsis" data-card-label
 										>−{{ costRows(group)[0] }}</span
 									></UiChange
 								>
@@ -399,7 +399,7 @@ onBeforeUnmount(() => {
 								v-if="group.cost.length"
 								tone="minus"
 								class="ticket__pill"
-								><span class="ticket__ellipsis"
+								><span class="ticket__ellipsis" data-card-label
 									>−{{ costRows(group)[0] }}</span
 								></UiChange
 							>

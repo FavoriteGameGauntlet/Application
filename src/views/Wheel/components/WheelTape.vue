@@ -332,7 +332,7 @@ const streaks = computed(() => {
 				:style="card.style"
 			>
 				<span class="card__hex"></span>
-				<span class="card__text">{{ card.text }}</span>
+				<span class="card__text" data-card-label>{{ card.text }}</span>
 			</div>
 
 			<span

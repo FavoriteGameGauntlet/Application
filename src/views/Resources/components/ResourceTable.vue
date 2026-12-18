@@ -138,7 +138,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				@click="openRow(row)"
 			>
 				<div class="col" role="cell" v-bind="preview(rowCard(row))">
-					<button type="button" class="name resource-link">
+					<button type="button" class="name" data-card-label>
 						{{ row.name }}
 					</button>
 					<UiBadge v-if="row.kind === 'pending' && row.change.isManualChange"
@@ -228,7 +228,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 		</template>
 	</UiScrollTable>
 </template>
-<style scoped src="../../../styles/resourceLink.css"></style>
 <style scoped>
 .slots,
 .row--body {

@@ -21,7 +21,7 @@ const point = computed(() =>
 		:tabindex="point ? 0 : undefined"
 		v-bind="preview(point && { kind: 'points', id: point.id })"
 	>
-		<span>{{ point?.name ?? 'Тип очков удалён' }}</span>
+		<span data-card-label>{{ point?.name ?? 'Тип очков удалён' }}</span>
 		<UiBadge v-if="point?.isShared" tone="info">Общие очки</UiBadge>
 	</div>
 	<span role="cell" class="num threshold">

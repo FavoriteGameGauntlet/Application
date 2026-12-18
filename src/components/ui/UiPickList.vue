@@ -96,7 +96,7 @@ const toggle = (option: PickOption) => {
 				:src="o.avatarUrl"
 				:size="26"
 			/>
-			<span class="ui-pick-list__label"
+			<span class="ui-pick-list__label" data-card-label
 				><slot name="label" :index>{{ o.label }}</slot></span
 			>
 			<slot name="meta" :index>

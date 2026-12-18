@@ -397,6 +397,7 @@ watch(
 				<span
 					v-if="displayedEntries[tile.index]"
 					class="mosaic__name"
+					data-card-label
 					:class="{ 'mosaic__name--hidden': !tile.showName }"
 				>
 					{{ displayedEntries[tile.index] }}
@@ -456,6 +457,14 @@ watch(
 .mosaic__tile--dense {
 	padding: 0;
 	border-radius: var(--radius-xs);
+}
+
+/* Dense tiles hide the name but still offer the same preview. */
+.mosaic__tile--dense[data-card-source]::after {
+	content: '';
+	position: absolute;
+	inset: auto 20% 12%;
+	border-bottom: 2px var(--card-line) var(--card-color);
 }
 
 .mosaic__tile--empty {

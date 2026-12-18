@@ -80,8 +80,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 					v-for="(line, i) in row.lines"
 					:key="i"
 				>
-					<span>{{ line.recipient }}</span
-					>{{ line.text }}
+					<span>{{ line.recipient }}</span>
+					<span data-card-label>{{ line.text }}</span>
 				</div>
 				<span v-if="row.change.isManualChange">Ручное изменение</span>
 			</template>

@@ -216,7 +216,13 @@ const onRemove = async () => {
 
 const removalText = computed(() =>
 	removing.value
-		? `Удалить выдачу перка «${perkName(removing.value.perkId)}»? Автоматически выданный перк будет отозван, в том числе у вышедших участников. Перки, выданные вручную, останутся.`
+		? {
+				resource: { kind: 'perk' as const, id: removing.value.perkId },
+				before: 'Удалить выдачу перка ',
+				name: perkName(removing.value.perkId),
+				after:
+					'? Автоматически выданный перк будет отозван, в том числе у вышедших участников. Перки, выданные вручную, останутся.',
+			}
 		: '',
 )
 </script>
@@ -305,7 +311,6 @@ const removalText = computed(() =>
 	<ConfirmDialog
 		:location="pages['admin-conditional-grants'].children.remove"
 		:open="!!removing"
-		:text-resource="removing && { kind: 'perk', id: removing.perkId }"
 		:text="removalText"
 		:busy="store.busy"
 		@close="removing = undefined"

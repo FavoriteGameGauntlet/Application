@@ -247,9 +247,12 @@ watch(selected, (row) => {
 	<ConfirmDialog
 		v-if="dialog?.command === 'discard' && itemGroup"
 		:location="resourceInterface.items.children.discard"
-		:text-resource="rowCard(dialog.row)"
 		open
-		:text="`«${itemGroup.name}» исчезнет без применения у игрока ${members.nameOf(user)}.`"
+		:text="{
+			resource: rowCard(dialog.row),
+			name: itemGroup.name,
+			after: ` исчезнет без применения у игрока ${members.nameOf(user)}.`,
+		}"
 		:confirm-disabled="blocked"
 		ok-label="Сбросить"
 		@close="closeDialog"
@@ -267,9 +270,13 @@ watch(selected, (row) => {
 	<ConfirmDialog
 		v-if="dialog?.command === 'end'"
 		:location="effects.end"
-		:text-resource="rowCard(dialog.row)"
 		open
-		:text="`Завершить эффект «${dialog.row.name}» у игрока ${members.nameOf(user)}? При досрочном завершении изменения не применятся.`"
+		:text="{
+			resource: rowCard(dialog.row),
+			before: 'Завершить эффект ',
+			name: dialog.row.name,
+			after: ` у игрока ${members.nameOf(user)}? При досрочном завершении изменения не применятся.`,
+		}"
 		:confirm-disabled="blocked"
 		ok-label="Завершить"
 		@close="closeDialog"

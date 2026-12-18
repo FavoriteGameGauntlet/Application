@@ -156,7 +156,7 @@ async function pay(picked: Record<number, number[]>) {
 								v-bind="preview(row.resource)"
 								:tabindex="row.resource ? 0 : undefined"
 							>
-								<strong v-bind="trigger(row.labelResource)"
+								<strong v-bind="trigger(row.labelResource)" data-card-label
 									><ExchangeLabel :item="row"
 								/></strong>
 								<ExchangeBalance :row />
@@ -194,7 +194,9 @@ async function pay(picked: Record<number, number[]>) {
 					class="dialog__table-row"
 					role="row"
 				>
-					<span class="dialog__name" role="cell">{{ row.name }}</span>
+					<span class="dialog__name" data-card-label role="cell">{{
+						row.name
+					}}</span>
 					<span
 						class="dialog__right dialog__delta"
 						:class="row.gain ? 'dialog__delta--gain' : 'dialog__delta--loss'"

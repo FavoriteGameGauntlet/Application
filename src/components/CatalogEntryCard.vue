@@ -220,10 +220,7 @@ const sections = computed(() => {
 								<span v-if="s.alternative && line.icon === 'flag'" class="quiet"
 									>или</span
 								>
-								<strong
-									v-bind="trigger(line.resource)"
-									:class="[line.tone, { 'resource-link': line.resource }]"
-								>
+								<strong v-bind="trigger(line.resource)" :class="line.tone">
 									<UiIcon
 										v-if="line.icon || s.conditions"
 										:name="line.icon || 'check'"
@@ -247,7 +244,6 @@ const sections = computed(() => {
 						v-for="(cost, i) in price(wheelGroup, store.pointTypes)"
 						:key="i"
 						v-bind="trigger(wheelGroup.cost[i])"
-						class="resource-link"
 						>{{ cost }}</strong
 					>
 				</div>
@@ -278,11 +274,7 @@ const sections = computed(() => {
 						</span>
 						<b :class="link.tone">{{ link.value }}</b>
 						<div class="source">
-							<strong
-								v-bind="trigger(link.from)"
-								:class="{ 'resource-link': link.from }"
-								>{{ link.name }}</strong
-							>
+							<strong v-bind="trigger(link.from)">{{ link.name }}</strong>
 							<span v-if="link.context" class="meta">{{ link.context }}</span>
 							<span v-if="link.who" class="meta">{{ link.who }}</span>
 							<span v-if="link.note" class="meta">{{ link.note }}</span>
@@ -293,7 +285,6 @@ const sections = computed(() => {
 		</UiScrollArea>
 	</section>
 </template>
-<style scoped src="../styles/resourceLink.css"></style>
 <style scoped>
 .details {
 	display: flex;

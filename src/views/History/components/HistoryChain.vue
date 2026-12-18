@@ -156,6 +156,7 @@ const openParent = async () => {
 					<span class="relation__label">{{ linkLabel }}</span>
 					<span
 						class="relation__event"
+						data-card-label
 						:title="parent && historyEventTitle(parent)"
 						>{{ parent ? historyEventTitle(parent) : 'Открыть событие' }}</span
 					>

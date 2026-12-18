@@ -19,10 +19,13 @@ const parts = computed(() => journalSourceParts(source, correctsEntryId))
 
 <template>
 	<span class="source" v-bind="trigger(historyCard(source))">
-		<span class="source__kind">{{ parts.kind }}</span>
+		<span class="source__kind" :data-card-label="!parts.name || undefined">{{
+			parts.kind
+		}}</span>
 		<span
 			v-if="parts.name"
 			class="source__name"
+			data-card-label
 			:title="historyCard(source) ? undefined : parts.name"
 			>{{ parts.name }}</span
 		>

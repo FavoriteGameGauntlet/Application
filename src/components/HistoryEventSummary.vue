@@ -19,7 +19,11 @@ const members = useMembersStore()
 
 <template>
 	<span class="summary">
-		<span class="summary__title">{{ historyEventTitle(entry) }}</span>
+		<span
+			class="summary__title"
+			:data-card-label="!entry.subjectName || undefined"
+			>{{ historyEventTitle(entry) }}</span
+		>
 		<UiBadge
 			v-if="entry.actualChangeValue != null"
 			class="summary__amount"
@@ -33,7 +37,7 @@ const members = useMembersStore()
 		>
 			{{ historyValue(entry, entry.actualChangeValue) }}
 		</UiBadge>
-		<span v-if="entry.subjectName" class="summary__fact">{{
+		<span v-if="entry.subjectName" class="summary__fact" data-card-label>{{
 			entry.subjectName
 		}}</span>
 		<span v-if="entry.receiverLogin" class="summary__fact"

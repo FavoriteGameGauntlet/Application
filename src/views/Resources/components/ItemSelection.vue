@@ -31,7 +31,7 @@ const group = useId()
 					:value="item.id"
 					:disabled="requireUses && item.usesLeft === 0"
 				/>
-				<span>{{ index + 1 }}</span>
+				<span data-card-label>{{ index + 1 }}</span>
 				<UiCounter class="counter" v-bind="usesCounter(item)" />
 			</label>
 		</template>

@@ -253,14 +253,19 @@ async function confirmRemoval() {
 		:location="changes ? places.removeEntry : places.removeGame"
 		:open="!!removal"
 		:busy="store.busy"
-		:text-resource="
-			removal && {
-				kind: 'catalog',
-				view: 'wheel',
-				entry: wheelEntry(removal.group, removal.entry),
-			}
+		:text="
+			removal
+				? {
+						resource: {
+							kind: 'catalog',
+							view: 'wheel',
+							entry: wheelEntry(removal.group, removal.entry),
+						},
+						name: removal.entry.name,
+						after: ' больше не выпадет на колесе.',
+					}
+				: ''
 		"
-		:text="'«' + removal?.entry.name + '» больше не выпадет на колесе.'"
 		@close="removal = undefined"
 		@confirm="confirmRemoval"
 	/>

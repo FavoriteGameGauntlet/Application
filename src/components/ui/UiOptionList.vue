@@ -104,7 +104,7 @@ onMounted(async () => {
 					@click="emit('select', o.value)"
 				>
 					<span class="ui-option-list__text">
-						{{ o.label }}
+						<span data-card-label>{{ o.label }}</span>
 						<UiCounter
 							v-if="o.counter"
 							v-bind="o.counter"

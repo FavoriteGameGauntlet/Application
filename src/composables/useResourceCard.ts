@@ -4,7 +4,7 @@ import {
 	onBeforeUnmount,
 	provide,
 	shallowRef,
-	shallowReactive,
+	ref,
 	useId,
 	type InjectionKey,
 	type VNode,
@@ -109,6 +109,29 @@ function groupDetails(group: WheelCatalogGroup) {
 	}
 }
 
+function indexWheel(groups: WheelCatalogGroup[]) {
+	const records = new Map<
+		string,
+		WheelCatalogGroup | ReturnType<typeof wheelEntry>
+	>()
+	for (const group of groups) {
+		const groupRef: WheelRef = {
+			kind: 'wheel-ref',
+			category: group.kind,
+			groupId: group.id,
+		}
+		records.set(sourceKey(groupRef), group)
+		for (const entry of group.entries) {
+			const row = wheelEntry(group, entry)
+			records.set(sourceKey({ ...groupRef, id: entry.id }), row)
+			// A journal source may omit the group. Match the first such entry as before.
+			const key = sourceKey({ ...groupRef, groupId: undefined, id: entry.id })
+			if (!records.has(key)) records.set(key, row)
+		}
+	}
+	return records
+}
+
 const controller: InjectionKey<ReturnType<typeof createController>> =
 	Symbol('resourceCard')
 export const useResourceCard = () => inject(controller)!
@@ -144,27 +167,27 @@ function createController(admin: () => boolean) {
 	onBeforeUnmount(close)
 
 	// A wheel history row can already be excluded from the player's next spin.
-	let wheels = shallowReactive<
-		Partial<Record<WheelRef['category'], WheelCatalogGroup[]>>
+	const wheels = ref<
+		Partial<Record<WheelRef['category'], ReturnType<typeof indexWheel>>>
 	>({})
 	const loading = new Set<WheelRef['category']>()
 	function reset() {
 		close()
-		wheels = shallowReactive({})
+		wheels.value = {}
 		loading.clear()
 	}
 	watch([() => session.season?.id, () => session.login], reset)
 	async function loadWheel(category: WheelRef['category']) {
-		const cache = wheels
+		const cache = wheels.value
 		if (cache[category] || loading.has(category)) return
 		loading.add(category)
 		try {
 			const groups = await api.wheel.catalog(category)
-			if (cache === wheels) cache[category] = groups
+			if (cache === wheels.value) cache[category] = indexWheel(groups)
 		} catch (error) {
-			if (cache === wheels) useToastStore().error(error)
+			if (cache === wheels.value) useToastStore().error(error)
 		} finally {
-			if (cache === wheels) loading.delete(category)
+			if (cache === wheels.value) loading.delete(category)
 		}
 	}
 
@@ -189,17 +212,11 @@ function createController(admin: () => boolean) {
 			case 'group':
 				return groupDetails(source.group)
 			case 'wheel-ref': {
-				const group = wheels[source.category]?.find((g) =>
-					source.groupId !== undefined
-						? g.id === source.groupId
-						: g.entries.some((e) => e.id === source.id),
-				)
-				if (!group) return
-				if (source.id === undefined) return groupDetails(group)
-				const entry = group.entries.find((e) => e.id === source.id)
-				if (entry)
-					return { view: 'wheel' as const, entry: wheelEntry(group, entry) }
-				return
+				const record = wheels.value[source.category]?.get(sourceKey(source))
+				if (!record) return
+				return 'group' in record
+					? { view: 'wheel' as const, entry: record }
+					: groupDetails(record)
 			}
 			default: {
 				const view = resourceViews[source.kind]
@@ -261,6 +278,29 @@ function createController(admin: () => boolean) {
 		if (node.el === target.value?.owner) close()
 	}
 
+	// Evaluate availability for a whole list without scanning the catalogue per row.
+	const idsOf = (entries?: { id: number }[]) =>
+		entries && new Set(entries.map((entry) => entry.id))
+	const listed = computed(() => ({
+		points:
+			admin() && session.isAdmin
+				? idsOf(resourcesStore.pointTypes)
+				: resourcesStore.visiblePointIds,
+		item: idsOf(resourcesStore.catalogEntries.items),
+		perk: idsOf(resourcesStore.catalogEntries.perks),
+		effect: idsOf(resourcesStore.catalogEntries.effects),
+	}))
+
+	// A referenced catalogue stays lazy until the first preview.
+	function hasPreview(source: CardSource) {
+		if (source.kind === 'wheel-ref') {
+			const index = wheels.value[source.category]
+			return !index || index.has(sourceKey(source))
+		}
+		if ('id' in source) return listed.value[source.kind]?.has(source.id) ?? true
+		return true
+	}
+
 	function bindings(
 		resource: CardSource,
 		key: string,
@@ -275,6 +315,7 @@ function createController(admin: () => boolean) {
 			target.value = { resource, anchor, owner, focus, key }
 		}
 		return {
+			'data-card-source': hasPreview(resource) || undefined,
 			onMouseenter(event: MouseEvent) {
 				keep()
 				const anchor = event.currentTarget as HTMLElement

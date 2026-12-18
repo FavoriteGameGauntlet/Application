@@ -277,7 +277,7 @@ const catalogTitles = {
 					v-bind="preview({ kind: 'catalog', view, entry })"
 				>
 					<div class="name-line">
-						<button class="resource-link primary" type="button">
+						<button class="primary" data-card-label type="button">
 							{{ entry.name }}
 						</button>
 						<UiBadge v-if="view === 'perks' && entry.deleted" tone="danger"
@@ -406,7 +406,6 @@ const catalogTitles = {
 	/>
 </template>
 
-<style scoped src="../../../styles/resourceLink.css"></style>
 <style scoped>
 .entries.points,
 .entries.shared {
@@ -453,14 +452,14 @@ const catalogTitles = {
 .perk-tags .ui-badge {
 	flex: none;
 }
-.entries.perks .name-line .resource-link {
+.entries.perks .name-line button {
 	min-width: 0;
 	align-self: center;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.resource-link {
+.name-line button {
 	align-self: flex-start;
 	border: 0;
 	text-align: left;

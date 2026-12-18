@@ -82,7 +82,9 @@ function onSelect(value: string) {
 			@click="open = !open"
 		>
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
-				<span class="ui-picker__label">{{ chosen?.label ?? placeholder }}</span>
+				<span class="ui-picker__label" data-card-label>{{
+					chosen?.label ?? placeholder
+				}}</span>
 				<UiCounter
 					v-if="showSelectedHint && chosen?.counter"
 					v-bind="chosen.counter"
