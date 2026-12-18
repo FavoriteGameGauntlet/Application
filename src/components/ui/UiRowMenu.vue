@@ -21,6 +21,7 @@ type Props = {
 	label?: string
 	disabledReason?: string
 	showTrigger?: boolean
+	contextOnly?: boolean
 }
 
 const {
@@ -28,10 +29,13 @@ const {
 	label = 'Действия',
 	disabledReason,
 	showTrigger,
+	contextOnly,
 } = defineProps<Props>()
 const emit = defineEmits<{ open: [] }>()
 
 const kebab = useTemplateRef<HTMLButtonElement>('kebab')
+const point = useTemplateRef('point')
+const row = useTemplateRef('row')
 const menu = useTemplateRef<HTMLElement>('menu')
 const isOpen = ref(false)
 const disabled = computed(() => !items)
@@ -64,12 +68,25 @@ function onContextMenu(event: MouseEvent) {
 	)
 		return
 	event.preventDefault()
+	if (point.value && row.value) {
+		const rect = row.value.getBoundingClientRect()
+		point.value.style.left = `${((event.clientX - rect.left) / rect.width) * 100}%`
+		point.value.style.top = `${((event.clientY - rect.top) / rect.height) * 100}%`
+	}
 	void openMenu()
+}
+
+function closeMenu() {
+	if (contextOnly && menu.value?.contains(document.activeElement))
+		row.value
+			?.querySelector<HTMLElement>('button, a')
+			?.focus({ preventScroll: true })
+	isOpen.value = false
 }
 
 function pick(item: RowMenuItem) {
 	if (disabled.value || disabledReason || item.disabledReason) return
-	isOpen.value = false
+	closeMenu()
 	kebab.value?.focus({ preventScroll: true })
 	item.select()
 }
@@ -77,6 +94,7 @@ function pick(item: RowMenuItem) {
 
 <template>
 	<div
+		ref="row"
 		class="ui-row-menu"
 		:class="{
 			'ui-row-menu--open': isOpen,
@@ -86,7 +104,14 @@ function pick(item: RowMenuItem) {
 	>
 		<slot />
 
+		<span
+			v-if="contextOnly"
+			ref="point"
+			class="ui-row-menu__point"
+			aria-hidden="true"
+		></span>
 		<div
+			v-else
 			class="ui-row-menu__action"
 			:role="$attrs.role === 'row' ? 'cell' : undefined"
 		>
@@ -109,9 +134,9 @@ function pick(item: RowMenuItem) {
 		<UiPopover
 			v-if="items"
 			:open="isOpen"
-			:anchor="kebab"
+			:anchor="point ?? kebab"
 			:min-width="212"
-			@close="isOpen = false"
+			@close="closeMenu"
 		>
 			<div ref="menu" role="menu" :aria-label="label" @click.stop>
 				<template v-for="(item, i) in items" :key="item.label">
@@ -143,9 +168,13 @@ function pick(item: RowMenuItem) {
 </template>
 
 <style scoped>
-/* the row keeps 60px on the right free for the button */
 .ui-row-menu {
 	position: relative;
+}
+
+.ui-row-menu__point {
+	position: absolute;
+	pointer-events: none;
 }
 
 .ui-row-menu__action {

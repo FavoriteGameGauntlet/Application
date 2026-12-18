@@ -64,9 +64,6 @@ export function resourceRows(
 					...item,
 					id: group.itemId,
 					deleted: false,
-					usesMax: group.copies.every((copy) => copy.usesMax === item.usesMax)
-						? item.usesMax
-						: null,
 				}
 				return {
 					kind: 'items',
@@ -154,11 +151,10 @@ export function rowCard(row: ResourceRow): CardSource | undefined {
 			return { kind: 'effect', id: row.effect.effectId }
 	}
 }
-type Column = {
+export type Column<Row = ResourceRow> = {
 	label: string
 	direction: TableSortDirection
-	right?: boolean
-	value: (row: ResourceRow) => string | number | null
+	value: (row: Row) => string | number | null
 }
 const name: Column = {
 	label: 'Название',
@@ -168,7 +164,6 @@ const name: Column = {
 const uses: Column = {
 	label: 'Осталось применений',
 	direction: 'descending',
-	right: true,
 	value: (r) =>
 		r.kind === 'items'
 			? r.copies.reduce((sum, item) => sum + item.usesLeft, 0)
@@ -190,13 +185,17 @@ export const columns: Record<InventoryView, Column[]> = {
 		{
 			label: 'Количество',
 			direction: 'ascending',
-			right: true,
 			value: (r) => (r.kind === 'items' ? r.copies.length : null),
 		},
 		uses,
 	],
 	perks: [
 		name,
+		{
+			label: 'Тип перка',
+			direction: 'ascending',
+			value: (r) => (r.kind === 'perks' ? r.perk.kind : null),
+		},
 		modifiers,
 		{
 			label: 'Способность',
@@ -227,7 +226,6 @@ export const columns: Record<InventoryView, Column[]> = {
 		{
 			label: 'Таймер',
 			direction: 'ascending',
-			right: true,
 			value: (r) => (r.kind === 'effects' ? r.effect.remainingTime : null),
 		},
 	],
@@ -248,7 +246,6 @@ export const columns: Record<InventoryView, Column[]> = {
 		{
 			label: 'Завершён',
 			direction: 'descending',
-			right: true,
 			value: (r) =>
 				r.kind === 'pending'
 					? Temporal.Instant.from(r.change.completedDate).epochMilliseconds
@@ -257,9 +254,9 @@ export const columns: Record<InventoryView, Column[]> = {
 	],
 }
 
-export function sortedRows(
-	rows: ResourceRow[],
-	column: Column,
+export function sortedRows<Row>(
+	rows: Row[],
+	column: Column<Row>,
 	direction: TableSortDirection,
 ) {
 	const sign = direction === 'ascending' ? 1 : -1

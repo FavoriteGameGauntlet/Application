@@ -149,7 +149,8 @@ const onAdd = async (values: FormValues) => {
 	min-height: 0;
 }
 
-.games :deep(.filter-panel__fields > *) {
-	max-width: calc((100% - var(--list-search-width)) / 2 - var(--space-3));
+/* Let the summary badges wrap beside the pickers, even with no room for a full search. */
+.games :deep(.filter-panel__controls) {
+	flex-wrap: nowrap;
 }
 </style>

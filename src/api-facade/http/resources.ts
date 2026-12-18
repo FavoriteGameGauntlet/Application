@@ -196,14 +196,13 @@ export const resources: Api['resources'] = {
 	},
 
 	effectEndChanges: async (login) => {
-		const [{ body }, pointTypes] = await Promise.all([
-			partyPath().then((path) =>
-				http.get<{ response: PendingEffectEndChangeDto[] }>(
-					`${path}/effects/${login}/end-changes`,
-				),
-			),
-			getPointTypes(),
-		])
+		const { body } = await http.get<{ response: PendingEffectEndChangeDto[] }>(
+			`${await partyPath()}/effects/${login}/end-changes`,
+		)
+		const needsUnits = body.some(({ entries }) =>
+			entries.some((entry) => entry.pointTypeId != null),
+		)
+		const pointTypes = needsUnits ? await getPointTypes() : []
 
 		return body.map(
 			(dto): PendingEffectEndChange => ({

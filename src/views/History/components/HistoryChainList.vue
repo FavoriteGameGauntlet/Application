@@ -10,7 +10,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../../../utils/calendar'
 import { otherParticipant } from '../../../utils/historyEvent'
 
-const { preview } = useResourceCard()
+const { previewLabel } = useResourceCard()
 
 const { events, selected } = defineProps<{
 	events: JournalEntry[]
@@ -124,7 +124,7 @@ const drawing = computed(() => {
 					ref="buttons"
 					type="button"
 					class="step"
-					v-bind="preview(event && historyCard(event))"
+					v-bind="previewLabel(historyCard(event))"
 					:data-event="event.id"
 					:aria-pressed="event.id === selected"
 					@click="emit('select', event)"

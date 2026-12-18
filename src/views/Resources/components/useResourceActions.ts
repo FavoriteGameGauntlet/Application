@@ -38,7 +38,7 @@ export function useResourceActions(
 			return 'Действия за другого игрока доступны администратору'
 		if (busy.value) return 'Действие выполняется'
 		if (command === 'discard' && !store.canDiscard(user.value))
-			return 'Сброс предметов запрещён в этой партии'
+			return 'В этой партии нельзя удалять предметы'
 		if (command === 'end') {
 			if (!store.canEndEffect(user.value))
 				return 'Досрочное завершение эффектов запрещено в этой партии'
@@ -102,6 +102,14 @@ export function useResourceActions(
 	function start(command: Command, row: ResourceRow, item?: UserItem) {
 		if (dialog.value || reason(command, row, item)) return
 		if (
+			command === 'use' &&
+			item &&
+			!needsUseForm(item.entries, user.value, item.applyMode)
+		) {
+			void run({ command, row, itemId: item.id }, {})
+			return
+		}
+		if (
 			(row.kind === 'perks' &&
 				!needsUseForm(
 					row.perk.ability?.entries,
@@ -114,20 +122,20 @@ export function useResourceActions(
 			void run({ command, row })
 			return
 		}
-		const itemId =
-			item?.id ??
-			(row.kind === 'items' && row.copies.length === 1
-				? row.copies[0].id
-				: undefined)
-		chosenId.value = itemId
-		dialog.value = { command, row, itemId }
+		chosenId.value = item?.id
+		dialog.value = { command, row, itemId: item?.id }
 	}
 
 	function commands(
 		row: ResourceRow,
-		fromDrawer = false,
-		item?: UserItem,
-	): RowMenuItems[number][] {
+		fromDetails = false,
+		selectedId?: number,
+	): RowMenuItems | undefined {
+		const copies = row.kind === 'items' ? row.copies : []
+		const item =
+			copies.length === 1
+				? copies[0]
+				: copies.find((copy) => copy.id === selectedId)
 		const action = (
 			command: Command,
 			label: string,
@@ -139,8 +147,8 @@ export function useResourceActions(
 			danger,
 			disabledReason:
 				reason(command, row, item) ??
-				(fromDrawer && row.kind === 'items' && !item
-					? 'Выбери номер предмета'
+				(fromDetails && row.kind === 'items' && !item
+					? 'Выбери экземпляр предмета'
 					: undefined),
 			select: () => start(command, row, item),
 		})
@@ -148,14 +156,26 @@ export function useResourceActions(
 			case 'items':
 				return [
 					action('use', 'Использовать', 'play'),
-					action('discard', 'Сбросить', 'trash-2', true),
+					action(
+						'discard',
+						fromDetails ? 'Удалить предмет' : 'Удалить',
+						'trash-2',
+						true,
+					),
 				]
 			case 'perks':
 				return row.perk.kind === 'passive'
-					? []
+					? undefined
 					: [action('use', 'Использовать', 'play')]
 			case 'effects':
-				return [action('end', 'Завершить', 'x', true)]
+				return [
+					action(
+						'end',
+						fromDetails ? 'Завершить эффект' : 'Завершить',
+						'trash-2',
+						true,
+					),
+				]
 			case 'pending':
 				return [action('apply', 'Применить', 'play')]
 		}

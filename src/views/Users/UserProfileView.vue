@@ -34,8 +34,8 @@ const backLink = computed<RouteLocationRaw>(() =>
 				name: RouteName.Resources,
 				params: { tab: 'points' },
 				query: {
+					user: route.query.user,
 					pointType: route.query.pointType,
-					q: route.query.q,
 					sort: route.query.sort,
 					direction: route.query.direction,
 				},
@@ -213,7 +213,11 @@ const stats = computed(() => [
 		</div>
 
 		<div class="grid">
-			<ResourceTiles v-if="canRead" :resources="resourcesStore.byUser[login]" />
+			<ResourceTiles
+				v-if="canRead"
+				:profile-login="login"
+				:resources="resourcesStore.byUser[login]"
+			/>
 
 			<PlayerEvents v-if="canRead" :login />
 		</div>

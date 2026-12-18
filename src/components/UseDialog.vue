@@ -443,6 +443,7 @@ watch(
 	<FormDialog
 		:location
 		:open="!!subject"
+		:reset-key="subject?.excludeCopyId"
 		:title-resource="subject?.resource"
 		:title="subject?.title ?? ''"
 		:subtitle="subject?.text"

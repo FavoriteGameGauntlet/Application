@@ -20,7 +20,7 @@ import HistoryChain from './components/HistoryChain.vue'
 import HistoryFilters from './components/HistoryFilters.vue'
 import historyHeaderUrl from './history-header.svg?no-inline'
 
-const { preview } = useResourceCard()
+const { previewLabel } = useResourceCard()
 
 const location = interfacePages.history
 const members = useMembersStore()
@@ -127,7 +127,7 @@ const days = computed(() => {
 							v-for="event in group.rows"
 							:key="event.id"
 							class="feed__row"
-							v-bind="preview(event && historyCard(event))"
+							v-bind="previewLabel(historyCard(event))"
 							type="button"
 							:data-event="event.id"
 							:aria-pressed="selected?.id === event.id"

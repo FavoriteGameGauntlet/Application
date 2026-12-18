@@ -40,7 +40,7 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 		'Фильтры ресурсов',
 		'Карточка ресурса',
 		'Активные эффекты',
-		'Ожидают',
+		'Ожидающие',
 	])
 		assert.equal(
 			resources.filter((option) => option === label).length,
@@ -49,13 +49,13 @@ test('Read-only pages do not inherit resource actions or the Home timer', () => 
 		)
 	assert.ok(resources.includes('Использование предмета'))
 	assert.ok(resources.includes('Применение перка'))
-	assert.ok(resources.includes('Сброс предмета'))
+	assert.ok(resources.includes('Удаление предмета'))
 	assert.ok(resources.includes('Завершение эффекта'))
 	assert.ok(resources.includes('Изменения завершения эффекта'))
 	for (const page of [interfacePages.catalog, interfacePages['user-detail']]) {
 		const labels = locationOptions(page).map((option) => option.label)
 		assert.ok(!labels.includes('Использование предмета'))
-		assert.ok(!labels.includes('Сброс предмета'))
+		assert.ok(!labels.includes('Удаление предмета'))
 		assert.ok(!labels.includes('Таймер'))
 	}
 })
@@ -128,7 +128,9 @@ test('The points tabs own their filters and standings', () => {
 	const labels = locationOptions(interfacePages.resources).map(
 		({ label }) => label,
 	)
-	assert.ok(labels.includes('Фильтры рейтинга'))
+	assert.ok(labels.includes('Фильтры личных очков'))
+	assert.ok(labels.includes('Карточка личных очков'))
+	assert.ok(labels.includes('Карточка общих очков'))
 	assert.ok(labels.includes('Фильтры общих очков'))
 	assert.ok(labels.includes('Рейтинг по очкам'))
 	assert.ok(

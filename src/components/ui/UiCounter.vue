@@ -4,9 +4,19 @@ export type CounterProps = {
 	max: number
 	label: string
 	showMeter?: boolean
+	previewUse?: boolean
 }
-export const counterDescription = ({ label, value, max }: CounterProps) =>
-	label + ': ' + value + '. Максимум: ' + max
+export function counterDescription({
+	label,
+	value,
+	max,
+	previewUse,
+}: CounterProps) {
+	const current = `${label}: ${value}. Максимум: ${max}`
+	return previewUse && value > 0
+		? `${current}. После использования останется ${value - 1}`
+		: current
+}
 </script>
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -30,11 +40,17 @@ const fraction = computed(() =>
 					v-for="k in max"
 					:key="k"
 					class="segment"
-					:class="{ filled: k <= value }"
+					:class="{ filled: k <= value, spending: previewUse && k === value }"
 				></i>
 			</span>
 			<span v-else class="track segment" aria-hidden="true">
-				<i class="filled" :style="{ width: fraction * 100 + '%' }"></i>
+				<i class="filled" :style="{ width: fraction * 100 + '%' }">
+					<i
+						v-if="previewUse && value > 0"
+						class="spending"
+						:style="{ width: 100 / value + '%' }"
+					></i>
+				</i>
 			</span>
 		</template>
 		<span class="fraction"
@@ -81,5 +97,16 @@ strong {
 }
 .filled {
 	background: var(--accent);
+}
+.track > .filled {
+	display: flex;
+	justify-content: flex-end;
+}
+.spending {
+	background: repeating-linear-gradient(
+		120deg,
+		var(--accent) 0 3px,
+		var(--text-on-accent) 3px 5px
+	);
 }
 </style>

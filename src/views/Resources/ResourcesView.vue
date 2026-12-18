@@ -10,7 +10,6 @@ import { useSessionStore } from '../../stores/sessionStore'
 import { RouteName } from '../../router/routeNames'
 import UserResourcesTab from './components/UserResourcesTab.vue'
 import PointsTab from './components/PointsTab.vue'
-import SharedPointsTab from './components/SharedPointsTab.vue'
 import resourcesHeaderUrl from './resources-header.svg?no-inline'
 import {
 	interfacePages as pages,
@@ -40,8 +39,7 @@ watch(
 				: 'points'
 		}
 		if (typeof login === 'string' && login) player.value = login
-		else if (target && target !== 'points' && target !== 'shared')
-			player.value = session.login
+		else if (target && target !== 'shared') player.value = session.login
 	},
 	{ immediate: true },
 )
@@ -56,10 +54,10 @@ watch(
 const user = computed({
 	get: () => player.value,
 	set: (login: string) => {
-		player.value = login
 		void router.replace({
+			name: RouteName.Resources,
+			params: { tab: tab.value },
 			query: {
-				...route.query,
 				user: login === session.login ? undefined : login,
 			},
 		})
@@ -75,7 +73,7 @@ const setTab = (value: string | undefined) =>
 </script>
 
 <template>
-	<div class="resources">
+	<div class="choice-list">
 		<UiPageHeader
 			:location="pages.resources"
 			:motif="`${resourcesHeaderUrl}#resources-header`"
@@ -83,8 +81,12 @@ const setTab = (value: string | undefined) =>
 
 		<UiTabs :model-value="tab" :items="tabs" @update:model-value="setTab" />
 
-		<PointsTab v-if="tab === 'points'" />
-		<SharedPointsTab v-else-if="tab === 'shared'" />
+		<PointsTab
+			v-if="tab === 'points' || tab === 'shared'"
+			:key="tab"
+			:shared="tab === 'shared'"
+			v-model:user="user"
+		/>
 		<UserResourcesTab
 			v-else
 			:key="tab"
@@ -94,12 +96,4 @@ const setTab = (value: string | undefined) =>
 	</div>
 </template>
 
-<style scoped>
-.resources {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	gap: var(--space-4);
-	min-height: 0;
-}
-</style>
+<style scoped src="../../styles/choiceList.css"></style>

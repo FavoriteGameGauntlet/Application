@@ -1,6 +1,6 @@
 import { formatSpan } from '../utils/format'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type {
 	CatalogEntry,
@@ -225,15 +225,36 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		}
 	}
 
-	const pendingReads = new Map<Login, symbol>()
-	const loadPendingEndChanges = async (login: Login) => {
-		const request = Symbol()
-		pendingReads.set(login, request)
-		const session = useSessionStore()
-		const party = session.season?.id
-		const changes = await api.resources.effectEndChanges(login)
-		if (session.season?.id === party && pendingReads.get(login) === request)
-			pendingEndChanges.value[login] = changes
+	// The bell and the effects tab can request the same list at the same time.
+	const pendingReads = new Map<
+		Login,
+		{ revision: number; request: Promise<void> }
+	>()
+	const session = useSessionStore()
+	watch(
+		[() => session.login, () => session.season?.id, () => session.pageRevision],
+		() => {
+			pendingReads.clear()
+			pendingEndChanges.value = {}
+		},
+		{ flush: 'sync' },
+	)
+	const loadPendingEndChanges = (login: Login) => {
+		const revision = useJournalStore().revision
+		const pending = pendingReads.get(login)
+		if (pending?.revision === revision) return pending.request
+		const request = api.resources
+			.effectEndChanges(login)
+			.then((changes) => {
+				if (pendingReads.get(login)?.request === request)
+					pendingEndChanges.value[login] = changes
+			})
+			.finally(() => {
+				if (pendingReads.get(login)?.request === request)
+					pendingReads.delete(login)
+			})
+		pendingReads.set(login, { revision, request })
+		return request
 	}
 
 	const catalogEntryOf = (
@@ -369,6 +390,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		const toast = useToastStore()
 
 		applyingEndChange.value = true
+		const revision = session.pageRevision
 
 		try {
 			if (
@@ -379,6 +401,13 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 				return
 
 			await api.resources.applyEffectEndChange(login, change.id, use)
+			if (session.pageRevision !== revision) return
+			// A background read started before the write cannot confirm it.
+			pendingReads.delete(login)
+			if (pendingEndChanges.value[login])
+				pendingEndChanges.value[login] = pendingEndChanges.value[login].filter(
+					(item) => item.id !== change.id,
+				)
 			await Promise.all([
 				loadPendingEndChanges(login),
 				refreshUser(login),

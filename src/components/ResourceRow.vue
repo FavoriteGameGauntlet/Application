@@ -27,6 +27,7 @@ import UiIcon from './ui/UiIcon.vue'
 const { content, card } = defineProps<{
 	content: ResourceRowContent
 	card?: CardTrigger
+	perkTypeText?: boolean
 }>()
 const expandable = computed(() => content.expanded !== undefined)
 </script>
@@ -37,7 +38,7 @@ const expandable = computed(() => content.expanded !== undefined)
 		:type="card ? undefined : 'button'"
 		class="resource-row"
 		:class="{
-			perk: content.perkKind && !card,
+			perk: content.perkKind && perkTypeText,
 			expandable,
 		}"
 	>
@@ -52,7 +53,7 @@ const expandable = computed(() => content.expanded !== undefined)
 				<template v-else>{{ content.name }}</template>
 			</b>
 			<span
-				v-if="content.perkKind && card"
+				v-if="content.perkKind && !perkTypeText"
 				class="perk-icon"
 				role="img"
 				:aria-label="
@@ -156,6 +157,10 @@ const expandable = computed(() => content.expanded !== undefined)
 	content: '';
 	position: absolute;
 	inset: 0;
+}
+/* The masked chevron paints above the stack button's click area. */
+.expandable .item-count .ui-icon {
+	pointer-events: none;
 }
 .expandable .ui-change[data-card-source] {
 	position: relative;

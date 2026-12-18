@@ -16,6 +16,8 @@ type Toast = { title: string; text?: string | string[]; tone: ToastTone }
 export type NotificationHistory = {
 	items: (Toast & { at: string })[]
 	unread: boolean
+	/** Only read receipts are local. The current effects come from the party. */
+	effects?: Record<number, { ids: number[]; dismissed?: boolean }>
 }
 
 const TOAST_DURATION_MS = 3000
@@ -61,8 +63,21 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 			save(login.value, { ...history.value, unread: false })
 	}
 
-	const clearHistory = () => {
-		if (login.value) save(login.value, { items: [], unread: false })
+	const markEffectsRead = (party: number, ids: number[]) => {
+		if (!login.value) return
+		const previous = history.value ?? { items: [], unread: false }
+		save(login.value, {
+			...previous,
+			effects: { ...previous.effects, [party]: { ids } },
+		})
+	}
+
+	const clearHistory = (party?: number) => {
+		if (!login.value) return
+		const effects = { ...history.value?.effects }
+		if (party !== undefined && effects[party])
+			effects[party] = { ...effects[party], dismissed: true }
+		save(login.value, { items: [], unread: false, effects })
 	}
 
 	let timeout: ReturnType<typeof setTimeout> | undefined
@@ -90,6 +105,7 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 		}
 		const previous = historyOf(owner)?.items ?? []
 		save(owner, {
+			...historyOf(owner),
 			items: [item, ...previous.slice(0, HISTORY_LIMIT - 1)],
 			unread: !historyOpen.value || owner !== login.value,
 		})
@@ -136,6 +152,7 @@ export const useToastStore = defineStore(StoreName.Toast, () => {
 		historyOpen,
 		loadHistory,
 		setHistoryOpen,
+		markEffectsRead,
 		clearHistory,
 	}
 })

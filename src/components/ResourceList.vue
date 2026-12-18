@@ -4,10 +4,10 @@ import { computed, useTemplateRef, watch, useId } from 'vue'
 import type { ResourceKind, UserResources } from '../api-facade/contracts'
 import { useResourceCard } from '../composables/useResourceCard'
 import { useResourcesStore } from '../stores/resourcesStore'
-import { effectThreshold } from '../utils/effectCondition'
+import { effectContent, perkContent } from './resourceContent'
 import { groupItems } from '../utils/userItems'
-import { actionSummary, modifierSummary, perkSummary } from './catalogDetails'
-import ResourceRow, { type ResourceRowContent } from './ResourceRow.vue'
+import { actionSummary } from './catalogDetails'
+import ResourceRow from './ResourceRow.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
 const {
@@ -116,51 +116,21 @@ const rows = computed(() => {
 				id: perk.id,
 				key: perk.id,
 				kind: 'perk' as const,
-				content: {
-					name: perk.name,
-					perkKind: perk.kind,
-					brief: perkSummary(perk),
-					meters:
-						perk.kind === 'active' && perk.usesMax
-							? [
-									{
-										id: perk.id,
-										value: perk.usesLeft ?? 0,
-										max: perk.usesMax,
-										label: 'Осталось применений',
-									},
-								]
-							: undefined,
-					unlimited: perk.kind === 'active' && !perk.usesMax,
-				},
+				content: perkContent(perk),
 			})),
 		effects: () =>
 			resources.effects.map((effect) => {
 				const condition = effectConditions.value.get(effect.effectId)
-				const threshold = condition && effectThreshold(condition)
 				const time = resourcesStore.effectTimeLeft(
 					resources.user.login,
 					effect,
 					'мин',
 				)
-				const facts: NonNullable<ResourceRowContent['facts']> = []
-				if (time)
-					facts.push({
-						text: time,
-						icon: 'clock',
-						label: 'Осталось времени: ' + time,
-					})
-				if (threshold)
-					facts.push({
-						text: threshold,
-						icon: 'flag',
-						label: 'Условие завершения: ' + threshold,
-					})
 				return {
 					id: effect.effectId,
 					key: effect.id,
 					kind: 'effect' as const,
-					content: { name: effect.name, brief: modifierSummary(effect), facts },
+					content: effectContent(effect, time, condition),
 				}
 			}),
 	}

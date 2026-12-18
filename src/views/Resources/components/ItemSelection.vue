@@ -1,77 +1,74 @@
 <script setup lang="ts">
-import { useResourceCard } from '../../../composables/useResourceCard'
-import { useId } from 'vue'
+import { computed } from 'vue'
 import type { UserItem } from '../../../api-facade/contracts'
 import UiCounter from '../../../components/ui/UiCounter.vue'
+import UiPickList from '../../../components/ui/UiPickList.vue'
 import { usesCounter } from '../../../utils/formatResource'
 
-const { preview } = useResourceCard()
-
-defineProps<{ copies: UserItem[]; fixed?: boolean; requireUses?: boolean }>()
+const { copies, requireUses, previewUse } = defineProps<{
+	copies: UserItem[]
+	compact?: boolean
+	previewUse?: boolean
+	requireUses?: boolean
+}>()
 const selected = defineModel<number>()
-const group = useId()
+const options = computed(() =>
+	copies.map((item, index) => ({
+		value: String(item.id),
+		label: 'Экземпляр ' + (index + 1),
+		counter: {
+			...usesCounter(item),
+			previewUse:
+				previewUse && (copies.length === 1 || selected.value === item.id),
+		},
+		disabled: requireUses && item.usesLeft === 0,
+	})),
+)
 </script>
 <template>
-	<div class="items" role="group" aria-label="Осталось применений">
-		<template v-for="(item, index) in copies" :key="item.id">
-			<label
-				v-if="!fixed || item.id === selected"
-				class="choice"
-				v-bind="preview({ kind: 'item', id: item.itemId })"
-				:class="{
-					'choice--selected':
-						!fixed && copies.length > 1 && selected === item.id,
-				}"
-			>
-				<input
-					v-if="!fixed && copies.length > 1"
-					v-model="selected"
-					type="radio"
-					:name="group"
-					:value="item.id"
-					:disabled="requireUses && item.usesLeft === 0"
-				/>
-				<span data-card-label>{{ index + 1 }}</span>
-				<UiCounter class="counter" v-bind="usesCounter(item)" />
-			</label>
-		</template>
+	<UiPickList
+		v-if="copies.length > 1"
+		class="copies"
+		:class="{ compact }"
+		label="Выбери экземпляр предмета"
+		:options
+		:limit="1"
+		arrow-navigation
+		:model-value="selected === undefined ? [] : [String(selected)]"
+		@update:model-value="selected = Number($event[0])"
+	/>
+	<div v-else-if="options.length" class="copy">
+		<UiCounter v-bind="options[0].counter" />
 	</div>
 </template>
 <style scoped>
-.items {
-	display: grid;
-	gap: var(--space-2);
-	min-width: 0;
+.copies {
+	/* Keep the accessible labels inside the scrolling card. */
+	position: relative;
+	--pick-list-selected-bg: transparent;
 }
-.choice {
-	padding: 10px 12px;
+.copy,
+.copies.compact :deep(.ui-pick-list__row) {
+	min-height: var(--space-8);
+}
+.copy {
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-sm);
-	font: var(--type-body-sm);
-	color: var(--text-muted);
+	/* Reserve the same space as the radio and gap in a selectable row. */
+	padding-inline-start: var(--space-8);
 }
-.choice:has(input) {
-	cursor: pointer;
+.copies :deep(.ui-pick-list__label) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 }
-.choice:has(input:disabled) {
-	cursor: not-allowed;
-	opacity: 0.6;
+.copy,
+.copies :deep(.ui-pick-list__counter) {
+	--counter-width: 108px;
 }
-.choice--selected {
-	background: var(--accent-soft);
-	border-color: var(--accent);
-}
-input {
-	cursor: inherit;
-	accent-color: var(--accent);
-	height: 16px;
-	width: 16px;
-	margin: 0;
-}
-.counter {
-	margin-inline-start: auto;
+.copies :deep(.ui-pick-list__counter) {
+	margin-left: 0;
 }
 </style>

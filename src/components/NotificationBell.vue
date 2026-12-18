@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { Temporal } from '@js-temporal/polyfill'
 import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useClickOutside } from '../composables/useClickOutside'
 import { accountInterface } from '../interface/application'
 import { useScaleStore } from '../stores/scaleStore'
+import { useResourcesStore } from '../stores/resourcesStore'
+import { useSessionStore } from '../stores/sessionStore'
+import { useAuthStore } from '../stores/authStore'
+import { RouteName } from '../router/routeNames'
 import { useToastStore, type NotificationHistory } from '../stores/toastStore'
 import { dayOf, formatDay, formatHistoryDay } from '../utils/calendar'
+import { quantity } from '../utils/quantity'
 import UiIconButton from './ui/UiIconButton.vue'
+import UiIcon from './ui/UiIcon.vue'
 import UiToast from './ui/UiToast.vue'
 
+const { inParty } = defineProps<{ inParty?: boolean }>()
 const emit = defineEmits<{ open: [] }>()
 const label = accountInterface.children.notifications.label
 const store = useToastStore()
@@ -16,6 +24,32 @@ const scale = useScaleStore()
 const root = useTemplateRef('root')
 const trigger = useTemplateRef('trigger')
 const list = useTemplateRef('list')
+const router = useRouter()
+const session = useSessionStore()
+const auth = useAuthStore()
+const resources = useResourcesStore()
+const pending = computed(() => {
+	const season = session.season
+	if (
+		!inParty ||
+		!season?.access.canRead ||
+		!season.access.canWrite ||
+		!session.login ||
+		session.login !== auth.login
+	)
+		return
+	const changes = resources.pendingEndChanges[session.login]
+	if (!changes?.length) return
+	const seen = store.history?.effects?.[season.id]
+	const ids = changes.map((item) => item.id)
+	const unread = ids.some((id) => !seen?.ids.includes(id))
+	if (!unread && seen?.dismissed) return
+	return { party: season.id, ids, unread }
+})
+const unread = computed(() => store.history?.unread || pending.value?.unread)
+watch([() => store.historyOpen, pending], ([open, notice]) => {
+	if (open && notice?.unread) store.markEffectsRead(notice.party, notice.ids)
+})
 
 const groups = computed(() => {
 	if (!store.historyOpen) return []
@@ -51,8 +85,17 @@ const toggle = () => {
 }
 
 const clear = () => {
-	store.clearHistory()
+	store.clearHistory(pending.value?.party)
 	focusTrigger()
+}
+
+function openEffects() {
+	close()
+	void router.push({
+		name: RouteName.Resources,
+		params: { tab: 'effects' },
+		query: { pending: '1' },
+	})
 }
 
 const onKeydown = (event: KeyboardEvent) => {
@@ -97,17 +140,11 @@ watch(
 			icon="bell"
 			:label
 			:aria-expanded="store.historyOpen"
-			:aria-description="
-				store.history?.unread ? 'Есть новые уведомления' : undefined
-			"
+			:aria-description="unread ? 'Есть новые уведомления' : undefined"
 			:aria-controls="store.historyOpen ? 'notifications' : undefined"
 			@click="toggle"
 		/>
-		<span
-			v-if="store.history?.unread"
-			class="attention-dot"
-			aria-hidden="true"
-		></span>
+		<span v-if="unread" class="attention-dot" aria-hidden="true"></span>
 		<section
 			v-if="store.historyOpen"
 			id="notifications"
@@ -120,20 +157,33 @@ watch(
 				<button
 					type="button"
 					class="notices__clear"
-					:disabled="!groups.length"
+					:disabled="!groups.length && !pending"
 					@click="clear"
 				>
 					Очистить всё
 				</button>
 			</header>
 			<div
-				v-if="groups.length"
+				v-if="groups.length || pending"
 				ref="list"
 				class="notices__list"
 				tabindex="0"
 				role="region"
 				aria-label="История уведомлений"
 			>
+				<button
+					v-if="pending"
+					type="button"
+					class="notices__effects"
+					@click="openEffects"
+				>
+					<UiIcon name="clock" :size="20" color="var(--info)" />
+					<span class="notices__message">
+						У вас {{ quantity(pending.ids.length, 'завершённый эффект') }}
+						<span>Перейти к ожидающим эффектам</span>
+					</span>
+					<UiIcon name="chevron-right" :size="16" />
+				</button>
 				<template v-for="group in groups" :key="group.day">
 					<h3>{{ group.title }}</h3>
 					<UiToast
@@ -231,6 +281,30 @@ watch(
 .notices__list:focus-visible {
 	outline: 2px solid var(--focus-ring);
 	outline-offset: -2px;
+}
+
+.notices__effects {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	padding: 14px var(--space-5);
+	font: 700 15px / 1.3 var(--font-display);
+	color: var(--text-strong);
+	text-align: left;
+	cursor: pointer;
+}
+.notices__effects:hover {
+	background: var(--surface-sunken);
+}
+.notices__message {
+	flex: 1;
+}
+.notices__message span {
+	display: block;
+	margin-top: 2px;
+	font: var(--type-body-sm);
+	color: var(--text-muted);
 }
 
 .notices__list h3 {
