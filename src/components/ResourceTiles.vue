@@ -108,6 +108,10 @@ watch([() => resources?.user.login, () => journal.revision], close)
 .tile__list {
 	margin: 0 -12px 0 -10px;
 }
+.tile__list :deep(.resource-list__rows) {
+	/* WebKitGTK can ignore a stable gutter for the custom scrollbar. */
+	overflow-y: scroll;
+}
 .tile__empty {
 	display: block;
 	padding-inline: 10px;
