@@ -18,7 +18,7 @@ const sessionStore = useSessionStore()
 
 <template>
 	<header class="topbar">
-		<AppLogo v-if="!inParty" :height="32" />
+		<AppLogo v-if="!inParty" :height="32" home-link />
 		<button
 			v-else
 			class="season"

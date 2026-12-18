@@ -34,7 +34,6 @@ const hint = (label: string) => (collapsed.value ? label : undefined)
 const labelOf = (item: NavItem) => locationTitle(pages[item.name])
 
 const items: NavItem[] = [
-	{ icon: 'house', name: RouteName.Home },
 	{ icon: 'gamepad-2', name: RouteName.Games },
 	{ icon: 'refresh-cw', name: RouteName.Wheel },
 	{
@@ -83,18 +82,9 @@ const isActive = (item: NavItem) =>
 
 <template>
 	<nav class="sidebar" :class="{ 'sidebar--collapsed': collapsed }">
-		<AppLogo class="sidebar__logo" :height="32" :symbol="collapsed" />
+		<AppLogo class="sidebar__logo" :height="32" :symbol="collapsed" home-link />
 
 		<template v-if="isAdminArea">
-			<RouterLink
-				class="back"
-				:to="{ name: RouteName.Home }"
-				:title="hint('К пати')"
-			>
-				<UiIcon name="arrow-left" :size="16" />
-				<span class="label">К пати</span>
-			</RouterLink>
-
 			<RouterLink
 				v-for="item in adminCatalogs"
 				:key="item.name"
@@ -206,8 +196,7 @@ const isActive = (item: NavItem) =>
 	display: none;
 }
 
-.sidebar--collapsed .nav-item,
-.sidebar--collapsed .back {
+.sidebar--collapsed .nav-item {
 	justify-content: center;
 	padding: 0;
 }
@@ -254,27 +243,6 @@ const isActive = (item: NavItem) =>
 	width: 3px;
 	border-radius: 2px;
 	background: var(--accent);
-}
-
-.back {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 8px;
-	height: 36px;
-	padding: 0 12px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	text-decoration: none;
-	color: var(--text-muted);
-	border-radius: var(--radius-sm);
-	cursor: pointer;
-}
-
-.back:hover {
-	color: var(--text-strong);
-	background: var(--surface-sunken);
 }
 
 .divider {

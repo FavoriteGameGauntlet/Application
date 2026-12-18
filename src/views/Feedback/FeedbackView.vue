@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Temporal } from '@js-temporal/polyfill'
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import AppTopbar from '../../components/AppTopbar.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -12,7 +11,6 @@ import { useToastStore } from '../../stores/toastStore'
 import FeedbackDialog from './components/FeedbackDialog.vue'
 import { interfacePages as pages } from '../../interface/application'
 
-const router = useRouter()
 const store = useFeedbackStore()
 const loading = ref(true)
 const failed = ref(false)
@@ -44,11 +42,6 @@ onMounted(load)
 		<AppTopbar />
 		<div class="scroll">
 			<div class="content">
-				<div>
-					<UiButton variant="ghost" icon="arrow-left" @click="router.back()"
-						>Назад</UiButton
-					>
-				</div>
 				<div class="head">
 					<UiPageTitle :location="pages.feedback" />
 					<UiCountBadge v-if="!loading && !failed" :value="store.list.length" />

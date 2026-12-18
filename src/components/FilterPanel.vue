@@ -85,7 +85,14 @@ const query = defineModel<string>('query')
 	);
 }
 .filter-panel__search {
-	width: var(--filter-search-width, min(var(--list-search-width), 100%));
+	--search-width: var(
+		--filter-search-width,
+		min(var(--list-search-width), 100%)
+	);
+	flex: 1 1 min(180px, var(--search-width));
+	width: var(--search-width);
+	min-width: 0;
+	max-width: var(--search-width);
 	margin-inline-start: auto;
 }
 .filter-panel :deep(.filters__action) {
