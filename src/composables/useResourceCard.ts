@@ -53,6 +53,7 @@ type Target = {
 	resource: CardSource
 	anchor: HTMLElement
 	owner: HTMLElement
+	pointerX?: number
 	focus: boolean
 	key: string
 }
@@ -233,19 +234,13 @@ function createController(admin: () => boolean) {
 
 	const card = computed(() => {
 		if (!target.value) return
-		const { resource, anchor, focus, key } = target.value
+		const { resource, ...source } = target.value
 		const content = details(resource)
 		if (!content) return
 		return {
 			id,
-			anchor,
-			focus,
-			key,
+			...source,
 			...content,
-			side:
-				anchor.getBoundingClientRect().left < window.innerWidth / 2
-					? ('right' as const)
-					: ('left' as const),
 			onKeep: keep,
 			onLeave: leave,
 			onClose: hide,
@@ -301,6 +296,16 @@ function createController(admin: () => boolean) {
 		return true
 	}
 
+	// A wide row may open under the pointer. Track it until the preview appears, then stay put.
+	function trackPointer(event: MouseEvent) {
+		if (
+			pointed &&
+			pointed.owner === event.currentTarget &&
+			card.value?.owner !== pointed.owner
+		)
+			pointed.pointerX = event.clientX
+	}
+
 	function bindings(
 		resource: CardSource,
 		key: string,
@@ -312,14 +317,22 @@ function createController(admin: () => boolean) {
 			const owner = event.currentTarget as HTMLElement
 			const anchor =
 				focus && event.target instanceof HTMLElement ? event.target : owner
-			target.value = { resource, anchor, owner, focus, key }
+			const pointerX = event instanceof MouseEvent ? event.clientX : undefined
+			target.value = { resource, anchor, owner, pointerX, focus, key }
 		}
 		return {
 			'data-card-source': hasPreview(resource) || undefined,
 			onMouseenter(event: MouseEvent) {
 				keep()
 				const anchor = event.currentTarget as HTMLElement
-				pointed = { resource, anchor, owner: anchor, focus: false, key }
+				pointed = {
+					resource,
+					anchor,
+					owner: anchor,
+					pointerX: event.clientX,
+					focus: false,
+					key,
+				}
 				timer = setTimeout(
 					() => {
 						if (anchor.isConnected && pointed?.anchor === anchor)
@@ -328,6 +341,7 @@ function createController(admin: () => boolean) {
 					target.value ? 105 : 205,
 				)
 			},
+			onMousemove: trackPointer,
 			onMouseleave() {
 				pointed = undefined
 				leave()

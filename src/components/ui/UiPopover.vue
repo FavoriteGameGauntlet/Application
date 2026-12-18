@@ -25,8 +25,10 @@ type Props = {
 	minWidth?: number
 	/** `floating` is the dark surface of menus */
 	surface?: 'card' | 'floating'
-	/** `left` and `right` put a `minWidth` wide panel beside the anchor, vertically centered and kept inside the window */
-	side?: 'below' | 'left' | 'right'
+	/** Place a fixed-width preview beside this visible part of the anchor. */
+	beside?: () => DOMRect
+	/** Avoid opening a preview under the pointer in a wide control. */
+	pointerX?: number
 	/** Pointer events pass through a passive hint. */
 	passive?: boolean
 }
@@ -36,7 +38,8 @@ const {
 	anchor,
 	minWidth = 0,
 	surface = 'card',
-	side = 'below',
+	beside,
+	pointerX,
 } = defineProps<Props>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -50,7 +53,7 @@ provide(childPanels, children)
 const style = ref<Record<string, string>>({})
 
 const GAP = 4
-const SIDE_GAP = 18
+const SIDE_GAP = 12
 const EDGE = 8
 /** below this much room under the anchor the panel opens upwards */
 const ROOM = 220
@@ -68,7 +71,7 @@ function place() {
 	const viewWidth = body.offsetWidth
 	const viewHeight = body.offsetHeight
 
-	const screenRect = anchor.getBoundingClientRect()
+	const screenRect = beside?.() ?? anchor.getBoundingClientRect()
 	const rect = {
 		left: screenRect.left / scale,
 		top: screenRect.top / scale,
@@ -76,26 +79,32 @@ function place() {
 		width: screenRect.width / scale,
 	}
 
-	if (side !== 'below') {
+	if (beside) {
 		const height = panel.value?.offsetHeight ?? 0
 		const width = Math.min(minWidth, viewWidth - 2 * EDGE)
 		const left = rect.left - SIDE_GAP - width
 		const right = rect.left + rect.width + SIDE_GAP
-		const fitsLeft = left >= EDGE
-		const fitsRight = right + width <= viewWidth - EDGE
+		const x = pointerX === undefined ? undefined : pointerX / scale
+		const clear = (start: number) =>
+			x === undefined || x < start - GAP || x > start + width + GAP
+		const fitsLeft = left >= EDGE && clear(left)
+		const fitsRight = right + width <= viewWidth - EDGE && clear(right)
 		const onLeft =
-			side === 'left' ? fitsLeft || !fitsRight : !fitsRight && fitsLeft
+			fitsLeft && (!fitsRight || rect.left + rect.width / 2 > viewWidth / 2)
 		const sideLeft = onLeft ? left : right
 		if (!fitsLeft && !fitsRight) {
-			const above = rect.top - EDGE - GAP
-			const below = viewHeight - rect.bottom - EDGE - GAP
+			const control = anchor.getBoundingClientRect()
+			const top = control.top / scale
+			const bottom = control.bottom / scale
+			const above = top - EDGE - GAP
+			const below = viewHeight - bottom - EDGE - GAP
 			const room = Math.max(above, below)
 			if (room >= 100) {
 				style.value = {
 					left: `${Math.max(EDGE, Math.min(rect.left + (rect.width - width) / 2, viewWidth - EDGE - width))}px`,
 					...(below >= above
-						? { top: `${rect.bottom + GAP}px` }
-						: { bottom: `${viewHeight - rect.top + GAP}px` }),
+						? { top: `${bottom + GAP}px` }
+						: { bottom: `${viewHeight - top + GAP}px` }),
 					width: `${width}px`,
 					maxHeight: `${Math.min(room, 570)}px`,
 				}
@@ -151,16 +160,15 @@ function onKeydown(event: KeyboardEvent) {
 	if (event.key !== 'Escape' || children.size || event.isComposing) return
 
 	event.stopPropagation()
-	if (side !== 'below' && panel.value?.contains(document.activeElement))
+	if (beside && panel.value?.contains(document.activeElement))
 		anchor?.focus({ preventScroll: true })
 	emit('close')
-	if (side === 'below' && (siblings || anchor?.matches('button')))
-		anchor?.focus()
+	if (!beside && (siblings || anchor?.matches('button'))) anchor?.focus()
 }
 
 function onScroll(event: Event) {
 	if (panel.value?.contains(event.target as Node)) return
-	if (side !== 'below') {
+	if (beside) {
 		if (event.target instanceof Node && event.target.contains(anchor))
 			emit('close')
 		return
@@ -171,7 +179,7 @@ function onScroll(event: Event) {
 
 /** the arrows walk over the focusable rows: a search field and the options */
 function onPanelKeydown(event: KeyboardEvent) {
-	if (side !== 'below') return
+	if (beside) return
 	// Enter belongs to the panel: a dialog under it would take it as "submit"
 	if (event.key === 'Enter') event.stopPropagation()
 
@@ -210,7 +218,7 @@ function unlisten() {
 }
 
 watch(
-	[() => open, () => (side === 'below' ? null : anchor)],
+	[() => open, () => (beside ? anchor : null)],
 	async ([isOpen]) => {
 		unlisten()
 		if (!isOpen) return
@@ -237,7 +245,7 @@ onBeforeUnmount(unlisten)
 				`ui-popover--${surface}`,
 				{
 					'ui-popover--passive': passive,
-					'ui-popover--side': side !== 'below',
+					'ui-popover--side': beside,
 				},
 			]"
 			:style

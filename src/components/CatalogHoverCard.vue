@@ -10,9 +10,11 @@ import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
-const { anchor, entry, view, focus, groupOnly, wishlist } = defineProps<{
+const { anchor, owner, entry, view, focus, groupOnly, wishlist } = defineProps<{
 	id: string
 	anchor: HTMLElement
+	owner: HTMLElement
+	pointerX?: number
 	focus: boolean
 	groupOnly?: boolean
 	wishlist?: {
@@ -21,9 +23,27 @@ const { anchor, entry, view, focus, groupOnly, wishlist } = defineProps<{
 	}
 	view: CatalogCardView
 	entry: CatalogCardEntry
-	side: 'left' | 'right'
 }>()
 const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
+// The active cell can stretch across a column, even when its label is just one word.
+function labelRect() {
+	const label = owner.querySelector('[data-card-label]') ?? owner
+	const bounds = label.getBoundingClientRect()
+	if (bounds.width <= 1 || bounds.height <= 1)
+		return owner.getBoundingClientRect()
+
+	const range = document.createRange()
+	range.selectNodeContents(label)
+	const text = range.getBoundingClientRect()
+	// Ellipsis and line clamping can hide part of the range.
+	const left = Math.max(bounds.left, text.left)
+	const right = Math.min(bounds.right, text.right)
+	const top = Math.max(bounds.top, text.top)
+	const bottom = Math.min(bounds.bottom, text.bottom)
+	if (right <= left || bottom <= top) return bounds
+	return new DOMRect(left, top, right - left, bottom - top)
+}
+
 const scroll = useTemplateRef('scroll')
 watchPostEffect(() => {
 	if (focus) scroll.value?.el?.focus({ preventScroll: true })
@@ -75,7 +95,14 @@ const limits = computed(() =>
 )
 </script>
 <template>
-	<UiPopover :open="true" :anchor :side :min-width="380" @close="emit('close')">
+	<UiPopover
+		:open="true"
+		:anchor
+		:beside="labelRect"
+		:pointer-x
+		:min-width="380"
+		@close="emit('close')"
+	>
 		<UiScrollArea
 			:id
 			ref="scroll"
