@@ -27,7 +27,7 @@ import UiRowMenu, {
 import AdminList from './AdminList.vue'
 import { column } from './sort'
 
-const { preview, trigger } = useResourceCard()
+const { trigger } = useResourceCard()
 
 const { active } = defineProps<{ active: boolean }>()
 const store = useAdminWheelStore()
@@ -178,13 +178,7 @@ watch([() => active, () => store.kind, () => session.isReadOnly], () => {
 					:items="menu(group)"
 					:disabled-reason="disabled"
 				>
-					<span
-						role="cell"
-						class="primary"
-						:tabindex="changes ? undefined : 0"
-						v-bind="preview(changes ? undefined : { kind: 'group', group })"
-						>{{ group.name }}</span
-					>
+					<span role="cell" class="primary">{{ group.name }}</span>
 					<div v-if="changes" role="cell" class="table-cell-list">
 						<span
 							v-for="(cost, i) in costs(group)"
