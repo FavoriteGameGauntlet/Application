@@ -140,7 +140,7 @@ export function useResourceActions(
 			disabledReason:
 				reason(command, row, item) ??
 				(fromDetails && row.kind === 'items' && !item
-					? 'Выбери номер предмета'
+					? 'Выбери экземпляр предмета'
 					: undefined),
 			select: () => start(command, row, item),
 		})

@@ -30,6 +30,7 @@ const store = useResourcesStore()
 	<CatalogEntryCard
 		v-if="row.entry"
 		class="resource-body"
+		:class="{ 'item-details': row.kind === 'items' }"
 		:inventory-id="row.id"
 		:view="row.kind === 'pending' ? 'effects' : row.kind"
 		:entry="row.entry"
@@ -49,7 +50,12 @@ const store = useResourcesStore()
 			<div class="detail">
 				<template v-if="row.kind === 'items'">
 					<span class="caption">Осталось применений</span>
-					<ItemSelection v-model="itemId" :copies="row.copies" compact />
+					<ItemSelection
+						v-model="itemId"
+						:copies="row.copies"
+						compact
+						:preview-use="!!primary && !primary.disabledReason"
+					/>
 				</template>
 				<div
 					v-else-if="row.kind === 'perks' && row.perk.usesMax !== undefined"
@@ -125,6 +131,10 @@ const store = useResourcesStore()
 <style scoped>
 .resource-body {
 	flex: 1;
+}
+
+.item-details :deep(.ui-scroll-area) {
+	scrollbar-gutter: stable;
 }
 
 .detail,
