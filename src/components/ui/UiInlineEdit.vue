@@ -3,6 +3,8 @@ import UiIconButton from './UiIconButton.vue'
 import UiInput from './UiInput.vue'
 const { busy, invalid } = defineProps<{
 	label: string
+	small?: boolean
+	invalidReason?: string
 	placeholder?: string
 	invalid?: boolean
 	busy?: boolean
@@ -16,6 +18,7 @@ const emit = defineEmits<{ save: []; cancel: [] }>()
 <template>
 	<form
 		class="inline-edit"
+		:class="{ small }"
 		@submit.prevent="!busy && !invalid && emit('save')"
 		@keydown.esc.stop.prevent="!busy && emit('cancel')"
 	>
@@ -34,12 +37,14 @@ const emit = defineEmits<{ save: []; cancel: [] }>()
 			/>
 		</div>
 		<UiIconButton
+			:size="small ? 'sm' : 'md'"
 			type="submit"
 			icon="check"
-			label="Сохранить"
+			:label="invalidReason ?? 'Сохранить'"
 			:disabled="busy || invalid"
 		/>
 		<UiIconButton
+			:size="small ? 'sm' : 'md'"
 			type="button"
 			icon="x"
 			label="Отменить"
@@ -54,6 +59,9 @@ const emit = defineEmits<{ save: []; cancel: [] }>()
 	align-items: flex-start;
 	gap: 4px;
 	min-width: 0;
+}
+.small .inline-edit__field {
+	flex: 1;
 }
 .inline-edit__field {
 	width: 260px;

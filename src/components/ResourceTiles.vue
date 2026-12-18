@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
-import { useResourcesStore } from '../stores/resourcesStore'
-import { groupItems } from '../utils/userItems'
-import ItemUses from './ItemUses.vue'
-import CatalogHoverCard from './CatalogHoverCard.vue'
 import { useResourceCard } from '../composables/useResourceCard'
-import UiCounter from './ui/UiCounter.vue'
-import UiBadge from './ui/UiBadge.vue'
-import UiScrollArea from './ui/UiScrollArea.vue'
+import { useJournalStore } from '../stores/journalStore'
+import CatalogHoverCard from './CatalogHoverCard.vue'
+import ResourceList from './ResourceList.vue'
 import { interfacePages as pages } from '../interface/application'
 
 type Props = {
@@ -21,117 +17,40 @@ type Props = {
 
 const { resources, mine } = defineProps<Props>()
 
-const resourcesStore = useResourcesStore()
+const categories = ['points', 'items', 'perks', 'effects'] as const
 const locations = computed(() =>
 	mine ? pages.home.children : pages['user-detail'].children,
 )
-
-const points = computed(() =>
-	resourcesStore.personalTypes.map((type) => ({
-		id: type.id,
-		name: type.name,
-		value: resources?.points[type.id] ?? '—',
-	})),
-)
-
-const items = computed(() => groupItems(resources?.items ?? []))
 
 const linkTo = (tab: string): RouteLocationRaw => ({
 	name: RouteName.Resources,
 	params: { tab },
 	query: mine || tab === 'points' ? undefined : { user: resources?.user.login },
 })
-
-const { trigger, card } = useResourceCard()
+const journal = useJournalStore()
+const { trigger, card, close, scrollList } = useResourceCard()
+watch([() => resources?.user.login, () => journal.revision], close)
 </script>
 
 <template>
 	<div class="tiles">
-		<div class="tile">
+		<section v-for="category in categories" :key="category" class="tile">
 			<div class="tile__head">
-				<span class="tile__title">{{ locations.points.label }}</span>
-				<RouterLink class="tile__link" :to="linkTo('points')">Все</RouterLink>
+				<h2 class="tile__title">{{ locations[category].label }}</h2>
+				<RouterLink class="tile__link" :to="linkTo(category)">Все</RouterLink>
 			</div>
-			<UiScrollArea class="tile__list">
-				<div
-					v-for="point in points"
-					:key="point.id"
-					class="row"
-					v-bind="trigger({ kind: 'points', id: point.id })"
-				>
-					<span class="row__name">{{ point.name }}</span>
-					<span class="row__value">{{ point.value }}</span>
-				</div>
-			</UiScrollArea>
-		</div>
-
-		<div class="tile">
-			<div class="tile__head">
-				<span class="tile__title">{{ locations.items.label }}</span>
-				<RouterLink class="tile__link" :to="linkTo('items')">Все</RouterLink>
-			</div>
-			<UiScrollArea v-if="items.length" class="tile__list">
-				<div
-					v-for="item in items"
-					:key="item.itemId"
-					class="row"
-					:class="{ 'row--multiple': item.copies.length > 1 }"
-					v-bind="trigger({ kind: 'item', id: item.itemId })"
-				>
-					<span class="row__name">{{ item.name }}</span>
-					<ItemUses :copies="item.copies" />
-					<span class="row__value">{{ item.copies.length }}</span>
-				</div>
-			</UiScrollArea>
-			<span v-else class="tile__empty">Пусто</span>
-		</div>
-
-		<div class="tile">
-			<div class="tile__head">
-				<span class="tile__title">{{ locations.perks.label }}</span>
-				<RouterLink class="tile__link" :to="linkTo('perks')">Все</RouterLink>
-			</div>
-			<UiScrollArea v-if="resources?.perks.length" class="tile__list">
-				<div
-					v-for="perk in resources.perks"
-					:key="perk.id"
-					class="row"
-					v-bind="trigger({ kind: 'perk', id: perk.id })"
-				>
-					<span class="row__name">{{ perk.name }}</span>
-					<UiCounter
-						v-if="perk.usesMax !== undefined"
-						label="Осталось применений"
-						:value="perk.usesLeft ?? 0"
-						:max="perk.usesMax"
-						show-meter
-					/>
-				</div>
-			</UiScrollArea>
-			<span v-else class="tile__empty">Пусто</span>
-		</div>
-
-		<div class="tile">
-			<div class="tile__head">
-				<span class="tile__title">{{ locations.effects.label }}</span>
-				<RouterLink class="tile__link" :to="linkTo('effects')">Все</RouterLink>
-			</div>
-			<UiScrollArea v-if="resources?.effects.length" class="tile__list">
-				<div
-					v-for="effect in resources.effects"
-					:key="effect.id"
-					class="row"
-					v-bind="trigger({ kind: 'effect', id: effect.effectId })"
-				>
-					<span class="row__name">{{ effect.name }}</span>
-					<UiBadge>{{
-						resourcesStore.effectTimeLeft(resources!.user.login, effect) ?? '∞'
-					}}</UiBadge>
-				</div>
-			</UiScrollArea>
-			<span v-else class="tile__empty">Пусто</span>
-		</div>
-
+			<ResourceList
+				class="tile__list"
+				:resources
+				:category
+				:trigger
+				@scroll="scrollList"
+			>
+				<template #empty>
+					<span class="tile__empty" role="status">Пусто</span>
+				</template>
+			</ResourceList>
+		</section>
 		<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 	</div>
 </template>
@@ -168,6 +87,7 @@ const { trigger, card } = useResourceCard()
 }
 
 .tile__title {
+	margin: 0;
 	font: var(--type-h4);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
@@ -185,50 +105,15 @@ const { trigger, card } = useResourceCard()
 	color: var(--text-muted);
 }
 
-/* the rows reach into the tile padding for their hover plate, the bar sits in the right padding */
 .tile__list {
-	--counter-width: 44px;
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	margin: 0 -12px 0 -8px;
-	padding: 0 2px 10px 0;
+	margin: 0 -12px 0 -10px;
 }
-
-.row {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 8px;
-	cursor: default;
-	min-height: 36px;
-	padding: 6px 8px;
-	font: var(--type-body-sm);
-	border-radius: var(--radius-md);
-	transition: background var(--dur-fast) var(--ease-out);
+.tile__list :deep(.resource-list__rows) {
+	/* WebKitGTK can ignore a stable gutter for the custom scrollbar. */
+	overflow-y: scroll;
 }
-
-.row--multiple {
-	align-items: flex-start;
-}
-
-.row:hover {
-	background: var(--surface-sunken);
-}
-
-.row__name {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.row__value {
-	flex-shrink: 0;
-	min-width: 24px;
-	font: 600 14px / 1.45 var(--font-mono);
-	color: var(--text-strong);
-	text-align: right;
+.tile__empty {
+	display: block;
+	padding-inline: 10px;
 }
 </style>

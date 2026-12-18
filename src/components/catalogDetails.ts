@@ -1,4 +1,6 @@
+import type { CardSource } from '../composables/useResourceCard'
 import type {
+	ResourceKind,
 	CatalogEntry,
 	ItemEntryRow,
 	PerkAbility,
@@ -8,7 +10,7 @@ import type {
 import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
 import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
-import { triggerActionLabels, triggerEventText } from '../utils/perkTrigger'
+import { triggerEventText } from '../utils/perkTrigger'
 import { formatCost } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
@@ -18,16 +20,30 @@ import {
 	modifierTags,
 } from './catalogTable'
 
+export type CatalogLink = {
+	view: ResourceKind | 'wheel'
+	iconLabel: string
+	from?: CardSource
+	name: string
+	value: string
+	context?: string
+	note?: string
+	who?: string
+	tone: CatalogTone
+	modifier: boolean
+}
+
 export type Line = {
 	row?: ItemEntryRow
 	pointTypeId?: number
 	label?: string
+	hint?: string
 	text: string
 	tone?: CatalogTone
 	icon?: 'flag' | 'clock'
 }
 type Section = {
-	kind?: 'recovery' | 'modifiers' | 'conditions' | 'expiry'
+	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions' | 'expiry'
 	title: string
 	note?: string
 	lines: Line[]
@@ -59,7 +75,7 @@ function actions(title: string, source: Actions): Section {
 		note = optional
 			? 'Можно выбрать несколько действий'
 			: 'Выберите одно или несколько действий'
-	return { title, lines, note }
+	return { kind: 'actions', title, lines, note }
 }
 
 export const price = (group: WheelCatalogGroup, types: PointType[]) =>
@@ -72,9 +88,12 @@ export function repeatRule(group: WheelCatalogGroup) {
 		: entries + ' могут выпасть снова'
 }
 
+export const repeatLabel = (group: WheelCatalogGroup) =>
+	group.system ? '—' : group.noRepeat ? 'Запрещены' : 'Разрешены'
+
 export const wheelFacts = (group: WheelCatalogGroup) => [
 	{ label: 'Группа', value: group.name },
-	{ label: 'Повторы', value: repeatRule(group) },
+	{ label: 'Повторы', value: repeatLabel(group) },
 ]
 
 function wheelSections(entry: CatalogEntry): Section[] {
@@ -135,28 +154,48 @@ export function modifierSummary(
 	if (tags.length) return { ...tags[0], more: tags.length - 1 }
 }
 
-function recovery(ability: PerkAbility): Section {
-	const { uses, chargesMax, renewalPeriod, triggers } = ability
+export function perkSummary(
+	source: Pick<CatalogEntry, 'modifiers' | 'changes' | 'ability'>,
+) {
+	const { ability } = source
+	const modifiers = modifierSummary(source)
+	if (!modifiers) return ability && actionSummary(ability)
+	const actions = ability
+		? ability.entries.length + Number(ability.isManualChange)
+		: 0
+	return { ...modifiers, more: modifiers.more + actions }
+}
+
+export function perkRecovery(ability: PerkAbility): Line[] {
+	const { chargesMax, renewalPeriod, triggers } = ability
 	const lines: Line[] = []
-	if (uses)
-		lines.push({
-			label: 'При получении',
-			text: quantity(uses.start, 'применение'),
-		})
 	if (chargesMax > 0)
 		lines.push({
-			label: 'На применение',
-			text: quantity(chargesMax, 'заряд'),
+			label: 'За ' + quantity(chargesMax, 'заряд'),
+			text: '+1 применение',
 		})
+	for (const trigger of triggers) {
+		const completed =
+			trigger.eventKind === 'game_ended' && trigger.gameEndState === 'completed'
+		lines.push({
+			label: completed ? 'За прохождение игры' : triggerEventText(trigger),
+			text: trigger.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
+		})
+	}
 	if (renewalPeriod)
 		lines.push({
-			label: 'Полное',
+			label: 'Полное восстановление',
 			text: 'Через ' + formatSpanExact(renewalPeriod),
 		})
-	for (const trigger of triggers)
-		lines.push({
-			label: triggerActionLabels[trigger.action],
-			text: triggerEventText(trigger),
+	return lines
+}
+
+function recovery(ability: PerkAbility): Section {
+	const lines = perkRecovery(ability)
+	if (ability.uses)
+		lines.unshift({
+			label: 'При получении',
+			text: quantity(ability.uses.start, 'применение'),
 		})
 	return { kind: 'recovery', title: 'Восстановление', lines }
 }
@@ -216,6 +255,7 @@ export function catalogSections(
 					title: 'Условия',
 					lines: (entry.conditions ?? []).map((c) => ({
 						text: itemConditionLabels[c].label,
+						hint: itemConditionLabels[c].hint,
 					})),
 				},
 			]

@@ -110,6 +110,7 @@ const startTime = computed(() => timeOf(season.startsAt))
 
 .preview-strip {
 	display: flex;
+	flex: none;
 	align-items: center;
 	justify-content: space-between;
 	gap: 24px;

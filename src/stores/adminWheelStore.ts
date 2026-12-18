@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { api } from '../api-facade/api'
 import type {
 	WheelCatalogEntry,
@@ -12,89 +12,91 @@ import { useToastStore } from './toastStore'
 export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 	const kind = ref<WheelCatalogGroup['kind']>('changes')
 	const groups = ref<WheelCatalogGroup[]>([])
-	const groupId = ref<number>()
-
-	const group = computed(
-		() => groups.value.find((g) => g.id === groupId.value) ?? groups.value[0],
-	)
-
-	const load = async () => {
-		const requested = kind.value
-		const loaded = await api.admin.wheel.groups(requested)
-
-		// the tab may have been switched while the groups were loading
-		if (requested === kind.value) groups.value = loaded
-	}
-
-	const setKind = async (value: WheelCatalogGroup['kind']) => {
-		kind.value = value
-		groupId.value = undefined
-		groups.value = []
-
+	const state = ref<'error' | 'loading'>()
+	const busy = ref(false)
+	const wheel = api.admin.wheel
+	let requestId = 0
+	async function load(next = kind.value, refresh = false) {
+		const id = ++requestId
+		kind.value = next
+		if (!refresh) {
+			state.value = 'loading'
+			groups.value = []
+		}
 		try {
-			await load()
+			const loaded = await wheel.groups(next)
+			if (requestId !== id) return
+			groups.value = loaded
+			state.value = undefined
 		} catch (e) {
+			if (requestId !== id) return
+			state.value = 'error'
 			useToastStore().error(e)
 		}
 	}
-
-	const run = async (request: () => Promise<unknown>) => {
-		const toastStore = useToastStore()
-
+	async function run(request: () => Promise<void>, refreshOnError = false) {
+		if (busy.value || state.value) return false
+		busy.value = true
+		const id = requestId
+		let changed = false
 		try {
 			await request()
-			await load()
+			changed = true
 			return true
 		} catch (e) {
-			toastStore.error(e)
+			useToastStore().error(e)
 			return false
+		} finally {
+			if (requestId === id && (changed || refreshOnError))
+				await load(kind.value, true)
+			busy.value = false
 		}
 	}
-
-	const addGroup = async (name: string) => {
-		const ok = await run(() => api.admin.wheel.createGroup(kind.value, name))
-
-		if (ok) groupId.value = groups.value.find((g) => g.name === name)?.id
-
-		return ok
+	async function saveGroup(
+		target: WheelCatalogGroup | undefined,
+		name: string,
+		noRepeat: boolean,
+		cost: SpinCostRow[],
+	) {
+		// Keep the new id if a later request fails, so a retry edits the same group.
+		let group = target
+		const ok = await run(async () => {
+			group ??= await wheel.createGroup(kind.value, name)
+			if (group.name !== name) await wheel.renameGroup(group.id, name)
+			if (group.noRepeat !== noRepeat)
+				await wheel.setNoRepeat(group.id, noRepeat)
+			if (
+				group.kind === 'changes' &&
+				(group.cost.length !== cost.length ||
+					group.cost.some(
+						(r, i) =>
+							r.kind !== cost[i].kind ||
+							r.id !== cost[i].targetId ||
+							r.amount !== cost[i].amount,
+					))
+			) {
+				await wheel.saveSpinCost(group.id, cost)
+			}
+		}, true)
+		return { ok, group: groups.value.find((g) => g.id === group?.id) ?? group }
 	}
-
-	const renameGroup = (target: WheelCatalogGroup, name: string) =>
-		run(() => api.admin.wheel.renameGroup(target.id, name))
-
-	const removeGroup = (target: WheelCatalogGroup) =>
-		run(() => api.admin.wheel.removeGroup(target.id))
-
-	const setNoRepeat = (target: WheelCatalogGroup, value: boolean) =>
-		run(() => api.admin.wheel.setNoRepeat(target.id, value))
-
+	const removeGroup = (group: WheelCatalogGroup) =>
+		run(() => wheel.removeGroup(group.id))
 	const saveEntry = (
-		target: WheelCatalogGroup,
+		group: WheelCatalogGroup,
 		entry: WheelCatalogEntry | undefined,
-		input: Pick<
-			WheelCatalogEntry,
-			'name' | 'description' | 'entries' | 'isManualChange' | 'applyMode'
-		>,
-	) => run(() => api.admin.wheel.saveEntry(target.id, entry?.id, input))
-
-	const removeEntry = (target: WheelCatalogGroup, entry: WheelCatalogEntry) =>
-		run(() => api.admin.wheel.removeEntry(target.id, entry.id))
-
-	const saveSpinCost = (target: WheelCatalogGroup, rows: SpinCostRow[]) =>
-		run(() => api.admin.wheel.saveSpinCost(target.id, rows))
-
+		input: Parameters<typeof wheel.saveEntry>[2],
+	) => run(() => wheel.saveEntry(group.id, entry?.id, input))
+	const removeEntry = (group: WheelCatalogGroup, entry: WheelCatalogEntry) =>
+		run(() => wheel.removeEntry(group.id, entry.id))
 	return {
 		kind,
 		groups,
-		groupId,
-		group,
+		state,
+		busy,
 		load,
-		saveSpinCost,
-		setKind,
-		addGroup,
-		renameGroup,
+		saveGroup,
 		removeGroup,
-		setNoRepeat,
 		saveEntry,
 		removeEntry,
 	}

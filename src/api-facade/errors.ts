@@ -1,4 +1,4 @@
-import type { PointType, SystemParameter } from './contracts'
+import type { ApiError, PointType, SystemParameter } from './contracts'
 import { formatBounds, formatSpanExact } from '../utils/format'
 import { formatResource } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
@@ -19,9 +19,7 @@ export type ErrorDetails = {
 	gameGroup?: boolean
 }
 
-export type ErrorBody = {
-	code: string
-	message: string
+export type ErrorBody = ApiError & {
 	details?: ErrorDetails
 }
 

@@ -36,16 +36,6 @@ export const startOfDayIso = (day: Day): ISODate =>
 		.toInstant()
 		.toString()
 
-/** the last second of the day in the local time zone: the period includes its last day */
-export const endOfDayIso = (day: Day): ISODate =>
-	Temporal.PlainDate.from(day)
-		.toZonedDateTime({
-			timeZone: Temporal.Now.timeZoneId(),
-			plainTime: '23:59:59',
-		})
-		.toInstant()
-		.toString()
-
 export const shortDate = (day: Day) =>
 	Temporal.PlainDate.from(day).toLocaleString('ru-RU', {
 		day: '2-digit',

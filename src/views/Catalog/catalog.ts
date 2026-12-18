@@ -1,3 +1,4 @@
+import { withAll } from '../../components/filterOptions'
 import type {
 	ApplyMode,
 	CatalogEntry,
@@ -12,13 +13,13 @@ import {
 	type CatalogCardEntry as Entry,
 	type CatalogCardView as Tab,
 	type WheelEntry,
-	type CatalogTone,
 	changeTone,
 } from '../../components/catalogTable'
 import {
+	type CatalogLink as Link,
 	actionSummary,
 	catalogSections,
-	modifierSummary,
+	perkSummary,
 } from '../../components/catalogDetails'
 import { catalogEditors, catalogInterface } from '../../interface/application'
 import { formatSpan, formatPointValue } from '../../utils/format'
@@ -26,18 +27,6 @@ import type { CardSource } from '../../composables/useResourceCard'
 import { effectThreshold } from '../../utils/effectCondition'
 
 export type WheelKind = WheelCatalogGroup['kind']
-type Link = {
-	view: ResourceKind | 'wheel'
-	iconLabel: string
-	from?: CardSource
-	name: string
-	value: string
-	context?: string
-	note?: string
-	who?: string
-	tone: CatalogTone
-	modifier: boolean
-}
 export type Index = Map<Entry, Link[]>
 export const period = (entry: Entry) =>
 	entry.duration ? formatSpan(entry.duration, 'мин') : ''
@@ -60,21 +49,14 @@ export function wheelEntries(groups: WheelCatalogGroup[]) {
 	)
 }
 
-export function summary(
-	entry: Entry,
-): { text: string; tone?: CatalogTone; more?: number } | undefined {
+export function summary(entry: Entry) {
 	if (entry.entries)
 		return actionSummary(
 			entry.group && entry.entries.length
 				? { ...entry, isManualChange: false }
 				: entry,
 		)
-	const modifiers = modifierSummary(entry)
-	if (!modifiers) return entry.ability && actionSummary(entry.ability)
-	const count = entry.ability
-		? entry.ability.entries.length + Number(entry.ability.isManualChange)
-		: 0
-	return { ...modifiers, more: modifiers.more + count }
+	return perkSummary(entry)
 }
 
 const normalized = (s: string) =>
@@ -291,10 +273,10 @@ function picker(
 ) {
 	return {
 		label,
-		options: [
-			{ label: all, value: '' },
-			...Object.entries(options).map(([value, label]) => ({ value, label })),
-		],
+		options: withAll(
+			all,
+			Object.entries(options).map(([value, label]) => ({ value, label })),
+		),
 		test,
 	}
 }

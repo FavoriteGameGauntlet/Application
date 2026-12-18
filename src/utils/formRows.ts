@@ -147,9 +147,6 @@ const toChange = (
 	amount,
 })
 
-export const parseChangeRows = (rows: FormRow[]): Parsed<ChangeRow> =>
-	parseRows(rows, true, toChange)
-
 const rewardAmountOf = ({ kind, amount: input }: FormRow) => {
 	const text = input.trim().replace('−', '-')
 	const amount = Number(text)

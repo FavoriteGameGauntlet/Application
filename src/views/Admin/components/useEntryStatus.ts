@@ -1,0 +1,47 @@
+import { computed, ref, type Ref } from 'vue'
+import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
+const statuses = [
+	{ value: 'active', label: 'Действующие' },
+	{ value: 'deleted', label: 'Удалённые' },
+	{ value: 'all', label: 'Все' },
+]
+export function useEntryStatus<Row extends { deleted: boolean }>(
+	source: Ref<Row[]>,
+) {
+	const status = ref('active')
+	const rows = computed(() =>
+		source.value.filter(
+			(e) =>
+				status.value === 'all' || e.deleted === (status.value === 'deleted'),
+		),
+	)
+	return { rows, status, statuses }
+}
+
+export function entryMenu(
+	deletedReason: string | undefined,
+	edit: () => void,
+	setDeleted: (deleted: boolean) => void,
+): RowMenuItems {
+	return [
+		{
+			label: 'Изменить',
+			icon: 'pencil',
+			disabledReason: deletedReason,
+			select: edit,
+		},
+		{
+			label: 'Вернуть',
+			icon: 'rotate-ccw',
+			disabledReason: deletedReason ? undefined : 'Восстановление не требуется',
+			select: () => setDeleted(false),
+		},
+		{
+			label: 'Удалить',
+			icon: 'trash-2',
+			danger: true,
+			disabledReason: deletedReason,
+			select: () => setDeleted(true),
+		},
+	]
+}

@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
-import {
-	catalogIcon,
-	catalogKindLabel,
-	type CatalogCardView,
-	type CatalogCardEntry,
-} from './catalogTable'
+import { type CatalogCardView, type CatalogCardEntry } from './catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { catalogSections, price, wheelFacts } from './catalogDetails'
+import CatalogIdentity from './CatalogIdentity.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -67,15 +63,7 @@ const limits = computed(() =>
 			@keydown.tab.prevent="returnFocus"
 		>
 			<article class="detail">
-				<header class="identity">
-					<span class="symbol"
-						><UiIcon :name="catalogIcon(view)" :size="21"
-					/></span>
-					<div>
-						<div class="kind">{{ catalogKindLabel(view, entry) }}</div>
-						<h3>{{ entry.name }}</h3>
-					</div>
-				</header>
+				<CatalogIdentity class="identity" :view :entry compact />
 				<p v-if="entry.description">{{ entry.description }}</p>
 
 				<div v-if="entry.group" class="limits">
@@ -129,37 +117,14 @@ const limits = computed(() =>
 	font: var(--type-body-sm);
 	overflow-wrap: anywhere;
 }
-.identity,
 .meter {
 	display: flex;
 	align-items: center;
 	gap: var(--space-3);
 }
-.symbol {
-	display: grid;
-	place-items: center;
-	width: 38px;
-	height: 44px;
-	flex: none;
-	clip-path: var(--hex-clip);
-	background: var(--accent);
-	color: var(--text-on-accent);
-}
-.kind {
-	color: var(--text-muted);
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	margin-bottom: var(--space-1);
-}
-h3,
 h4,
 p {
 	margin: 0;
-}
-h3 {
-	font: 700 var(--fs-20)/1.2 var(--font-display);
-	color: var(--text-strong);
 }
 p {
 	white-space: pre-line;

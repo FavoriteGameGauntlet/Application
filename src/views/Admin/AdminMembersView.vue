@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { useAdminRows } from './components/useAdminRows'
+import { choices } from '../../components/filterOptions'
+import { column } from './components/sort'
+import UiPicker from '../../components/ui/UiPicker.vue'
+import AdminList from './components/AdminList.vue'
 import { memberDisplayNameMaxLength } from '../../constants/nameLimits'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Login, PartyMember } from '../../api-facade/contracts'
-import ListBar from '../../components/ListBar.vue'
-import ListHead from '../../components/ListHead.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import TransferCreatorDialog from '../../components/TransferCreatorDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
-import UiChoiceChips from '../../components/ui/UiChoiceChips.vue'
+import MemberIdentity from '../../components/MemberIdentity.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
@@ -31,8 +34,6 @@ import {
 	leavePartyReason,
 	partyRoleLabel,
 } from '../../utils/partyRole'
-
-type Filter = 'all' | 'admins' | 'players' | 'left'
 
 const store = useAdminSettingsStore()
 const partiesStore = usePartiesStore()
@@ -58,33 +59,34 @@ const addError = ref<string>()
 let refusedLogin = ''
 
 const query = ref('')
-const filter = ref<Filter>('all')
-
-const current = computed(() => store.members.filter((m) => !m.leftDate))
-
-const filters = computed(() => {
-	const admins = current.value.filter((m) => hasPartyAdminRights(m.role)).length
-
-	return [
-		{ value: 'all', label: 'Все', count: store.members.length },
-		{ value: 'admins', label: 'Админы', count: admins },
-		{ value: 'players', label: 'Игроки', count: current.value.length - admins },
-		{
-			value: 'left',
-			label: 'Вышли',
-			count: store.members.length - current.value.length,
-		},
-	]
-})
-
-const inFilter = (m: PartyMember) => {
-	if (filter.value === 'all') return true
-	if (filter.value === 'left') return !!m.leftDate
-
-	return (
-		!m.leftDate && hasPartyAdminRights(m.role) === (filter.value === 'admins')
-	)
+const role = ref('')
+const membership = ref('')
+function clearFilters() {
+	role.value = ''
+	membership.value = ''
 }
+const roles = choices(
+	['admins', 'Все с правами админа'],
+	['creator', 'Создатель'],
+	['admin', 'Админ'],
+	['user', 'Игрок'],
+)
+const states = choices(['here', 'В пати'], ['left', 'Вышли'])
+const matchesRole = (m: PartyMember, r: string) =>
+	!r || (r === 'admins' ? hasPartyAdminRights(m.role) : m.role === r)
+const matchesState = (m: PartyMember, state: string) =>
+	!state || (state === 'left' ? !!m.leftDate : !m.leftDate)
+const inFilter = (m: PartyMember) =>
+	matchesRole(m, role.value) && matchesState(m, membership.value)
+const col = column<PartyMember>
+const columns = [
+	col('Участник', (m) => m.displayName || m.login),
+	col('Роль', (m) => partyRoleLabel[m.role]),
+	col('Участие', (m) => Number(!!m.leftDate)),
+	col('Вступил', (m) => m.joinedDate, true),
+	col('Вышел', (m) => m.leftDate, true),
+]
+const current = computed(() => store.members.filter((m) => !m.leftDate))
 
 /** those who left stay in the list so that an admin can bring them back, they go last */
 const rows = computed(() => {
@@ -324,82 +326,87 @@ const onRemove = async () => {
 	}
 }
 
-watch(
-	() => sessionStore.season?.role,
-	() => store.loadMembers().catch(toastStore.error),
-	{ immediate: true },
+const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
+	store.loadMembers(),
 )
+watch(() => sessionStore.season?.role, loadRows, { immediate: true })
 </script>
 
 <template>
-	<div class="members">
-		<ListHead
-			:add-disabled-reason="store.addReason"
-			:location="pages['admin-members']"
-			:count="rows.length"
-			@add="openAdd"
-		/>
-		<ListBar v-model:query="query">
-			<UiChoiceChips
-				v-model="filter"
-				:options="filters"
-				label="Кого показать"
+	<AdminList
+		@clear="clearFilters"
+		motif="members"
+		:rows="rows"
+		class="entries"
+		v-model:query="query"
+		:add-disabled-reason="store.addReason"
+		:location="pages['admin-members']"
+		@add="openAdd"
+		:filters="[role, membership]"
+		:columns="columns"
+		title="Участники пати"
+		empty="Таких участников нет."
+		:busy="loadingRows"
+		:error="failedRows ? 'Не удалось загрузить участников.' : undefined"
+		@retry="loadRows"
+	>
+		<template #fields>
+			<UiPicker v-model="role" :active="!!role" label="Роль" :options="roles" />
+			<UiPicker
+				v-model="membership"
+				:active="!!membership"
+				label="Участие"
+				:options="states"
 			/>
-		</ListBar>
-
-		<div class="table" role="table" aria-label="Участники пати">
-			<div class="row row--head" role="row">
-				<span role="columnheader">Участник</span>
-				<span role="columnheader">{{ displayNameField.label }}</span>
-				<span role="columnheader">В пати</span>
-				<span role="columnheader">Роль</span>
-			</div>
-
+		</template>
+		<template #default="{ sorted }">
 			<UiRowMenu
+				show-trigger
 				:disabled-reason="partiesStore.busy ? 'Выполняется запрос' : undefined"
-				v-for="member in rows"
+				v-for="member in sorted"
 				:key="member.login"
 				class="row"
-				:class="{ 'row--dead': member.leftDate }"
+				:class="{
+					'row--dead': member.leftDate,
+					chosen: member.login === sessionStore.login,
+				}"
 				role="row"
 				label="Действия с участником"
 				:items="menuOf(member)"
 			>
-				<div class="cell user" role="cell">
-					<UiUserAvatar
-						:name="membersStore.nameOf(member.login)"
-						:color="member.color"
-						:src="member.avatarUrl"
-						:size="28"
+				<div
+					class="cell"
+					role="cell"
+					:title="member.displayName ?? member.login"
+				>
+					<MemberIdentity
+						:member="{ user: member, displayName: member.displayName }"
 					/>
-					<span class="user__login">{{ member.login }}</span>
 				</div>
-
-				<div class="cell" role="cell">
-					<span v-if="member.displayName" class="name">{{
-						member.displayName
-					}}</span>
-					<span v-else class="name name--empty">Показывается логин</span>
-				</div>
-
-				<div class="cell dates" role="cell">
-					<span>с {{ formatDate(member.joinedDate) }}</span>
-					<span v-if="member.leftDate" class="dates__left"
-						>вышел {{ formatDate(member.leftDate) }}</span
+				<div role="cell">
+					<UiBadge
+						:tone="
+							member.role === 'creator'
+								? 'navy'
+								: member.role === 'admin'
+									? 'info'
+									: 'neutral'
+						"
+						>{{ partyRoleLabel[member.role] }}</UiBadge
 					>
 				</div>
-
-				<div class="cell" role="cell">
-					<UiBadge tone="navy">{{ partyRoleLabel[member.role] }}</UiBadge>
+				<div role="cell">
+					<UiBadge dot :tone="member.leftDate ? 'neutral' : 'success'">{{
+						member.leftDate ? 'Вышел' : 'В пати'
+					}}</UiBadge>
 				</div>
+				<span role="cell" class="num">{{ formatDate(member.joinedDate) }}</span>
+				<span role="cell" class="num" :class="{ absent: !member.leftDate }">{{
+					member.leftDate ? formatDate(member.leftDate) : '—'
+				}}</span>
 			</UiRowMenu>
-
-			<div v-if="!rows.length" class="table__empty">
-				Таких участников нет. Нажми «Добавить», чтобы добавить игрока в пати.
-			</div>
-		</div>
-	</div>
-
+		</template></AdminList
+	>
 	<FormDialog
 		:location="pages['admin-members'].children.add"
 		:open="isAdding"
@@ -492,10 +499,9 @@ watch(
 </template>
 
 <style scoped>
-.members {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
+.entries {
+	--columns: minmax(170px, 1fr) 125px 108px 104px 104px;
+	--row-width: 740px;
 }
 
 .avatar-upload {
@@ -559,88 +565,10 @@ watch(
 	font: var(--type-body-sm);
 }
 
-.table {
-	overflow: hidden;
-	background: var(--surface-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	box-shadow: var(--shadow-1);
-}
-
-/* 60px on the right belong to the «⋯» button */
-.row {
-	display: grid;
-	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 150px 120px;
-	gap: 16px;
-	align-items: center;
-	min-height: 56px;
-	padding: 8px 60px 8px 20px;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.row--head {
-	min-height: 0;
-	padding-block: 12px;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-	color: var(--text-muted);
-	background: var(--surface-sunken);
-	border-top: 0;
-}
-
-.row:not(.row--head):hover {
-	background: var(--surface-sunken);
-}
-
 .row--dead .cell {
-	opacity: 0.55;
+	opacity: 0.7;
 }
-
-.cell {
-	min-width: 0;
-}
-
-.table__empty {
-	padding: 16px 20px;
-	font: var(--type-body-sm);
-	color: var(--text-subtle);
-	border-top: 1px solid var(--border-subtle);
-}
-
-.user {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.user__login {
-	overflow: hidden;
-	font: 600 15px / 1.45 var(--font-body);
-	color: var(--text-strong);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.name {
-	font: var(--type-body);
-	color: var(--text-strong);
-}
-
-.name--empty {
-	color: var(--text-subtle);
-}
-
-.dates {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	font: var(--type-body-sm);
-	color: var(--text-body);
-}
-
-.dates__left {
-	font: var(--type-caption);
+.row .absent.num {
 	color: var(--text-muted);
 }
 </style>

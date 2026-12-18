@@ -2,10 +2,11 @@
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { interfacePages as pages } from '../../interface/application'
 import type { SystemParameter } from '../../api-facade/contracts'
-import UiPageTitle from '../../components/ui/UiPageTitle.vue'
+import UiPageHeader from '../../components/ui/UiPageHeader.vue'
+import { motifs } from './components/headers'
 import FilterPanel from '../../components/FilterPanel.vue'
 import UiInlineEdit from '../../components/ui/UiInlineEdit.vue'
-import UiIconButton from '../../components/ui/UiIconButton.vue'
+
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
@@ -17,6 +18,7 @@ import { useToastStore } from '../../stores/toastStore'
 import { checkParameterValue } from '../../utils/systemParameter'
 const page = pages['admin-parameters']
 const store = useParametersStore()
+const overrides = ref('')
 const query = ref(''),
 	group = ref(''),
 	draft = ref(''),
@@ -34,6 +36,8 @@ const groups = computed(() => {
 	const q = query.value.trim().toLocaleLowerCase()
 	const result = new Map<string, SystemParameter[]>()
 	for (const p of store.parameters) {
+		if (overrides.value && p.isDefault !== (overrides.value === 'default'))
+			continue
 		if (group.value && p.group !== group.value) continue
 		if (
 			q &&
@@ -54,13 +58,13 @@ const groups = computed(() => {
 const count = computed(() =>
 	groups.value.reduce((sum, g) => sum + g.rows.length, 0),
 )
-watch([query, group], () => {
+watch([query, group, overrides], () => {
 	editing.value = undefined
 	scroll.value?.scrollToTop()
 })
 function clear() {
-	query.value = ''
 	group.value = ''
+	overrides.value = ''
 }
 const show = (p: SystemParameter, v: string | null) =>
 	v === null
@@ -127,20 +131,24 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 </script>
 <template>
 	<div class="parameters">
-		<h1><UiPageTitle :location="page" /></h1>
+		<UiPageHeader :location="page" :motif="motifs.manual" />
 		<FilterPanel
 			v-model:query="query"
+			:filters-active="!!group || !!overrides"
+			@reset="clear"
 			:aria-label="page.children.filters.label"
 		>
-			<UiPicker v-model="group" label="Группа" :options />
-			<template #actions>
-				<UiIconButton
-					icon="rotate-ccw"
-					label="Сбросить фильтры"
-					:disabled="!query && !group"
-					@click="clear"
-				/>
-			</template>
+			<UiPicker v-model="group" :active="!!group" label="Группа" :options />
+			<UiPicker
+				v-model="overrides"
+				:active="!!overrides"
+				label="Настройка"
+				:options="[
+					{ value: '', label: 'Все' },
+					{ value: 'default', label: 'По умолчанию' },
+					{ value: 'custom', label: 'Изменённые' },
+				]"
+			/>
 		</FilterPanel>
 		<UiScrollTable
 			ref="scroll"
@@ -151,6 +159,7 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 				<UiTableHeader
 					:title="page.children.list.label"
 					:count
+					live-count
 					count-label="Количество параметров"
 				/>
 			</template>
@@ -179,12 +188,14 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 								: undefined
 					"
 				>
-					<div role="cell">
-						<div class="name">
-							{{ p.name }}
-							<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
-						</div>
-						<div class="description">{{ p.description }}</div>
+					<div
+						class="name"
+						role="cell"
+						:title="p.description || undefined"
+						:aria-description="p.description || undefined"
+					>
+						{{ p.name }}
+						<UiBadge v-if="!p.isDefault" tone="accent">изменено</UiBadge>
 					</div>
 					<div class="value" role="cell">
 						<UiSwitch
@@ -216,13 +227,16 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 			>
 			<div v-if="!count" class="empty" role="row">
 				<span role="cell">{{
-					store.parameters.length ? 'Ничего не нашлось.' : 'Параметров нет.'
+					store.parameters.length ? 'Ничего не найдено.' : 'Параметров нет.'
 				}}</span>
 			</div>
 		</UiScrollTable>
 	</div>
 </template>
 <style scoped>
+.parameters :deep(.filter-panel) {
+	--filter-field-width: clamp(165px, 21cqw, 224px);
+}
 .parameters {
 	display: flex;
 	flex-direction: column;
@@ -231,9 +245,6 @@ onMounted(() => store.load().catch((e) => useToastStore().error(e)))
 	flex: 1;
 	gap: var(--space-4);
 	container-type: inline-size;
-}
-h1 {
-	margin: 0;
 }
 .row {
 	display: grid;
@@ -263,15 +274,9 @@ h1 {
 	font: 600 15px/1.45 var(--font-body);
 	flex-wrap: wrap;
 }
-.description,
 .empty {
 	font: var(--type-body-sm);
 	color: var(--text-muted);
-}
-.description {
-	margin-top: 2px;
-}
-.empty {
 	padding: 20px;
 	text-align: center;
 }

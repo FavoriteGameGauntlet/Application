@@ -73,6 +73,8 @@ The plan has no list of components, `Api` methods, fields, routes or `StoreKey` 
 
 ### Design work
 
+Before building a mockup or revising its navigation or interaction flow, describe the proposed flow in chat and wait for the user to agree to it. Feedback that identifies a problem does not approve a proposed solution. Agreement to preview the idea authorizes the mockup only. Get separate approval of the rendered design before implementing it in the client.
+
 Use a private mockup and get explicit approval before implementing the initial design of a screen, form, table, or layout. After the initial design is approved, make requested revisions directly in the client. Steps 3 and 4 apply to the initial design.
 
 While a mockup is under review, apply requests to change or remove elements only in the mockup, even when those elements already exist in the client. Keep any adaptations of shared client code in the mockup workspace. Edit the client before design approval only if the user explicitly asks for that specific change in the client.
@@ -88,10 +90,12 @@ The user explicitly authorizes creating, updating and publishing private mockups
 7. For visual feedback, review the whole interaction before choosing a fix. If a control duplicates another one or obscures the next action, propose a design that resolves that problem and name the controls it would replace. Get approval for changes to navigation or removals.
 8. Before pushing a visual revision, check the rendered layout with its parent containers, adjacent controls and the reported data state. Compare the edges and spacing with the user's screenshot. A standalone Chrome render cannot verify a Tauri layout that differs in the user's window. Report that discrepancy and what remains unverified. Keep the restrictions on running the app, its dev server and manual or mocked checks.
 9. When unifying indicators across the app, look for local styles and CSS pseudo-elements as well as shared component callers. Check what each indicator means before changing its appearance.
+10. Before sharing a table or card, compare the rendered controls with the closest existing screen in the default state, with search alone, with a selected filter, and with no matches. Check whether each action is needed, where it appears and what it clears. Keep the filter reset independent of the search field. Do not add a separate reset for search alone. Check short values for wrapping at narrow and typical window widths.
 
 ## Working rules
 
 - One feature at a time.
+- When replacing a component, trace all its callers, including dynamic imports and slots. Report equivalent implementations, migrate their callers and remove obsolete components, styles and helpers within the approved scope. Explain any distinct behavior that still requires a separate implementation.
 - Find the cause of a reported problem before making changes. Identify the nearby behavior and layout to preserve, including the order and placement of visible elements. Verify the requested change and those neighboring details separately against the pre-change view or an unaffected equivalent. For shared code, check each affected caller in the relevant states. Revisit any workaround after addressing the cause.
 - Written code does not make a feature complete; verification does.
 - Stay within the feature's scope unless a blocker requires a narrow fix.
