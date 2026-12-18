@@ -26,12 +26,7 @@ const store = useResourcesStore()
 const session = useSessionStore()
 const members = useMembersStore()
 const journal = useJournalStore()
-const users = computed(() =>
-	members.users.map((p) => ({
-		value: p.login,
-		label: members.nameOf(p.login),
-	})),
-)
+
 const query = ref('')
 const effectStates = reactive(new Map<Login, 'effects' | 'pending'>())
 const view = computed(() =>
@@ -191,7 +186,7 @@ watch(selected, (row) => {
 		<UiPicker
 			v-model="user"
 			label="Игрок"
-			:options="users"
+			:options="members.userOptions"
 			:title="members.nameOf(user)"
 		/>
 		<template v-if="kind === 'effects'" #actions>

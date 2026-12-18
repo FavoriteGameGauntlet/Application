@@ -6,6 +6,8 @@ Work in `fgg-application` and in any related repository needed to complete the r
 
 ## Code conventions
 
+- When replacing a component, trace all its callers, including dynamic imports and slots. Report equivalent implementations, migrate their callers and remove obsolete components, styles and helpers within the approved scope. Explain any distinct behavior that still requires a separate implementation.
+
 - Shared dialogs must support mounting both closed and already open. Initialize state used by immediate watchers before registering those watchers. Do not rely on a dialog mounting closed first.
 - Define pages, blocks and dialogs in `src/interface/application.ts` under their owner and use those definitions in the rendered interface. Reuse shared definitions across owners. Page titles and dialogs require a `location`; keep record-specific titles separate from its stable label. Feedback derives choices from this tree: do not maintain a second list or register places only after mounting a screen.
 - Imports are relative (`../../stores/x`). The `@` alias is configured in Vite but not used in the code.

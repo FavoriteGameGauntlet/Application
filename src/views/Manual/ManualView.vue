@@ -88,13 +88,6 @@ const userItems = (row: Row) => resourcesStore.byUser[row.who]?.items ?? []
 /** the shared points belong to the party, so there is nobody to pick */
 const SHARED_WHO = [{ value: '', label: 'Вся пати' }]
 
-const userOptions = computed(() =>
-	membersStore.users.map((p) => ({
-		value: p.login,
-		label: membersStore.nameOf(p.login),
-	})),
-)
-
 const resourceOptions = (type: RowType) => {
 	if (type === 'points' || type === 'shared-points') {
 		const types =
@@ -530,7 +523,7 @@ watch(
 					<div class="row__who">
 						<UiPicker
 							label="Кому"
-							:options="view.isShared ? SHARED_WHO : userOptions"
+							:options="view.isShared ? SHARED_WHO : membersStore.userOptions"
 							:model-value="view.isShared ? '' : view.row.who"
 							:disabled="view.isShared"
 							:invalid="view.result.error?.field === 'who'"

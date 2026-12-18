@@ -25,16 +25,9 @@ export const isPickComplete = (mode: ApplyMode | undefined, picked: number[]) =>
 	!picksEntries(mode) ||
 	(mode === 'one' ? picked.length === 1 : picked.length > 0)
 
-/** the mode as a quiet fact of a row: nothing when every entry applies */
-export const applyModeFacts: Record<ApplyMode, string | undefined> = {
-	all: undefined,
-	any: 'на выбор',
-	one: 'одна на выбор',
-}
-
-/** the mode as a line of a catalogue card */
-export const applyModeLines: Record<ApplyMode, string> = {
-	all: 'Все строки применяются сразу',
-	any: 'Игрок сам отмечает, какие строки применить',
-	one: 'Игрок выбирает одну строку',
+/** how a side of an exchange applies its listed resources */
+export const applyModeFacts: Record<ApplyMode, string> = {
+	all: 'Все перечисленные ресурсы',
+	any: 'Один или несколько вариантов',
+	one: 'Один вариант на выбор',
 }

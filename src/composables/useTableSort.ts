@@ -18,7 +18,7 @@ export function compareTableBounds(
 	return direction * (a - b)
 }
 
-export function useTableSort<Column extends SortableColumn>(
+export function useTableSort<Column extends SortableColumn | undefined>(
 	initialColumn: Column,
 	initialDirection?: unknown,
 ) {
@@ -26,10 +26,10 @@ export function useTableSort<Column extends SortableColumn>(
 	const sortDirection = ref<TableSortDirection>(
 		initialDirection === 'ascending' || initialDirection === 'descending'
 			? initialDirection
-			: initialColumn.direction,
+			: (initialColumn?.direction ?? 'ascending'),
 	)
 
-	function sortBy(column: Column) {
+	function sortBy(column: NonNullable<Column>) {
 		sortDirection.value =
 			column === sortColumn.value
 				? sortDirection.value === 'ascending'

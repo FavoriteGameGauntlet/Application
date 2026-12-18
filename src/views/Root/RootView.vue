@@ -32,7 +32,7 @@ import { useTimerStore } from '../../stores/timerStore'
 import { useTimerSoundStore } from '../../stores/timerSoundStore'
 import { useToastStore } from '../../stores/toastStore'
 import AppSidebar from './components/AppSidebar.vue'
-import AppTopbar from './components/AppTopbar.vue'
+import AppTopbar from '../../components/AppTopbar.vue'
 import MiniTimer from './components/MiniTimer.vue'
 import PartyStartBanner from './components/PartyStartBanner.vue'
 
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
 <template>
 	<div v-if="locked && session.season" class="layout">
 		<div class="main">
-			<AppTopbar />
+			<AppTopbar in-party />
 			<PartyStartBanner :season="session.season" :seconds="seconds" />
 		</div>
 	</div>
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
 			<AppSidebar :compact="pinned && narrow" />
 
 			<div class="main">
-				<AppTopbar>
+				<AppTopbar in-party>
 					<UiIconButton
 						ref="panelButton"
 						class="panel-button"
@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
 						class="scroll"
 						:class="{
 							'scroll--contained':
-								route.name === RouteName.AdminParameters ||
+								route.meta.admin ||
 								route.name === RouteName.Games ||
 								route.name === RouteName.Manual ||
 								route.name === RouteName.Exchanges ||
@@ -343,8 +343,8 @@ onBeforeUnmount(() => {
 							<RouterView
 								:key="
 									session.isReadOnly && route.name !== RouteName.AdminParameters
-										? 'read'
-										: 'write'
+										? 'read-' + String(route.name)
+										: 'write-' + String(route.name)
 								"
 							/>
 						</div>
@@ -425,8 +425,5 @@ onBeforeUnmount(() => {
 .scroll--contained > .content {
 	height: 100%;
 	min-height: 0;
-}
-.scroll--contained > .content > :first-child:not(:last-child) {
-	flex: none;
 }
 </style>

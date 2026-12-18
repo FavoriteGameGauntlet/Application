@@ -6,20 +6,15 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useToastStore } from '../stores/toastStore'
-import { groupItems } from '../utils/userItems'
 import { useResourceCard } from '../composables/useResourceCard'
-import { effectThreshold } from '../utils/effectCondition'
-import { formatPointValue } from '../utils/format'
-import { actionSummary, modifierSummary } from './catalogDetails'
 import CatalogHoverCard from './CatalogHoverCard.vue'
+import ResourceList from './ResourceList.vue'
 import UiButton from './ui/UiButton.vue'
-import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiOptionList from './ui/UiOptionList.vue'
 import UiPopover from './ui/UiPopover.vue'
-import UiScrollArea from './ui/UiScrollArea.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 import UiTabs from './ui/UiTabs.vue'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
@@ -83,22 +78,18 @@ const emptyLabels = {
 	perks: 'Нет перков',
 	effects: 'Нет эффектов',
 }
-const results = useTemplateRef('results')
+const { trigger, card, close, scrollList } = useResourceCard()
 
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
 
-const userOptions = computed(() =>
-	membersStore.users.map((p) => ({
-		value: p.login,
-		label: membersStore.nameOf(p.login),
-	})),
+watch(
+	() => membersStore.userOptions,
+	(options) => {
+		if (!options.some((option) => option.value === user.value))
+			user.value = session.login
+	},
 )
-
-watch(userOptions, (options) => {
-	if (!options.some((option) => option.value === user.value))
-		user.value = session.login
-})
 
 const emptyLabel = computed(() => {
 	if (loadFailed.value) return 'Не удалось загрузить ресурсы'
@@ -106,25 +97,7 @@ const emptyLabel = computed(() => {
 	return query.value.trim() ? 'Ничего не найдено' : emptyLabels[category.value]
 })
 
-const { trigger, card, close, scrollList } = useResourceCard()
-const expandedItems = ref(new Set<number>())
-watch(user, () => expandedItems.value.clear())
-
-function toggleItem(itemId: number) {
-	const expanded = expandedItems.value
-	if (!expanded.delete(itemId)) expanded.add(itemId)
-}
-
 const retry = ref(0)
-const effectConditions = computed(
-	() =>
-		new Map(
-			resourcesStore.catalogEntries.effects?.map((entry) => [
-				entry.id,
-				entry.endCondition,
-			]),
-		),
-)
 watch([category, () => journalStore.revision, retry], async ([kind]) => {
 	if (kind !== 'effects') return
 	try {
@@ -133,72 +106,6 @@ watch([category, () => journalStore.revision, retry], async ([kind]) => {
 		useToastStore().error(e)
 	}
 })
-const rows = computed(() => {
-	const q = query.value.trim().toLowerCase()
-	const resources = selected.value
-
-	if (!resources) return []
-
-	const all = {
-		items: () =>
-			groupItems(resources.items).map(({ itemId, name, copies }) => {
-				const reusable = copies.filter((copy) => copy.usesMax > 1)
-				const disclosure =
-					copies.length > 1 && reusable.length > 0
-						? {
-								expanded: expandedItems.value.has(itemId),
-								toggle: () => toggleItem(itemId),
-							}
-						: undefined
-				return {
-					id: itemId,
-					key: itemId,
-					name,
-					kind: 'item' as const,
-					count: copies.length,
-					disclosure,
-					meters: disclosure && !disclosure.expanded ? [] : reusable,
-					summary: actionSummary(copies[0]),
-				}
-			}),
-		points: () =>
-			resourcesStore.personalTypes.map((type) => ({
-				id: type.id,
-				key: type.id,
-				name: type.name,
-				kind: 'points' as const,
-				balance: resources.points[type.id],
-			})),
-		perks: () =>
-			resources.perks.map((perk) => ({
-				id: perk.id,
-				key: perk.id,
-				name: perk.name,
-				kind: 'perk' as const,
-				perk,
-				summary:
-					modifierSummary(perk) ??
-					(perk.ability && actionSummary(perk.ability)),
-			})),
-		effects: () =>
-			resources.effects.map((effect) => {
-				const condition = effectConditions.value.get(effect.effectId)
-				return {
-					id: effect.effectId,
-					key: effect.id,
-					name: effect.name,
-					kind: 'effect' as const,
-					summary: modifierSummary(effect),
-					time: resourcesStore.effectTimeLeft(user.value, effect, 'мин'),
-					endCondition: condition && effectThreshold(condition),
-				}
-			}),
-	}
-	return all[category.value]().filter(
-		(r) => !q || r.name.toLowerCase().includes(q),
-	)
-})
-
 watch(
 	[user, () => journalStore.revision, retry],
 	async ([login], _, onCleanup) => {
@@ -223,9 +130,6 @@ watch([user, category], () => {
 	query.value = ''
 })
 
-watch([user, category, query], () => {
-	results.value?.el?.scrollTo(0, 0)
-})
 watch([user, category, query, playersOpen, () => journalStore.revision], close)
 </script>
 
@@ -306,7 +210,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 			@close="playersOpen = false"
 		>
 			<UiOptionList
-				:groups="[{ options: userOptions }]"
+				:groups="[{ options: membersStore.userOptions }]"
 				:selected="user"
 				@select="selectPlayer"
 			/>
@@ -320,6 +224,8 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 		>
 			<UiInput
 				v-model="query"
+				clear-search
+				@clear="clearSearch"
 				compact
 				auto-focus
 				aria-label="Поиск ресурсов"
@@ -331,125 +237,40 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 					!$event.isComposing && searchButton?.$el.focus()
 				"
 			/>
-			<UiIconButton
-				v-if="query.trim()"
-				class="resource-search__clear"
-				type="button"
-				size="sm"
-				icon="x"
-				label="Очистить поиск"
-				@click="clearSearch"
-			/>
 		</div>
-		<UiTableHeader
-			class="player-panel__header"
-			:title="resourceInterface[category].label"
-			:count="rows.length"
-			count-label="Количество ресурсов"
-			live-count
-		/>
-		<UiScrollArea ref="results" class="rows" @scroll="scrollList">
-			<button
-				v-for="row in rows"
-				:key="row.kind + row.key"
-				type="button"
-				class="entry"
-				v-bind="trigger(row, row.key)"
-				:class="{ 'entry--expandable': row.kind === 'item' && row.disclosure }"
-			>
-				<span class="headline">
-					<b>{{ row.name }}</b>
-					<span v-if="row.kind === 'perk'" class="perk-type">{{
-						row.perk.kind === 'active' ? 'Активный' : 'Пассивный'
-					}}</span>
-					<span v-if="row.kind === 'item'" class="item-count">
-						<strong class="quantity">×{{ row.count }}</strong>
-						<UiIcon
-							v-if="row.disclosure"
-							:name="row.disclosure.expanded ? 'chevron-up' : 'chevron-down'"
-							:size="16"
-						/>
-					</span>
-					<strong
-						v-if="row.kind === 'points'"
-						:class="{ minus: row.balance < 0 }"
-						>{{
-							row.balance == null ? '—' : formatPointValue(row.balance)
-						}}</strong
+		<ResourceList
+			:resources="selected"
+			:category
+			:query
+			:trigger
+			@scroll="scrollList"
+		>
+			<template #header="{ count }">
+				<UiTableHeader
+					class="player-panel__header"
+					:title="resourceInterface[category].label"
+					:count
+					count-label="Количество ресурсов"
+					live-count
+				/>
+			</template>
+			<template #empty>
+				<div class="empty" role="status">
+					{{ emptyLabel }}
+					<UiButton
+						v-if="loadFailed"
+						size="sm"
+						variant="outline"
+						@click="retry++"
+						>Повторить</UiButton
 					>
-				</span>
-				<span
-					v-if="row.kind !== 'points' && row.summary"
-					class="summary"
-					:class="row.summary.tone"
-				>
-					{{ row.summary.text
-					}}<span v-if="row.summary.more" class="more"
-						>ещё {{ row.summary.more }}</span
-					>
-				</span>
-				<template v-if="row.kind === 'item'">
-					<span
-						v-for="(copy, j) in row.meters"
-						class="meter"
-						:key="copy.id"
-						:style="{ '--use-limit': copy.usesMax }"
-					>
-						<UiCounter
-							show-meter
-							:title="undefined"
-							:max="copy.usesMax"
-							:value="copy.usesLeft"
-							:label="
-								row.count > 1
-									? 'Экземпляр ' + (j + 1) + '. Осталось применений'
-									: 'Осталось применений'
-							"
-						/>
-					</span>
-				</template>
-				<span
-					v-if="row.kind === 'perk' && row.perk.kind === 'active'"
-					class="meter"
-					:style="{ '--use-limit': row.perk.usesMax }"
-				>
-					<UiCounter
-						v-if="row.perk.usesMax"
-						show-meter
-						:title="undefined"
-						:max="row.perk.usesMax"
-						:value="row.perk.usesLeft ?? 0"
-						label="Осталось применений"
-					/>
-					<span v-else>Без лимита</span>
-				</span>
-				<span
-					v-if="row.kind === 'effect' && row.time"
-					class="clock"
-					:aria-label="'Осталось времени: ' + row.time"
-				>
-					<UiIcon name="clock" :size="15" />{{ row.time }}
-				</span>
-				<span
-					v-if="row.kind === 'effect' && row.endCondition"
-					class="clock condition"
-					:aria-label="'Условие завершения: ' + row.endCondition"
-				>
-					<UiIcon name="flag" :size="15" /><span>{{ row.endCondition }}</span>
-				</span>
-			</button>
-			<div v-if="!rows.length" class="empty" role="status">
-				{{ emptyLabel }}
-				<UiButton v-if="loadFailed" size="sm" variant="outline" @click="retry++"
-					>Повторить</UiButton
-				>
-			</div>
-		</UiScrollArea>
+				</div>
+			</template>
+		</ResourceList>
 		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</aside>
 </template>
 
-<style scoped src="../styles/resourceSummary.css"></style>
 <style scoped>
 .player-panel {
 	height: 100%;
@@ -515,91 +336,16 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 	flex-shrink: 0;
 }
 .resource-search {
-	position: relative;
 	flex: none;
 	margin: 0 var(--list-panel-inset) var(--space-3);
 }
-.resource-search :deep(.ui-input) {
-	padding-inline-end: var(--space-10);
-}
-.resource-search__clear {
-	position: absolute;
-	top: var(--space-1);
-	right: var(--space-1);
-}
-
 .player-panel__header,
-.rows {
+.player-panel :deep(.resource-list__rows) {
 	background: var(--surface-card);
 	border-top: 1px solid var(--border-subtle);
 }
-
-.rows {
-	flex: 1;
-	scrollbar-gutter: stable;
+.player-panel :deep(.resource-list__rows) {
 	padding: 0 0 16px 10px;
-}
-.entry {
-	position: relative;
-	display: flex;
-	width: 100%;
-	text-align: left;
-	flex-direction: column;
-	gap: 5px;
-	padding: 13px 10px;
-	color: var(--text-strong);
-	font: var(--type-body-sm);
-	cursor: default;
-	overflow-wrap: anywhere;
-	border-radius: var(--radius-sm);
-}
-.entry--expandable {
-	cursor: pointer;
-}
-.entry + .entry:before {
-	content: '';
-	position: absolute;
-	inset: 0 10px auto;
-	height: 1px;
-	background: var(--border-subtle);
-}
-.entry[data-card-open],
-.entry:hover {
-	background: var(--surface-page);
-}
-.entry[data-card-open]:after {
-	content: '';
-	position: absolute;
-	left: 0;
-	top: 10px;
-	bottom: 10px;
-	width: 3px;
-	border-radius: 4px;
-	background: var(--accent);
-}
-.entry:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-	box-shadow: none;
-}
-.item-count {
-	display: inline-grid;
-	grid-template-columns: max-content var(--space-4);
-	align-items: center;
-	gap: var(--space-1);
-	flex: none;
-}
-.item-count .ui-icon {
-	color: var(--text-muted);
-}
-.meter {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	color: var(--text-muted);
-	font: 500 13px/1.45 var(--font-body);
-	--counter-width: min(152px, calc(var(--use-limit) * 39px - 3px));
-	justify-content: flex-end;
 }
 .empty {
 	display: grid;

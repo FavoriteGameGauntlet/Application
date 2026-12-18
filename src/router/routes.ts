@@ -4,7 +4,7 @@ import HomeView from '../views/Home/HomeView.vue'
 import PartiesView from '../views/Parties/PartiesView.vue'
 import RootView from '../views/Root/RootView.vue'
 import { RouteName } from './routeNames'
-import { interfacePages } from '../interface/application'
+import { interfacePages, catalogPageNames } from '../interface/application'
 import type { InterfaceLocation } from '../interface/locations'
 
 declare module 'vue-router' {
@@ -90,34 +90,13 @@ const definitions: RouteRecordRaw[] = [
 						component: { render: () => null },
 						name: RouteName.Admin,
 					},
-					{
-						path: 'catalog/points',
+					...Object.entries(catalogPageNames).map(([view, name]) => ({
+						path: 'catalog/' + view,
 						component: () =>
-							import('../views/Admin/AdminCatalogPointsView.vue'),
-						name: RouteName.AdminCatalogPoints,
-					},
-					{
-						path: 'catalog/shared',
-						component: () =>
-							import('../views/Admin/AdminCatalogSharedView.vue'),
-						name: RouteName.AdminCatalogShared,
-					},
-					{
-						path: 'catalog/items',
-						component: () => import('../views/Admin/AdminCatalogItemsView.vue'),
-						name: RouteName.AdminCatalogItems,
-					},
-					{
-						path: 'catalog/perks',
-						component: () => import('../views/Admin/AdminCatalogPerksView.vue'),
-						name: RouteName.AdminCatalogPerks,
-					},
-					{
-						path: 'catalog/effects',
-						component: () =>
-							import('../views/Admin/AdminCatalogEffectsView.vue'),
-						name: RouteName.AdminCatalogEffects,
-					},
+							import('../views/Admin/components/AdminCatalogTable.vue'),
+						props: { view },
+						name,
+					})),
 					{
 						path: 'exchanges',
 						component: () => import('../views/Admin/AdminExchangesView.vue'),

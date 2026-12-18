@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { Temporal } from '@js-temporal/polyfill'
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import AppLogo from '../../components/AppLogo.vue'
-import TopbarControls from '../../components/TopbarControls.vue'
+import AppTopbar from '../../components/AppTopbar.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiCountBadge from '../../components/ui/UiCountBadge.vue'
@@ -13,7 +11,6 @@ import { useToastStore } from '../../stores/toastStore'
 import FeedbackDialog from './components/FeedbackDialog.vue'
 import { interfacePages as pages } from '../../interface/application'
 
-const router = useRouter()
 const store = useFeedbackStore()
 const loading = ref(true)
 const failed = ref(false)
@@ -42,18 +39,9 @@ onMounted(load)
 
 <template>
 	<div class="feedback">
-		<header class="topbar">
-			<AppLogo :height="32" />
-			<div class="topbar__spacer"></div>
-			<TopbarControls />
-		</header>
+		<AppTopbar />
 		<div class="scroll">
 			<div class="content">
-				<div>
-					<UiButton variant="ghost" icon="arrow-left" @click="router.back()"
-						>Назад</UiButton
-					>
-				</div>
 				<div class="head">
 					<UiPageTitle :location="pages.feedback" />
 					<UiCountBadge v-if="!loading && !failed" :value="store.list.length" />
@@ -123,20 +111,6 @@ onMounted(load)
 	background: var(--surface-page);
 }
 
-.topbar {
-	position: relative;
-	z-index: 10;
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 12px;
-	height: var(--topbar-h);
-	padding: 0 24px;
-	background: var(--surface-card);
-	border-bottom: 1px solid var(--border-subtle);
-}
-
-.topbar__spacer,
 .head__spacer {
 	flex: 1;
 }

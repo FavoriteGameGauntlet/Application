@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nameMaxLength } from '../../constants/nameLimits'
+import { nameField } from '../../components/formDialog'
 import { computed, ref, watch } from 'vue'
 import FormDialog from '../../components/FormDialog.vue'
 import type { FormField, FormValues } from '../../components/formDialog'
@@ -30,9 +30,7 @@ const users = computed(() => [
 		value: sessionStore.login,
 		label: membersStore.nameOf(sessionStore.login),
 	},
-	...membersStore.users
-		.filter((p) => p.login !== sessionStore.login)
-		.map((p) => ({ value: p.login, label: membersStore.nameOf(p.login) })),
+	...membersStore.userOptions.filter((p) => p.value !== sessionStore.login),
 ])
 
 /** whose lists the tabs show */
@@ -59,10 +57,7 @@ const addOwner = computed(() => (mine.value ? '' : ` ${user.value}`))
 
 const addFields = computed<FormField[]>(() => [
 	{
-		key: 'name',
-		maxLength: nameMaxLength,
-		label: 'Название',
-		required: 'название',
+		...nameField,
 		error: addError.value,
 	},
 ])

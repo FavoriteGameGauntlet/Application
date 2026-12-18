@@ -16,6 +16,8 @@ import { formatHours } from '../utils/format'
 import { rewardChange } from '../utils/formatResource'
 import RewardPopover from './RewardPopover.vue'
 import UiBadge from './ui/UiBadge.vue'
+import TimerButton from './TimerButton.vue'
+import TimerRing from './TimerRing.vue'
 import UiButton from './ui/UiButton.vue'
 import UiIcon from './ui/UiIcon.vue'
 import { currentGameInterface as location } from '../interface/application'
@@ -63,10 +65,6 @@ useClickOutside(card, () => {
 })
 
 const game = computed(() => currentGameStore.current?.game)
-
-const ring = computed(
-	() => `${((113.1 * timerStore.elapsed) / timerStore.goal).toFixed(1)} 113.1`,
-)
 
 const goToWheelGames = () => {
 	wheelStore.setTab('games')
@@ -191,65 +189,16 @@ const onCancel = () => {
 			</UiButton>
 		</div>
 
-		<div v-if="withTimer && timerSoundStore.ringing" class="timer">
-			<span class="timer__bell">
+		<div v-if="withTimer" class="timer">
+			<span v-if="timerSoundStore.ringing" class="timer__bell">
 				<UiIcon name="volume-2" :size="22" />
 			</span>
-
-			<!-- the same rows as the clock, so the card keeps its height -->
-			<div class="timer__info">
-				<span class="current-game__label-row">
-					<span class="label">{{ location.children.timer.label }}</span>
-				</span>
-				<span class="timer__time">
-					<span class="timer__done">Время вышло</span>
-				</span>
-			</div>
-
-			<div class="timer__spacer"></div>
-
-			<UiButton
-				class="timer__toggle"
-				icon="square"
-				@click="timerSoundStore.stop()"
-			>
-				Стоп
-			</UiButton>
-		</div>
-
-		<div v-else-if="withTimer" class="timer">
-			<svg
-				class="timer__ring"
-				width="44"
-				height="44"
-				viewBox="0 0 44 44"
-				aria-hidden="true"
-			>
-				<circle
-					cx="22"
-					cy="22"
-					r="18"
-					fill="none"
-					stroke="var(--surface-sunken)"
-					stroke-width="6"
-				/>
-				<circle
-					v-if="timerStore.clock"
-					cx="22"
-					cy="22"
-					r="18"
-					fill="none"
-					stroke="var(--accent)"
-					stroke-width="6"
-					stroke-linecap="round"
-					:stroke-dasharray="ring"
-				/>
-			</svg>
-
+			<TimerRing v-else />
 			<div class="timer__info">
 				<span class="current-game__label-row">
 					<span class="label">{{ location.children.timer.label }}</span>
 					<button
+						v-if="!timerSoundStore.ringing"
 						class="info-button"
 						:aria-label="location.children.timer.children.reward.label"
 						:aria-expanded="timerInfoOpen"
@@ -262,7 +211,10 @@ const onCancel = () => {
 					</button>
 				</span>
 				<span class="timer__time">
-					<template v-if="timerStore.clock">
+					<span v-if="timerSoundStore.ringing" class="timer__done"
+						>Время вышло</span
+					>
+					<template v-else-if="timerStore.clock">
 						<span class="timer__elapsed">{{ timerStore.clock.remaining }}</span>
 						<span class="timer__goal">/ {{ timerStore.clock.goal }}</span>
 					</template>
@@ -279,7 +231,7 @@ const onCancel = () => {
 			</div>
 
 			<RewardPopover
-				v-if="timerInfoOpen"
+				v-if="!timerSoundStore.ringing && timerInfoOpen"
 				class="popover popover--timer"
 				:title="location.children.timer.children.reward.label"
 				:changes="rewardsStore.timerEnd.map(rewardChange)"
@@ -287,15 +239,7 @@ const onCancel = () => {
 
 			<div class="timer__spacer"></div>
 
-			<UiButton
-				class="timer__toggle"
-				:icon="timerStore.isRunning ? 'pause' : 'play'"
-				:disabled="!!timerStore.toggleReason"
-				:title="timerStore.toggleReason"
-				@click="timerStore.toggle()"
-			>
-				{{ timerStore.isRunning ? 'Пауза' : 'Старт' }}
-			</UiButton>
+			<TimerButton class="timer__toggle" />
 		</div>
 	</div>
 </template>
@@ -503,11 +447,6 @@ const onCancel = () => {
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
 	color: var(--text-strong);
-}
-
-.timer__ring {
-	flex: none;
-	transform: rotate(-90deg);
 }
 
 .timer__info {

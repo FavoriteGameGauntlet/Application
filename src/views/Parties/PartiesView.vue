@@ -3,14 +3,14 @@ import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Party } from '../../api-facade/contracts'
-import AppLogo from '../../components/AppLogo.vue'
+import AppTopbar from '../../components/AppTopbar.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import PartyScheduleDialog from './components/PartyScheduleDialog.vue'
-import TopbarControls from '../../components/TopbarControls.vue'
 import TransferCreatorDialog from '../../components/TransferCreatorDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import ListHead from '../../components/ListHead.vue'
+import UiTableHeader from '../../components/ui/UiTableHeader.vue'
+import { locationTitle } from '../../interface/locations'
 import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { usePartiesStore } from '../../stores/partiesStore'
@@ -198,16 +198,14 @@ onMounted(load)
 
 <template>
 	<div class="parties">
-		<header class="topbar">
-			<AppLogo :height="32" />
-			<div class="topbar__spacer"></div>
-			<TopbarControls />
-		</header>
+		<AppTopbar />
 
 		<div class="scroll">
 			<div class="content">
-				<ListHead
-					:location="pages.parties"
+				<UiTableHeader
+					heading="h1"
+					flush
+					:title="locationTitle(pages.parties)"
 					:count="loading || failed ? 0 : items.length"
 					add-label="Создать"
 					:add-disabled-reason="
@@ -348,23 +346,6 @@ onMounted(load)
 	height: 100%;
 	min-width: 1100px;
 	background: var(--surface-page);
-}
-
-.topbar {
-	position: relative;
-	z-index: 10;
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 12px;
-	height: var(--topbar-h);
-	padding: 0 24px;
-	background: var(--surface-card);
-	border-bottom: 1px solid var(--border-subtle);
-}
-
-.topbar__spacer {
-	flex: 1;
 }
 
 .scroll {

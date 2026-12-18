@@ -5,9 +5,6 @@ import type {
 	ResourceKind,
 	WheelCatalogGroup,
 } from '../api-facade/contracts'
-import { applyModeFacts } from '../utils/applyMode'
-import { formatBounds, formatSpan } from '../utils/format'
-import { itemConditionLabels } from '../utils/itemCondition'
 import { catalogInterface, resourceInterface } from '../interface/application'
 
 /** the tabs of the catalogue: the point types are split into own and shared ones */
@@ -28,9 +25,14 @@ export type CatalogTone = 'plus' | 'minus' | 'plain'
 /** a change of the entry in its row: green adds, red takes */
 export type CatalogTag = { text: string; tone: CatalogTone }
 
+export const pointVisibility = {
+	all: 'Все игроки',
+	admins: 'Только админы',
+	none: 'Никто',
+}
 export const pointVisibilityBadge = (entry: CatalogEntry) => {
 	if (entry.visibility === 'none') return 'Скрыто от всех'
-	if (entry.visibility === 'admins') return 'Только админы'
+	if (entry.visibility === 'admins') return pointVisibility.admins
 }
 
 export const catalogViews: { value: CatalogView; label: string }[] = [
@@ -79,24 +81,6 @@ export function catalogKindLabel(
 	}
 }
 
-const pointsHeads = ['Название', 'Единицы в журнале', 'Параметры']
-
-/** the column titles of the admin table, the name first */
-export const catalogHeads: Record<CatalogView, string[]> = {
-	points: pointsHeads,
-	shared: pointsHeads,
-	items: ['Название', 'При использовании', 'Параметры'],
-	perks: ['Название', 'Пока перк у игрока', 'Способность'],
-	effects: ['Название', 'Пока действует', 'Срок'],
-}
-
-/** the title of the holders column; perks and effects have no count */
-export const catalogHolders: Partial<Record<CatalogView, string>> = {
-	points: 'Всего у игроков',
-	shared: 'Всего у игроков',
-	items: 'У игроков',
-}
-
 export const catalogKindOf = (view: CatalogView): CatalogKind =>
 	view === 'points' || view === 'shared' ? 'point-types' : view
 
@@ -134,50 +118,6 @@ export const catalogTags = (
 			return modifierTags(entry)
 		case 'effects':
 			return modifierTags(entry, entry.changes?.length ?? 0)
-	}
-}
-
-/** the properties of the entry as short facts */
-export const catalogFacts = (view: CatalogView, entry: CatalogEntry) => {
-	switch (view) {
-		case 'points':
-		case 'shared': {
-			const minimum = entry.minimum ?? null
-			const maximum = entry.maximum ?? null
-			const badge = pointVisibilityBadge(entry)
-			const hasBounds = minimum !== null || maximum !== null
-
-			return [
-				// «Граница: без границ» would repeat itself
-				`Граница: ${hasBounds ? formatBounds(minimum, maximum) : 'нет'}`,
-				`Старт: ${entry.startValue ?? 0}`,
-				...(badge ? [badge.toLowerCase()] : []),
-			]
-		}
-		case 'items':
-			return [
-				`Использований: ${entry.usesMax ?? 1}`,
-				`Применение: ${applyModeFacts[entry.applyMode ?? 'all'] ?? 'всё сразу'}`,
-				...(entry.conditions ?? []).map(
-					(c) => `Условие: ${itemConditionLabels[c].label.toLowerCase()}`,
-				),
-			]
-		case 'perks': {
-			const { ability } = entry
-
-			if (!ability) return ['Пассивный']
-
-			return [
-				'Активный',
-				...(ability.uses ? [`максимум ${ability.uses.max}`] : ['без лимита']),
-				...(ability.chargesMax > 0 ? [`заряды ${ability.chargesMax}`] : []),
-				...(ability.renewalPeriod
-					? [`восстановление ${formatSpan(ability.renewalPeriod)}`]
-					: []),
-			]
-		}
-		case 'effects':
-			return [entry.duration ? formatSpan(entry.duration) : 'Пока не снимут']
 	}
 }
 

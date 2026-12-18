@@ -97,10 +97,6 @@ export const formatBounds = (
 	return 'без границ'
 }
 
-/** «1 ч 40 м», «22 ч», «36 ч» */
-export const formatRemaining = (iso: ISODate) =>
-	formatSpan((Date.parse(iso) - Date.now()) / 1000)
-
 const SPAN_UNITS: Record<string, Seconds> = {
 	д: 86_400,
 	ч: 3_600,

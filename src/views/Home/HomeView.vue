@@ -14,15 +14,19 @@ const sessionStore = useSessionStore()
 		<CurrentGameCard with-timer />
 
 		<div class="home__grid">
-			<ResourceTiles mine :resources="resourcesStore.byUser[sessionStore.login]" />
+			<ResourceTiles
+				mine
+				:resources="resourcesStore.byUser[sessionStore.login]"
+			/>
 
-			<PlayerEvents :login="sessionStore.login" />
+			<PlayerEvents class="home__events" :login="sessionStore.login" />
 		</div>
 	</div>
 </template>
 
 <style scoped>
 .home {
+	container-type: inline-size;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -34,5 +38,13 @@ const sessionStore = useSessionStore()
 	flex: 1;
 	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 	gap: 20px;
+}
+@container (max-width: 860px) {
+	.home__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.home__grid > .home__events {
+		display: none;
+	}
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pointVisibility } from '../../../components/catalogTable'
 import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref } from 'vue'
 import type {
@@ -8,6 +9,7 @@ import type {
 	PointVisibility,
 } from '../../../api-facade/contracts'
 import {
+	nameField,
 	descriptionField,
 	type FormCheck,
 	type FormField,
@@ -62,7 +64,7 @@ type Props = {
 
 const { open, kind, entry, shared = false } = defineProps<Props>()
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; created: [] }>()
 
 const store = useAdminCatalogStore()
 const conditions = useConditionsStore()
@@ -136,15 +138,7 @@ const itemRequirements = Object.entries(itemConditionLabels)
 	.map(([value, text]) => ({ value, ...text }))
 
 const sections = computed<FormSection[]>(() => {
-	const common: FormField[] = [
-		{
-			key: 'name',
-			maxLength: nameMaxLength,
-			label: 'Название',
-			required: 'название',
-		},
-		descriptionField,
-	]
+	const common: FormField[] = [nameField, descriptionField]
 
 	switch (kind) {
 		case 'point-types':
@@ -182,11 +176,9 @@ const sections = computed<FormSection[]>(() => {
 							key: 'visibility',
 							label: 'Кто видит',
 							type: 'select',
-							options: [
-								{ value: 'all', label: 'Все игроки' },
-								{ value: 'admins', label: 'Только админы' },
-								{ value: 'none', label: 'Никто' },
-							],
+							options: Object.entries(pointVisibility).map(
+								([value, label]) => ({ value, label }),
+							),
 						},
 					],
 				},
@@ -796,7 +788,10 @@ const onSave = async (values: FormValues) => {
 			input.ability = ability
 	}
 
-	if (await store.saveEntry(kind, entry?.id, input)) emit('close')
+	if (await store.saveEntry(kind, entry?.id, input)) {
+		if (!entry) emit('created')
+		emit('close')
+	}
 }
 </script>
 

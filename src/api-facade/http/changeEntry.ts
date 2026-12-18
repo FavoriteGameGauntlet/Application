@@ -79,10 +79,6 @@ export const entryName = (entry: NamedChangeEntryDto) =>
 
 export const signOf = (amount: number) => (amount < 0 ? '−' : '+')
 
-/** «+50», «−1» */
-export const signedAmount = (amount: number) =>
-	`${signOf(amount)}${Math.abs(amount)}`
-
 /** «+50 золота», «−Щит ×2», «+перк Коллекционер» */
 export const toChangeText = (
 	entry: NamedChangeEntryDto,
