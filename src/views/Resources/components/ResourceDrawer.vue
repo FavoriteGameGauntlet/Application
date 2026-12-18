@@ -82,7 +82,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 					:key="i"
 				>
 					<span>{{ line.recipient }}</span>
-					<UiChange card-label :change="line" />
+					<UiChange preview="passive" :change="line" />
 				</div>
 				<span v-if="row.change.isManualChange">Ручное изменение</span>
 			</template>

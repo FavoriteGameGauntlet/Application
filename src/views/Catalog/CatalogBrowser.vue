@@ -250,7 +250,6 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 						<span>Цена прокрута</span>
 						<UiChange
 							v-for="(cost, i) in price(emptyGroup, resources.pointTypes)"
-							v-bind="trigger(cost.resource)"
 							:key="i"
 							:change="cost"
 						/>

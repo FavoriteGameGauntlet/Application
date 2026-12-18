@@ -122,7 +122,6 @@ export function useExchangeSide(
 			return {
 				entry,
 				resource: hasBalance ? undefined : entry,
-				labelResource: hasBalance ? entry : undefined,
 				value,
 				label: changeText(change),
 				change,

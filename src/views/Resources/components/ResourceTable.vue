@@ -27,7 +27,7 @@ import {
 	type ResourceRow,
 } from './resourceRows'
 
-const { preview, trigger, close } = useResourceCard()
+const { preview, close } = useResourceCard()
 
 const { view, user, query, rows, menu } = defineProps<{
 	view: InventoryView
@@ -160,12 +160,7 @@ watch([() => query, sorted, sortColumn, sortDirection], () =>
 						class="table-cell-list"
 						role="cell"
 					>
-						<UiChange
-							v-for="(tag, i) in tags"
-							:key="i"
-							v-bind="trigger(tag.resource)"
-							:change="tag"
-						/>
+						<UiChange v-for="(tag, i) in tags" :key="i" :change="tag" />
 						<span v-if="!tags.length">—</span>
 					</div>
 				</template>
@@ -201,9 +196,7 @@ watch([() => query, sorted, sortColumn, sortDirection], () =>
 					<div class="changes">
 						<template v-for="(line, index) in row.lines" :key="index">
 							<span role="cell">{{ line.recipient }}</span>
-							<span role="cell"
-								><UiChange :change="line" v-bind="trigger(line.resource)"
-							/></span>
+							<span role="cell"><UiChange :change="line" /></span>
 						</template>
 						<template v-if="!row.lines.length"
 							><span role="cell">—</span><span role="cell">—</span></template

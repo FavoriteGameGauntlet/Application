@@ -16,7 +16,6 @@ export type PickOption = {
 	resource?: CardSource
 	label: string
 	change?: Change
-	labelResource?: CardSource
 	/** the quiet text at the end of the row */
 	meta?: string
 	counter?: CounterProps
@@ -106,8 +105,7 @@ const toggle = (option: PickOption) => {
 			>
 				<UiChange
 					v-if="o.change"
-					v-bind="preview(o.labelResource)"
-					card-label
+					:preview="o.resource ? 'passive' : 'control'"
 					:change="o.change"
 				/>
 				<template v-else>{{ o.label }}</template>

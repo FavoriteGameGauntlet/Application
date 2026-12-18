@@ -2,7 +2,6 @@
 import { usePageState } from '../../../composables/usePageState'
 import { changeText } from '../../../utils/formatResource'
 import UiChange from '../../../components/ui/UiChange.vue'
-import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -29,8 +28,6 @@ import UiRowMenu, {
 } from '../../../components/ui/UiRowMenu.vue'
 import AdminList from './AdminList.vue'
 import { column } from './sort'
-
-const { trigger } = useResourceCard()
 
 const store = useAdminWheelStore()
 const session = useSessionStore()
@@ -190,12 +187,7 @@ watch(
 				<span role="cell" class="primary">{{ group.name }}</span>
 				<div v-if="changes" role="cell" class="table-cell-list">
 					<span v-if="!group.cost.length">Бесплатно</span>
-					<UiChange
-						v-for="(cost, i) in costs(group)"
-						v-bind="trigger(cost.resource)"
-						:key="i"
-						:change="cost"
-					/>
+					<UiChange v-for="(cost, i) in costs(group)" :key="i" :change="cost" />
 				</div>
 				<span role="cell">{{ repeatLabel(group) }}</span>
 				<span class="num" role="cell">{{ entryCount(group) ?? '—' }}</span>

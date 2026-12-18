@@ -28,24 +28,25 @@ const { content, card } = defineProps<{
 	content: ResourceRowContent
 	card?: CardTrigger
 }>()
-// Catalog choices and expandable stacks have a row action. Other rows only link the name.
-const nameOnly = computed(() => !!card && content.expanded === undefined)
+const expandable = computed(() => content.expanded !== undefined)
 </script>
 
 <template>
 	<component
-		:is="nameOnly ? 'div' : 'button'"
-		:type="nameOnly ? undefined : 'button'"
-		v-bind="nameOnly ? undefined : card"
+		:is="card ? 'div' : 'button'"
+		:type="card ? undefined : 'button'"
 		class="resource-row"
 		:class="{
 			perk: content.perkKind && !card,
-			expandable: content.expanded !== undefined,
+			expandable,
 		}"
 	>
 		<span class="headline">
-			<b data-card-label>
-				<span v-if="nameOnly" v-bind="card" role="button">{{
+			<b>
+				<button v-if="expandable" class="stack" type="button" v-bind="card">
+					<span data-card-label>{{ content.name }}</span>
+				</button>
+				<span v-else-if="card" v-bind="card" role="button">{{
 					content.name
 				}}</span>
 				<template v-else>{{ content.name }}</template>
@@ -75,7 +76,7 @@ const nameOnly = computed(() => !!card && content.expanded === undefined)
 					>×{{ content.count.value }}</strong
 				>
 				<UiIcon
-					v-if="content.expanded !== undefined"
+					v-if="expandable"
 					:name="content.expanded ? 'chevron-up' : 'chevron-down'"
 					:size="16"
 				/>
@@ -89,7 +90,11 @@ const nameOnly = computed(() => !!card && content.expanded === undefined)
 			>
 		</span>
 		<span v-if="content.brief" class="summary">
-			<UiChange v-if="content.brief.amount != null" :change="content.brief" />
+			<UiChange
+				v-if="content.brief.amount != null"
+				:change="content.brief"
+				:preview="card ? 'standalone' : 'control'"
+			/>
 			<template v-else>{{ content.brief.text }}</template>
 			<template v-if="content.brief.more"
 				>{{ ' '
@@ -139,6 +144,21 @@ const nameOnly = computed(() => !!card && content.expanded === undefined)
 	font: var(--type-body-sm);
 	color: var(--text-strong);
 	overflow-wrap: anywhere;
+}
+/* Keep the stack and the resource change as sibling controls. */
+.stack {
+	font: inherit;
+	text-align: inherit;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.stack::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+.expandable .ui-change[data-card-source] {
+	position: relative;
 }
 button.resource-row {
 	cursor: pointer;

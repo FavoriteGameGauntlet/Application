@@ -33,7 +33,7 @@ const emit = defineEmits<{ add: [] }>()
 				:class="{ 'ui-form-section__title--invalid': invalid }"
 			>
 				{{ title }}
-				<UiChange v-if="titleChange" card-label :change="titleChange" />
+				<UiChange v-if="titleChange" preview="passive" :change="titleChange" />
 			</h3>
 			<div v-if="$slots.aside" class="ui-form-section__aside">
 				<slot name="aside" />

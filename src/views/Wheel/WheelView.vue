@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
 							:changes="costs"
 						>
 							<span class="ticket__cost" data-card-source v-bind="bindings">
-								<UiChange :change="costs[0]" truncate card-label />
+								<UiChange :change="costs[0]" truncate preview="passive" />
 								<UiBadge class="ticket__more"
 									>+{{ group.cost.length - 1 }}</UiBadge
 								>
@@ -371,7 +371,7 @@ onBeforeUnmount(() => {
 								v-if="costs.length"
 								:change="costs[0]"
 								truncate
-								card-label
+								preview="passive"
 							/>
 							<UiChange v-else :change="{ text: 'бесплатно' }" />
 						</span>

@@ -21,7 +21,7 @@ import { paymentCosts, useExchangeSide, confirmationRows } from '../exchange'
 import ExchangeBalance from './ExchangeBalance.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 
-const { preview, trigger } = useResourceCard()
+const { preview } = useResourceCard()
 
 const { offer } = defineProps<{ offer: ExchangeOffer }>()
 const location = interfacePages.exchanges.children
@@ -156,8 +156,7 @@ async function pay(picked: Record<number, number[]>) {
 								:tabindex="row.resource ? 0 : undefined"
 							>
 								<UiChange
-									v-bind="trigger(row.labelResource)"
-									card-label
+									:preview="row.resource ? 'passive' : 'standalone'"
 									:change="row.change"
 								/>
 								<ExchangeBalance :row />

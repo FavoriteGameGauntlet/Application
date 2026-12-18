@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { usePageState } from '../../composables/usePageState'
-import { useResourceCard } from '../../composables/useResourceCard'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -41,8 +40,6 @@ import {
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
-
-const { trigger } = useResourceCard()
 
 const sessionStore = useSessionStore()
 
@@ -279,7 +276,7 @@ void loadRows()
 					</span>
 					<ul v-if="row[key].labels.length" class="table-cell-list" role="list">
 						<li v-for="(change, i) in row[key].changes" :key="i">
-							<UiChange v-bind="trigger(change.resource)" :change="change" />
+							<UiChange :change="change" />
 						</li>
 					</ul>
 					<span v-else>—</span>

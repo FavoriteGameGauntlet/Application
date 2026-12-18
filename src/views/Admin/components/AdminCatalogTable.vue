@@ -37,7 +37,7 @@ import {
 	catalogPageNames,
 } from '../../../interface/application'
 
-const { preview, trigger, close } = useResourceCard()
+const { preview, close } = useResourceCard()
 
 type Props = {
 	/** the page of the catalogue: its own route picks it */
@@ -332,7 +332,6 @@ const catalogTitles = {
 						<UiChange
 							v-for="(tag, i) in catalogTags(view, entry)"
 							:key="i"
-							v-bind="trigger(tag.resource)"
 							:change="tag"
 						/>
 						<span
@@ -358,7 +357,6 @@ const catalogTitles = {
 							<UiChange
 								v-for="(action, i) in actionTags(entry.ability?.entries)"
 								:key="i"
-								v-bind="trigger(action.resource)"
 								:change="action"
 							/>
 							<UiBadge v-if="entry.ability?.isManualChange"

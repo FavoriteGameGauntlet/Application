@@ -223,10 +223,11 @@ const sections = computed(() => {
 					<div v-for="(line, i) in s.recovery" :key="i">
 						<dt v-bind="trigger(line.resource)">{{ line.label }}</dt>
 						<dd>
-							<UiChange v-if="line.amount != null" :change="line" /><template
-								v-else
-								>{{ line.text }}</template
-							>
+							<UiChange
+								v-if="line.amount != null"
+								:change="line"
+								preview="passive"
+							/><template v-else>{{ line.text }}</template>
 						</dd>
 					</div>
 				</dl>
@@ -239,11 +240,10 @@ const sections = computed(() => {
 								<span v-if="s.alternative && line.icon === 'flag'" class="quiet"
 									>или</span
 								>
-								<UiChange
-									v-if="line.amount != null"
+								<UiChange v-if="line.amount != null" :change="line" /><strong
+									v-else
 									v-bind="trigger(line.resource)"
-									:change="line"
-								/><strong v-else v-bind="trigger(line.resource)">
+								>
 									<UiIcon
 										v-if="line.icon || s.conditions"
 										:name="line.icon || 'check'"
@@ -266,7 +266,6 @@ const sections = computed(() => {
 					<UiChange
 						v-for="(cost, i) in price(wheelGroup, store.pointTypes)"
 						:key="i"
-						v-bind="trigger(wheelGroup.cost[i])"
 						:change="cost"
 					/>
 				</div>

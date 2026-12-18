@@ -372,7 +372,6 @@ const rows = computed(() => {
 						<UiChange
 							v-for="(change, index) in changesOf(rule)"
 							:key="index"
-							v-bind="trigger(change.resource)"
 							:change="change"
 						/>
 					</div>

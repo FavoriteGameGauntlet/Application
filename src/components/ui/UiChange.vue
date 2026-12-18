@@ -1,15 +1,37 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import {
+	useResourceCard,
+	type CardSource,
+} from '../../composables/useResourceCard'
 import {
 	changeRecipient,
 	signedAmount,
 	type Change,
 } from '../../utils/formatResource'
 
-const { change, truncate, cardLabel } = defineProps<{
-	change: number | Pick<Change, 'amount' | 'text' | 'chosen'>
+const {
+	change,
+	truncate,
+	preview = 'standalone',
+} = defineProps<{
+	change: number | (Omit<Change, 'resource'> & { resource?: CardSource })
 	truncate?: boolean
-	cardLabel?: boolean
+	/** Controls keep their own click and focus. Passive labels have no independent preview. */
+	preview?: 'standalone' | 'control' | 'passive'
 }>()
+
+const { trigger, preview: controlPreview, hasPreview } = useResourceCard()
+const source = computed(() => {
+	if (typeof change === 'number' || preview === 'passive') return undefined
+	const { resource } = change
+	return resource && hasPreview(resource) ? resource : undefined
+})
+
+// Opening a resource must not also open the surrounding table row.
+function onClick(event: MouseEvent) {
+	if (source.value && preview === 'standalone') event.stopPropagation()
+}
 
 // Allow a very long amount to wrap between groups of digits in narrow columns.
 const amountText = (value: number) =>
@@ -19,15 +41,16 @@ const amountText = (value: number) =>
 <template>
 	<span
 		class="ui-change"
+		v-bind="preview === 'control' ? controlPreview(source) : trigger(source)"
+		:data-card-anchor="typeof change !== 'number' || undefined"
+		@click="onClick"
 		:class="{ 'ui-change--compact': typeof change === 'number' }"
 	>
 		<b v-if="typeof change === 'number'">{{ amountText(change) }}</b>
 		<template v-else>
 			<b v-if="change.amount != null">{{ amountText(change.amount) + ' ' }}</b>
 			<span :class="{ truncate }"
-				><span :data-card-label="cardLabel || $attrs['data-card-source']">{{
-					change.text
-				}}</span
+				><span data-card-label>{{ change.text }}</span
 				>{{ change.chosen ? ' ' + changeRecipient : '' }}</span
 			>
 		</template>
