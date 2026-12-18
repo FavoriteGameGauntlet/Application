@@ -399,10 +399,6 @@ const formatDiff = (value: number) =>
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row--body:not(.row--me):hover {
-	background: var(--surface-sunken);
-}
-
 .row--me {
 	background: var(--accent-soft);
 }

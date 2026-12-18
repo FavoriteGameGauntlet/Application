@@ -16,27 +16,41 @@ export type ResourceRowContent = {
 </script>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { CardTrigger } from '../composables/useResourceCard'
 import { formatPointValue } from '../utils/format'
 import { quantity } from '../utils/quantity'
 import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 
-defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
+const { content, card } = defineProps<{
+	content: ResourceRowContent
+	card?: CardTrigger
+}>()
+// Catalog choices and expandable stacks have a row action. Other rows only link the name.
+const nameOnly = computed(() => !!card && content.expanded === undefined)
 </script>
 
 <template>
-	<button
-		type="button"
+	<component
+		:is="nameOnly ? 'div' : 'button'"
+		:type="nameOnly ? undefined : 'button'"
+		v-bind="nameOnly ? undefined : card"
 		class="resource-row"
 		:class="{
-			perk: content.perkKind && !perkIcon,
+			perk: content.perkKind && !card,
 			expandable: content.expanded !== undefined,
 		}"
 	>
 		<span class="headline">
-			<b data-card-label>{{ content.name }}</b>
+			<b data-card-label>
+				<span v-if="nameOnly" v-bind="card" role="button">{{
+					content.name
+				}}</span>
+				<template v-else>{{ content.name }}</template>
+			</b>
 			<span
-				v-if="content.perkKind && perkIcon"
+				v-if="content.perkKind && card"
 				class="perk-icon"
 				role="img"
 				:aria-label="
@@ -108,7 +122,7 @@ defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
 			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />
 			<span>{{ fact.text }}</span>
 		</span>
-	</button>
+	</component>
 </template>
 
 <style scoped>
@@ -124,8 +138,7 @@ defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
 	color: var(--text-strong);
 	overflow-wrap: anywhere;
 }
-.resource-row[aria-pressed],
-.expandable {
+button.resource-row {
 	cursor: pointer;
 }
 .resource-row[aria-pressed] {
@@ -138,13 +151,13 @@ defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
 	height: 1px;
 	background: var(--border-subtle);
 }
-.resource-row:hover,
+.resource-row[aria-pressed]:hover,
 .resource-row[aria-pressed='true'] {
 	background: var(--surface-sunken);
 }
-.resource-row:has(.quantity):hover,
+.resource-row[aria-pressed]:has(.quantity):hover,
 .resource-row:has(.quantity)[aria-pressed='true'],
-.resource-row:not([aria-pressed]):hover {
+.expandable:hover {
 	background: var(--surface-page);
 }
 .resource-row[aria-pressed='true']::after {

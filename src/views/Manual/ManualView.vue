@@ -514,11 +514,11 @@ watch(
 								}}</span>
 							</span>
 						</span>
-						<span
-							class="entry__changes"
-							v-bind="trigger(historyCard(draft.entry))"
-						>
-							<HistoryEventSummary :entry="draft.entry" />
+						<span class="entry__changes">
+							<HistoryEventSummary
+								:entry="draft.entry"
+								:card="trigger(historyCard(draft.entry))"
+							/>
 						</span>
 					</div>
 				</div>

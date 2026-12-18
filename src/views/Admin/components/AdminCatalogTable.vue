@@ -427,6 +427,9 @@ const catalogTitles = {
 .row {
 	cursor: pointer;
 }
+.row:hover {
+	background: var(--surface-sunken);
+}
 .name,
 .units {
 	display: flex;

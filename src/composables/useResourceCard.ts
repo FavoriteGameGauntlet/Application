@@ -136,6 +136,9 @@ function indexWheel(groups: WheelCatalogGroup[]) {
 const controller: InjectionKey<ReturnType<typeof createController>> =
 	Symbol('resourceCard')
 export const useResourceCard = () => inject(controller)!
+export type CardTrigger = ReturnType<
+	ReturnType<typeof useResourceCard>['trigger']
+>
 
 /** One target across screens, dialogs and teleported menus. */
 export function provideResourceCard(admin: () => boolean) {

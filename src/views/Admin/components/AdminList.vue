@@ -127,7 +127,7 @@ watch([query, status, () => props.filters?.join(), selected, direction], () =>
 	min-height: 64px;
 	overflow-wrap: anywhere;
 }
-.admin-list :deep(.ui-row-menu:is(:hover, :focus-within)),
+.admin-list :deep(.ui-row-menu:focus-within),
 .admin-list :deep(.ui-row-menu--open) {
 	background: var(--surface-sunken);
 }

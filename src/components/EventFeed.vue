@@ -96,12 +96,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 		}}</span>
 
 		<UiScrollArea v-else ref="scroll" class="feed__list" @scroll="checkEnd">
-			<div
-				v-for="entry in entries"
-				:key="entry.id"
-				class="event"
-				v-bind="trigger(historyCard(entry))"
-			>
+			<div v-for="entry in entries" :key="entry.id" class="event">
 				<span
 					class="event__dot"
 					:style="{ background: membersStore.colorOf(entry.actorLogin) }"
@@ -115,7 +110,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 							formatMoment(entry.createdDate).replace('сегодня ', '')
 						}}</span>
 					</div>
-					<HistoryEventSummary :entry />
+					<HistoryEventSummary :entry :card="trigger(historyCard(entry))" />
 				</div>
 			</div>
 
@@ -182,7 +177,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	color: var(--text-muted);
 }
 
-/* the rows reach into the card padding for their hover plate, the bar sits in the right padding */
+/* The scrollbar sits in the right padding. */
 .feed__list {
 	display: flex;
 	flex: 1;
@@ -197,12 +192,6 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	flex: none;
 	gap: 12px;
 	padding: 8px 10px;
-	border-radius: var(--radius-md);
-	transition: background var(--dur-fast) var(--ease-out);
-}
-
-.event[tabindex]:hover {
-	background: var(--surface-sunken);
 }
 
 .event__dot {
