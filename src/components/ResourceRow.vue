@@ -45,11 +45,11 @@ defineProps<{ content: ResourceRowContent; perkIcon?: boolean }>()
 			>
 				<UiIcon
 					v-if="content.perkKind === 'active'"
-					name="star-filled"
+					name="bolt"
 					:size="16"
 					color="var(--accent-press)"
 				/>
-				<UiIcon v-else name="star" :size="16" />
+				<UiIcon v-else name="infinity" :size="16" />
 			</span>
 			<span v-else-if="content.perkKind" class="perk-type">
 				{{ content.perkKind === 'active' ? 'Активный' : 'Пассивный'
