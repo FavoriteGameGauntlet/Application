@@ -119,8 +119,12 @@ export function useExchangeSide(
 					: formatResource(entry, resources.pointTypes)
 			const was = entry.kind === 'perk' ? (before ? 'Есть' : 'Нет') : before
 			const now = entry.kind === 'perk' ? 'Есть' : after
+			// Keep the balance hint accessible when the payment row has a counter.
+			const hasBalance = giving && before !== undefined
 			return {
 				entry,
+				resource: hasBalance ? undefined : entry,
+				labelResource: hasBalance ? entry : undefined,
 				value,
 				label,
 				amount,
@@ -176,6 +180,7 @@ export function confirmationRows(sides: ExchangeSide[]) {
 			const { kind, id, name } = row.entry
 			if (row.before === undefined)
 				return {
+					entry: row.entry,
 					name,
 					gain: !side.giving,
 					delta: (side.giving ? '−' : '+') + row.amount,
@@ -189,6 +194,7 @@ export function confirmationRows(sides: ExchangeSide[]) {
 				: Math.min(before + row.amount, row.maximum ?? Infinity)
 			balances.set(key, after)
 			return {
+				entry: row.entry,
 				name: kind === 'perk' ? row.label : name,
 				was: kind === 'perk' ? (before ? 'Есть' : 'Нет') : before,
 				now: kind === 'perk' ? (after ? 'Есть' : 'Нет') : after,

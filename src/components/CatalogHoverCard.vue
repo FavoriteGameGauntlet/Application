@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CostRef } from '../api-facade/contracts'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
 import { type CatalogCardView, type CatalogCardEntry } from './catalogTable'
@@ -9,34 +10,79 @@ import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
-const { anchor, entry, view, focus } = defineProps<{
+const { anchor, owner, entry, view, focus, groupOnly, wishlist } = defineProps<{
 	id: string
 	anchor: HTMLElement
+	owner: HTMLElement
+	pointerX?: number
 	focus: boolean
+	groupOnly?: boolean
+	wishlist?: {
+		count: number
+		cost: CostRef[]
+	}
 	view: CatalogCardView
 	entry: CatalogCardEntry
-	side: 'left' | 'right'
 }>()
 const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
+// The active cell can stretch across a column, even when its label is just one word.
+function labelRect() {
+	const label = owner.querySelector('[data-card-label]') ?? owner
+	const bounds = label.getBoundingClientRect()
+	if (bounds.width <= 1 || bounds.height <= 1)
+		return owner.getBoundingClientRect()
+
+	const range = document.createRange()
+	range.selectNodeContents(label)
+	const text = range.getBoundingClientRect()
+	// Ellipsis and line clamping can hide part of the range.
+	const left = Math.max(bounds.left, text.left)
+	const right = Math.min(bounds.right, text.right)
+	const top = Math.max(bounds.top, text.top)
+	const bottom = Math.min(bounds.bottom, text.bottom)
+	if (right <= left || bottom <= top) return bounds
+	return new DOMRect(left, top, right - left, bottom - top)
+}
+
 const scroll = useTemplateRef('scroll')
 watchPostEffect(() => {
 	if (focus) scroll.value?.el?.focus({ preventScroll: true })
 })
-function returnFocus() {
+function onKeydown(event: KeyboardEvent) {
+	// Enter must not submit a dialog behind the focused preview.
+	if (event.key === 'Enter') event.stopPropagation()
+	if (event.key !== 'Tab') return
+	event.stopPropagation()
+	event.preventDefault()
 	anchor.focus({ preventScroll: true })
 	emit('close')
 }
 const resources = useResourcesStore()
 const sections = computed(() => {
 	const result = catalogSections(view, entry)
-	if (entry.group?.kind === 'changes') {
-		const costs = price(entry.group, resources.pointTypes)
+	const costSource = wishlist ?? entry.group
+	if (
+		costSource &&
+		(entry.group?.kind === 'changes' || wishlist || costSource.cost.length)
+	) {
+		const costs = price(costSource, resources.pointTypes)
 		result.push({
 			title: 'Цена прокрута',
 			lines: (costs.length ? costs : ['Бесплатно']).map((text) => ({ text })),
 		})
 	}
 	return result
+})
+const facts = computed(() => {
+	if (wishlist) return [{ label: 'Игр', value: String(wishlist.count) }]
+	const group = entry.group
+	if (!group) return []
+	if (!groupOnly) return wheelFacts(group)
+	const count = {
+		label: group.kind === 'games' ? 'Игр' : 'Пунктов',
+		value: String(group.entries.length),
+	}
+	return group.system ? [] : [count, ...wheelFacts(group).slice(1)]
 })
 const limits = computed(() =>
 	[
@@ -49,7 +95,14 @@ const limits = computed(() =>
 )
 </script>
 <template>
-	<UiPopover :open="true" :anchor :side :min-width="380" @close="emit('close')">
+	<UiPopover
+		:open="true"
+		:anchor
+		:beside="labelRect"
+		:pointer-x
+		:min-width="380"
+		@close="emit('close')"
+	>
 		<UiScrollArea
 			:id
 			ref="scroll"
@@ -60,14 +113,20 @@ const limits = computed(() =>
 			@mouseleave="emit('leave')"
 			@focus="emit('keep')"
 			@blur="emit('leave')"
-			@keydown.tab.prevent="returnFocus"
+			@keydown="onKeydown"
 		>
 			<article class="detail">
-				<CatalogIdentity class="identity" :view :entry compact />
+				<CatalogIdentity
+					class="identity"
+					:view
+					:entry
+					compact
+					:kind-label="groupOnly || wishlist ? 'Группа колеса' : undefined"
+				/>
 				<p v-if="entry.description">{{ entry.description }}</p>
 
-				<div v-if="entry.group" class="limits">
-					<div v-for="fact in wheelFacts(entry.group)" :key="fact.label">
+				<div v-if="facts.length" class="limits">
+					<div v-for="fact in facts" :key="fact.label">
 						<span>{{ fact.label }}</span>
 						<strong>{{ fact.value }}</strong>
 					</div>

@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed } from 'vue'
 import type { Condition } from '../../../api-facade/contracts'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { conditionComparisons } from '../../../utils/condition'
+
+const { preview } = useResourceCard()
 
 const { condition } = defineProps<{ condition?: Condition }>()
 const resources = useResourcesStore()
@@ -12,8 +15,13 @@ const point = computed(() =>
 )
 </script>
 <template>
-	<div role="cell" class="table-cell-list">
-		<span>{{ point?.name ?? 'Тип очков удалён' }}</span>
+	<div
+		role="cell"
+		class="table-cell-list"
+		:tabindex="point ? 0 : undefined"
+		v-bind="preview(point && { kind: 'points', id: point.id })"
+	>
+		<span data-card-label>{{ point?.name ?? 'Тип очков удалён' }}</span>
 		<UiBadge v-if="point?.isShared" tone="info">Общие очки</UiBadge>
 	</div>
 	<span role="cell" class="num threshold">

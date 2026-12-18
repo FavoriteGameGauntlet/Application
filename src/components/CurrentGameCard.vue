@@ -39,8 +39,6 @@ const wheelStore = useWheelStore()
 
 const card = useTemplateRef('card')
 
-const gameInfoOpen = ref(false)
-const timerInfoOpen = ref(false)
 const menuOpen = ref(false)
 
 const wishlistReady = ref(false)
@@ -97,29 +95,24 @@ const onCancel = () => {
 				<span class="current-game__label-row">
 					<span class="label">{{ location.label }}</span>
 
-					<button
-						class="info-button"
-						:aria-label="location.children.reward.label"
-						:aria-expanded="gameInfoOpen"
-						@mouseenter="gameInfoOpen = true"
-						@mouseleave="gameInfoOpen = false"
-						@focus="gameInfoOpen = true"
-						@blur="gameInfoOpen = false"
+					<RewardPopover
+						v-slot="{ bindings }"
+						:title="location.children.reward.label"
+						:changes="rewardsStore.gameCompletion.map(rewardChange)"
 					>
-						<UiIcon name="info" :size="16" />
-					</button>
+						<button
+							class="info-button"
+							:aria-label="location.children.reward.label"
+							v-bind="bindings"
+						>
+							<UiIcon name="info" :size="16" />
+						</button>
+					</RewardPopover>
 
 					<UiBadge v-if="game">
 						Сыграно:
 						{{ formatHours(currentGameStore.playedSeconds) }}
 					</UiBadge>
-
-					<RewardPopover
-						v-if="gameInfoOpen"
-						class="popover popover--game"
-						:title="location.children.reward.label"
-						:changes="rewardsStore.gameCompletion.map(rewardChange)"
-					/>
 				</span>
 
 				<span
@@ -197,18 +190,20 @@ const onCancel = () => {
 			<div class="timer__info">
 				<span class="current-game__label-row">
 					<span class="label">{{ location.children.timer.label }}</span>
-					<button
+					<RewardPopover
 						v-if="!timerSoundStore.ringing"
-						class="info-button"
-						:aria-label="location.children.timer.children.reward.label"
-						:aria-expanded="timerInfoOpen"
-						@mouseenter="timerInfoOpen = true"
-						@mouseleave="timerInfoOpen = false"
-						@focus="timerInfoOpen = true"
-						@blur="timerInfoOpen = false"
+						v-slot="{ bindings }"
+						:title="location.children.timer.children.reward.label"
+						:changes="rewardsStore.timerEnd.map(rewardChange)"
 					>
-						<UiIcon name="info" :size="16" />
-					</button>
+						<button
+							class="info-button"
+							:aria-label="location.children.timer.children.reward.label"
+							v-bind="bindings"
+						>
+							<UiIcon name="info" :size="16" />
+						</button>
+					</RewardPopover>
 				</span>
 				<span class="timer__time">
 					<span v-if="timerSoundStore.ringing" class="timer__done"
@@ -229,13 +224,6 @@ const onCancel = () => {
 					</template>
 				</span>
 			</div>
-
-			<RewardPopover
-				v-if="!timerSoundStore.ringing && timerInfoOpen"
-				class="popover popover--timer"
-				:title="location.children.timer.children.reward.label"
-				:changes="rewardsStore.timerEnd.map(rewardChange)"
-			/>
 
 			<div class="timer__spacer"></div>
 
@@ -330,22 +318,6 @@ const onCancel = () => {
 .info-button:hover {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
-}
-
-/* the pointer passes through, so the panel never takes the hover from the button */
-.popover {
-	position: absolute;
-	pointer-events: none;
-}
-
-.popover--game {
-	top: 28px;
-	left: 0;
-}
-
-.popover--timer {
-	top: 74px;
-	left: 56px;
 }
 
 .split {

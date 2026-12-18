@@ -54,6 +54,7 @@ const types = computed(() =>
 	resourcesStore.personalTypes.map((type) => ({
 		value: String(type.id),
 		label: type.name,
+		resource: { kind: 'points' as const, id: type.id },
 	})),
 )
 
@@ -262,7 +263,6 @@ const formatDiff = (value: number) =>
 				label="Тип очков"
 				:options="types"
 				:disabled="!selected"
-				:title="selected?.name"
 				placeholder="Нет типов очков"
 			/>
 		</FilterPanel>
@@ -305,9 +305,11 @@ const formatDiff = (value: number) =>
 					<RouterLink
 						class="user"
 						:to="profileLink(row.user.login)"
-						:title="row.name"
+						:title="`Открыть профиль игрока «${row.name}»`"
 					>
 						<UiUserAvatar
+							:title="undefined"
+							aria-hidden="true"
 							:name="row.name"
 							:color="row.user.color"
 							:src="membersStore.avatarOf(row.user.login)"
@@ -397,10 +399,6 @@ const formatDiff = (value: number) =>
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row--body:not(.row--me):hover {
-	background: var(--surface-sunken);
-}
-
 .row--me {
 	background: var(--accent-soft);
 }
@@ -429,19 +427,13 @@ const formatDiff = (value: number) =>
 	align-items: center;
 	gap: var(--space-2);
 	max-width: 100%;
-	color: inherit;
 	text-decoration: none;
-}
-
-.user:hover {
-	text-decoration: underline;
 }
 
 .user__name {
 	overflow: hidden;
 	font: var(--type-body-sm);
 	font-weight: var(--fw-semibold);
-	color: var(--text-strong);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

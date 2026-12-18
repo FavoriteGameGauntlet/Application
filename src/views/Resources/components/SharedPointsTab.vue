@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
@@ -15,6 +16,8 @@ import { useJournalStore } from '../../../stores/journalStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { formatPointBound, formatPointValue } from '../../../utils/format'
 import { plural } from '../../../utils/plural'
+
+const { preview } = useResourceCard()
 
 const resourcesStore = useResourcesStore()
 const journalStore = useJournalStore()
@@ -137,7 +140,8 @@ watch(
 				<span
 					class="name"
 					role="cell"
-					:title="row.type.description || undefined"
+					v-bind="preview({ kind: 'points', id: row.type.id })"
+					tabindex="0"
 					:aria-description="row.type.description || undefined"
 				>
 					{{ row.type.name }}

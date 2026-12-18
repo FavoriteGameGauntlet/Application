@@ -9,11 +9,10 @@ import {
 } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { JournalEntry } from '../api-facade/contracts'
-import { useResourceCard } from '../composables/useResourceCard'
+import { useResourceCard, historyCard } from '../composables/useResourceCard'
 import { useMembersStore } from '../stores/membersStore'
 import { formatMoment } from '../utils/format'
-import { historyResourceKind } from '../utils/historyEvent'
-import CatalogHoverCard from './CatalogHoverCard.vue'
+
 import HistoryEventSummary from './HistoryEventSummary.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
@@ -41,7 +40,7 @@ const emit = defineEmits<{
 const MORE_AHEAD = 200
 
 const membersStore = useMembersStore()
-const { trigger, card } = useResourceCard()
+const { trigger } = useResourceCard()
 
 const scroll = useTemplateRef<InstanceType<typeof UiScrollArea>>('scroll')
 
@@ -81,13 +80,6 @@ watch(
 	},
 )
 
-const resourceOfSource = (entry: JournalEntry) => {
-	const kind = historyResourceKind(entry.eventKind)
-	return kind && entry.subjectId != null
-		? { kind, id: entry.subjectId }
-		: undefined
-}
-
 const showsEnd = computed(() => ended && !loading && entries.length > 0)
 const showsEmpty = computed(() => ended && !loading && !entries.length)
 </script>
@@ -104,12 +96,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 		}}</span>
 
 		<UiScrollArea v-else ref="scroll" class="feed__list" @scroll="checkEnd">
-			<div
-				v-for="entry in entries"
-				:key="entry.id"
-				class="event"
-				v-bind="trigger(resourceOfSource(entry))"
-			>
+			<div v-for="entry in entries" :key="entry.id" class="event">
 				<span
 					class="event__dot"
 					:style="{ background: membersStore.colorOf(entry.actorLogin) }"
@@ -123,7 +110,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 							formatMoment(entry.createdDate).replace('сегодня ', '')
 						}}</span>
 					</div>
-					<HistoryEventSummary :entry />
+					<HistoryEventSummary :entry :card="trigger(historyCard(entry))" />
 				</div>
 			</div>
 
@@ -140,8 +127,6 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 
 			<span v-if="showsEnd && endText" class="feed__end">{{ endText }}</span>
 		</UiScrollArea>
-
-		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</div>
 </template>
 
@@ -192,7 +177,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	color: var(--text-muted);
 }
 
-/* the rows reach into the card padding for their hover plate, the bar sits in the right padding */
+/* The scrollbar sits in the right padding. */
 .feed__list {
 	display: flex;
 	flex: 1;
@@ -206,14 +191,7 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 	display: flex;
 	flex: none;
 	gap: 12px;
-	cursor: default;
 	padding: 8px 10px;
-	border-radius: var(--radius-md);
-	transition: background var(--dur-fast) var(--ease-out);
-}
-
-.event[tabindex]:hover {
-	background: var(--surface-sunken);
 }
 
 .event__dot {

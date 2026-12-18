@@ -44,12 +44,22 @@ export const formatCost = (cost: CostRef, pointTypes: PointType[]) => {
 }
 
 /** one fact of a change as a plate: green adds, red takes */
-export type Change = { text: string; tone: 'plus' | 'minus' | 'neutral' }
+export type Change = {
+	resource?: Pick<ResourceRef, 'kind' | 'id'>
+	text: string
+	tone: 'plus' | 'minus' | 'neutral'
+}
 
-export const rewardChange = ({ amount, name }: RewardEntry): Change => {
+export const rewardChange = ({
+	amount,
+	name,
+	kind,
+	targetId,
+}: RewardEntry): Change => {
 	const sign = amount < 0 ? '−' : amount > 0 ? '+' : ''
 
 	return {
+		resource: name ? { kind, id: targetId } : undefined,
 		text: `${sign}${Math.abs(amount)} ${name || 'Удалённый ресурс'}`,
 		tone: amount < 0 ? 'minus' : amount > 0 ? 'plus' : 'neutral',
 	}

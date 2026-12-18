@@ -5,7 +5,6 @@ import type {
 	ItemEntryRow,
 	ResourceKind,
 	WheelCatalogGroup,
-	WheelCatalogEntry,
 	PointType,
 } from '../../api-facade/contracts'
 import {
@@ -13,6 +12,8 @@ import {
 	type CatalogCardEntry as Entry,
 	type CatalogCardView as Tab,
 	type WheelEntry,
+	entryKey,
+	wheelEntry,
 	changeTone,
 } from '../../components/catalogTable'
 import {
@@ -30,18 +31,6 @@ export type WheelKind = WheelCatalogGroup['kind']
 export type Index = Map<Entry, Link[]>
 export const period = (entry: Entry) =>
 	entry.duration ? formatSpan(entry.duration, 'мин') : ''
-
-function wheelEntry(
-	group: WheelCatalogGroup,
-	entry: WheelCatalogEntry,
-): WheelEntry {
-	return {
-		...entry,
-		group,
-		description: entry.description ?? '',
-		deleted: false,
-	}
-}
 
 export function wheelEntries(groups: WheelCatalogGroup[]) {
 	return groups.flatMap((group) =>
@@ -111,9 +100,10 @@ export function indexCatalog(
 			from = { id: source.id, kind: resourceKinds[view] }
 			iconLabel = catalogEditors[view].label
 		} else if ('group' in source) {
-			from = { kind: 'wheel', entry: source }
+			from = { kind: 'catalog', view: 'wheel', entry: source }
 			iconLabel = source.group.name
 		} else {
+			if ('cost' in source) from = { kind: 'group', group: source }
 			iconLabel = catalogInterface.wheel.label
 		}
 		for (const row of rows ?? []) {
@@ -133,7 +123,17 @@ export function indexCatalog(
 				name: source.name,
 				context,
 				modifier,
-				value: (row.amount > 0 ? '+' : '') + formatPointValue(row.amount),
+				changes: [
+					{
+						value: (row.amount > 0 ? '+' : '') + formatPointValue(row.amount),
+						who:
+							row.who === 'chosen'
+								? row.amount < 0
+									? 'У выбранного игрока'
+									: 'Выбранному игроку'
+								: undefined,
+					},
+				],
 				tone: changeTone(row.amount),
 				note:
 					mode === 'one'
@@ -141,12 +141,6 @@ export function indexCatalog(
 						: mode === 'any'
 							? 'По выбору'
 							: undefined,
-				who:
-					row.who === 'chosen'
-						? row.amount < 0
-							? 'У выбранного игрока'
-							: 'Выбранному игроку'
-						: undefined,
 			})
 			index.set(target, list)
 		}
@@ -196,6 +190,43 @@ const linkTerms = (link: Link) => [
 	link.view === 'wheel' ? catalogInterface.wheel.label : undefined,
 ]
 
+// Group within a section: a single wheel entry can both grant and spend a resource.
+function groupWheelLinks(rows: Link[]) {
+	const byEntry = new Map<string, Link>()
+	const byName = new Map<string, Link>()
+	const result: Link[] = []
+	for (const row of rows) {
+		if (row.from?.kind !== 'catalog' || row.from.view !== 'wheel') {
+			result.push(row)
+			continue
+		}
+		const key = entryKey(row.from.entry)
+		const existing = byEntry.get(key)
+		if (existing) {
+			existing.changes.push(...row.changes)
+			continue
+		}
+		const link = { ...row, changes: [...row.changes] }
+		const other = byName.get(row.name)
+		if (other) {
+			other.context = other.iconLabel
+			link.context = link.iconLabel
+		}
+		byName.set(row.name, link)
+		byEntry.set(key, link)
+		result.push(link)
+	}
+	for (const link of byEntry.values()) {
+		if (link.changes.length < 2 || !link.changes.some((change) => change.who))
+			continue
+		const self = link.tone === 'minus' ? 'У тебя' : 'Тебе'
+		link.changes = link.changes.map((change) =>
+			change.who ? change : { ...change, who: self },
+		)
+	}
+	return result
+}
+
 export function related(
 	entry: Entry,
 	links: Link[],
@@ -217,7 +248,10 @@ export function related(
 		{ title: 'Модификаторы', rows: links.filter((r) => r.modifier) },
 	]
 		.filter((s) => s.rows.length)
-		.map((s) => ({ ...s, rows: s.rows.sort((a, b) => rank(b) - rank(a)) }))
+		.map((s) => ({
+			...s,
+			rows: groupWheelLinks(s.rows).sort((a, b) => rank(b) - rank(a)),
+		}))
 		.sort((a, b) => rank(b.rows[0]) - rank(a.rows[0]))
 }
 
@@ -270,12 +304,17 @@ function picker(
 	options: Record<string, string>,
 	test: (entry: Entry, value: string) => boolean,
 	all = 'Все',
+	resource?: (id: number) => CardSource | undefined,
 ) {
 	return {
 		label,
 		options: withAll(
 			all,
-			Object.entries(options).map(([value, label]) => ({ value, label })),
+			Object.entries(options).map(([value, label]) => ({
+				value,
+				label,
+				resource: resource?.(Number(value)),
+			})),
 		),
 		test,
 	}
@@ -300,6 +339,7 @@ export function filters(
 			),
 			usesPoint,
 			'Любые',
+			(id) => ({ kind: 'points', id }),
 		)
 	switch (view) {
 		case 'points':
@@ -376,6 +416,10 @@ export function filters(
 					options(groups),
 					(e, v) => String(e.group?.id) === v,
 					'Все группы',
+					(id) => {
+						const group = groups.find((g) => g.id === id)
+						return group && { kind: 'group', group }
+					},
 				),
 			]
 	}

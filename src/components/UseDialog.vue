@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { resourceOfEntry } from './catalogTable'
+import { type CardSource } from '../composables/useResourceCard'
 import { useParametersStore } from '../stores/parametersStore'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -28,6 +30,7 @@ import {
 
 /** what is being used: an item copy, the ability of a perk, the item that fell on the wheel or the end change of an effect */
 export type UseSubject = {
+	resource?: CardSource
 	title: string
 	/** the text of the main button, «Использовать» by default */
 	action?: string
@@ -133,6 +136,7 @@ const copiesOf = (login: Login, itemId?: number) =>
 		.map((i) => ({
 			value: String(i.id),
 			label: i.name,
+			resource: { kind: 'item' as const, id: i.itemId },
 			counter: usesCounter(i),
 		}))
 
@@ -257,6 +261,7 @@ const sections = computed<FormSection[]>(() => {
 						...(subject?.entries ?? []).map((e) => ({
 							value: String(e.entryId),
 							label: e.text ?? '',
+							resource: resourceOfEntry(e),
 						})),
 						...(allowActionSkips.value && subject?.applyMode === 'one'
 							? [{ value: noActionChoice, label: 'Без действий' }]
@@ -433,6 +438,7 @@ watch(
 	<FormDialog
 		:location
 		:open="!!subject"
+		:title-resource="subject?.resource"
 		:title="subject?.title ?? ''"
 		:subtitle="subject?.text"
 		:checks="[{ fields: ['targets'], check: transferProblem }]"

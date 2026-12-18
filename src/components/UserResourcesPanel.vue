@@ -7,7 +7,6 @@ import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useToastStore } from '../stores/toastStore'
 import { useResourceCard } from '../composables/useResourceCard'
-import CatalogHoverCard from './CatalogHoverCard.vue'
 import ResourceList from './ResourceList.vue'
 import UiButton from './ui/UiButton.vue'
 import UiIcon from './ui/UiIcon.vue'
@@ -78,7 +77,7 @@ const emptyLabels = {
 	perks: 'Нет перков',
 	effects: 'Нет эффектов',
 }
-const { trigger, card, close, scrollList } = useResourceCard()
+const { close } = useResourceCard()
 
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
@@ -238,13 +237,7 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				"
 			/>
 		</div>
-		<ResourceList
-			:resources="selected"
-			:category
-			:query
-			:trigger
-			@scroll="scrollList"
-		>
+		<ResourceList :resources="selected" :category :query>
 			<template #header="{ count }">
 				<UiTableHeader
 					class="player-panel__header"
@@ -267,7 +260,6 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				</div>
 			</template>
 		</ResourceList>
-		<CatalogHoverCard v-if="card" v-bind="card" side="left" />
 	</aside>
 </template>
 

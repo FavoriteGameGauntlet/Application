@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref } from 'vue'
 import type { ExchangeOffer, ExchangeUse } from '../../../api-facade/contracts'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
@@ -19,6 +20,8 @@ import {
 import { paymentCosts, useExchangeSide, confirmationRows } from '../exchange'
 import ExchangeBalance from './ExchangeBalance.vue'
 import ExchangeLabel from './ExchangeLabel.vue'
+
+const { preview, trigger } = useResourceCard()
 
 const { offer } = defineProps<{ offer: ExchangeOffer }>()
 const location = interfacePages.exchanges.children
@@ -137,7 +140,9 @@ async function pay(picked: Record<number, number[]>) {
 							:limit="side.limit"
 						>
 							<template #label="{ index }"
-								><ExchangeLabel :item="side.options.value[index]"
+								><ExchangeLabel
+									v-bind="preview(side.options.value[index].labelResource)"
+									:item="side.options.value[index]"
 							/></template>
 							<template #meta="{ index }"
 								><ExchangeBalance :row="side.options.value[index]" in-list
@@ -148,8 +153,12 @@ async function pay(picked: Record<number, number[]>) {
 								v-for="(row, index) in side.options.value"
 								:key="index"
 								class="item"
+								v-bind="preview(row.resource)"
+								:tabindex="row.resource ? 0 : undefined"
 							>
-								<strong><ExchangeLabel :item="row" /></strong>
+								<strong v-bind="trigger(row.labelResource)" data-card-label
+									><ExchangeLabel :item="row"
+								/></strong>
 								<ExchangeBalance :row />
 							</div>
 						</template>
@@ -179,11 +188,15 @@ async function pay(picked: Record<number, number[]>) {
 				</div>
 				<div
 					v-for="(row, index) in rows"
+					v-bind="preview(row.entry)"
+					tabindex="0"
 					:key="index"
 					class="dialog__table-row"
 					role="row"
 				>
-					<span class="dialog__name" role="cell">{{ row.name }}</span>
+					<span class="dialog__name" data-card-label role="cell">{{
+						row.name
+					}}</span>
 					<span
 						class="dialog__right dialog__delta"
 						:class="row.gain ? 'dialog__delta--gain' : 'dialog__delta--loss'"

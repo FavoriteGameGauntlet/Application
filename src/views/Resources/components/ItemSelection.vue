@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { useId } from 'vue'
 import type { UserItem } from '../../../api-facade/contracts'
 import UiCounter from '../../../components/ui/UiCounter.vue'
 import { usesCounter } from '../../../utils/formatResource'
+
+const { preview } = useResourceCard()
 
 defineProps<{ copies: UserItem[]; fixed?: boolean; requireUses?: boolean }>()
 const selected = defineModel<number>()
@@ -14,6 +17,7 @@ const group = useId()
 			<label
 				v-if="!fixed || item.id === selected"
 				class="choice"
+				v-bind="preview({ kind: 'item', id: item.itemId })"
 				:class="{
 					'choice--selected':
 						!fixed && copies.length > 1 && selected === item.id,
@@ -27,7 +31,7 @@ const group = useId()
 					:value="item.id"
 					:disabled="requireUses && item.usesLeft === 0"
 				/>
-				<span>{{ index + 1 }}</span>
+				<span data-card-label>{{ index + 1 }}</span>
 				<UiCounter class="counter" v-bind="usesCounter(item)" />
 			</label>
 		</template>
@@ -61,6 +65,7 @@ const group = useId()
 	border-color: var(--accent);
 }
 input {
+	cursor: inherit;
 	accent-color: var(--accent);
 	height: 16px;
 	width: 16px;

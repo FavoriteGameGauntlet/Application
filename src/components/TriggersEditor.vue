@@ -59,6 +59,7 @@ const pointTypeGroups = computed<OptionGroup[]>(() => [
 	{ options: [{ value: ANY, label: 'Любые очки' }] },
 	{
 		options: store.targets.points.map(({ id, name }) => ({
+			resource: { kind: 'points' as const, id },
 			value: String(id),
 			label: name,
 		})),
@@ -79,6 +80,7 @@ const itemGroups = computed<OptionGroup[]>(() => [
 	{ options: [{ value: ANY, label: 'Любой предмет' }] },
 	{
 		options: store.targets.item.map(({ id, name }) => ({
+			resource: { kind: 'item' as const, id },
 			value: String(id),
 			label: name,
 		})),

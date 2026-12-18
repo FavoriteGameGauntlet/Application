@@ -16,26 +16,56 @@ export type ResourceRowContent = {
 </script>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { CardTrigger } from '../composables/useResourceCard'
 import { formatPointValue } from '../utils/format'
 import { quantity } from '../utils/quantity'
 import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 
-defineProps<{ content: ResourceRowContent }>()
+const { content, card } = defineProps<{
+	content: ResourceRowContent
+	card?: CardTrigger
+}>()
+// Catalog choices and expandable stacks have a row action. Other rows only link the name.
+const nameOnly = computed(() => !!card && content.expanded === undefined)
 </script>
 
 <template>
-	<button
-		type="button"
+	<component
+		:is="nameOnly ? 'div' : 'button'"
+		:type="nameOnly ? undefined : 'button'"
+		v-bind="nameOnly ? undefined : card"
 		class="resource-row"
 		:class="{
-			perk: content.perkKind,
+			perk: content.perkKind && !card,
 			expandable: content.expanded !== undefined,
 		}"
 	>
 		<span class="headline">
-			<b :title="content.name">{{ content.name }}</b>
-			<span v-if="content.perkKind" class="perk-type">
+			<b data-card-label>
+				<span v-if="nameOnly" v-bind="card" role="button">{{
+					content.name
+				}}</span>
+				<template v-else>{{ content.name }}</template>
+			</b>
+			<span
+				v-if="content.perkKind && card"
+				class="perk-icon"
+				role="img"
+				:aria-label="
+					content.perkKind === 'active' ? 'Активный перк' : 'Пассивный перк'
+				"
+			>
+				<UiIcon
+					v-if="content.perkKind === 'active'"
+					name="bolt"
+					:size="16"
+					color="var(--accent-press)"
+				/>
+				<UiIcon v-else name="infinity" :size="16" />
+			</span>
+			<span v-else-if="content.perkKind" class="perk-type">
 				{{ content.perkKind === 'active' ? 'Активный' : 'Пассивный'
 				}}<span class="perk-unit"> перк</span>
 			</span>
@@ -92,7 +122,7 @@ defineProps<{ content: ResourceRowContent }>()
 			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />
 			<span>{{ fact.text }}</span>
 		</span>
-	</button>
+	</component>
 </template>
 
 <style scoped>
@@ -108,8 +138,7 @@ defineProps<{ content: ResourceRowContent }>()
 	color: var(--text-strong);
 	overflow-wrap: anywhere;
 }
-.resource-row[aria-pressed],
-.expandable {
+button.resource-row {
 	cursor: pointer;
 }
 .resource-row[aria-pressed] {
@@ -122,17 +151,16 @@ defineProps<{ content: ResourceRowContent }>()
 	height: 1px;
 	background: var(--border-subtle);
 }
-.resource-row:hover,
-.resource-row:is([aria-pressed='true'], [data-card-open]) {
+.resource-row[aria-pressed]:hover,
+.resource-row[aria-pressed='true'] {
 	background: var(--surface-sunken);
 }
-.resource-row:has(.quantity):hover,
+.resource-row[aria-pressed]:has(.quantity):hover,
 .resource-row:has(.quantity)[aria-pressed='true'],
-.resource-row:not([aria-pressed]):hover,
-.resource-row[data-card-open] {
+.expandable:hover {
 	background: var(--surface-page);
 }
-.resource-row:is([aria-pressed='true'], [data-card-open])::after {
+.resource-row[aria-pressed='true']::after {
 	content: '';
 	position: absolute;
 	inset: 10px auto 10px 0;
@@ -201,6 +229,13 @@ defineProps<{ content: ResourceRowContent }>()
 .item-count .ui-icon {
 	color: var(--text-muted);
 	font: var(--type-caption);
+}
+.perk-icon {
+	display: flex;
+	align-self: flex-start;
+	align-items: center;
+	height: 1lh;
+	color: var(--text-muted);
 }
 .perk-type {
 	flex: none;

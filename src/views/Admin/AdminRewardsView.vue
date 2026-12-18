@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { triggerResource } from '../../components/catalogTable'
+import { useResourceCard } from '../../composables/useResourceCard'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
 import UiPicker from '../../components/ui/UiPicker.vue'
@@ -43,6 +45,8 @@ import {
 import { rewardChange } from '../../utils/formatResource'
 import { LoadingStatus, makeLoadingState } from '../../utils/loadingState'
 
+const { trigger } = useResourceCard()
+
 const sessionStore = useSessionStore()
 
 const location = interfacePages['admin-rewards']
@@ -60,14 +64,18 @@ onBeforeUnmount(() => {
 	disposed = true
 })
 
-const optionsOf = (targets: CatalogOption[]) =>
-	targets.map(({ id, name }) => ({ value: String(id), label: name }))
+const optionsOf = (targets: CatalogOption[], kind?: 'points' | 'item') =>
+	targets.map(({ id, name }) => ({
+		value: String(id),
+		label: name,
+		resource: kind ? { kind, id } : undefined,
+	}))
 
 const filters = computed(() => ({
 	'point-type': {
 		any: 'Любые очки',
 		missing: 'Тип очков удалён',
-		options: optionsOf(catalog.targets.points),
+		options: optionsOf(catalog.targets.points, 'points'),
 	},
 	'end-state': {
 		any: 'Любой исход',
@@ -85,7 +93,7 @@ const filters = computed(() => ({
 	item: {
 		any: 'Любой предмет',
 		missing: 'Предмет удалён',
-		options: optionsOf(catalog.targets.item),
+		options: optionsOf(catalog.targets.item, 'item'),
 	},
 }))
 
@@ -343,14 +351,18 @@ const rows = computed(() => {
 				<span class="primary" role="cell">{{
 					triggerEventLabel(rule.trigger.eventKind)
 				}}</span>
-				<span class="filter" role="cell">{{
-					filterLabel(rule.trigger) || '—'
-				}}</span>
+				<span
+					class="filter"
+					role="cell"
+					v-bind="trigger(triggerResource(rule.trigger))"
+					>{{ filterLabel(rule.trigger) || '—' }}</span
+				>
 				<template v-if="rule.entries.length">
 					<div class="table-cell-list" role="cell">
 						<UiChange
 							v-for="(change, index) in rule.entries.map(rewardChange)"
 							:key="index"
+							v-bind="trigger(change.resource)"
 							:tone="change.tone"
 							>{{ change.text }}</UiChange
 						>

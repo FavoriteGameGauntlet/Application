@@ -276,7 +276,6 @@ const count = computed(() =>
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row--body:hover,
 .row--editing {
 	background: var(--surface-sunken);
 }

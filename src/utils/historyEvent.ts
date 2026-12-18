@@ -75,7 +75,21 @@ export const historyDetails = (
 			label: 'Получатель',
 			value: entry.receiverLogin && nameOf(entry.receiverLogin),
 		},
-		{ label: 'Группа колеса', value: entry.wheelGroupId },
+		{
+			label: 'Группа колеса',
+			value: entry.wheelGroupId,
+			resource:
+				entry.wheelGroupId == null
+					? undefined
+					: {
+							kind: 'wheel-ref' as const,
+							category:
+								entry.eventKind === 'wheel_row_applied'
+									? ('changes' as const)
+									: ('games' as const),
+							groupId: entry.wheelGroupId,
+						},
+		},
 		{
 			label: 'Исход игры',
 			value: entry.endState && gameEndStateLabels[entry.endState],

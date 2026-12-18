@@ -89,7 +89,9 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 
 	/** the user screens show the catalog too, so they are refreshed */
 	const refreshUserData = (kind: CatalogKind) =>
-		kind === 'point-types' ? useResourcesStore().loadPointTypes() : undefined
+		kind === 'point-types'
+			? useResourcesStore().loadPointTypes()
+			: useResourcesStore().invalidateCatalog(kind)
 
 	const saveEntry = async (
 		kind: CatalogKind,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { catalogInterface } from '../../interface/application'
 import ChoiceList from '../../components/ChoiceList.vue'
@@ -30,6 +31,9 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 
 import type { WheelCatalogGroup } from '../../api-facade/contracts'
+
+const { trigger } = useResourceCard()
+
 const {
 	view,
 	kind,
@@ -238,7 +242,9 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 				v-if="emptyGroup && !emptyGroup.system && !state"
 				class="empty-group"
 			>
-				<span>{{ emptyGroup.name }}</span>
+				<span v-bind="trigger({ kind: 'group', group: emptyGroup })">{{
+					emptyGroup.name
+				}}</span>
 				<span>{{ repeatRule(emptyGroup) }}</span>
 				<template v-if="kind === 'changes'">
 					<span v-if="!emptyGroup.cost.length">Бесплатно</span>
@@ -246,6 +252,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 						<span>Цена прокрута</span>
 						<span
 							v-for="(cost, i) in price(emptyGroup, resources.pointTypes)"
+							v-bind="trigger(emptyGroup.cost[i])"
 							:key="i"
 							>{{ cost }}</span
 						>

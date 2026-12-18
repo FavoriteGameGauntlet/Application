@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { CardTrigger } from '../composables/useResourceCard'
 import type { JournalEntry } from '../api-facade/contracts'
 import { useMembersStore } from '../stores/membersStore'
 import {
@@ -11,6 +12,7 @@ import UiBadge from './ui/UiBadge.vue'
 
 const { entry, showAffected = true } = defineProps<{
 	entry: JournalEntry
+	card?: CardTrigger
 	showAffected?: boolean
 }>()
 const participant = computed(() => otherParticipant(entry))
@@ -19,7 +21,13 @@ const members = useMembersStore()
 
 <template>
 	<span class="summary">
-		<span class="summary__title">{{ historyEventTitle(entry) }}</span>
+		<span
+			class="summary__title"
+			:data-card-label="!entry.subjectName || undefined"
+			><span v-bind="entry.subjectName ? undefined : card">{{
+				historyEventTitle(entry)
+			}}</span></span
+		>
 		<UiBadge
 			v-if="entry.actualChangeValue != null"
 			class="summary__amount"
@@ -33,9 +41,9 @@ const members = useMembersStore()
 		>
 			{{ historyValue(entry, entry.actualChangeValue) }}
 		</UiBadge>
-		<span v-if="entry.subjectName" class="summary__fact">{{
-			entry.subjectName
-		}}</span>
+		<span v-if="entry.subjectName" class="summary__fact" data-card-label
+			><span v-bind="card">{{ entry.subjectName }}</span></span
+		>
 		<span v-if="entry.receiverLogin" class="summary__fact"
 			>Получатель {{ members.nameOf(entry.receiverLogin) }}</span
 		>

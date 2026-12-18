@@ -10,13 +10,14 @@ defineProps<{
 	view: CatalogCardView
 	entry: CatalogCardEntry
 	compact?: boolean
+	kindLabel?: string
 }>()
 </script>
 <template>
 	<header class="identity" :class="{ compact }">
 		<span class="symbol"><UiIcon :name="catalogIcon(view)" :size="21" /></span>
 		<div class="intro">
-			<div class="kind">{{ catalogKindLabel(view, entry) }}</div>
+			<div class="kind">{{ kindLabel ?? catalogKindLabel(view, entry) }}</div>
 			<h3 v-if="compact">{{ entry.name }}</h3>
 			<h2 v-else>{{ entry.name }}</h2>
 		</div>

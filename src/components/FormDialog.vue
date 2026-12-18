@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CardSource } from '../composables/useResourceCard'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import ColorPicker from './ColorPicker.vue'
 import RowsEditor from './RowsEditor.vue'
@@ -44,6 +45,7 @@ type Props = {
 	location: InterfaceLocation
 	open: boolean
 	title?: string
+	titleResource?: CardSource
 	/** the line under the title, an array for several lines */
 	subtitle?: string | string[]
 	/** the title is a name that keeps its case, not a heading in capitals */
@@ -441,6 +443,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		:location
 		:open
 		:title
+		:title-resource
 		:subtitle
 		:plain-title
 		:width="dialogWidth"
@@ -448,6 +451,9 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		@close="!busy && emit('close')"
 		@submit="onSubmit"
 	>
+		<template v-if="$slots.subtitle" #subtitle
+			><slot name="subtitle"
+		/></template>
 		<template v-if="$slots.lead" #lead>
 			<slot name="lead" />
 		</template>
@@ -468,7 +474,11 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		<fieldset class="form__sections" :disabled="busy" :aria-busy="busy">
 			<slot />
 			<template v-for="(section, i) in sections" :key="i">
-				<UiFormSection v-if="isSectionShown(section)" :title="section.title">
+				<UiFormSection
+					v-if="isSectionShown(section)"
+					:title="section.title"
+					:title-resource="section.titleResource"
+				>
 					<template v-if="section.aside || countOf(section)" #aside>
 						<UiSegmented
 							v-if="section.aside"

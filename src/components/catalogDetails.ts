@@ -17,6 +17,8 @@ import {
 	type CatalogCardView,
 	type CatalogTone,
 	itemEntryTone,
+	triggerResource,
+	resourceOfEntry,
 	modifierTags,
 } from './catalogTable'
 
@@ -25,17 +27,16 @@ export type CatalogLink = {
 	iconLabel: string
 	from?: CardSource
 	name: string
-	value: string
+	changes: { value: string; who?: string }[]
 	context?: string
 	note?: string
-	who?: string
 	tone: CatalogTone
 	modifier: boolean
 }
 
 export type Line = {
 	row?: ItemEntryRow
-	pointTypeId?: number
+	resource?: CardSource
 	label?: string
 	hint?: string
 	text: string
@@ -61,6 +62,7 @@ function actions(title: string, source: Actions): Section {
 		const chosen = row.who === 'chosen'
 		return {
 			row,
+			resource: resourceOfEntry(row),
 			label: chosen ? 'Выбранному игроку' : 'Владельцу',
 			text: chosen ? text.replace(/ \(выбранным игрокам\)$/, '') : text,
 			tone: itemEntryTone(row),
@@ -78,8 +80,10 @@ function actions(title: string, source: Actions): Section {
 	return { kind: 'actions', title, lines, note }
 }
 
-export const price = (group: WheelCatalogGroup, types: PointType[]) =>
-	group.cost.map((c) => formatCost(c, types))
+export const price = (
+	group: Pick<WheelCatalogGroup, 'cost'>,
+	types: PointType[],
+) => group.cost.map((c) => formatCost(c, types))
 
 export function repeatRule(group: WheelCatalogGroup) {
 	const entries = group.kind === 'games' ? 'Начатые игры' : 'Применённые пункты'
@@ -92,7 +96,11 @@ export const repeatLabel = (group: WheelCatalogGroup) =>
 	group.system ? '—' : group.noRepeat ? 'Запрещены' : 'Разрешены'
 
 export const wheelFacts = (group: WheelCatalogGroup) => [
-	{ label: 'Группа', value: group.name },
+	{
+		label: 'Группа',
+		value: group.name,
+		resource: { kind: 'group' as const, group },
+	},
 	{ label: 'Повторы', value: repeatLabel(group) },
 ]
 
@@ -178,6 +186,7 @@ export function perkRecovery(ability: PerkAbility): Line[] {
 		const completed =
 			trigger.eventKind === 'game_ended' && trigger.gameEndState === 'completed'
 		lines.push({
+			resource: triggerResource(trigger),
 			label: completed ? 'За прохождение игры' : triggerEventText(trigger),
 			text: trigger.action === 'add_charge' ? '+1 заряд' : 'Сброс зарядов',
 		})
@@ -218,7 +227,10 @@ function expiry({ duration, endCondition }: CatalogEntry): Section {
 		}
 	lines.push({ icon: 'flag', text: effectThreshold(endCondition) })
 	for (const trigger of effectTriggerDetails(endCondition))
-		lines.push({ text: triggerEventText(trigger) })
+		lines.push({
+			text: triggerEventText(trigger),
+			resource: triggerResource(trigger),
+		})
 	return {
 		kind: 'expiry',
 		title: duration ? 'Условия завершения' : 'Условие завершения',
@@ -230,10 +242,7 @@ function modifiers(title: string, entry: CatalogEntry): Section {
 	return {
 		kind: 'modifiers',
 		title,
-		lines: modifierTags(entry).map((tag, i) => ({
-			...tag,
-			pointTypeId: entry.modifiers?.[i]?.pointTypeId,
-		})),
+		lines: modifierTags(entry),
 	}
 }
 

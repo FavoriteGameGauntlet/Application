@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	historyCard,
+} from '../../../composables/useResourceCard'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { JournalEntry } from '../../../api-facade/contracts'
 import HistoryChainList from './HistoryChainList.vue'
@@ -12,6 +16,8 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useToastStore } from '../../../stores/toastStore'
 import { formatHistoryMoment } from '../../../utils/calendar'
 import { historyDetails, historyEventTitle } from '../../../utils/historyEvent'
+
+const { preview, trigger } = useResourceCard()
 
 const { entry } = defineProps<{ entry: JournalEntry }>()
 const emit = defineEmits<{ close: []; select: [entry: JournalEntry] }>()
@@ -134,7 +140,7 @@ const openParent = async () => {
 				</dd>
 				<template v-for="fact in details" :key="fact.label"
 					><dt>{{ fact.label }}</dt>
-					<dd>{{ fact.value }}</dd></template
+					<dd v-bind="trigger(fact.resource)">{{ fact.value }}</dd></template
 				>
 			</dl>
 			<UiButton
@@ -143,12 +149,14 @@ const openParent = async () => {
 				type="button"
 				:disabled="entry.parent?.eventId == null"
 				@click="openParent"
+				v-bind="preview(parent && historyCard(parent))"
 			>
 				<span v-if="!entry.parent">Нет причины</span>
 				<template v-else-if="entry.parent.eventId != null">
 					<span class="relation__label">{{ linkLabel }}</span>
 					<span
 						class="relation__event"
+						data-card-label
 						:title="parent && historyEventTitle(parent)"
 						>{{ parent ? historyEventTitle(parent) : 'Открыть событие' }}</span
 					>

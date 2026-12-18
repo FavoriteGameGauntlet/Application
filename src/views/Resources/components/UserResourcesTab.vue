@@ -17,7 +17,7 @@ import { useToastStore } from '../../../stores/toastStore'
 import ItemSelection from './ItemSelection.vue'
 import ResourceDrawer from './ResourceDrawer.vue'
 import ResourceTable from './ResourceTable.vue'
-import { resourceRows, type ResourceRow } from './resourceRows'
+import { rowCard, resourceRows, type ResourceRow } from './resourceRows'
 import { useResourceActions } from './useResourceActions'
 
 const { kind } = defineProps<{ kind: ResourceKind }>()
@@ -248,7 +248,11 @@ watch(selected, (row) => {
 		v-if="dialog?.command === 'discard' && itemGroup"
 		:location="resourceInterface.items.children.discard"
 		open
-		:text="`«${itemGroup.name}» исчезнет без применения у игрока ${members.nameOf(user)}.`"
+		:text="{
+			resource: rowCard(dialog.row),
+			name: itemGroup.name,
+			after: ` исчезнет без применения у игрока ${members.nameOf(user)}.`,
+		}"
 		:confirm-disabled="blocked"
 		ok-label="Сбросить"
 		@close="closeDialog"
@@ -267,7 +271,12 @@ watch(selected, (row) => {
 		v-if="dialog?.command === 'end'"
 		:location="effects.end"
 		open
-		:text="`Завершить эффект «${dialog.row.name}» у игрока ${members.nameOf(user)}? При досрочном завершении изменения не применятся.`"
+		:text="{
+			resource: rowCard(dialog.row),
+			before: 'Завершить эффект ',
+			name: dialog.row.name,
+			after: ` у игрока ${members.nameOf(user)}? При досрочном завершении изменения не применятся.`,
+		}"
 		:confirm-disabled="blocked"
 		ok-label="Завершить"
 		@close="closeDialog"

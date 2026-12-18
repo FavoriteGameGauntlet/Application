@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	type CardSource,
+} from '../../composables/useResourceCard'
 import UiAddLink from './UiAddLink.vue'
 
 type Props = {
 	title?: string
+	titleResource?: CardSource
 	/** what the section is for, shown while `isEmpty` */
 	empty?: string
 	isEmpty?: boolean
@@ -15,6 +20,7 @@ type Props = {
 
 defineProps<Props>()
 
+const { trigger } = useResourceCard()
 const emit = defineEmits<{ add: [] }>()
 </script>
 
@@ -23,6 +29,7 @@ const emit = defineEmits<{ add: [] }>()
 		<div v-if="title || $slots.aside" class="ui-form-section__head">
 			<h3
 				v-if="title"
+				v-bind="trigger(titleResource)"
 				class="ui-form-section__title"
 				:class="{ 'ui-form-section__title--invalid': invalid }"
 			>

@@ -5,7 +5,6 @@ import type { UserResources } from '../api-facade/contracts'
 import { RouteName } from '../router/routeNames'
 import { useResourceCard } from '../composables/useResourceCard'
 import { useJournalStore } from '../stores/journalStore'
-import CatalogHoverCard from './CatalogHoverCard.vue'
 import ResourceList from './ResourceList.vue'
 import { interfacePages as pages } from '../interface/application'
 
@@ -28,7 +27,7 @@ const linkTo = (tab: string): RouteLocationRaw => ({
 	query: mine || tab === 'points' ? undefined : { user: resources?.user.login },
 })
 const journal = useJournalStore()
-const { trigger, card, close, scrollList } = useResourceCard()
+const { close } = useResourceCard()
 watch([() => resources?.user.login, () => journal.revision], close)
 </script>
 
@@ -39,19 +38,12 @@ watch([() => resources?.user.login, () => journal.revision], close)
 				<h2 class="tile__title">{{ locations[category].label }}</h2>
 				<RouterLink class="tile__link" :to="linkTo(category)">Все</RouterLink>
 			</div>
-			<ResourceList
-				class="tile__list"
-				:resources
-				:category
-				:trigger
-				@scroll="scrollList"
-			>
+			<ResourceList class="tile__list" :resources :category>
 				<template #empty>
 					<span class="tile__empty" role="status">Пусто</span>
 				</template>
 			</ResourceList>
 		</section>
-		<CatalogHoverCard v-if="card" v-bind="card" side="right" />
 	</div>
 </template>
 

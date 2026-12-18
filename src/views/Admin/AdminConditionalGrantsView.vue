@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -24,6 +25,8 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 import { useToastStore } from '../../stores/toastStore'
 import { grantModifierConflict } from '../../utils/condition'
 import UiBadge from '../../components/ui/UiBadge.vue'
+
+const { preview } = useResourceCard()
 
 const sessionStore = useSessionStore()
 
@@ -65,6 +68,7 @@ const perkOptions = computed(() =>
 			return {
 				value: String(perk.id),
 				label: perk.name,
+				resource: { kind: 'perk' as const, id: perk.id },
 				disabled: !!hint,
 				hint,
 			}
@@ -212,7 +216,13 @@ const onRemove = async () => {
 
 const removalText = computed(() =>
 	removing.value
-		? `Удалить выдачу перка «${perkName(removing.value.perkId)}»? Автоматически выданный перк будет отозван, в том числе у вышедших участников. Перки, выданные вручную, останутся.`
+		? {
+				resource: { kind: 'perk' as const, id: removing.value.perkId },
+				before: 'Удалить выдачу перка ',
+				name: perkName(removing.value.perkId),
+				after:
+					'? Автоматически выданный перк будет отозван, в том числе у вышедших участников. Перки, выданные вручную, останутся.',
+			}
 		: '',
 )
 </script>
@@ -258,7 +268,13 @@ const removalText = computed(() =>
 					(store.busy || opening ? 'Выполняется запрос' : undefined)
 				"
 			>
-				<span class="name" role="cell">{{ perkName(grant.perkId) }}</span>
+				<span
+					class="name"
+					role="cell"
+					tabindex="0"
+					v-bind="preview({ kind: 'perk', id: grant.perkId })"
+					>{{ perkName(grant.perkId) }}</span
+				>
 				<div class="links" role="cell">
 					<RouterLink
 						class="link"

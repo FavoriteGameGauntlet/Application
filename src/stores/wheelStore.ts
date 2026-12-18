@@ -403,6 +403,12 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			needsUseForm(entry.entries, login, entry.applyMode ?? 'all')
 		) {
 			pendingUse.value = {
+				resource: {
+					kind: 'wheel-ref',
+					category: 'changes',
+					groupId: applied.source.groupId,
+					id: entry.id,
+				},
 				title: `Применить «${entry.name}»`,
 				action: 'Применить',
 				text: entry.description ?? '',
@@ -475,6 +481,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		applying.value = true
 
 		const group = resultGroup.value?.name ?? ''
+		const entryId = resultEntry.value?.id
 		const toast = useToastStore()
 
 		const startsGame = resultStartsGame.value
@@ -521,6 +528,16 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 				if (applied.result.isManualChange) {
 					await useManualStore().startWheel({
+						groupId: applied.source.groupId,
+						resource:
+							entryId == null
+								? undefined
+								: {
+										kind: 'wheel-ref',
+										category: 'changes',
+										groupId: applied.source.groupId,
+										id: entryId,
+									},
 						name: applied.result.name,
 						group,
 						description:

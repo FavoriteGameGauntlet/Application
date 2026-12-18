@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
+
 import { computed, ref, watch } from 'vue'
 import { playWheelTick } from '../../../services/wheelSound'
 import { useWheelSoundStore } from '../../../stores/wheelSoundStore'
 import { useWheelSpinTrack, type WheelDisplayProps } from '../wheelDisplay'
+
+const { preview } = useResourceCard()
 
 type Phase = 'idle' | 'spin' | 'hold' | 'settle' | 'result'
 
@@ -323,11 +327,12 @@ const streaks = computed(() => {
 				v-for="card in cards"
 				:key="card.key"
 				class="card"
+				v-bind="preview(cardsByName?.get(card.text))"
 				:class="{ 'card--win': card.win, 'card--ghost': empty }"
 				:style="card.style"
 			>
 				<span class="card__hex"></span>
-				<span class="card__text">{{ card.text }}</span>
+				<span class="card__text" data-card-label>{{ card.text }}</span>
 			</div>
 
 			<span

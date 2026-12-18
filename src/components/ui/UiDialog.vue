@@ -6,6 +6,10 @@ export const inDialog: InjectionKey<boolean> = Symbol('inDialog')
 
 <script setup lang="ts">
 import {
+	useResourceCard,
+	type CardSource,
+} from '../../composables/useResourceCard'
+import {
 	computed,
 	onBeforeUnmount,
 	provide,
@@ -20,10 +24,13 @@ import {
 	type InterfaceLocation,
 } from '../../interface/locations'
 
+const { trigger } = useResourceCard()
+
 type Props = {
 	location: InterfaceLocation
 	open?: boolean
 	title?: string
+	titleResource?: CardSource
 	/** one line under the title; facts of different kinds go in an array, a line each */
 	subtitle?: string | string[]
 	/** the title is a name that keeps its case, not a heading in capitals */
@@ -151,6 +158,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 					>
 						<div
 							class="ui-dialog__title"
+							v-bind="trigger(titleResource)"
 							:class="{ 'ui-dialog__title--plain': plainTitle }"
 						>
 							{{ title ?? locationTitle(location) }}
@@ -161,6 +169,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 							class="ui-dialog__subtitle"
 						>
 							{{ line }}
+						</div>
+						<div v-if="$slots.subtitle" class="ui-dialog__subtitle">
+							<slot name="subtitle" />
 						</div>
 						<slot name="title-after" />
 					</div>

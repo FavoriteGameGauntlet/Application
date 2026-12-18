@@ -4,6 +4,7 @@
 @import './styles/spacing.css';
 @import './styles/normalize.css';
 @import './styles/base.css';
+@import './styles/resourceLink.css';
 
 :root {
 	--form-control-height: var(--space-10);

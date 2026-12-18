@@ -267,10 +267,6 @@ const reviewedGame = computed(() =>
 	border-top: 1px solid var(--border-subtle);
 }
 
-.row--body:hover {
-	background: var(--surface-sunken);
-}
-
 .cell {
 	display: flex;
 	flex-direction: column;

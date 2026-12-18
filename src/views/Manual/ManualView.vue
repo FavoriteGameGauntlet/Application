@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard, historyCard } from '../../composables/useResourceCard'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -23,6 +24,8 @@ import { formatMoment } from '../../utils/format'
 import { usesCounter } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 import manualHeaderUrl from './manual-header.svg?no-inline'
+
+const { trigger } = useResourceCard()
 
 type RowType = Row['type']
 type RowError = {
@@ -95,7 +98,11 @@ const resourceOptions = (type: RowType) => {
 				? resourcesStore.personalTypes
 				: resourcesStore.sharedTypes
 
-		return types.map((t) => ({ value: String(t.id), label: t.name }))
+		return types.map((t) => ({
+			value: String(t.id),
+			label: t.name,
+			resource: { kind: 'points' as const, id: t.id },
+		}))
 	}
 
 	const kinds = { item: 'items', perk: 'perks', effect: 'effects' } as const
@@ -103,6 +110,7 @@ const resourceOptions = (type: RowType) => {
 	return (resourcesStore.catalogs[kinds[type]] ?? []).map((o) => ({
 		value: String(o.id),
 		label: o.name,
+		resource: { kind: type, id: o.id },
 	}))
 }
 
@@ -110,6 +118,7 @@ const itemsForRemoval = (row: Row) =>
 	userItems(row).map((item) => ({
 		value: String(item.id),
 		label: item.name,
+		resource: { kind: 'item' as const, id: item.itemId },
 		counter: usesCounter(item),
 	}))
 
@@ -446,10 +455,22 @@ watch(
 				<span class="hero__accent"></span>
 				<div class="hero__source">
 					<span class="card__label">Выпало на колесе</span>
-					<span class="hero__group">{{ draft.group }}</span>
+					<span
+						class="hero__group"
+						v-bind="
+							trigger({
+								kind: 'wheel-ref',
+								category: 'changes',
+								groupId: draft.groupId,
+							})
+						"
+						>{{ draft.group }}</span
+					>
 				</div>
 				<div class="hero__result">
-					<span class="hero__name">{{ draft.name }}</span>
+					<span class="hero__name" v-bind="trigger(draft.resource)">{{
+						draft.name
+					}}</span>
 					<span v-if="draft.description" class="hero__desc">{{
 						draft.description
 					}}</span>
@@ -494,7 +515,10 @@ watch(
 							</span>
 						</span>
 						<span class="entry__changes">
-							<HistoryEventSummary :entry="draft.entry" />
+							<HistoryEventSummary
+								:entry="draft.entry"
+								:card="trigger(historyCard(draft.entry))"
+							/>
 						</span>
 					</div>
 				</div>
@@ -506,7 +530,9 @@ watch(
 							? 'Использован предмет'
 							: 'Использован перк'
 					}}</span>
-					<span class="hero__name">{{ draft.name }}</span>
+					<span class="hero__name" v-bind="trigger(draft.resource)">{{
+						draft.name
+					}}</span>
 					<span v-if="draft.description" class="hero__desc">{{
 						draft.description
 					}}</span>

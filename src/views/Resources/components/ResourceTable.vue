@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import ItemUses from '../../../components/ItemUses.vue'
 import JournalSourceLabel from '../../../components/JournalSourceLabel.vue'
@@ -17,11 +18,14 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { formatMoment } from '../../../utils/format'
 import { thresholdEventName } from '../../../utils/effectCondition'
 import {
+	rowCard,
 	columns,
 	sortedRows,
 	type InventoryView,
 	type ResourceRow,
 } from './resourceRows'
+
+const { preview, trigger, close } = useResourceCard()
 
 const { view, user, query, rows, menu } = defineProps<{
 	view: InventoryView
@@ -33,7 +37,11 @@ const { view, user, query, rows, menu } = defineProps<{
 	loading: boolean
 	menu: (row: ResourceRow) => RowMenuItems
 }>()
-defineEmits<{ open: [row: ResourceRow]; retry: [] }>()
+const emit = defineEmits<{ open: [row: ResourceRow]; retry: [] }>()
+function openRow(row: ResourceRow) {
+	close()
+	emit('open', row)
+}
 const store = useResourcesStore()
 const effects = resourceInterface.effects.children
 const title = computed(() =>
@@ -126,10 +134,11 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 				role="row"
 				:items="menu(row)"
 				:label="'Действия с ресурсом «' + row.name + '»'"
-				@click="$emit('open', row)"
+				@open="close"
+				@click="openRow(row)"
 			>
-				<div class="col" role="cell">
-					<button type="button" class="name resource-link">
+				<div class="col" role="cell" v-bind="preview(rowCard(row))">
+					<button type="button" class="name" data-card-label>
 						{{ row.name }}
 					</button>
 					<UiBadge v-if="row.kind === 'pending' && row.change.isManualChange"
@@ -157,6 +166,7 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						<span
 							v-for="(tag, i) in tags"
 							:key="i"
+							v-bind="trigger(tag.resource)"
 							:class="['change', tag.tone]"
 							>{{ tag.text }}</span
 						>
@@ -196,9 +206,11 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 						<template v-for="(line, index) in row.lines" :key="index">
 							<span role="cell">{{ line.recipient }}</span>
 							<span role="cell"
-								><span :class="['change', line.tone]">{{
-									line.text
-								}}</span></span
+								><span
+									v-bind="trigger(line.resource)"
+									:class="['change', line.tone]"
+									>{{ line.text }}</span
+								></span
 							>
 						</template>
 						<template v-if="!row.lines.length"
@@ -216,7 +228,6 @@ watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
 		</template>
 	</UiScrollTable>
 </template>
-<style scoped src="../../../styles/resourceLink.css"></style>
 <style scoped>
 .slots,
 .row--body {

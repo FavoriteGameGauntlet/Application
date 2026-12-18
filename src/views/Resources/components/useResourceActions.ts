@@ -6,7 +6,7 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { formatMoment } from '../../../utils/format'
 import { needsUseForm } from '../../../utils/itemUse'
-import type { ResourceRow } from './resourceRows'
+import { rowCard, type ResourceRow } from './resourceRows'
 
 type Command = 'use' | 'discard' | 'end' | 'apply'
 type Action = { command: Command; row: ResourceRow; itemId?: number }
@@ -167,6 +167,7 @@ export function useResourceActions(
 			return
 		const { row } = action
 		const base = {
+			resource: rowCard(row),
 			holder: user.value,
 			title: 'Использовать «' + row.name + '»',
 			conditions: [],

@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import {
+	useResourceCard,
+	type CardSource,
+} from '../../composables/useResourceCard'
 import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiIcon from './UiIcon.vue'
 import UiUserAvatar from './UiUserAvatar.vue'
 
+const { preview } = useResourceCard()
+
 export type PickOption = {
 	value: string
+	resource?: CardSource
 	label: string
 	/** the quiet text at the end of the row */
 	meta?: string
@@ -60,6 +67,7 @@ const toggle = (option: PickOption) => {
 			v-for="(o, index) in options"
 			:key="o.value"
 			class="ui-pick-list__row"
+			v-bind="preview(o.resource)"
 			:class="{
 				'ui-pick-list__row--on': isOn(o.value),
 				'ui-pick-list__row--off': isLocked(o),
@@ -88,7 +96,7 @@ const toggle = (option: PickOption) => {
 				:src="o.avatarUrl"
 				:size="26"
 			/>
-			<span class="ui-pick-list__label"
+			<span class="ui-pick-list__label" data-card-label
 				><slot name="label" :index>{{ o.label }}</slot></span
 			>
 			<slot name="meta" :index>
