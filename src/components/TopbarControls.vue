@@ -47,7 +47,7 @@ const onLogOut = () => {
 </script>
 
 <template>
-	<NotificationBell @open="menuOpen = false" />
+	<NotificationBell :in-party @open="menuOpen = false" />
 	<div ref="userMenu" class="user-menu">
 		<button
 			ref="userTrigger"

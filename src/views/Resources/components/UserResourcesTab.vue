@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePageState } from '../../../composables/usePageState'
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { Login, ResourceKind } from '../../../api-facade/contracts'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
 import { actionSummary } from '../../../components/catalogDetails'
@@ -8,8 +9,7 @@ import { effectContent, perkContent } from '../../../components/resourceContent'
 import type { ResourceRowContent } from '../../../components/ResourceRow.vue'
 import { formatMoment } from '../../../utils/format'
 import UseDialog from '../../../components/UseDialog.vue'
-import UiField from '../../../components/ui/UiField.vue'
-import UiTabs from '../../../components/ui/UiTabs.vue'
+import UiPicker from '../../../components/ui/UiPicker.vue'
 import { resourceInterface } from '../../../interface/application'
 import { useJournalStore } from '../../../stores/journalStore'
 import { useMembersStore } from '../../../stores/membersStore'
@@ -74,21 +74,28 @@ const loading = computed(
 		(kind === 'effects' &&
 			(!catalog.value || !pending.value || !effectStates.has(user.value))),
 )
-const states = computed(() => [
+const states = [
 	{ value: 'effects', label: 'Активные' },
-	{
-		value: 'pending',
-		label: effects.pending.label,
-		mark:
-			!failed.value &&
-			!loading.value &&
-			pending.value?.length &&
-			!session.isReadOnly &&
-			store.canApplyEndChange(user.value)
-				? 'Есть изменения, которые можно применить'
-				: undefined,
+	{ value: 'pending', label: effects.pending.label },
+]
+const route = useRoute()
+const router = useRouter()
+const openPending = computed(
+	() =>
+		kind === 'effects' &&
+		route.query.pending === '1' &&
+		user.value === session.login,
+)
+watch(
+	openPending,
+	(open) => {
+		if (!open) return
+		selectState('pending')
+		// Consume the notification link so it works again on the same tab.
+		void router.replace({ query: { ...route.query, pending: undefined } })
 	},
-])
+	{ immediate: true },
+)
 watch(
 	[user, () => journal.revision, retry],
 	async ([login], _, onCleanup) => {
@@ -145,19 +152,23 @@ function content(row: ResourceRow): ResourceRowContent {
 				store.effectTimeLeft(user.value, row.effect, 'мин'),
 				row.entry?.endCondition,
 			)
-		case 'pending':
+		case 'pending': {
+			const time = formatMoment(row.change.completedDate)
 			return {
 				name: row.name,
 				brief: actionSummary(row.change),
-				facts: [{ text: formatMoment(row.change.completedDate) }],
+				facts: [
+					{ text: time, icon: 'clock', label: 'Эффект завершён ' + time },
+				],
 			}
+		}
 	}
 }
 const empty = {
 	items: 'Нет предметов',
 	perks: 'Нет перков',
 	effects: 'Нет активных эффектов',
-	pending: 'Нет ожидающих изменений',
+	pending: 'Нет ожидающих эффектов',
 }
 const {
 	commands,
@@ -192,7 +203,7 @@ watch([user, view], () => {
 		:state-active="kind === 'effects' && view !== defaultState(user)"
 		@reset="resetFilters"
 		:kind
-		:title="view === 'pending' ? 'Изменения' : undefined"
+		:show-all="openPending"
 		v-model:user="user"
 		:rows
 		:columns="columns[view]"
@@ -205,17 +216,13 @@ watch([user, view], () => {
 		@change="itemId = undefined"
 	>
 		<template v-if="kind === 'effects'" #state>
-			<UiField group label="Состояние" class="state">
-				<UiTabs
-					compact
-					variant="pill"
-					arrow-navigation
-					:model-value="view"
-					:items="states"
-					aria-label="Состояние эффектов"
-					@update:model-value="selectState"
-				/>
-			</UiField>
+			<UiPicker
+				label="Состояние"
+				:model-value="view"
+				:options="states"
+				:active="view !== defaultState(user)"
+				@update:model-value="selectState"
+			/>
 		</template>
 		<template v-if="slotsLeft !== undefined" #actions>
 			<span class="slots"
@@ -285,10 +292,6 @@ watch([user, view], () => {
 	/>
 </template>
 <style scoped>
-.state.state {
-	flex: none;
-	width: auto;
-}
 .slots {
 	color: var(--text-muted);
 	font: var(--type-body-sm);

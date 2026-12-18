@@ -30,7 +30,6 @@ const {
 	showAll,
 } = defineProps<{
 	kind: keyof typeof resourceInterface
-	title?: string
 	rows: Row[]
 	columns: Column<Row>[]
 	content: (row: Row) => ResourceRowContent
@@ -53,7 +52,13 @@ const members = useMembersStore()
 const { close } = useResourceCard()
 const query = usePageState('query', '')
 const selectedId = usePageState<number>('selected')
-if (showAll) query.value = ''
+watch(
+	() => showAll,
+	(all) => {
+		if (all) query.value = ''
+	},
+	{ immediate: true },
+)
 if (initialId !== undefined) selectedId.value = initialId
 const sortKey = computed(() => order.value.key)
 const descending = computed(() => order.value.descending)
@@ -114,6 +119,7 @@ watch(
 <template>
 	<FilterPanel
 		class="filters"
+		:class="{ 'filters--effects': kind === 'effects' }"
 		v-model:query="query"
 		:aria-label="resourceInterface[kind].children.filters.label"
 		search-label="Поиск по названию ресурса"
@@ -147,7 +153,7 @@ watch(
 		</div>
 	</FilterPanel>
 	<ChoiceList
-		:title="title ?? resourceInterface[kind].label"
+		:title="resourceInterface[kind].label"
 		:rows="choices"
 		:current="choices.find((c) => c.id === currentId)"
 		:total="loading || failed ? undefined : rows.length"
@@ -221,18 +227,8 @@ watch(
 	.filters {
 		--filter-field-width: 190px;
 	}
-	.filters:has(.ui-tabs) {
-		--filter-field-width: 165px;
-	}
-}
-@container (max-width:760px) {
-	.filters:has(.ui-tabs) {
-		--filter-field-width: 120px;
-		gap: var(--space-2);
-		padding-inline: var(--space-3);
-	}
-	.filters:has(.ui-tabs) .sort {
-		width: 165px;
+	.filters--effects {
+		--filter-field-width: clamp(144px, 24cqi, 190px);
 	}
 }
 </style>

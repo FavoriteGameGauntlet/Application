@@ -37,3 +37,9 @@ test('Wheel labels keep the game term for all count categories', () => {
 	assert.equal(quantityUnit(2, 'прокрут'), 'прокрута')
 	assert.equal(quantityUnit(5, 'прокрут'), 'прокрутов')
 })
+
+test('Completed effect counts agree in the notification', () => {
+	assert.equal(quantity(1, 'завершённый эффект'), '1 завершённый эффект')
+	assert.equal(quantity(3, 'завершённый эффект'), '3 завершённых эффекта')
+	assert.equal(quantity(11, 'завершённый эффект'), '11 завершённых эффектов')
+})

@@ -120,6 +120,12 @@ let ticker: ReturnType<typeof setInterval> | undefined
 
 usePresence()
 
+function refreshPendingEffects() {
+	if (!session.season?.access.canWrite || !session.login) return
+	// A failed background check must not block the party or fill the notification history.
+	void resources.loadPendingEndChanges(session.login).catch(() => undefined)
+}
+
 let lastAccessFailure: string | undefined
 const refreshAccess = async () => {
 	if (disposed) return
@@ -171,6 +177,7 @@ const refreshAccess = async () => {
 		}
 
 		if (isReady.value) {
+			refreshPendingEffects()
 			if (reloadGame) {
 				await Promise.all([
 					useParametersStore().load(),
@@ -193,6 +200,7 @@ const refreshAccess = async () => {
 		const me = await api.session.getMe()
 		if (disposed) return
 		session.me = me
+		refreshPendingEffects()
 
 		if (disposed) return
 		await Promise.all([

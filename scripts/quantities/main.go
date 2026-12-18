@@ -47,8 +47,11 @@ func main() {
 		log.Fatal(err)
 	}
 	lem := dictionary{Lemmatizer: engine}
-	// RuLemma 0.8.5 leaves the wheel term unchanged for every count.
-	nominative := map[string]forms{"прокрут": {"прокрут", "прокрута", "прокрутов"}}
+	// RuLemma 0.8.5 leaves the wheel term and the participle unchanged for every count.
+	nominative := map[string]forms{
+		"прокрут":            {"прокрут", "прокрута", "прокрутов"},
+		"завершённый эффект": {"завершённый эффект", "завершённых эффекта", "завершённых эффектов"},
+	}
 	for _, phrase := range phrases {
 		nominative[phrase] = lem.countForms(phrase)
 	}
