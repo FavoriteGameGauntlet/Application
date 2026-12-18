@@ -15,6 +15,8 @@ import { errorBody } from '../../api-facade/errors'
 import UserResourcesPanel from '../../components/UserResourcesPanel.vue'
 import UiIconButton from '../../components/ui/UiIconButton.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { vScrollPosition } from '../../composables/useScrollPosition'
+import { usePageNavigation } from '../../composables/usePageState'
 import { usePresence } from '../../composables/usePresence'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { RouteName } from '../../router/routeNames'
@@ -37,6 +39,10 @@ import MiniTimer from './components/MiniTimer.vue'
 import PartyStartBanner from './components/PartyStartBanner.vue'
 
 const route = useRoute()
+const { player, admin, revision, viewport } = usePageNavigation()
+const page = computed(
+	() => String(route.name) + ':' + (route.params.login ?? ''),
+)
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const manualStore = useManualStore()
@@ -304,7 +310,7 @@ onBeforeUnmount(() => {
 				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
 			}"
 		>
-			<AppSidebar :compact="pinned && narrow" />
+			<AppSidebar :player :admin :compact="pinned && narrow" />
 
 			<div class="main">
 				<AppTopbar in-party>
@@ -323,6 +329,8 @@ onBeforeUnmount(() => {
 				<div class="workspace" :class="{ 'workspace--pinned': pinned }">
 					<div
 						class="scroll"
+						v-scroll-position="viewport(page)"
+						:key="revision + ':' + page"
 						:class="{
 							'scroll--contained':
 								route.meta.admin ||
@@ -351,6 +359,7 @@ onBeforeUnmount(() => {
 					</div>
 					<UserResourcesPanel
 						v-if="panelMode"
+						:key="revision"
 						id="player-resources"
 						ref="panel"
 						class="resource-panel"

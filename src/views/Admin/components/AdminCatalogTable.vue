@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import { type Change, changeText } from '../../../utils/formatResource'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { useAdminRows } from './useAdminRows'
@@ -57,9 +58,9 @@ const resources = useResourcesStore()
 const grants = useConditionalGrantsStore()
 const toast = useToastStore()
 
-const query = ref('')
+const query = usePageState('query', '')
 /** the entry in the drawer */
-const openId = ref<number>()
+const openId = usePageState<number>('openId')
 function openRow(id: number) {
 	close()
 	openId.value = id
@@ -80,7 +81,7 @@ const entries = computed((): CatalogEntry[] | undefined => {
 	return list?.filter((e) => e.isShared === (view === 'shared'))
 })
 
-const selection = ref('')
+const selection = usePageState('selection', '')
 const isPoints = computed(() => kind.value === 'point-types')
 const modes = {
 	all: 'Все сразу',
@@ -218,6 +219,15 @@ watch(
 const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
 	store.loadCatalog(kind.value),
 )
+watch([loadingRows, failedRows, entries], ([loading, failed, list]) => {
+	if (
+		!loading &&
+		!failed &&
+		list &&
+		!list.some((entry) => entry.id === openId.value)
+	)
+		openId.value = undefined
+})
 void loadRows()
 const catalogTitles = {
 	points: 'Типы личных очков',
@@ -386,7 +396,8 @@ const catalogTitles = {
 		</template></AdminList
 	>
 	<CatalogEntryDrawer
-		v-if="current"
+		v-if="current && !loadingRows && !failedRows"
+		:key="current.id"
 		:view
 		:entry="current"
 		@close="openId = undefined"

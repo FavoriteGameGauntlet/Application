@@ -1,4 +1,5 @@
-import { ref, shallowRef } from 'vue'
+import { usePageState } from './usePageState'
+import { ref, shallowRef, watch } from 'vue'
 
 export type TableSortDirection = 'ascending' | 'descending'
 
@@ -19,14 +20,34 @@ export function compareTableBounds(
 }
 
 export function useTableSort<Column extends SortableColumn | undefined>(
+	columns: readonly NonNullable<Column>[],
 	initialColumn: Column,
 	initialDirection?: unknown,
 ) {
-	const sortColumn = shallowRef(initialColumn)
+	// Store a position, not a column whose comparator can capture a page instance.
+	const saved = usePageState<{ index: number; direction: TableSortDirection }>(
+		'sort',
+	)
+	const previous =
+		initialDirection === undefined && saved.value
+			? columns[saved.value.index]
+			: undefined
+	const sortColumn = shallowRef<Column>(previous ?? initialColumn)
 	const sortDirection = ref<TableSortDirection>(
 		initialDirection === 'ascending' || initialDirection === 'descending'
 			? initialDirection
-			: (initialColumn?.direction ?? 'ascending'),
+			: previous
+				? saved.value!.direction
+				: (initialColumn?.direction ?? 'ascending'),
+	)
+	watch(
+		[sortColumn, sortDirection],
+		([column, direction]) => {
+			saved.value = column
+				? { index: columns.findIndex((c) => c === column), direction }
+				: undefined
+		},
+		{ immediate: true },
 	)
 
 	function sortBy(column: NonNullable<Column>) {

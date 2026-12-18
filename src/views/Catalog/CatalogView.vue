@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { providePageTab, usePageState } from '../../composables/usePageState'
+import { computed } from 'vue'
 import { interfacePages, catalogInterface } from '../../interface/application'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiTabs from '../../components/ui/UiTabs.vue'
@@ -21,10 +22,11 @@ const kinds = [
 	{ value: 'changes', label: catalogInterface.wheel.children.changes.label },
 	{ value: 'games', label: catalogInterface.wheel.children.games.label },
 ]
-const view = ref<Tab>('points')
-const kind = ref<WheelKind>('changes')
+const view = usePageState<Tab>('view', 'points')
+const kind = usePageState<WheelKind>('kind', 'changes')
 const wheel = computed(() => view.value === 'wheel')
 const key = computed(() => (view.value === 'wheel' ? kind.value : view.value))
+providePageTab(() => key.value)
 const { catalog, index, state, incomplete, retry, wheelGroups } =
 	useCatalogData(key)
 const groups = computed(() => wheelGroups.value[kind.value] ?? [])
@@ -46,6 +48,7 @@ const entries = computed<Entry[]>(() =>
 			@update:model-value="view = $event as Tab"
 		/>
 		<CatalogBrowser
+			:key="key"
 			:view
 			:kind
 			:entries

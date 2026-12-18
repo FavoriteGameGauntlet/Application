@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { providePageTab, usePageState } from '../../composables/usePageState'
+import { useMembersStore } from '../../stores/membersStore'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ResourceKind } from '../../api-facade/contracts'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
@@ -23,19 +25,38 @@ const tabs = Object.entries(resourceInterface).map(([value, { label }]) => ({
 const route = useRoute()
 const router = useRouter()
 
-const tab = computed(() => {
-	const value = route.params.tab as string | undefined
-
-	return tabs.some((t) => t.value === value) ? value! : 'points'
-})
-
-const resourceKind = computed(() => tab.value as ResourceKind)
-
 const session = useSessionStore()
+const members = useMembersStore()
+const tab = usePageState('tab', 'points')
+const player = usePageState('player', session.login)
+providePageTab(() => tab.value)
+watch(
+	[() => route.params.tab, () => route.query.user],
+	([target, login]) => {
+		if (route.name !== RouteName.Resources) return
+		if (target) {
+			tab.value = tabs.some((t) => t.value === target)
+				? String(target)
+				: 'points'
+		}
+		if (typeof login === 'string' && login) player.value = login
+		else if (target && target !== 'points' && target !== 'shared')
+			player.value = session.login
+	},
+	{ immediate: true },
+)
+const resourceKind = computed(() => tab.value as ResourceKind)
+watch(
+	[() => members.userOptions, player],
+	([options, login]) => {
+		if (!options.some((o) => o.value === login)) player.value = session.login
+	},
+	{ immediate: true },
+)
 const user = computed({
-	get: () =>
-		(typeof route.query.user === 'string' && route.query.user) || session.login,
+	get: () => player.value,
 	set: (login: string) => {
+		player.value = login
 		void router.replace({
 			query: {
 				...route.query,
@@ -49,7 +70,7 @@ const setTab = (value: string | undefined) =>
 	router.push({
 		name: RouteName.Resources,
 		params: { tab: value },
-		query: route.query,
+		query: { user: user.value === session.login ? undefined : user.value },
 	})
 </script>
 

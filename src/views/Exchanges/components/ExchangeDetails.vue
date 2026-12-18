@@ -121,6 +121,7 @@ async function pay(picked: Record<number, number[]>) {
 	<section class="details" :aria-label="location.preview.label">
 		<UiScrollArea
 			class="body"
+			:remember="'offer:' + offer.id"
 			tabindex="0"
 			:inert="confirming || !!choices || busy"
 		>
@@ -131,7 +132,10 @@ async function pay(picked: Record<number, number[]>) {
 			<div class="sections">
 				<section v-for="side in sides" :key="side.label" class="options">
 					<span class="label side-head">{{ side.label }}</span>
-					<UiScrollArea class="option-scroll">
+					<UiScrollArea
+						class="option-scroll"
+						:remember="'offer:' + offer.id + ':' + side.label"
+					>
 						<UiPickList
 							v-if="side.chooses"
 							v-model="side.picked.value"

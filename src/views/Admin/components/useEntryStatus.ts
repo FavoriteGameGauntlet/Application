@@ -1,4 +1,5 @@
-import { computed, ref, type Ref } from 'vue'
+import { usePageState } from '../../../composables/usePageState'
+import { computed, type Ref } from 'vue'
 import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
 const statuses = [
 	{ value: 'active', label: 'Действующие' },
@@ -8,7 +9,7 @@ const statuses = [
 export function useEntryStatus<Row extends { deleted: boolean }>(
 	source: Ref<Row[]>,
 ) {
-	const status = ref('active')
+	const status = usePageState('status', 'active')
 	const rows = computed(() =>
 		source.value.filter(
 			(e) =>

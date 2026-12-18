@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { nameMaxLength } from '../../../constants/nameLimits'
 import { computed, ref, watch } from 'vue'
@@ -45,8 +46,8 @@ const sections = [
 	{ value: 'removed', label: 'Удалённые', empty: 'Удалённых игр нет.' },
 ] as const
 const stateOptions = [{ value: 'all', label: 'Все' }, ...sections]
-const state = ref('all')
-const query = ref('')
+const state = usePageState('state', 'all')
+const query = usePageState('query', '')
 
 const actions = computed(() => wishlistStore.actionsFor(user))
 const editingId = ref<number>()
@@ -60,9 +61,9 @@ const editingName = ref('')
 
 watch(
 	() => user,
-	() => {
+	(_, previous) => {
 		editingId.value = undefined
-		query.value = ''
+		if (previous !== undefined) query.value = ''
 		Promise.all([
 			wishlistStore.load(user),
 			wishlistStore.loadRemoved(user),

@@ -95,7 +95,13 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 			emptyText
 		}}</span>
 
-		<UiScrollArea v-else ref="scroll" class="feed__list" @scroll="checkEnd">
+		<UiScrollArea
+			v-else
+			ref="scroll"
+			remember="events"
+			class="feed__list"
+			@scroll="checkEnd"
+		>
 			<div v-for="entry in entries" :key="entry.id" class="event">
 				<span
 					class="event__dot"

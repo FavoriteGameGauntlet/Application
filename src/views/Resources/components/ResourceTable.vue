@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import UiChange from '../../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../../composables/useResourceCard'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import ItemUses from '../../../components/ItemUses.vue'
 import JournalSourceLabel from '../../../components/JournalSourceLabel.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
@@ -62,9 +63,10 @@ const empty = {
 const table = useTemplateRef('table')
 type Column = (typeof columns)[InventoryView][number]
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	columns[view],
 	columns[view][0],
 )
-const sorted = ref(false)
+const sorted = usePageState('sorted', false)
 function sort(column: Column) {
 	if (sorted.value) sortBy(column)
 	else {
@@ -80,13 +82,7 @@ const visible = computed(() => {
 		? sortedRows(found, sortColumn.value, sortDirection.value)
 		: found
 })
-watch(
-	() => user,
-	() => {
-		sorted.value = false
-	},
-)
-watch([() => query, () => user, sorted, sortColumn, sortDirection], () =>
+watch([() => query, sorted, sortColumn, sortDirection], () =>
 	table.value?.scrollToTop(),
 )
 </script>

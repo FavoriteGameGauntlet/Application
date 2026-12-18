@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { usePageState } from '../../composables/usePageState'
+import { computed, watch } from 'vue'
 import FilterPanel from '../../components/FilterPanel.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
@@ -21,9 +22,9 @@ const location = interfacePages.exchanges
 const exchanges = useExchangesStore()
 const resources = useResourcesStore()
 const journal = useJournalStore()
-const availability = ref('all')
-const query = ref('')
-const selectedId = ref<number>()
+const availability = usePageState('availability', 'all')
+const query = usePageState('query', '')
+const selectedId = usePageState<number>('selectedId')
 const filters = [
 	{ value: 'all', label: 'Все' },
 	{ value: 'available', label: 'Доступные' },
@@ -73,6 +74,18 @@ watch(
 	() => journal.revision,
 	() => exchanges.load(),
 	{ immediate: true },
+)
+watch(
+	[() => exchanges.loading, () => exchanges.failed, () => exchanges.list],
+	([loading, failed, list]) => {
+		if (
+			!loading &&
+			!failed &&
+			selectedId.value != null &&
+			!list.some((offer) => offer.id === selectedId.value)
+		)
+			selectedId.value = undefined
+	},
 )
 watch([availability, query], () => {
 	selectedId.value = current.value?.id

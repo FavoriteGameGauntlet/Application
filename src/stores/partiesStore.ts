@@ -26,6 +26,7 @@ export const usePartiesStore = defineStore(StoreName.Parties, () => {
 	const busy = ref(false)
 
 	const clearProgress = () => {
+		useSessionStore().clearPageState()
 		useManualStore().draft = null
 		useCurrentGameStore().current = undefined
 		useTimerStore().clear()

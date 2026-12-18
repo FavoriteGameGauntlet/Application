@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Login } from '../api-facade/contracts'
+import { usePageState, providePageTab } from '../composables/usePageState'
 import { useJournalPages } from '../composables/useJournalPages'
 import { RouteName } from '../router/routeNames'
 import EventFeed from './EventFeed.vue'
@@ -11,10 +12,15 @@ type Props = {
 
 const { login } = defineProps<Props>()
 
-const { entries, pending, ended, more } = useJournalPages(() => ({
-	user: login,
-	period: { hours: 24 },
-}))
+providePageTab(() => login)
+const depth = usePageState('events:' + login, 1)
+const { entries, pending, ended, more } = useJournalPages(
+	() => ({
+		user: login,
+		period: { hours: 24 },
+	}),
+	depth,
+)
 </script>
 
 <template>

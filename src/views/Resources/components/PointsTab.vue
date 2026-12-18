@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../../composables/usePageState'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Login } from '../../../api-facade/contracts'
@@ -37,8 +38,22 @@ const toast = useToastStore()
 const location = resourceInterface.points.children
 const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 
-const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const requestedType = ref(route.query.pointType)
+const query = usePageState('query', '')
+if (typeof route.query.q === 'string') query.value = route.query.q
+const requestedType = usePageState<string>('pointType')
+if (typeof route.query.pointType === 'string')
+	requestedType.value = route.query.pointType
+watch(
+	() => resourcesStore.personalTypes,
+	(types) => {
+		if (
+			requestedType.value &&
+			!types.some((type) => String(type.id) === requestedType.value)
+		)
+			requestedType.value = undefined
+	},
+	{ immediate: true },
+)
 const selected = computed(
 	() =>
 		resourcesStore.personalTypes.find(
@@ -185,6 +200,7 @@ const columns = [
 type Column = (typeof columns)[number]
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
+	columns,
 	initialColumn ?? placeColumn,
 	initialColumn ? route.query.direction : undefined,
 )

@@ -148,6 +148,9 @@ const sections = computed(() => {
 	<section class="details" :aria-label="catalogInterface.card.label">
 		<UiScrollArea
 			ref="body"
+			:remember="
+				'card:' + view + ':' + (entry.group?.id ?? '') + ':' + entry.id
+			"
 			class="body"
 			:class="{ drawer }"
 			:tabindex="drawer ? undefined : 0"

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Me, Season } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
 import { hasPartyAdminRights } from '../utils/partyRole'
@@ -61,6 +61,36 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 				? t + untilEnd
 				: Infinity
 	}
+	// RootView briefly clears the session while reloading the same party.
+	const pageRevision = ref(0)
+	const clearPageState = () => {
+		pageRevision.value++
+	}
+	let lastParty: number | undefined
+	let lastLogin: string | undefined
+	let lastRole: Season['role'] | undefined
+	watch(
+		[
+			login,
+			() => season.value?.id,
+			() => season.value?.role,
+			() => season.value?.access.canRead,
+		],
+		([user, id, role, canRead]) => {
+			if (id == null) return
+			if (
+				!canRead ||
+				(lastParty != null && lastParty !== id) ||
+				(user && lastLogin && lastLogin !== user) ||
+				(lastRole && role !== lastRole)
+			)
+				clearPageState()
+			lastParty = id
+			lastRole = role
+			if (user) lastLogin = user
+		},
+		{ flush: 'sync' },
+	)
 	const accessRevision = ref(0)
 	const invalidateAccess = () => {
 		accessRevision.value++
@@ -79,6 +109,8 @@ export const useSessionStore = defineStore(StoreName.Session, () => {
 		gameTime,
 		gameTimeAt,
 		waitingForEndCheck,
+		pageRevision,
+		clearPageState,
 		accessRevision,
 		invalidateAccess,
 	}

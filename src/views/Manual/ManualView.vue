@@ -500,7 +500,7 @@ watch(
 				@add="addRow"
 			/>
 
-			<UiScrollArea ref="editor" class="card__rows">
+			<UiScrollArea ref="editor" remember="rows" class="card__rows">
 				<div v-if="hiddenSource" class="card card--quiet">
 					Исходная запись скрыта
 				</div>

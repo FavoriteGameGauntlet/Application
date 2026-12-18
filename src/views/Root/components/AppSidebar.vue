@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 import AppLogo from '../../../components/AppLogo.vue'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import { RouteName } from '../../../router/routeNames'
@@ -19,7 +19,11 @@ type NavItem = {
 	alsoActiveOn?: RouteName[]
 }
 
-const { compact } = defineProps<{ compact: boolean }>()
+const { compact } = defineProps<{
+	compact: boolean
+	player: RouteLocationRaw
+	admin: RouteName
+}>()
 
 const route = useRoute()
 const manualStore = useManualStore()
@@ -110,6 +114,11 @@ const isActive = (item: NavItem) =>
 				<UiIcon :name="item.icon" :size="18" />
 				<span class="label">{{ labelOf(item) }}</span>
 			</RouterLink>
+			<span class="divider"></span>
+			<RouterLink class="nav-item" :to="player" :title="hint('К игроку')">
+				<UiIcon name="arrow-left" :size="18" />
+				<span class="label">К игроку</span>
+			</RouterLink>
 		</template>
 
 		<template v-else>
@@ -144,7 +153,7 @@ const isActive = (item: NavItem) =>
 
 				<RouterLink
 					class="nav-item"
-					:to="{ name: RouteName.Admin }"
+					:to="{ name: admin }"
 					:title="hint(pages.admin.label)"
 				>
 					<UiIcon name="shield" :size="18" />
@@ -168,6 +177,7 @@ const isActive = (item: NavItem) =>
 
 <style scoped>
 .sidebar {
+	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -204,7 +214,8 @@ const isActive = (item: NavItem) =>
 .nav-item {
 	position: relative;
 	display: flex;
-	flex: none;
+	flex: 0 1 40px;
+	min-height: 34px;
 	align-items: center;
 	gap: 12px;
 	height: 40px;

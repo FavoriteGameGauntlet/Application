@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { providePageTab, usePageState } from '../../../composables/usePageState'
+import { computed, ref, watch } from 'vue'
 import type { Login, ResourceKind } from '../../../api-facade/contracts'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
@@ -27,11 +28,34 @@ const session = useSessionStore()
 const members = useMembersStore()
 const journal = useJournalStore()
 
-const query = ref('')
-const effectStates = reactive(new Map<Login, 'effects' | 'pending'>())
+const effectStates = usePageState(
+	'effectStates',
+	new Map<Login, 'effects' | 'pending'>(),
+).value
 const view = computed(() =>
 	kind === 'effects' ? (effectStates.get(user.value) ?? 'effects') : kind,
 )
+const listKey = computed(() => JSON.stringify([user.value, view.value]))
+providePageTab(() => listKey.value)
+const saved = usePageState(
+	'lists',
+	new Map<string, { query: string; selectedId?: number }>(),
+).value
+watch(
+	listKey,
+	(key) => {
+		if (!saved.has(key)) saved.set(key, { query: '' })
+	},
+	{ immediate: true, flush: 'sync' },
+)
+const list = computed(() => saved.get(listKey.value)!)
+const query = computed({
+	get: () => list.value.query,
+	set: (value: string) => {
+		list.value.query = value
+		list.value.selectedId = undefined
+	},
+})
 function selectState(value: string | undefined) {
 	if (value === 'effects' || value === 'pending')
 		effectStates.set(user.value, value)
@@ -101,7 +125,12 @@ const rows = computed(() =>
 		catalog.value ?? [],
 	),
 )
-const selectedId = ref<number>()
+const selectedId = computed({
+	get: () => list.value.selectedId,
+	set: (id: number | undefined) => {
+		list.value.selectedId = id
+	},
+})
 const itemId = ref<number>()
 const selected = computed(() =>
 	rows.value.find((row) => row.id === selectedId.value),
@@ -157,23 +186,23 @@ function menu(row: ResourceRow): RowMenuItems {
 		),
 	]
 }
-watch(user, () => {
-	query.value = ''
-})
 watch([user, view], closeDialog)
 watch([user, view, query, failed], () => {
-	selectedId.value = undefined
 	itemId.value = undefined
 	origin = undefined
 })
-watch(selected, (row) => {
-	if (!row) {
-		selectedId.value = undefined
-		return
-	}
-	if (row.kind === 'items' && !selectedItem.value)
-		itemId.value = row.copies.length === 1 ? row.copies[0].id : undefined
-})
+watch(
+	[selected, loading],
+	([row]) => {
+		if (!row) {
+			if (!loading.value && !failed.value) selectedId.value = undefined
+			return
+		}
+		if (row.kind === 'items' && !selectedItem.value)
+			itemId.value = row.copies.length === 1 ? row.copies[0].id : undefined
+	},
+	{ immediate: true },
+)
 </script>
 <template>
 	<FilterPanel
@@ -204,7 +233,7 @@ watch(selected, (row) => {
 		</template>
 	</FilterPanel>
 	<ResourceTable
-		:key="view"
+		:key="listKey"
 		:view
 		:user
 		:rows
@@ -218,7 +247,7 @@ watch(selected, (row) => {
 	/>
 	<ResourceDrawer
 		v-if="selected"
-		:key="selected.id"
+		:key="listKey + selected.id"
 		v-model="itemId"
 		:user
 		:row="selected"

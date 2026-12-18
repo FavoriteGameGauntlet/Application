@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -58,9 +59,9 @@ const isAdding = ref(false)
 const addError = ref<string>()
 let refusedLogin = ''
 
-const query = ref('')
-const role = ref('')
-const membership = ref('')
+const query = usePageState('query', '')
+const role = usePageState('role', '')
+const membership = usePageState('membership', '')
 function clearFilters() {
 	role.value = ''
 	membership.value = ''

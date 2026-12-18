@@ -1,7 +1,7 @@
 import { wheelMinimumCode, wheelMinimumReason } from '../utils/wheelMinimum'
 import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type {
 	ItemUse,
@@ -157,6 +157,14 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		parameters = useParametersStore()
 	const scope = computed(() =>
 		JSON.stringify([session.season?.id, session.login]),
+	)
+	watch(
+		() => session.pageRevision,
+		() => {
+			tab.value = 'points'
+			groupId.value = undefined
+			gameGroupId.value = undefined
+		},
 	)
 	function rememberSpin(key: string, spin: WheelSpinResult) {
 		lastSpinAt.value[key] = Math.max(

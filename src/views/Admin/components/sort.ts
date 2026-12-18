@@ -19,10 +19,10 @@ export function column<Row>(
 ): Column<Row> {
 	return { label, get, right, direction: right ? 'descending' : 'ascending' }
 }
-export function useColumns<Row>(source: Ref<Row[]>) {
+export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
 	const { sortColumn, sortDirection, sortBy } = useTableSort<
 		Column<Row> | undefined
-	>(undefined)
+	>(columns, undefined)
 	const sorted = computed(() => {
 		const key = sortColumn.value?.get
 		if (!key) return source.value

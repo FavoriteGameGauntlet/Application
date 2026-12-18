@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { triggerResource } from '../../components/catalogTable'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { choices } from '../../components/filterOptions'
@@ -280,8 +281,8 @@ const remove = async () => {
 	if (removing.value && (await rewards.remove(removing.value.id)))
 		removing.value = undefined
 }
-const query = ref('')
-const category = ref('')
+const query = usePageState('query', '')
+const category = usePageState('category', '')
 const eventOptions = computed(() =>
 	choices(
 		...Array.from(
@@ -290,7 +291,7 @@ const eventOptions = computed(() =>
 		),
 	),
 )
-watch(eventOptions, (opts) => {
+watch([eventOptions, isLoaded], ([opts]) => {
 	if (isLoaded.value && !opts.some((o) => o.value === category.value))
 		category.value = ''
 })

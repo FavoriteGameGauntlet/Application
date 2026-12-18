@@ -38,9 +38,19 @@ function reset() {
 }
 const filtered = computed(() => props.filters?.some(Boolean))
 const table = useTemplateRef('table')
-const { sorted, selected, direction, sort } = useColumns(toRef(props, 'rows'))
-watch([query, status, () => props.filters?.join(), selected, direction], () =>
-	table.value?.scrollToTop(),
+const { sorted, selected, direction, sort } = useColumns(
+	toRef(props, 'rows'),
+	props.columns,
+)
+watch(
+	[
+		() => query.value,
+		() => status.value,
+		() => props.filters?.join(),
+		() => selected.value,
+		direction,
+	],
+	() => table.value?.scrollToTop(),
 )
 </script>
 

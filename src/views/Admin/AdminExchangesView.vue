@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
@@ -150,9 +151,9 @@ const side = (
 	}
 }
 
-const query = ref('')
+const query = usePageState('query', '')
 
-const kind = ref('')
+const kind = usePageState('kind', '')
 const resources = choices(
 	['points', 'Очки'],
 	['item', 'Предметы'],

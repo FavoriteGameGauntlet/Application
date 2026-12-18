@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { usePageState } from '../../composables/usePageState'
 import UiChange from '../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../composables/useResourceCard'
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { catalogInterface } from '../../interface/application'
 import ChoiceList from '../../components/ChoiceList.vue'
 import ResourceRow, {
@@ -29,7 +30,6 @@ import {
 } from './catalog'
 
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { useSessionStore } from '../../stores/sessionStore'
 
 import type { WheelCatalogGroup } from '../../api-facade/contracts'
 
@@ -58,7 +58,6 @@ defineEmits<{ retry: [] }>()
 const key = computed(() => (view === 'wheel' ? kind : view))
 const wheel = computed(() => view === 'wheel')
 const resources = useResourcesStore()
-const session = useSessionStore()
 const title = computed(() =>
 	view === 'wheel'
 		? kind === 'games'
@@ -70,19 +69,9 @@ const title = computed(() =>
 			? 'Типы очков'
 			: catalogInterface[view].label,
 )
-const query = ref('')
-const picked = ref<string[]>([])
-const selected = ref<
-	Partial<Record<Exclude<Tab, 'wheel'> | WheelKind, string>>
->({})
-
-watch(
-	() => session.season?.id,
-	() => {
-		selected.value = {}
-		reset()
-	},
-)
+const query = usePageState('query', '')
+const picked = usePageState<string[]>('filters', [])
+const selected = usePageState<string>('selected')
 const pickedGroup = computed(() =>
 	wheel.value
 		? groups.find((g) => String(g.id) === picked.value[0])
@@ -91,8 +80,7 @@ const pickedGroup = computed(() =>
 function focusEntry(groupId: number, entryId?: number) {
 	query.value = ''
 	picked.value = [String(groupId)]
-	selected.value[key.value] =
-		entryId === undefined ? undefined : groupId + '-' + entryId
+	selected.value = entryId === undefined ? undefined : groupId + '-' + entryId
 }
 defineExpose({ focusEntry })
 const fields = computed(() =>
@@ -100,10 +88,6 @@ const fields = computed(() =>
 )
 function resetFilters() {
 	picked.value = fields.value.map(() => '')
-}
-function reset() {
-	query.value = ''
-	resetFilters()
 }
 const filtered = computed(() =>
 	state
@@ -155,9 +139,7 @@ const rows = computed(() =>
 		})),
 )
 const current = computed(
-	() =>
-		rows.value.find((row) => row.id === selected.value[key.value]) ??
-		rows.value[0],
+	() => rows.value.find((row) => row.id === selected.value) ?? rows.value[0],
 )
 const links = computed(() => {
 	const entry = current.value?.entry
@@ -189,14 +171,29 @@ const empty = computed(() =>
 					? 'Ничего не найдено'
 					: 'Пока ничего нет',
 )
-watch(key, reset, { immediate: true })
-watch(fields, (options) => {
-	if (state) return
-	for (const [i, field] of options.entries()) {
-		if (!field.options.some((o) => o.value === picked.value[i]))
-			picked.value[i] = ''
-	}
-})
+watch(
+	[fields, () => state],
+	([options, status]) => {
+		if (status) return
+		for (const [i, field] of options.entries()) {
+			if (!field.options.some((o) => o.value === picked.value[i]))
+				picked.value[i] = ''
+		}
+	},
+	{ immediate: true },
+)
+watch(
+	[() => entries, () => state],
+	([list, status]) => {
+		if (
+			!status &&
+			selected.value &&
+			!list.some((entry) => entryKey(entry) === selected.value)
+		)
+			selected.value = undefined
+	},
+	{ immediate: true },
+)
 const listFilters = computed(() => [key.value, query.value, ...picked.value])
 </script>
 <template>
@@ -265,7 +262,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 			<ResourceRow
 				:content="row.content"
 				:aria-pressed="isSelected"
-				@click="selected[key] = row.id"
+				@click="selected = row.id"
 			/>
 		</template>
 		<template #details="{ current }">
