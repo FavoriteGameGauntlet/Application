@@ -2,6 +2,8 @@
 
 ## GitHub Issues and Projects
 
+For a version release, follow the [release playbook](PLAYBOOK.md#releasing-a-version) and skip the issue and project steps throughout this guide. Track the release in its PR and GitHub Releases. Create a release issue only if the user explicitly requests one.
+
 Use [Issues](https://github.com/FavoriteGameGauntlet/Application/issues) for scope, acceptance criteria and dependencies. The private [FGG project](https://github.com/orgs/FavoriteGameGauntlet/projects/1) tracks work across repositories. [Очередь](https://github.com/orgs/FavoriteGameGauntlet/projects/1/views/2) lists open issues by ascending numeric `Порядок`. [Доска](https://github.com/orgs/FavoriteGameGauntlet/projects/1/views/3) groups work by `Status`. Original priorities in imported issues are historical.
 
 Use the GitHub API through `gh` for project operations. Match each item by repository and issue number. For bulk updates, batch the changes and read back the saved values. If access fails, check the API response and report any missing permissions before switching to browser input.
