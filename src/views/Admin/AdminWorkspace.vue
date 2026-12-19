@@ -316,6 +316,9 @@ a {
 	font: inherit;
 	letter-spacing: inherit;
 }
+:root:not([data-theme='dark']) .tile h2 a:hover {
+	color: var(--text-strong);
+}
 .tile h2 a:after {
 	content: '';
 	position: absolute;
