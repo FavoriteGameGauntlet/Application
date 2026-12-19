@@ -15,7 +15,7 @@ import {
 	toPointTypeEntry,
 } from './catalogEntries'
 import { getPointTypes, partyPath } from './context'
-import { fromItemEntryRow } from './rows'
+import { fromActionList } from './rows'
 
 const catalogPath = {
 	'point-types': '/points/types',
@@ -104,9 +104,7 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 				name,
 				description,
 				usesMax: input.usesMax ?? 1,
-				applyMode: input.applyMode ?? 'all',
-				isManualChange: input.isManualChange ?? false,
-				entries: (input.entries ?? []).map(fromItemEntryRow),
+				...fromActionList(input),
 				conditions: input.conditions ?? [],
 			}
 		case 'effects':
@@ -127,11 +125,7 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 					},
 				}),
 				...(input.endChange && {
-					endChange: {
-						applyMode: input.endChange.applyMode,
-						isManualChange: input.endChange.isManualChange,
-						entries: input.endChange.entries.map(fromItemEntryRow),
-					},
+					endChange: fromActionList(input.endChange),
 				}),
 				...(input.duration != null && { durationInSeconds: input.duration }),
 				...(input.modifiers?.length && {
@@ -155,9 +149,7 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 				}),
 				...(ability && {
 					ability: {
-						applyMode: ability.applyMode,
-						isManualChange: ability.isManualChange,
-						entries: ability.entries.map(fromItemEntryRow),
+						...fromActionList(ability),
 						...(ability.uses && { uses: ability.uses }),
 						chargesMax: ability.chargesMax,
 						...(ability.renewalPeriod !== undefined && {

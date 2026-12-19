@@ -1,58 +1,24 @@
-import type {
-	AdminExchangeInput,
-	Api,
-	ApplyMode,
-	ExchangeOffer,
-} from '../contracts'
+import type { AdminExchangeInput, Api, ExchangeOffer } from '../contracts'
 import { http } from '../http'
-import { type NamedChangeEntryDto, toResourceRef } from './changeEntry'
 import { partyPath } from './context'
 import { toPaymentBody } from './payment'
-import { fromCostRow, fromGainRow } from './rows'
+import { fromActionRow } from './rows'
 
-type ExchangeDto = {
-	id: number
-	name: string
-	description: string
-	sourceApplyMode: ApplyMode
-	sourceEntries: NamedChangeEntryDto[]
-	targetApplyMode: ApplyMode
-	targetEntries: NamedChangeEntryDto[]
-}
+type ExchangeDto = AdminExchangeInput & { id: number }
 
-type ExchangeOfferDto = ExchangeDto & {
-	available: boolean
-	unavailableReason?: ExchangeOffer['unavailableReason']
-}
-
-const toSides = (e: ExchangeDto) => ({
-	sourceEntries: e.sourceEntries.map(toResourceRef),
-	targetEntries: e.targetEntries.map(toResourceRef),
-})
-
-const toBody = ({
-	name,
-	description,
-	sourceEntries,
-	sourceApplyMode,
-	targetEntries,
-	targetApplyMode,
-}: AdminExchangeInput) => ({
-	name,
-	description,
-	sourceApplyMode,
-	sourceEntries: sourceEntries.map(fromCostRow),
-	targetApplyMode,
-	targetEntries: targetEntries.map(fromGainRow),
+const toBody = (input: AdminExchangeInput) => ({
+	...input,
+	sourceEntries: input.sourceEntries.map(fromActionRow),
+	targetEntries: input.targetEntries.map(fromActionRow),
 })
 
 export const exchanges: Api['exchanges'] = {
 	list: async () =>
 		(
-			await http.get<{ response: ExchangeOfferDto[] }>(
+			await http.get<{ response: ExchangeOffer[] }>(
 				`${await partyPath()}/exchanges/catalog`,
 			)
-		).body.map((e) => ({ ...e, ...toSides(e) })),
+		).body,
 
 	execute: async (id, { payment, ...use } = {}) => {
 		await http.post(`${await partyPath()}/exchanges/catalog/${id}/use`, {
@@ -70,7 +36,7 @@ export const adminExchanges: Api['admin']['exchanges'] = {
 			)
 		).body
 
-		return { ...exchange, ...toSides(exchange), deleted: false }
+		return { ...exchange, deleted: false }
 	},
 
 	update: async (id, input) => {
@@ -81,7 +47,7 @@ export const adminExchanges: Api['admin']['exchanges'] = {
 			)
 		).body
 
-		return { ...exchange, ...toSides(exchange), deleted: false }
+		return { ...exchange, deleted: false }
 	},
 
 	restore: async (id) => {
@@ -100,10 +66,9 @@ export const adminExchanges: Api['admin']['exchanges'] = {
 		])
 
 		return [
-			...active.body.map((e) => ({ ...e, ...toSides(e), deleted: false })),
+			...active.body.map((e) => ({ ...e, deleted: false })),
 			...(removed?.body ?? []).map((e) => ({
 				...e,
-				...toSides(e),
 				deleted: true,
 			})),
 		]

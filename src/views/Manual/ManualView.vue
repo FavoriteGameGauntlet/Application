@@ -9,11 +9,10 @@ import { actionTags } from '../../components/catalogTable'
 import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiIconButton from '../../components/ui/UiIconButton.vue'
-import ResourceFields, {
+import ResourceChangeRow, {
 	type ResourceAction,
 	type ResourceType,
-} from '../../components/ResourceFields.vue'
+} from '../../components/ResourceChangeRow.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
 import UiScrollArea from '../../components/ui/UiScrollArea.vue'
@@ -58,6 +57,7 @@ const useLabels = {
 	items: 'Использован предмет',
 	perks: 'Использован перк',
 	effects: 'Завершён эффект',
+	exchanges: 'Выполнен обмен',
 }
 
 const parentLabel = computed(() => {
@@ -67,9 +67,12 @@ const parentLabel = computed(() => {
 		case 'free':
 			return 'Главная'
 		case 'use':
-			return { items: 'Предметы', perks: 'Перки', effects: 'Эффекты' }[
-				draft.value.source
-			]
+			return {
+				items: 'Предметы',
+				perks: 'Перки',
+				effects: 'Эффекты',
+				exchanges: 'Обмены',
+			}[draft.value.source]
 		default:
 			return 'Колесо'
 	}
@@ -288,7 +291,7 @@ const views = computed(() =>
 			removesItem,
 			hasAmount: !removesItem && isNumeric(row.type),
 			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
-			action: loses(row) ? ('lose' as const) : ('get' as const),
+			action: loses(row) ? ('remove' as const) : ('add' as const),
 			errorId: result.error ? `manual-row-${row.id}-error` : undefined,
 		}
 	}),
@@ -311,7 +314,7 @@ function setDirection(row: Row, lose: boolean) {
 }
 
 function onType(row: Row, type: ResourceType) {
-	if (type === 'user-item' || row.type === type) return
+	if (type === '' || row.type === type) return
 	const lose = loses(row)
 	row.type = type
 	row.resId = ''
@@ -319,7 +322,7 @@ function onType(row: Row, type: ResourceType) {
 }
 
 function onAction(row: Row, action: ResourceAction) {
-	const lose = action === 'lose'
+	const lose = action === 'remove'
 	if (row.type === 'item' && loses(row) !== lose) {
 		// Taking an item needs a copy ID, while granting one needs a catalogue ID.
 		const items = userItems(row)
@@ -546,81 +549,80 @@ watch(
 					}}</span>
 				</div>
 
-				<div
+				<ResourceChangeRow
 					v-for="(view, i) in views"
 					:key="view.row.id"
 					class="row"
 					role="group"
 					:inert="manualStore.applying"
 					:aria-label="`Изменение ${i + 1}`"
+					v-model:rows="draft.rows"
+					:index="i"
+					variant="manual"
+					:type="view.row.type"
+					:resources="view.resources"
+					:resource="view.row.resId"
+					:copy="view.removesItem"
+					:action="view.action"
+					:amount="view.hasAmount ? view.row.n : '1'"
+					:fixed="!view.hasAmount"
+					:invalid-resource="view.result.error?.field === 'resource'"
+					:invalid-amount="view.result.error?.field === 'amount'"
+					:invalid-action="view.result.error?.field === 'action'"
+					:error-id="view.errorId"
+					@kind="onType(view.row, $event)"
+					@target="view.row.resId = $event"
+					@act="onAction(view.row, $event)"
+					@quantity="view.row.n = $event"
 				>
-					<div class="row__who">
-						<UiPicker
-							label="Кому"
-							:options="view.isShared ? SHARED_WHO : membersStore.userOptions"
-							:model-value="view.isShared ? '' : view.row.who"
-							:disabled="view.isShared"
-							:invalid="view.result.error?.field === 'who'"
-							:aria-describedby="
-								view.result.error?.field === 'who' ? view.errorId : undefined
-							"
-							@update:model-value="onWho(view.row, $event)"
-						/>
-					</div>
-					<ResourceFields
-						variant="manual"
-						:type="view.row.type"
-						:resources="view.resources"
-						:resource="view.row.resId"
-						:copy="view.removesItem"
-						:action="view.action"
-						:amount="view.hasAmount ? view.row.n : '1'"
-						:fixed="!view.hasAmount"
-						:invalid-resource="view.result.error?.field === 'resource'"
-						:invalid-amount="view.result.error?.field === 'amount'"
-						:invalid-action="view.result.error?.field === 'action'"
-						:error-id="view.errorId"
-						@kind="onType(view.row, $event)"
-						@target="view.row.resId = $event"
-						@act="onAction(view.row, $event)"
-						@quantity="view.row.n = $event"
-					/>
-					<output class="row__preview" aria-label="Результат изменения">
-						<span class="row__label">Сейчас</span>
-						<span class="row__label">Станет</span>
-						<span>{{ view.result.was || '—' }}</span>
-						<UiIcon
-							class="row__arrow"
-							aria-hidden="true"
-							name="arrow-right"
-							:size="16"
-						/>
-						<span
-							class="row__now"
-							:class="{
-								'row__now--failed': view.result.error,
-								'row__now--same': view.result.was === view.result.now,
-							}"
-							>{{ view.result.complete ? view.result.now : '—' }}</span
+					<template #who>
+						<div class="row__who">
+							<UiPicker
+								:label="view.action === 'remove' ? 'У кого' : 'Кому'"
+								:options="view.isShared ? SHARED_WHO : membersStore.userOptions"
+								:model-value="view.isShared ? '' : view.row.who"
+								:disabled="view.isShared"
+								:invalid="view.result.error?.field === 'who'"
+								:aria-describedby="
+									view.result.error?.field === 'who' ? view.errorId : undefined
+								"
+								@update:model-value="onWho(view.row, $event)"
+							/>
+						</div>
+					</template>
+					<template #preview>
+						<output class="row__preview" aria-label="Результат изменения">
+							<span class="row__label">Сейчас</span>
+							<span class="row__label">Станет</span>
+							<span>{{ view.result.was || '—' }}</span>
+							<UiIcon
+								class="row__arrow"
+								aria-hidden="true"
+								name="arrow-right"
+								:size="16"
+							/>
+							<span
+								class="row__now"
+								:class="{
+									'row__now--failed': view.result.error,
+									'row__now--same': view.result.was === view.result.now,
+								}"
+								>{{ view.result.complete ? view.result.now : '—' }}</span
+							>
+						</output>
+					</template>
+					<template #error>
+						<p
+							v-if="view.result.error"
+							:id="view.errorId"
+							class="row__error"
+							aria-live="polite"
 						>
-					</output>
-					<UiIconButton
-						class="row__remove"
-						icon="x"
-						size="sm"
-						:label="`Убрать изменение ${i + 1}`"
-						@click="rows.splice(i, 1)"
-					/>
-					<p
-						v-if="view.result.error"
-						:id="view.errorId"
-						class="row__error"
-						aria-live="polite"
-					>
-						<UiIcon name="alert-triangle" :size="16" />
-						{{ view.result.error.text }}
-					</p>
-				</div>
+							<UiIcon name="alert-triangle" :size="16" />
+							{{ view.result.error.text }}
+						</p>
+					</template>
+				</ResourceChangeRow>
 
 				<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
 			</UiScrollArea>
@@ -910,10 +912,6 @@ watch(
 }
 
 .row {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(180px, 1.35fr) 44px;
-	gap: 10px var(--space-3);
-	align-items: end;
 	padding: var(--space-3) var(--space-4);
 	padding-inline-end: var(--end-inset);
 	border-top: 1px solid var(--border-subtle);
@@ -921,13 +919,6 @@ watch(
 
 .row__who {
 	min-width: 0;
-}
-
-.row__remove {
-	grid-column: -2;
-	grid-row: 1 / 3;
-	min-width: 44px;
-	min-height: 100%;
 }
 
 .row__preview {
@@ -978,24 +969,5 @@ watch(
 	margin: 0;
 	font: var(--type-body-sm);
 	color: var(--danger-text);
-}
-
-@container (width < 590px) {
-	.row {
-		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px;
-		gap: var(--space-3) var(--space-2);
-	}
-	.row__remove {
-		grid-row: 1 / 4;
-	}
-}
-
-@container (width < 414px) {
-	.row {
-		grid-template-columns: minmax(0, 1fr) 38px;
-	}
-	.row__remove {
-		grid-row: 1 / 7;
-	}
 }
 </style>

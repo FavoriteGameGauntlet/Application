@@ -1,9 +1,10 @@
+import { isTransfer } from './actionKind'
 import type {
 	ChangeRow,
 	EffectTrigger,
 	GameEndState,
 	HistoryEventKind,
-	ItemEntryRow,
+	ResourceActionRow,
 	PerkTrigger,
 	PointModifierRow,
 	SpinCostRow,
@@ -25,194 +26,116 @@ export const problemOf = <T>(parsed: Parsed<T>) =>
 export const parsedRows = <T>(parsed: Parsed<T>) =>
 	'value' in parsed ? parsed.value : []
 
-const formRow = (row: Partial<FormRow> & Pick<FormRow, 'kind'>): FormRow => ({
-	targetId: '',
-	amount: '1',
-	who: 'self',
-	...row,
-})
-
 export const changeRowsToForm = (
 	rows: ChangeRow[] | SpinCostRow[],
 ): FormRow[] =>
-	rows.map(({ kind, targetId, amount }) =>
-		formRow({ kind, targetId: String(targetId), amount: String(amount) }),
-	)
+	rows.map(({ kind, targetId, amount }) => ({
+		action: amount < 0 ? 'remove' : 'add',
+		kind,
+		targetId: String(targetId),
+		amount: String(Math.abs(amount)),
+		target: 'self',
+	}))
 
-export const itemEntriesToForm = (rows: ItemEntryRow[]): FormRow[] =>
-	rows.map(({ kind, targetId, amount, who }) =>
-		formRow({
-			kind,
-			targetId: targetId === undefined ? '' : String(targetId),
+export const actionsToForm = (rows: ResourceActionRow[]): FormRow[] =>
+	rows.map(
+		({ action, resourceType, resourceId, selection, amount, target }) => ({
+			action,
+			kind: resourceType,
+			targetId: selection === 'pick' ? 'pick' : String(resourceId ?? ''),
 			amount: String(amount),
-			who,
+			target: target ?? 'self',
 		}),
 	)
 
-export const modifiersToForm = (rows: PointModifierRow[]): FormRow[] =>
-	rows.map(({ pointTypeId, amount }) =>
-		formRow({
+export const modifiersToForm = (rows: PointModifierRow[]) =>
+	changeRowsToForm(
+		rows.map(({ pointTypeId, amount }) => ({
 			kind: 'points',
-			targetId: String(pointTypeId),
-			amount: String(amount),
-		}),
+			targetId: pointTypeId,
+			amount,
+		})),
 	)
 
-const isHeldOnce = (kind: string) => kind === 'perk' || kind === 'effect'
+type Variant = 'action' | 'cost' | 'modifier' | 'reward'
 
-const readAmount = (row: FormRow, signed: boolean) => {
-	const amount = Number(row.amount.trim().replace('−', '-'))
+export const fixedAmount = (row: FormRow, variant: string) =>
+	row.kind === 'perk' ||
+	(row.kind === 'effect' && (row.targetId === 'pick' || variant === 'cost'))
 
-	if (!Number.isInteger(amount) || amount === 0) return undefined
-	if (!signed && amount < 0) return undefined
-	// a perk or an effect is held once
-	if (isHeldOnce(row.kind) && Math.abs(amount) !== 1) return undefined
-
-	return amount
-}
-
-const amountRule = (row: FormRow, signed: boolean) =>
-	isHeldOnce(row.kind)
-		? 'должно быть 1: перк или эффект у игрока один'
-		: signed
-			? 'должно быть целым и не нулём'
-			: 'должно быть целым и больше нуля'
-
-const readTarget = (row: FormRow) => {
-	const id = Number(row.targetId)
-
-	return Number.isInteger(id) && id > 0 ? id : undefined
+function amountError(row: FormRow, variant: Variant) {
+	const input = row.amount.trim()
+	const n = Number(input)
+	const max =
+		variant !== 'action' && row.action === 'remove' ? 2147483648 : 2147483647
+	const min =
+		variant === 'reward' &&
+		(row.kind === 'points' || row.kind === 'shared-points')
+			? 0
+			: 1
+	if (!/^\d+$/.test(input) || n > max || n < min)
+		return `должно быть целым числом от ${min} до ${max}`
+	if (fixedAmount(row, variant) && n !== 1) return 'должно быть равно 1'
 }
 
 const parseRows = <T>(
 	rows: FormRow[],
-	signed: boolean,
-	build: (row: FormRow, targetId: number | undefined, amount: number) => T,
-	needsTarget: (row: FormRow) => boolean = () => true,
-	amountOf: (row: FormRow, signed: boolean) => number | string = (
-		row,
-		signed,
-	) => readAmount(row, signed) ?? amountRule(row, signed),
+	variant: Variant,
+	build: (row: ResourceActionRow) => T,
 ): Parsed<T> => {
 	const value: T[] = []
-
 	for (const [i, row] of rows.entries()) {
-		const targetId = readTarget(row)
-		const line = i + 1
-
-		if (needsTarget(row) && targetId === undefined) {
+		const pick = row.targetId === 'pick'
+		const id = Number(row.targetId)
+		if (!row.kind || (!pick && (!Number.isInteger(id) || id <= 0)))
 			return {
 				problem: {
-					text: `Ресурс в строке ${line} должен быть выбран`,
+					text: `Ресурс в строке ${i + 1} должен быть выбран`,
 					row: i,
 					cell: 'target',
 				},
 			}
-		}
-
-		// a transfer moves copies, so its amount is a plain count
-		const rowSigned = signed && row.kind !== 'user-item-transfer'
-		const amount = amountOf(row, rowSigned)
-
-		if (typeof amount === 'string')
+		const problem = amountError(row, variant)
+		if (problem)
 			return {
 				problem: {
-					text: `Количество в строке ${line} ${amount}`,
+					text: `Количество в строке ${i + 1} ${problem}`,
 					row: i,
 					cell: 'amount',
 				},
 			}
-
-		value.push(build(row, targetId, amount))
+		value.push(
+			build({
+				action: row.action,
+				resourceType: row.kind === 'shared-points' ? 'points' : row.kind,
+				selection: pick ? 'pick' : 'catalog',
+				...(!pick && { resourceId: id }),
+				...(!isTransfer(row) && { target: row.target }),
+				amount: Number(row.amount),
+			}),
+		)
 	}
-
 	return { value }
 }
 
-const resourceKind = (row: FormRow) => row.kind as ChangeRow['kind']
-
-/** the copies are picked when the item is used, so the row names no resource */
-const isPickedCopies = (
-	row: FormRow,
-): row is FormRow & { kind: 'user-item' | 'user-item-transfer' } =>
-	row.kind === 'user-item' || row.kind === 'user-item-transfer'
-
-const toChange = (
-	row: FormRow,
-	targetId: number | undefined,
-	amount: number,
-): ChangeRow => ({
-	kind: resourceKind(row),
-	targetId: targetId ?? 0,
-	amount,
-})
-
-const rewardAmountOf = ({ kind, amount: input }: FormRow) => {
-	const text = input.trim().replace('−', '-')
-	const amount = Number(text)
-	if (!/^-?\d+$/.test(text) || amount < -2147483648 || amount > 2147483647)
-		return 'должно быть целым числом от −2 147 483 648 до 2 147 483 647'
-	if (kind === 'perk' && Math.abs(amount) !== 1)
-		return 'должно быть равно 1 для перка'
-	if (kind !== 'points' && amount === 0) return 'должно быть больше нуля'
-	return amount === 0 ? 0 : amount
-}
-
-export const parseRewardRows = (rows: FormRow[]): Parsed<ChangeRow> =>
-	parseRows(rows, true, toChange, undefined, rewardAmountOf)
-
-/**
- * The entries of an effect end change: full item entries, but taking a
- * catalogue item away is not supported (422 ITEM_REMOVAL_NOT_SUPPORTED) —
- * only the copies picked at the apply can be taken.
- */
-export const parseEffectEndEntries = (
-	rows: FormRow[],
-): Parsed<ItemEntryRow> => {
-	const parsed = parseItemEntries(rows)
-	if ('problem' in parsed) return parsed
-
-	for (const [i, row] of parsed.value.entries()) {
-		const text =
-			row.amount < -2147483648 || row.amount > 2147483647
-				? `Количество в строке ${i + 1} должно быть от −2147483648 до 2147483647`
-				: row.kind === 'item' && row.amount < 0
-					? `Ресурс в строке ${i + 1} можно только выдать`
-					: undefined
-
-		if (text) return { problem: { text, row: i, cell: 'amount' } }
+function toChange(row: ResourceActionRow): ChangeRow {
+	return {
+		kind: row.resourceType,
+		targetId: row.resourceId!,
+		amount: row.action === 'remove' && row.amount ? -row.amount : row.amount,
 	}
-
-	return parsed
 }
 
-export const parseCostRows = (rows: FormRow[]): Parsed<SpinCostRow> =>
-	parseRows(rows, false, (row, targetId, amount) => ({
-		kind: resourceKind(row),
-		targetId: targetId ?? 0,
-		amount,
-	}))
-
-export const parseItemEntries = (rows: FormRow[]): Parsed<ItemEntryRow> =>
-	parseRows(
-		rows,
-		true,
-		(row, targetId, amount): ItemEntryRow =>
-			isPickedCopies(row)
-				? { kind: row.kind, amount, who: row.who }
-				: {
-						kind: resourceKind(row),
-						targetId: targetId ?? 0,
-						amount,
-						who: row.who,
-					},
-		(row) => !isPickedCopies(row),
-	)
-
-export const parseModifiers = (rows: FormRow[]): Parsed<PointModifierRow> =>
-	parseRows(rows, true, (_, targetId, amount) => ({
-		pointTypeId: targetId ?? 0,
-		amount,
+export const parseRewardRows = (rows: FormRow[]) =>
+	parseRows(rows, 'reward', toChange)
+export const parseCostRows = (rows: FormRow[]) =>
+	parseRows(rows, 'cost', toChange)
+export const parseActions = (rows: FormRow[]) =>
+	parseRows(rows, 'action', (row) => row)
+export const parseModifiers = (rows: FormRow[]) =>
+	parseRows(rows, 'modifier', (row) => ({
+		pointTypeId: row.resourceId!,
+		amount: toChange(row).amount,
 	}))
 
 /** the narrowing of a trigger as the string the filter cell of a row holds; empty = any */

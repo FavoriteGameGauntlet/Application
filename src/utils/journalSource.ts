@@ -14,11 +14,13 @@ export const journalSourceParts = (
 		case 'item_removed':
 		case 'item_transferred':
 			return { kind: 'предмет', name }
+		case 'perk_transferred':
 		case 'perk_added':
 		case 'perk_uses_changed':
 		case 'perk_charges_changed':
 		case 'perk_removed':
 			return { kind: 'перк', name }
+		case 'effect_transferred':
 		case 'effect_added':
 		case 'effect_removed':
 			return { kind: 'эффект', name }

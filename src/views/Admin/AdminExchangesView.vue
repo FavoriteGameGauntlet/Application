@@ -8,14 +8,13 @@ import AdminList from './components/AdminList.vue'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
-import type {
-	AdminExchange,
-	ApplyMode,
-	SpinCostRow,
-} from '../../api-facade/contracts'
+import type { AdminExchange, ApplyMode } from '../../api-facade/contracts'
 import {
 	nameField,
+	actionSkipsField,
+	manualChangeField,
 	descriptionField,
+	type FormCheck,
 	type FormField,
 	type FormRow,
 	type FormSection,
@@ -35,8 +34,8 @@ import {
 	normalizeChangeSearch,
 } from '../../utils/formatResource'
 import {
-	changeRowsToForm,
-	parseCostRows,
+	actionsToForm,
+	parseActions,
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
@@ -49,61 +48,55 @@ const resourcesStore = useResourcesStore()
 /** the exchange that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
 const editing = ref<{ exchange?: AdminExchange }>()
 
-/** the two sides with a sign between them */
-const sides = 'minmax(0, 1fr) 40px minmax(0, 1fr)'
-
 /** a side with no rows has nothing to pick from, so its segment is off */
 const hasSourceRows = ref(false)
 const hasTargetRows = ref(false)
 
-const applies = (key: string, label: string, hasRows: boolean): FormField => ({
-	key,
-	type: 'segment',
-	label,
-	options: applyModeOptions,
-	disabled: !hasRows,
-})
+function actionList(side: 'source' | 'target'): FormField {
+	const first = side === 'source'
+	const key = `${side}Entries`
+	return {
+		key,
+		label: first ? 'Стоимость' : 'Результат',
+		type: 'rows',
+		variant: 'action',
+		defaultAction: first ? 'remove' : 'add',
+		addLabel: 'Действие',
+		check: (values) => problemOf(parseActions(values[key] as FormRow[])),
+		aside: {
+			key: `${side}Applies`,
+			type: 'segment',
+			label: first ? 'Действия стоимости' : 'Действия результата',
+			options: applyModeOptions,
+			forced: (first ? hasSourceRows.value : hasTargetRows.value)
+				? undefined
+				: 'all',
+		},
+	}
+}
+
+const checks: FormCheck[] = [
+	{
+		fields: ['sourceEntries', 'targetEntries', 'isManualChange'],
+		check: (values) =>
+			!String(values.name ?? '').trim() ||
+			(values.sourceEntries as FormRow[]).length ||
+			(values.targetEntries as FormRow[]).length ||
+			values.isManualChange
+				? undefined
+				: 'В обмене должно быть хотя бы одно действие или ручное изменение',
+	},
+]
 
 const sections = computed<FormSection[]>(() => [
+	{ fields: [{ ...nameField, label: 'Название обмена' }, descriptionField] },
 	{
-		fields: [nameField, descriptionField],
+		fields: [actionList('source'), actionSkipsField('sourceAllowActionSkips')],
 	},
 	{
-		columns: sides,
-		fields: [
-			{
-				key: 'sourceEntries',
-				label: 'Игрок отдаёт',
-				required: 'отдаваемый ресурс',
-				type: 'rows',
-				variant: 'cost',
-				addLabel: 'Ресурс',
-				check: (values) =>
-					problemOf(parseCostRows(values.sourceEntries as FormRow[])),
-				aside: applies(
-					'sourceApplies',
-					'Что игрок отдаёт',
-					hasSourceRows.value,
-				),
-			},
-			{ key: 'arrow', label: '', type: 'arrow' },
-			{
-				key: 'targetEntries',
-				label: 'Игрок получает',
-				required: 'получаемый ресурс',
-				type: 'rows',
-				variant: 'cost',
-				addLabel: 'Ресурс',
-				check: (values) =>
-					problemOf(parseCostRows(values.targetEntries as FormRow[])),
-				aside: applies(
-					'targetApplies',
-					'Что игрок получает',
-					hasTargetRows.value,
-				),
-			},
-		],
+		fields: [actionList('target'), actionSkipsField('targetAllowActionSkips')],
 	},
+	{ fields: [manualChangeField()] },
 ])
 
 const onChange = (values: FormValues) => {
@@ -111,22 +104,16 @@ const onChange = (values: FormValues) => {
 	hasTargetRows.value = (values.targetEntries as FormRow[]).length > 0
 }
 
-const sideRows = (refs: AdminExchange['sourceEntries']): FormRow[] =>
-	changeRowsToForm(
-		refs.map(
-			(r): SpinCostRow => ({
-				kind: r.kind,
-				targetId: r.id,
-				amount: 'amount' in r ? r.amount : 1,
-			}),
-		),
-	)
-
 const initial = computed<FormValues>(() => ({
 	name: editing.value?.exchange?.name ?? '',
 	description: editing.value?.exchange?.description ?? '',
-	sourceEntries: sideRows(editing.value?.exchange?.sourceEntries ?? []),
-	targetEntries: sideRows(editing.value?.exchange?.targetEntries ?? []),
+	sourceEntries: actionsToForm(editing.value?.exchange?.sourceEntries ?? []),
+	targetEntries: actionsToForm(editing.value?.exchange?.targetEntries ?? []),
+	sourceAllowActionSkips:
+		editing.value?.exchange?.sourceAllowActionSkips ?? false,
+	targetAllowActionSkips:
+		editing.value?.exchange?.targetAllowActionSkips ?? false,
+	isManualChange: editing.value?.exchange?.isManualChange ?? false,
 	sourceApplies: editing.value?.exchange?.sourceApplyMode ?? 'all',
 	targetApplies: editing.value?.exchange?.targetApplyMode ?? 'all',
 }))
@@ -136,15 +123,15 @@ watch(initial, onChange)
 const side = (
 	refs: AdminExchange['sourceEntries'],
 	mode: ApplyMode,
-	giving: boolean,
+	optional: boolean,
 ) => {
-	const changes = refs.map((r) =>
-		exchangeChange(r, giving, resourcesStore.pointTypes),
-	)
+	const changes = refs.map((r) => exchangeChange(r, resourcesStore.pointTypes))
 	return {
 		changes,
 		labels: changes.map(changeText),
-		selection: refs.length ? applyModeFacts[mode] : undefined,
+		selection: refs.length
+			? applyModeFacts[mode] + (optional ? ' · Можно пропускать' : '')
+			: undefined,
 	}
 }
 
@@ -162,13 +149,24 @@ const matching = computed(() =>
 		.map((exchange) => ({
 			exchange,
 			deleted: exchange.deleted,
-			give: side(exchange.sourceEntries, exchange.sourceApplyMode, true),
-			get: side(exchange.targetEntries, exchange.targetApplyMode, false),
+			first: side(
+				exchange.sourceEntries,
+				exchange.sourceApplyMode,
+				exchange.sourceAllowActionSkips,
+			),
+			second: side(
+				exchange.targetEntries,
+				exchange.targetApplyMode,
+				exchange.targetAllowActionSkips,
+			),
 		}))
 		.filter(
-			({ exchange: x, give, get }) =>
-				(!kind.value || x.targetEntries.some((e) => e.kind === kind.value)) &&
-				[x.name, x.description, ...give.labels, ...get.labels].some((t) =>
+			({ exchange: x, first, second }) =>
+				(!kind.value ||
+					[...x.sourceEntries, ...x.targetEntries].some(
+						(e) => e.resourceType === kind.value,
+					)) &&
+				[x.name, x.description, ...first.labels, ...second.labels].some((t) =>
 					normalizeChangeSearch(t).includes(normalizeChangeSearch(query.value)),
 				),
 		),
@@ -177,8 +175,8 @@ const { rows, status, statuses } = useEntryStatus(matching)
 const col = column<(typeof matching.value)[number]>
 const columns = [
 	col('Обмен', (r) => r.exchange.name),
-	col('Игрок отдаёт', (r) => r.give.labels[0] ?? '—'),
-	col('Игрок получает', (r) => r.get.labels[0] ?? '—'),
+	col('Стоимость', (r) => r.first.labels[0] ?? '—'),
+	col('Результат', (r) => r.second.labels[0] ?? '—'),
 ]
 const menuOf = (exchange: AdminExchange) =>
 	entryMenu(
@@ -195,9 +193,12 @@ const onSave = async (values: FormValues) => {
 	const input = {
 		name,
 		description: String(values.description).trim(),
-		sourceEntries: parsedRows(parseCostRows(values.sourceEntries as FormRow[])),
+		sourceEntries: parsedRows(parseActions(values.sourceEntries as FormRow[])),
+		sourceAllowActionSkips: values.sourceAllowActionSkips === true,
+		targetAllowActionSkips: values.targetAllowActionSkips === true,
+		isManualChange: values.isManualChange === true,
 		sourceApplyMode: values.sourceApplies as ApplyMode,
-		targetEntries: parsedRows(parseCostRows(values.targetEntries as FormRow[])),
+		targetEntries: parsedRows(parseActions(values.targetEntries as FormRow[])),
 		targetApplyMode: values.targetApplies as ApplyMode,
 	}
 
@@ -229,7 +230,7 @@ void loadRows()
 		@add="editing = {}"
 		:filters="[kind]"
 		:columns="columns"
-		title="Предложения"
+		title="Обмены"
 		empty="Обменов пока нет."
 		:busy="loadingRows"
 		:error="failedRows ? 'Не удалось загрузить обмены.' : undefined"
@@ -239,7 +240,7 @@ void loadRows()
 			><UiPicker
 				v-model="kind"
 				:active="!!kind"
-				label="Тип награды"
+				label="Тип ресурса"
 				:options="resources"
 			/>
 		</template>
@@ -263,10 +264,11 @@ void loadRows()
 				>
 					<span class="primary">{{ row.exchange.name }}</span>
 					<UiBadge v-if="row.exchange.deleted" tone="danger">Удалено</UiBadge>
+					<UiBadge v-if="row.exchange.isManualChange">Ручное изменение</UiBadge>
 				</div>
 
 				<div
-					v-for="key in ['give', 'get'] as const"
+					v-for="key in ['first', 'second'] as const"
 					:key="key"
 					class="cell exchange-side"
 					role="cell"
@@ -293,6 +295,7 @@ void loadRows()
 		:submit-label="editing?.exchange ? 'Сохранить' : 'Создать'"
 		:width="840"
 		:sections
+		:checks
 		:initial
 		@close="editing = undefined"
 		@change="onChange"

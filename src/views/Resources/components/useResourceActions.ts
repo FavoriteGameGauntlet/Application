@@ -201,6 +201,7 @@ export function useResourceActions(
 					text: item?.entries?.length ? '' : row.description,
 					entries: item?.entries ?? [],
 					applyMode: item?.applyMode ?? 'all',
+					allowActionSkips: item?.allowActionSkips,
 					conditions: item?.conditions ?? [],
 					excludeCopyId: item?.id,
 				}
@@ -210,6 +211,7 @@ export function useResourceActions(
 					...base,
 					entries: row.perk.ability?.entries ?? [],
 					applyMode: row.perk.ability?.applyMode ?? 'all',
+					allowActionSkips: row.perk.ability?.allowActionSkips,
 				}
 			case 'pending':
 				return {
@@ -219,6 +221,7 @@ export function useResourceActions(
 					text: 'Эффект завершён ' + formatMoment(row.change.completedDate),
 					entries: row.change.entries,
 					applyMode: row.change.applyMode,
+					allowActionSkips: row.change.allowActionSkips,
 				}
 		}
 	})

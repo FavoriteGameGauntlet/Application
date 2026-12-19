@@ -9,7 +9,7 @@ import {
 import type {
 	CatalogEntry,
 	CatalogKind,
-	ItemEntryRow,
+	ResourceActionRow,
 	ResourceKind,
 	WheelCatalogGroup,
 	WheelCatalogEntry,
@@ -47,12 +47,8 @@ export const catalogViews: { value: CatalogView; label: string }[] = [
 	{ value: 'effects', label: catalogInterface.effects.label },
 ]
 
-// A transfer names the giver. Other changes name the player they affect.
-export function entryRecipient(row: ItemEntryRow) {
-	const chosen =
-		row.kind === 'user-item-transfer'
-			? row.who === 'self'
-			: row.who === 'chosen'
+export function entryRecipient(row: ResourceActionRow) {
+	const chosen = row.action === 'give' || row.target === 'chosen'
 	return chosen ? 'Выбранный игрок' : 'Владелец'
 }
 
@@ -86,7 +82,7 @@ export const modifierTags = (
 		namedChange('points', pointTypeId, amount, label),
 	)
 
-export const actionTags = (entries?: ItemEntryRow[]) =>
+export const actionTags = (entries?: ResourceActionRow[]) =>
 	(entries ?? []).map((row) => entryChange(row))
 
 export const catalogChanges = (entry: CatalogEntry) => [

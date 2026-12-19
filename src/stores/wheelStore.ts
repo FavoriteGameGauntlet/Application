@@ -422,6 +422,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 				text: entry.description ?? '',
 				entries: entry.entries ?? [],
 				applyMode: entry.applyMode ?? 'all',
+				allowActionSkips: entry.allowActionSkips,
 				conditions: [],
 			}
 			return
@@ -444,12 +445,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 
 		const mine = resourcesStore.byUser[login]
 		// a copy picked for an entry can't pay the cost too
-		const picked = pickedUse.value?.userItemIds ?? []
-		const choices = paymentChoices(cost, {
-			...mine,
-			items: mine.items.filter((i) => !picked.includes(i.id)),
-		})
-
+		const choices = paymentChoices(cost, mine, pickedUse.value)
 		if (choices.some(isPicked)) {
 			pendingChoices.value = choices
 			return

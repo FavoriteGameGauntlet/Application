@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { resourceNoun, isTransfer } from '../utils/actionKind'
+import { useToastStore } from '../stores/toastStore'
+import type { PickOption } from './ui/UiPickList.vue'
 import ChangeList from './ChangeList.vue'
 import { actionTags } from './catalogTable'
 import { type CardSource } from '../composables/useResourceCard'
@@ -7,7 +10,7 @@ import { computed, ref, watch } from 'vue'
 import type {
 	ApplyMode,
 	ItemCondition,
-	ItemEntryRow,
+	ResourceActionRow,
 	ItemUse,
 	Login,
 } from '../api-facade/contracts'
@@ -16,28 +19,33 @@ import type { FormField, FormSection, FormValues } from './formDialog'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
-import { picksEntries, pickLimit } from '../utils/applyMode'
-import { itemActionSkips } from '../utils/itemCondition'
+import {
+	picksEntries,
+	pickLimit,
+	noActionChoice,
+	pickedEntryIds,
+} from '../utils/applyMode'
 import { entryChange, changeText, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
 	appliedEntries,
 	actsOnChosen,
-	isTransfer,
+	type UseSlot,
 	needsTargets,
 	useSlots,
 } from '../utils/itemUse'
 
-/** what is being used: an item copy, the ability of a perk, the item that fell on the wheel or the end change of an effect */
+/** Actions of an item, perk, wheel result, completed effect or exchange. */
 export type UseSubject = {
 	resource?: CardSource
 	title: string
 	/** the text of the main button, «Использовать» by default */
 	action?: string
 	text: string
-	entries: ItemEntryRow[]
+	entries: ResourceActionRow[]
 	applyMode: ApplyMode
+	allowActionSkips?: boolean
 	conditions: ItemCondition[]
 	/** whom `self` entries act on; the current user by default */
 	holder?: Login
@@ -53,7 +61,16 @@ type Props = {
 
 const { subject } = defineProps<Props>()
 
-const emit = defineEmits<{ close: []; confirm: [use: ItemUse] }>()
+export type SelectionSummary = {
+	entryId?: number
+	names: string[]
+	owner: Login
+	receiver?: Login
+}
+const emit = defineEmits<{
+	close: []
+	confirm: [use: ItemUse, selections: SelectionSummary[]]
+}>()
 
 const membersStore = useMembersStore()
 const resourcesStore = useResourcesStore()
@@ -68,17 +85,11 @@ const current = ref<FormValues>({})
 const listOf = (values: FormValues, key: string) =>
 	(values[key] as string[] | undefined) ?? []
 
-const noActionChoice = 'none'
-
 const entryIdsOf = (values: FormValues) =>
-	listOf(values, 'entries')
-		.filter((value) => value !== noActionChoice)
-		.map(Number)
+	pickedEntryIds(listOf(values, 'entries'))
 
 const targets = computed(() => listOf(current.value, 'targets'))
-const allowActionSkips = computed(
-	() => subject?.conditions.includes(itemActionSkips) ?? false,
-)
+const allowActionSkips = computed(() => subject?.allowActionSkips ?? false)
 
 const choosesEntries = computed(() => picksEntries(subject?.applyMode))
 
@@ -95,7 +106,7 @@ const transferProblem = () => {
 	if (limit === undefined) return
 	const incoming = new Map<Login, number>()
 	for (const s of slots.value) {
-		if (s.receiver)
+		if (s.kind === 'item' && s.receiver)
 			incoming.set(s.receiver, (incoming.get(s.receiver) ?? 0) + s.count)
 	}
 	for (const [login, count] of incoming) {
@@ -117,9 +128,7 @@ const candidates = computed(() =>
 
 /** the targets only receive copies, nothing is taken from them or done to them */
 const onlyReceive = computed(() =>
-	entries.value
-		.filter(actsOnChosen)
-		.every((e) => isTransfer(e) && e.who === 'self'),
+	entries.value.filter(actsOnChosen).every((e) => e.action === 'give'),
 )
 
 const slots = computed(() =>
@@ -127,8 +136,44 @@ const slots = computed(() =>
 )
 
 /** the copies of `login` an entry can take or copy; the copy that is being used is never one of them */
-const copiesOf = (login: Login, itemId?: number) =>
-	(resourcesStore.byUser[login]?.items ?? [])
+const copiesOf = (
+	login: Login,
+	{ kind, itemId, receiver, copyTo }: UseSlot,
+): PickOption[] => {
+	const res = resourcesStore.byUser[login]
+	if (!res) return []
+	if (kind === 'perk') {
+		const recipients = receiver ? [receiver] : (copyTo ?? [])
+		return res.perks
+			.filter(
+				(p) =>
+					!p.isConditionGranted &&
+					!recipients.some((target) =>
+						resourcesStore.byUser[target]?.perks.some(
+							(other) => other.id === p.id,
+						),
+					),
+			)
+			.map((p) => ({
+				value: String(p.userPerkId),
+				label: p.name,
+				resource: { kind, id: p.id },
+				counter:
+					p.usesLeft != null && p.usesMax != null
+						? usesCounter({ usesLeft: p.usesLeft, usesMax: p.usesMax })
+						: undefined,
+			}))
+	}
+	if (kind === 'effect')
+		return res.effects
+			.filter((e) => e.remainingTime == null || e.remainingTime > 0)
+			.map((e) => ({
+				value: String(e.id),
+				label: e.name,
+				resource: { kind, id: e.effectId },
+				meta: resourcesStore.effectTimeLeft(login, e) ?? `№${e.id}`,
+			}))
+	return res.items
 		.filter(
 			(i) =>
 				(itemId === undefined || i.itemId === itemId) &&
@@ -140,7 +185,7 @@ const copiesOf = (login: Login, itemId?: number) =>
 			resource: { kind: 'item' as const, id: i.itemId },
 			counter: usesCounter(i),
 		}))
-
+}
 /** `login` holds the copy that is being used, and an entry for `itemId` would offer it if it were allowed */
 const holdsUsedCopy = (login: Login, itemId?: number) =>
 	subject?.excludeCopyId !== undefined &&
@@ -151,28 +196,24 @@ const holdsUsedCopy = (login: Login, itemId?: number) =>
 	)
 
 /** the owner is in the key, so the copies picked for one player never carry over to another */
-const slotKey = (index: number, owner: Login, receiver?: Login) =>
-	`slot-${index}-${owner}${receiver ? `-${receiver}` : ''}`
+const slotKey = (index: number, slot: UseSlot, owner?: Login) =>
+	`slot-${slot.kind}-${index}-${JSON.stringify([slot.entryId, owner, slot.receiver, slot.copyTo])}`
 
 const fromKey = (index: number) => `from-${index}`
 
-/** the entries that take copies away from each chosen player, or hand them to the holder */
 const takesFromTargets = computed(() =>
 	entries.value.filter(
 		(e) =>
-			e.who === 'chosen' &&
-			(isTransfer(e) ||
-				(e.amount < 0 && (e.kind === 'user-item' || e.kind === 'item'))),
+			(e.action === 'take' && e.resourceType !== 'points') ||
+			(e.action === 'remove' &&
+				e.target === 'chosen' &&
+				(e.selection === 'pick' || e.resourceType === 'item')),
 	),
 )
-
-/** a player whose inventory is not read yet is not blocked: nothing is known about it */
-const lacksCopies = (login: Login, entries: ItemEntryRow[]) =>
+const lacksCopies = (login: Login, entries: ResourceActionRow[]) =>
 	!!resourcesStore.byUser[login] &&
-	entries.some(
-		(e) =>
-			copiesOf(login, e.kind === 'item' ? e.targetId : undefined).length <
-			Math.abs(e.amount),
+	useSlots(entries, holder.value, [login]).some(
+		(slot) => copiesOf(login, slot).length < slot.count,
 	)
 
 /**
@@ -185,32 +226,31 @@ const rows = computed(() => {
 	/** the slots that name a player go first: the one that copies from the whole party takes what is left */
 	const order = slots.value
 		.map((slot, index) => ({ slot, index }))
-		.sort(
-			(a, b) =>
-				Number(a.slot.owner === 'party') - Number(b.slot.owner === 'party'),
-		)
+		.sort((a, b) => Number(!a.slot.owner) - Number(!b.slot.owner))
 
 	const byIndex = order.map(({ slot, index }) => {
-		const isParty = slot.owner === 'party'
+		const isParty = !slot.owner
 		/** a slot that copies from the party asks whose copy first */
 		const source = isParty
 			? listOf(current.value, fromKey(index))[0]
 			: undefined
 		const owner = isParty ? source : slot.owner
-		const key = slotKey(index, owner ?? 'party', slot.receiver)
+		const key = slotKey(index, slot, owner)
 		const pickedElsewhere = new Set(
 			Object.entries(current.value)
-				.filter(([k]) => k.startsWith('slot-') && k !== key)
+				.filter(([k]) => k.startsWith(`slot-${slot.kind}-`) && k !== key)
 				.flatMap(([, ids]) => ids as string[]),
 		)
-		const all = owner ? copiesOf(owner, slot.itemId) : []
+		const all = owner ? copiesOf(owner, slot) : []
 		const options = all.filter(
-			(o) => !takenWhole.has(o.value) && !pickedElsewhere.has(o.value),
+			(o) =>
+				!takenWhole.has(slot.kind + o.value) && !pickedElsewhere.has(o.value),
 		)
 		/** more copies than the entry takes, so the user picks which ones */
 		const choose = options.length > slot.count
 
-		if (owner && !choose) options.forEach((o) => takenWhole.add(o.value))
+		if (owner && !choose)
+			options.forEach((o) => takenWhole.add(slot.kind + o.value))
 
 		return {
 			index,
@@ -230,7 +270,8 @@ const rows = computed(() => {
 				/** the copies would be enough, but other slots take them */
 				taken:
 					!!owner && all.length >= slot.count && options.length < slot.count,
-				usedCopy: !!owner && holdsUsedCopy(owner, slot.itemId),
+				usedCopy:
+					slot.kind === 'item' && !!owner && holdsUsedCopy(owner, slot.itemId),
 			},
 		}
 	})
@@ -238,12 +279,18 @@ const rows = computed(() => {
 	return byIndex.sort((a, b) => a.index - b.index).map(({ row }) => row)
 })
 
-const heading = (owner: Login, isParty: boolean, receiver?: Login) =>
-	isParty
-		? `Какой предмет скопировать у ${membersStore.nameOf(owner)}`
-		: receiver && owner === holder.value
-			? `Что передать: ${membersStore.nameOf(receiver)}`
-			: `Что забрать у ${membersStore.nameOf(owner)}`
+function heading(owner: Login, slot: UseSlot) {
+	const noun = resourceNoun[slot.kind]
+	if (!slot.owner)
+		return `Какой ${noun} скопировать у ${membersStore.nameOf(owner)}`
+	if (slot.receiver)
+		return owner === holder.value
+			? `Какой ${noun} передать игроку ${membersStore.nameOf(slot.receiver)}`
+			: `Какой ${noun} забрать у ${membersStore.nameOf(owner)}`
+	return owner === holder.value
+		? `Какой ${noun} удалить`
+		: `Какой ${noun} удалить у ${membersStore.nameOf(owner)}`
+}
 
 const sections = computed<FormSection[]>(() => {
 	const result: FormSection[] = []
@@ -269,7 +316,7 @@ const sections = computed<FormSection[]>(() => {
 							}
 						}),
 						...(allowActionSkips.value && subject?.applyMode === 'one'
-							? [{ value: noActionChoice, label: 'Без действий' }]
+							? [noActionChoice]
 							: []),
 					],
 				},
@@ -327,7 +374,7 @@ const sections = computed<FormSection[]>(() => {
 							const login = m.user.login
 							const blocked =
 								!!resourcesStore.byUser[login] &&
-								copiesOf(login, row.slot.itemId).length < row.slot.count
+								copiesOf(login, row.slot).length < row.slot.count
 
 							return {
 								value: login,
@@ -336,9 +383,11 @@ const sections = computed<FormSection[]>(() => {
 								avatarUrl: m.user.avatarUrl,
 								...(blocked && {
 									disabled: true,
-									meta: holdsUsedCopy(login, row.slot.itemId)
-										? 'используется'
-										: 'нечего копировать',
+									meta:
+										row.slot.kind === 'item' &&
+										holdsUsedCopy(login, row.slot.itemId)
+											? 'используется'
+											: 'нечего копировать',
 								}),
 							}
 						}),
@@ -351,18 +400,18 @@ const sections = computed<FormSection[]>(() => {
 
 		const field: FormField = {
 			key: row.key,
-			label: heading(row.owner, row.isParty, row.slot.receiver),
+			label: heading(row.owner, row.slot),
 			type: 'pick',
 			limit: row.slot.count,
-			required: 'предмет',
+			required: resourceNoun[row.slot.kind],
 			options: row.options,
 			...(row.short && {
 				invalid: true,
 				hint: row.usedCopy
 					? 'Нельзя выбрать предмет, который используете. Предметов для выбора нет.'
 					: row.taken
-						? 'Предметов для выбора нет: подходящий уже забирает другой пункт.'
-						: `У ${membersStore.nameOf(row.owner)} не хватает предметов.`,
+						? 'Подходящие экземпляры уже выбраны для других действий.'
+						: `У ${membersStore.nameOf(row.owner)} нет подходящих ресурсов.`,
 			}),
 		}
 
@@ -386,17 +435,29 @@ const onChange = (values: FormValues) => {
 }
 
 const onSave = (values: FormValues) => {
-	const userItemIds = rows.value.flatMap((r) =>
-		listOf(values, r.key).map(Number),
-	)
-
-	emit('confirm', {
-		...(choosesEntries.value && {
-			entryIds: entryIdsOf(values),
-		}),
+	const use: ItemUse = {
+		...(choosesEntries.value && { entryIds: entryIdsOf(values) }),
 		...(withTargets.value && { targetLogins: listOf(values, 'targets') }),
-		...(userItemIds.length > 0 && { userItemIds }),
-	})
+	}
+	const keys = {
+		item: 'userItemIds',
+		perk: 'userPerkIds',
+		effect: 'userEffectIds',
+	} as const
+	const selections: SelectionSummary[] = []
+	for (const row of rows.value) {
+		const picked = listOf(values, row.key)
+		if (!row.owner || picked.length !== row.slot.count) return
+		const key = keys[row.slot.kind]
+		;(use[key] ??= []).push(...picked.map(Number))
+		selections.push({
+			entryId: row.slot.entryId,
+			owner: row.owner,
+			receiver: row.slot.receiver,
+			names: picked.map((id) => row.options.find((o) => o.value === id)!.label),
+		})
+	}
+	emit('confirm', use, selections)
 }
 
 /** an inventory that is in the store may be old (it is read again only when someone looks at the player), so each one is read once per opening */
@@ -415,9 +476,7 @@ const inventoriesNeeded = computed(() => [
 	...new Set([
 		...slots.value.flatMap((s) => (s.receiver ? [s.receiver] : [])),
 		...slots.value.flatMap((s) =>
-			s.owner === 'party'
-				? membersStore.list.map((m) => m.user.login)
-				: [s.owner],
+			!s.owner ? membersStore.list.map((m) => m.user.login) : [s.owner],
 		),
 		...(takesFromTargets.value.length
 			? candidates.value.map((m) => m.user.login)
@@ -432,7 +491,7 @@ watch(
 			if (refreshed.has(login)) return
 
 			refreshed.add(login)
-			resourcesStore.loadUser(login)
+			resourcesStore.loadUser(login).catch((e) => useToastStore().error(e))
 		})
 	},
 	{ immediate: true },

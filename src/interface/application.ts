@@ -222,6 +222,7 @@ export const interfacePages = {
 		filters: { label: 'Фильтры обменов' },
 		list: { label: 'Список обменов' },
 		preview: { label: 'Предпросмотр обмена' },
+		actions: { label: 'Выбор ресурсов обмена' },
 		exchange: { label: 'Обмен', title: 'Подтвердить обмен?' },
 		payment: paymentInterface,
 	}),

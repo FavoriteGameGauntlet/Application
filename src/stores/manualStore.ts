@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
 import type {
-	ItemEntryRow,
+	ResourceActionRow,
 	JournalEntry,
 	Login,
 	ManualChange,
@@ -35,13 +35,13 @@ type WheelDraft = {
 	description: string
 }
 
-/** the holder used an item or the ability of a perk, or the end change of an effect was applied; a manual change follows */
+/** A manual change follows a resource use, effect end or exchange. */
 type UseDraft = {
 	kind: 'use'
-	resource: CardSource
+	resource?: CardSource
 	/** the tab of the resources the form goes back to */
-	source: 'items' | 'perks' | 'effects'
-	entries?: ItemEntryRow[]
+	source: 'items' | 'perks' | 'effects' | 'exchanges'
+	entries?: ResourceActionRow[]
 	name: string
 	description: string
 }
@@ -199,10 +199,14 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 				})
 				break
 			case 'use':
-				await router.push({
-					name: RouteName.Resources,
-					params: { tab: current.source },
-				})
+				await router.push(
+					current.source === 'exchanges'
+						? { name: RouteName.Exchanges }
+						: {
+								name: RouteName.Resources,
+								params: { tab: current.source },
+							},
+				)
 				break
 			case 'free':
 				await router.push({ name: RouteName.Home })

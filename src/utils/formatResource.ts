@@ -1,9 +1,15 @@
+import {
+	isPickedResource,
+	actionDelta,
+	isTransfer,
+	resourceNoun,
+} from './actionKind'
 import type {
 	PointType,
 	RewardEntry,
 	ResourceRef,
 	CostRef,
-	ItemEntryRow,
+	ResourceActionRow,
 } from '../api-facade/contracts'
 import { plural } from './plural'
 import { formatPointValue } from './format'
@@ -80,48 +86,81 @@ function resourceChange(
 export const costChange = (cost: CostRef, types: PointType[]) =>
 	resourceChange(cost, -cost.amount, types)
 
-export const exchangeChange = (
-	ref: ResourceRef,
-	giving: boolean,
+export function withPointUnit(
+	entry: ResourceActionRow,
 	types: PointType[],
-) =>
-	resourceChange(
-		ref,
-		giving ? -resourceAmount(ref) : resourceAmount(ref),
-		types,
-	)
+): ResourceActionRow {
+	if (entry.resourceType !== 'points' || entry.resourceId === undefined)
+		return entry
+	return {
+		...entry,
+		resourceName: pointUnit(
+			entry.resourceId,
+			entry.amount,
+			entry.resourceName ?? '',
+			types,
+		),
+	}
+}
+export function exchangeChange(
+	entry: ResourceActionRow,
+	types: PointType[],
+	targets?: string,
+) {
+	return entryChange(withPointUnit(entry, types), true, targets)
+}
+
+function transferText(
+	entry: ResourceActionRow,
+	what: string,
+	targets?: string,
+) {
+	return entry.action === 'take'
+		? `забрать у ${targets ?? 'выбранных игроков'} ${what}`
+		: `передать ${targets ?? 'выбранным игрокам'} ${what}`
+}
 
 export const rewardChange = (
 	{ kind, targetId, amount, name }: RewardEntry,
 	types: PointType[],
 ) => resourceChange({ kind, id: targetId, name }, amount, types)
 
-function pickedAction(entry: ItemEntryRow) {
-	const count = Math.abs(entry.amount) > 1 ? ` ×${Math.abs(entry.amount)}` : ''
-
-	if (entry.kind === 'user-item-transfer') {
-		return entry.who === 'chosen'
-			? `забрать у выбранных игроков выбранный предмет${count}`
-			: `передать выбранным игрокам выбранный предмет${count}`
+export function entryChange(
+	entry: ResourceActionRow,
+	withRecipient = true,
+	targets?: string,
+): Change {
+	if (entry.resourceType === 'points' && isTransfer(entry)) {
+		const amount = `${entry.amount} ${entry.resourceName || 'очков'}`
+		return {
+			text: transferText(entry, amount, targets),
+			resource:
+				entry.resourceId == null
+					? undefined
+					: { kind: 'points', id: entry.resourceId },
+		}
 	}
-
-	if (entry.amount < 0) {
-		return entry.who === 'chosen'
-			? `удалить у выбранных игроков выбранный предмет${count}`
-			: `удалить выбранный предмет${count}`
+	if (isPickedResource(entry)) {
+		const noun = resourceNoun[entry.resourceType]
+		const count = entry.amount > 1 ? ` ×${entry.amount}` : ''
+		const what = `выбранный ${noun}${count}`
+		const chosen = entry.target === 'chosen'
+		if (isTransfer(entry)) return { text: transferText(entry, what, targets) }
+		if (entry.action === 'remove')
+			return {
+				text: chosen
+					? `удалить у выбранных игроков ${what}`
+					: `удалить ${what}`,
+			}
+		return {
+			text: chosen
+				? `скопировать выбранным игрокам ${what}`
+				: `скопировать ${what}`,
+		}
 	}
-
-	return entry.who === 'chosen'
-		? `скопировать выбранным игрокам выбранный предмет${count}`
-		: `скопировать выбранный предмет${count}`
-}
-
-export function entryChange(entry: ItemEntryRow, withRecipient = true): Change {
-	if (entry.kind === 'user-item' || entry.kind === 'user-item-transfer')
-		return { text: pickedAction(entry) }
-	const { amount, label, kind, targetId } = entry
+	const { resourceName, resourceType, resourceId } = entry
 	return {
-		...namedChange(kind, targetId, amount, label),
-		chosen: withRecipient && entry.who === 'chosen',
+		...namedChange(resourceType, resourceId, actionDelta(entry), resourceName),
+		chosen: withRecipient && entry.target === 'chosen',
 	}
 }

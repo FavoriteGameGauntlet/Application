@@ -1,7 +1,7 @@
 import type { Api, WheelCatalogGroup } from '../contracts'
 import { http } from '../http'
 import { getPointTypes, partyPath } from './context'
-import { fromCostRow, fromItemEntryRow } from './rows'
+import { fromCostRow, fromActionList } from './rows'
 import {
 	type WheelCatalogGroupDto,
 	getCatalogGroups,
@@ -91,7 +91,7 @@ export const adminWheel: Pick<
 
 	saveEntry: async (groupId, entryId, input) => {
 		const { kind } = await findGroup(groupId)
-		const { name, description, isManualChange, applyMode, entries } = input
+		const { name, description } = input
 		const path = `${await partyPath()}/wheel/catalog/groups/${groupId}/rows`
 
 		// a group of games takes only the name of the game
@@ -100,9 +100,7 @@ export const adminWheel: Pick<
 				? {
 						name,
 						...(description && { description }),
-						isManualChange,
-						applyMode,
-						entries: entries.map(fromItemEntryRow),
+						...fromActionList(input),
 					}
 				: { name }
 

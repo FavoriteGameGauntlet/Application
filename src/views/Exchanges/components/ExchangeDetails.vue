@@ -1,7 +1,21 @@
 <script setup lang="ts">
 import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref } from 'vue'
-import type { ExchangeOffer, ExchangeUse } from '../../../api-facade/contracts'
+import type {
+	ExchangeOffer,
+	ExchangeUse,
+	ItemUse,
+	ResourceActionRow,
+} from '../../../api-facade/contracts'
+import UseDialog, {
+	type UseSubject,
+	type SelectionSummary,
+} from '../../../components/UseDialog.vue'
+import { needsUseForm } from '../../../utils/itemUse'
+import { useManualStore } from '../../../stores/manualStore'
+import { useMembersStore } from '../../../stores/membersStore'
+import { isTransfer } from '../../../utils/actionKind'
+import { changeText, exchangeChange } from '../../../utils/formatResource'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
@@ -17,7 +31,12 @@ import {
 	paymentChoices,
 	type PaymentChoice,
 } from '../../../utils/payment'
-import { paymentCosts, useExchangeSide, confirmationRows } from '../exchange'
+import {
+	paymentCosts,
+	isPayment,
+	useExchangeSides,
+	confirmationRows,
+} from '../exchange'
 import ExchangeBalance from './ExchangeBalance.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 
@@ -26,22 +45,67 @@ const { preview } = useResourceCard()
 const { offer } = defineProps<{ offer: ExchangeOffer }>()
 const location = interfacePages.exchanges.children
 const session = useSessionStore()
+const manual = useManualStore()
 const resources = useResourcesStore()
 const exchanges = useExchangesStore()
 const toast = useToastStore()
-const source = useExchangeSide(
-	offer.sourceEntries,
-	offer.sourceApplyMode,
-	true,
-	offer.available,
-)
-const target = useExchangeSide(
-	offer.targetEntries,
-	offer.targetApplyMode,
-	false,
-	offer.available,
-)
-const sides = [source, target]
+const members = useMembersStore()
+const { source, target, sides, selected } = useExchangeSides(offer)
+const subject = ref<UseSubject>()
+const actions = ref<ItemUse>({})
+const summaries = ref<SelectionSummary[]>([])
+function begin() {
+	actions.value = {}
+	summaries.value = []
+	const entries = selected.value.filter((e) => !isPayment(e))
+	if (needsUseForm(entries, session.login, 'all')) {
+		subject.value = {
+			entries,
+			title: offer.name,
+			text: '',
+			action: 'Продолжить',
+			applyMode: 'all',
+			conditions: [],
+		}
+	} else confirming.value = true
+}
+function onPick(use: ItemUse, selections: SelectionSummary[]) {
+	subject.value = undefined
+	actions.value = use
+	summaries.value = selections
+	confirming.value = true
+}
+
+function actionName(entry: ResourceActionRow) {
+	const selected = summaries.value.filter((s) => s.entryId === entry.entryId)
+	const targets = actions.value.targetLogins
+		?.map((login) => members.nameOf(login))
+		.join(', ')
+	if (selected.length) {
+		return selected
+			.map((s) => {
+				const names = s.names.join(', ')
+				const owner = members.nameOf(s.owner)
+				if (s.receiver)
+					return `Передать «${names}» от ${owner} игроку ${members.nameOf(s.receiver)}`
+				if (entry.action === 'remove')
+					return s.owner === session.login
+						? `Удалить «${names}»`
+						: `Удалить «${names}» у ${owner}`
+				return (
+					`Скопировать «${names}» у ${owner}` +
+					(entry.target === 'chosen' ? ` для ${targets}` : '')
+				)
+			})
+			.join(', ')
+	}
+	const change = exchangeChange(entry, resources.pointTypes, targets)
+	if (isTransfer(entry)) return change.text
+	return (
+		changeText({ ...change, chosen: false }) +
+		(targets ? ` для ${targets}` : '')
+	)
+}
 const confirming = ref(false)
 const busy = ref(false)
 const choices = ref<PaymentChoice[] | null>(null)
@@ -50,19 +114,27 @@ const canExchange = computed(
 	() =>
 		offer.available &&
 		!session.isReadOnly &&
+		(selected.value.length > 0 || offer.isManualChange) &&
 		sides.every((side) => side.ready.value),
 )
 const problem = computed(() => {
+	if (
+		offer.available &&
+		!selected.value.length &&
+		!offer.isManualChange &&
+		sides.every((side) => side.ready.value)
+	)
+		return 'Выбери хотя бы одно действие.'
 	if (offer.unavailableReason === 'nothing_to_pick')
 		return 'В обмене не из чего выбрать.'
 	if (
 		offer.unavailableReason === 'insufficient' &&
-		!source.options.value.some((o) => o.missing)
+		!sides.some((side) => side.options.value.some((o) => o.missing))
 	)
 		return 'Недостаточно ресурсов'
 	return ''
 })
-const costs = computed(() => paymentCosts(source.selected.value))
+const costs = computed(() => paymentCosts(selected.value))
 const needsPayment = computed(() =>
 	costs.value.some((cost) => cost.kind !== 'points'),
 )
@@ -72,12 +144,18 @@ async function execute(payment?: ExchangeUse['payment']) {
 	if (!canExchange.value || busy.value) return
 	busy.value = true
 	try {
+		const { targetLogins, userItemIds, userPerkIds, userEffectIds } =
+			actions.value
 		await exchanges.execute(offer, {
+			targetLogins,
+			userItemIds,
+			userPerkIds,
+			userEffectIds,
 			...(source.chooses && {
-				sourceEntryIds: source.picked.value.map(Number),
+				sourceEntryIds: source.ids.value,
 			}),
 			...(target.chooses && {
-				targetEntryIds: target.picked.value.map(Number),
+				targetEntryIds: target.ids.value,
 			}),
 			payment,
 		})
@@ -102,7 +180,11 @@ async function confirm() {
 			await exchanges.load()
 			return
 		}
-		choices.value = paymentChoices(costs.value, resources.byUser[session.login])
+		choices.value = paymentChoices(
+			costs.value,
+			resources.byUser[session.login],
+			actions.value,
+		)
 	} catch (e) {
 		toast.error(e)
 	} finally {
@@ -123,7 +205,7 @@ async function pay(picked: Record<number, number[]>) {
 			class="body"
 			:remember="'offer:' + offer.id"
 			tabindex="0"
-			:inert="confirming || !!choices || busy"
+			:inert="!!subject || confirming || !!choices || busy"
 		>
 			<h2>{{ offer.name }}</h2>
 			<p v-if="offer.description" class="description">
@@ -136,15 +218,25 @@ async function pay(picked: Record<number, number[]>) {
 						class="option-scroll"
 						:remember="'offer:' + offer.id + ':' + side.label"
 					>
+						<span v-if="!side.options.value.length" class="description">{{
+							side === sides[0]
+								? 'Без оплаты'
+								: offer.isManualChange
+									? 'Ручное изменение'
+									: 'Без действий'
+						}}</span>
 						<UiPickList
-							v-if="side.chooses"
+							v-else-if="side.chooses"
 							v-model="side.picked.value"
 							:label="side.label"
-							:options="side.options.value"
+							:options="side.choices.value"
 							:limit="side.limit"
 						>
 							<template #meta="{ index }"
-								><ExchangeBalance :row="side.options.value[index]" in-list
+								><ExchangeBalance
+									v-if="side.options.value[index]"
+									:row="side.options.value[index]"
+									in-list
 							/></template>
 						</UiPickList>
 						<template v-else>
@@ -166,12 +258,19 @@ async function pay(picked: Record<number, number[]>) {
 				</section>
 			</div>
 		</UiScrollArea>
-		<div class="action" :inert="confirming || !!choices">
+		<div class="action" :inert="!!subject || confirming || !!choices">
 			<span v-if="problem" class="problem" role="status">{{ problem }}</span>
-			<UiButton :disabled="!canExchange || busy" @click="confirming = true"
+			<UiButton :disabled="!canExchange || busy" @click="begin"
 				>Обменять</UiButton
 			>
 		</div>
+		<UseDialog
+			:location="location.actions"
+			:subject
+			:submit-disabled="!canExchange"
+			@close="subject = undefined"
+			@confirm="onPick"
+		/>
 		<UiDialog
 			:location="location.exchange"
 			:open="confirming"
@@ -180,7 +279,19 @@ async function pay(picked: Record<number, number[]>) {
 			:width="500"
 			@close="confirming = false"
 		>
-			<div class="dialog__table" role="table" aria-label="Итог обмена">
+			<p v-if="offer.isManualChange">
+				{{
+					manual.canAccess
+						? 'После обмена откроется ручное изменение.'
+						: 'После обмена участник с правом выдачи сможет внести изменение вручную.'
+				}}
+			</p>
+			<div
+				v-if="rows.length"
+				class="dialog__table"
+				role="table"
+				aria-label="Итог обмена"
+			>
 				<div class="dialog__table-row" role="row">
 					<span class="label" role="columnheader">Ресурс</span>
 					<span class="label dialog__right" role="columnheader">Изменится</span>
@@ -188,17 +299,17 @@ async function pay(picked: Record<number, number[]>) {
 				</div>
 				<div
 					v-for="(row, index) in rows"
-					v-bind="preview(row.entry)"
-					tabindex="0"
+					v-bind="preview(row.resource)"
+					:tabindex="row.resource ? 0 : undefined"
 					:key="index"
 					class="dialog__table-row"
 					role="row"
 				>
 					<span class="dialog__name" data-card-label role="cell">{{
-						row.name
+						row.delta == null ? actionName(row.entry) : row.name
 					}}</span>
 					<span class="dialog__right" role="cell"
-						><UiChange :change="row.delta"
+						><UiChange v-if="row.delta != null" :change="row.delta"
 					/></span>
 					<span
 						v-if="row.was === undefined"

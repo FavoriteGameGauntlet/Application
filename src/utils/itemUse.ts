@@ -1,84 +1,79 @@
+import { isTransfer, isPickedResource } from './actionKind'
 import { picksEntries } from './applyMode'
 import type {
 	ApplyMode,
+	HeldResource,
 	ItemCondition,
-	ItemEntryRow,
+	ResourceActionRow,
 	Login,
 	Member,
 } from '../api-facade/contracts'
 
 /** the copies the user picks for one entry, for one user it acts on */
 export type UseSlot = {
+	kind: HeldResource
+
 	/** whose inventory the copies are taken from, or the whole party */
-	owner: Login | 'party'
+	owner?: Login
+	entryId?: number
 	/** a catalogue item the copies have to be of; undefined = a copy of any item */
 	itemId?: number
 	/** how many copies the entry takes, duplicates or moves */
 	count: number
 	/** the player the copies are moved to; set on a transfer only */
 	receiver?: Login
+	/** players receiving a new copy */
+	copyTo?: Login[]
 }
 
-export const isTransfer = (entry: ItemEntryRow) =>
-	entry.kind === 'user-item-transfer'
-
-/**
- * An entry acts on the chosen users when its who is `chosen`, and a transfer
- * always does: it moves copies to them or from them, whatever its who. The
- * item form takes its rows as text, so only these two fields are required.
- */
-export const actsOnChosen = (entry: { kind: string; who: 'self' | 'chosen' }) =>
-	entry.who === 'chosen' || entry.kind === 'user-item-transfer'
+export const actsOnChosen = (
+	entry: Pick<ResourceActionRow, 'action' | 'target'>,
+) => entry.target === 'chosen' || isTransfer(entry)
 
 /** an entry that acts on the chosen users needs them named */
-export const needsTargets = (entries: ItemEntryRow[]) =>
+export const needsTargets = (entries: ResourceActionRow[]) =>
 	entries.some(actsOnChosen)
 
-/**
- * The copies the entries take, duplicate or move, in the order of the entries.
- * An entry with a negative amount, or a transfer, takes its copies for each
- * chosen user in turn, in the order of `targets`; a positive amount of a user
- * item duplicates copies taken from any inventory of the party. A transfer
- * takes from the holder (`self`) and gives to the chosen players, or takes from
- * the chosen players and gives to the holder.
- */
+/** Pick one set per recipient for removals and transfers, one shared source for copies. */
 export const useSlots = (
-	entries: ItemEntryRow[],
+	entries: ResourceActionRow[],
 	holder: Login,
 	targets: Login[],
 ): UseSlot[] =>
 	entries.flatMap<UseSlot>((entry) => {
-		const count = Math.abs(entry.amount)
-
-		if (isTransfer(entry)) {
+		const count = entry.amount
+		const entryId = entry.entryId
+		if (entry.resourceType === 'item' && entry.action === 'remove') {
+			return (entry.target === 'chosen' ? targets : [holder]).map((owner) => ({
+				kind: 'item' as const,
+				entryId,
+				owner,
+				count,
+				itemId: entry.resourceId,
+			}))
+		}
+		if (!isPickedResource(entry)) return []
+		const kind = entry.resourceType
+		if (isTransfer(entry))
 			return targets.map((target) =>
-				entry.who === 'chosen'
-					? { owner: target, count, receiver: holder }
-					: { owner: holder, count, receiver: target },
+				entry.action === 'take'
+					? { kind, entryId, owner: target, count, receiver: holder }
+					: { kind, entryId, owner: holder, count, receiver: target },
 			)
-		}
-
-		if (entry.kind === 'user-item' && entry.amount > 0) {
-			return [{ owner: 'party', count }]
-		}
-
-		const takesCopies =
-			entry.amount < 0 && (entry.kind === 'user-item' || entry.kind === 'item')
-
-		if (!takesCopies) return []
-
-		const owners = entry.who === 'chosen' ? targets : [holder]
-
-		return owners.map((owner) => ({
+		const recipients = entry.target === 'chosen' ? targets : [holder]
+		if (entry.action === 'copy')
+			return [{ kind, entryId, count, copyTo: recipients }]
+		return recipients.map((owner) => ({
+			kind,
+			entryId,
 			owner,
 			count,
-			...(entry.kind === 'item' && { itemId: entry.targetId }),
 		}))
 	})
 
 /** the use needs a form when the user picks the entries, names targets or picks copies */
 export const needsUseForm = (
-	entries: ItemEntryRow[] | undefined,
+	entries: ResourceActionRow[] | undefined,
 	holder: Login,
 	applyMode: ApplyMode,
 ) =>
@@ -89,7 +84,7 @@ export const needsUseForm = (
 
 /** the entries a use applies: all of them, or the ones the user picked by `entryId` */
 export const appliedEntries = (
-	entries: ItemEntryRow[],
+	entries: ResourceActionRow[],
 	applyMode: ApplyMode,
 	pickedIds: number[],
 ) =>

@@ -1,5 +1,5 @@
 import type {
-	ApplyMode,
+	ActionList,
 	Api,
 	Effect,
 	ISODate,
@@ -11,7 +11,6 @@ import type {
 	UserItem,
 } from '../contracts'
 import { http } from '../http'
-import type { NamedItemEntryDto } from './changeEntry'
 import { type CatalogDto, toCatalogEntry } from './catalogEntries'
 import {
 	getMembers,
@@ -20,13 +19,15 @@ import {
 	toSeconds,
 	userRefOf,
 } from './context'
-import { toUseEntries } from './rows'
+import { toActionList } from './rows'
 
 type PointValueDto = { pointType: PointType; value: number }
 
 type UserItemDto = CatalogDto['items'] & { itemId: number; usesLeft: number }
 
 type UserPerkDto = Omit<CatalogDto['perks'], 'id' | 'ability'> & {
+	id: number
+	isConditionGranted: boolean
 	perkId: number
 	ability?: NonNullable<CatalogDto['perks']['ability']> & { usesLeft?: number }
 }
@@ -38,18 +39,14 @@ type UserEffectDto = Omit<CatalogDto['effects'], 'endCondition'> & {
 	sourceUnavailable?: boolean
 }
 
-type PendingEffectEndChangeDto = {
+type PendingEffectEndChangeDto = ActionList & {
 	id: number
 	completedDate: string
 	effectId: number
 	effectName: string
-	applyMode: ApplyMode
-	isManualChange: boolean
-	entries: NamedItemEntryDto[]
 }
 
 const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
-	const entries = toUseEntries(dto.entries, pointTypes)
 	return {
 		id: dto.id,
 		itemId: dto.itemId,
@@ -57,9 +54,7 @@ const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
 		description: dto.description,
 		usesLeft: dto.usesLeft,
 		usesMax: dto.usesMax,
-		applyMode: dto.applyMode,
-		isManualChange: dto.isManualChange,
-		entries,
+		...toActionList(dto, pointTypes),
 		conditions: dto.conditions,
 	}
 }
@@ -72,6 +67,8 @@ const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
 	)
 	return {
 		id,
+		userPerkId: dto.id,
+		isConditionGranted: dto.isConditionGranted,
 		name,
 		description,
 		modifiers,
@@ -200,7 +197,7 @@ export const resources: Api['resources'] = {
 			`${await partyPath()}/effects/${login}/end-changes`,
 		)
 		const needsUnits = body.some(({ entries }) =>
-			entries.some((entry) => entry.pointTypeId != null),
+			entries.some((entry) => entry.resourceType === 'points'),
 		)
 		const pointTypes = needsUnits ? await getPointTypes() : []
 
@@ -210,9 +207,7 @@ export const resources: Api['resources'] = {
 				completedDate: dto.completedDate as ISODate,
 				effectId: dto.effectId,
 				effectName: dto.effectName,
-				applyMode: dto.applyMode,
-				isManualChange: dto.isManualChange,
-				entries: toUseEntries(dto.entries, pointTypes),
+				...toActionList(dto, pointTypes),
 			}),
 		)
 	},

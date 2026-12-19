@@ -1,18 +1,21 @@
 <script setup lang="ts">
+import { isTransfer } from '../utils/actionKind'
+import { fixedAmount } from '../utils/formRows'
 import { computed } from 'vue'
-import ResourceFields, {
+import ResourceChangeRow, {
+	allowedType,
 	type ResourceAction,
 	type ResourceType,
-} from './ResourceFields.vue'
+} from './ResourceChangeRow.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiFormSection from './ui/UiFormSection.vue'
-import UiIconButton from './ui/UiIconButton.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 import UiPicker from './ui/UiPicker.vue'
 
 type Props = {
 	variant: RowsVariant
+	defaultAction?: 'add' | 'remove'
 	label: string
 	hint?: string
 	/** what the rows are for, shown while there are none */
@@ -23,7 +26,12 @@ type Props = {
 	problem?: FormProblem
 }
 
-const { variant, addLabel = 'Строка', problem } = defineProps<Props>()
+const {
+	variant,
+	defaultAction = 'add',
+	addLabel = 'Строка',
+	problem,
+} = defineProps<Props>()
 
 const isWrong = (i: number, cell: FormProblem['cell']) =>
 	problem?.row === i && problem.cell === cell
@@ -41,29 +49,7 @@ const whoGroups: OptionGroup[] = [
 	},
 ]
 
-/** in a transfer `who` is the side that gives the copies away */
-const transferWhoGroups: OptionGroup[] = [
-	{
-		options: [
-			{ value: 'self', label: 'Владелец → выбранному' },
-			{ value: 'chosen', label: 'Выбранный → владельцу' },
-		],
-	},
-]
-
-const isTransfer = (row: FormRow) => row.kind === 'user-item-transfer'
-const isLose = (row: FormRow) => /^[-−]/.test(row.amount.trim())
-const absolute = (row: FormRow) => row.amount.trim().replace(/^[-−]/, '')
-
-function actionOf(row: FormRow): ResourceAction | undefined {
-	if (variant === 'cost') return
-	if (isTransfer(row)) return 'give'
-	if (row.kind === 'user-item') return isLose(row) ? 'delete' : 'copy'
-	return isLose(row) ? 'lose' : 'get'
-}
-
 function typeOf(row: FormRow): ResourceType {
-	if (row.kind === 'user-item-transfer') return 'user-item'
 	if (
 		row.kind === 'points' &&
 		store.targets.points.some(
@@ -89,46 +75,67 @@ const options = computed(() => {
 		item: item.map(option('item')),
 		perk: perk.map(option('perk')),
 		effect: effect.map(option('effect')),
-		'user-item': [],
 	}
 })
+
+const partyGroup = [{ options: [{ value: 'self', label: 'Вся пати' }] }]
+
+const fixedPick = (row: FormRow) =>
+	!!row.kind &&
+	row.kind !== 'points' &&
+	row.kind !== 'shared-points' &&
+	(row.action === 'copy' || isTransfer(row))
+
+function optionsFor(row: FormRow): OptionGroup['options'] {
+	const type = typeOf(row)
+	if (!type) return []
+	if (fixedPick(row)) return [{ value: 'pick', label: 'На выбор игрока' }]
+	if (
+		variant === 'action' &&
+		type !== 'points' &&
+		type !== 'shared-points' &&
+		row.action === 'remove'
+	)
+		return [{ value: 'pick', label: 'Любой на выбор' }, ...options.value[type]]
+	return options.value[type]
+}
 
 function addRow() {
 	const kind = variant === 'cost' ? 'item' : 'points'
 	rows.value.push({
+		action: defaultAction,
 		kind,
-		targetId:
-			variant === 'reward' ? '' : String(store.targets[kind][0]?.id ?? ''),
+		targetId: variant === 'reward' ? '' : (options.value[kind][0]?.value ?? ''),
 		amount: '1',
-		who: 'self',
+		target: 'self',
 	})
+}
+
+function reconcile(row: FormRow) {
+	const type = typeOf(row)
+	if (!allowedType(type, row.action)) row.kind = ''
+	if (type === 'shared-points') row.target = 'self'
+	const options = optionsFor(row)
+	if (!options.some((o) => o.value === row.targetId))
+		row.targetId = options.length === 1 ? options[0].value : ''
+	if (fixedAmount(row, variant)) row.amount = '1'
 }
 
 function setType(row: FormRow, type: ResourceType) {
 	if (type === typeOf(row)) return
 	row.kind = type
 	row.targetId = ''
-	if (type === 'perk' || (type === 'effect' && variant !== 'reward')) {
-		row.amount = isLose(row) ? '-1' : '1'
-	}
+	reconcile(row)
 }
 
 function setTarget(row: FormRow, id: string) {
 	row.targetId = id
-	if (row.kind === 'shared-points') row.kind = 'points'
+	if (fixedAmount(row, variant)) row.amount = '1'
 }
 
 function setAction(row: FormRow, action: ResourceAction) {
-	if (action === 'copy' || action === 'delete' || action === 'give') {
-		row.kind = action === 'give' ? 'user-item-transfer' : 'user-item'
-		row.targetId = ''
-	}
-	row.amount =
-		(action === 'delete' || action === 'lose' ? '-' : '') + absolute(row)
-}
-
-function setAmount(row: FormRow, digits: string) {
-	row.amount = (variant !== 'cost' && isLose(row) ? '-' : '') + digits
+	row.action = action
+	reconcile(row)
 }
 </script>
 
@@ -146,43 +153,42 @@ function setAmount(row: FormRow, digits: string) {
 			<slot name="aside" />
 		</template>
 		<div v-if="rows.length" class="collection">
-			<div
+			<ResourceChangeRow
 				v-for="(row, i) in rows"
 				:key="i"
 				class="entry"
-				:class="`entry--${variant}`"
+				v-model:rows="rows"
+				:index="i"
+				:variant
+				:type="typeOf(row)"
+				:resources="optionsFor(row)"
+				:resource="row.targetId"
+				:fixed-resource="fixedPick(row)"
+				:fixed="fixedAmount(row, variant)"
+				:action="variant === 'cost' ? undefined : row.action"
+				:amount="row.amount"
+				:invalid-amount="isWrong(i, 'amount')"
+				:invalid-resource="isWrong(i, 'target')"
+				@kind="setType(row, $event)"
+				@target="setTarget(row, $event)"
+				@act="setAction(row, $event)"
+				@quantity="row.amount = $event"
 			>
-				<UiPicker
-					v-if="variant === 'item-entry'"
-					:label="isTransfer(row) ? 'Кто' : 'Кому'"
-					sub
-					:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
-					:model-value="row.who"
-					@update:model-value="row.who = $event as FormRow['who']"
-				/>
-				<ResourceFields
-					:variant
-					:type="typeOf(row)"
-					:resources="options[typeOf(row)]"
-					:resource="row.targetId"
-					:action="actionOf(row)"
-					:amount="variant === 'cost' ? row.amount : absolute(row)"
-					:invalid-amount="isWrong(i, 'amount')"
-					:invalid-resource="isWrong(i, 'target')"
-					@kind="setType(row, $event)"
-					@target="setTarget(row, $event)"
-					@act="setAction(row, $event)"
-					@quantity="setAmount(row, $event)"
-				/>
-				<UiIconButton
-					class="entry__remove"
-					type="button"
-					icon="x"
-					size="sm"
-					label="Убрать"
-					@click="rows.splice(i, 1)"
-				/>
-			</div>
+				<template v-if="variant === 'action'" #who>
+					<UiPicker
+						:label="
+							row.action === 'remove' || row.action === 'take'
+								? 'У кого'
+								: 'Кому'
+						"
+						sub
+						:groups="typeOf(row) === 'shared-points' ? partyGroup : whoGroups"
+						:disabled="isTransfer(row) || typeOf(row) === 'shared-points'"
+						:model-value="isTransfer(row) ? 'chosen' : row.target"
+						@update:model-value="row.target = $event as FormRow['target']"
+					/>
+				</template>
+			</ResourceChangeRow>
 		</div>
 	</UiFormSection>
 </template>
@@ -192,60 +198,9 @@ function setAmount(row: FormRow, digits: string) {
 	container-type: inline-size;
 }
 
-.entry {
-	display: grid;
-	align-items: end;
-	gap: 10px var(--space-2);
-	grid-template-columns: 125px minmax(0, 1fr) 120px 90px 32px;
-}
-
 .entry + .entry {
 	padding-top: var(--space-3);
 	margin-top: var(--space-3);
 	border-top: 1px solid var(--border-subtle);
-}
-
-.entry__remove {
-	margin-bottom: var(--space-1);
-}
-
-.entry--cost {
-	grid-template-columns: 128px minmax(0, 1fr) 90px 32px;
-}
-
-.entry--item-entry {
-	grid-template-columns: repeat(3, minmax(0, 1fr)) 32px;
-}
-
-.entry--item-entry .entry__remove {
-	grid-column: 4;
-	grid-row: 1 / 3;
-	align-self: center;
-}
-
-@container (width < 535px) {
-	.entry:not(.entry--cost) {
-		grid-template-columns: repeat(2, minmax(0, 1fr)) 32px;
-	}
-
-	.entry:not(.entry--cost) .entry__remove {
-		grid-column: 3;
-		grid-row: 1 / 3;
-		align-self: center;
-	}
-}
-
-@container (width < 425px) {
-	.entry--cost {
-		grid-template-columns: minmax(0, 1fr) 95px 32px;
-	}
-	.entry--cost > :first-child {
-		grid-column: 1 / 3;
-	}
-	.entry--cost .entry__remove {
-		grid-column: 3;
-		grid-row: 1 / 3;
-		align-self: center;
-	}
 }
 </style>
