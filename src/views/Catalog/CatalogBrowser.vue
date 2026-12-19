@@ -34,7 +34,7 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 
 import type { WheelCatalogGroup } from '../../api-facade/contracts'
 
-const { trigger, previewLabel, close } = useResourceCard()
+const { trigger, close } = useResourceCard()
 
 const {
 	view,
@@ -59,13 +59,18 @@ const {
 	incomplete?: boolean
 	linksLoading?: boolean
 	admin?: boolean
+	addDisabledReason?: string
 	sort?: SortControl
 	extraFilters?: string[]
 	menu?: (entry: Entry) => RowMenuItems
 	disabledReason?: string
 	total?: (entry: Entry) => string
 }>()
-const emit = defineEmits<{ retry: []; reset: [] }>()
+const emit = defineEmits<{
+	add: [group?: WheelCatalogGroup]
+	retry: []
+	reset: []
+}>()
 const savedId = defineModel<number>('savedId')
 const key = computed(() => (view === 'wheel' ? kind : view))
 const wheel = computed(() => view === 'wheel')
@@ -277,11 +282,11 @@ const listFilters = computed(() => [
 		:filters="listFilters"
 		:empty
 		:failed="state === 'error'"
+		:addable="admin && !state && !pickedGroup?.system"
+		:add-disabled-reason
+		@add="emit('add', pickedGroup)"
 		@retry="$emit('retry')"
 	>
-		<template v-if="$slots.add && !state && !pickedGroup?.system" #actions>
-			<slot name="add" :group="pickedGroup" />
-		</template>
 		<template v-if="$slots.editor" #editor>
 			<slot name="editor" />
 		</template>
@@ -320,7 +325,6 @@ const listFilters = computed(() => [
 					perk-type-text
 					:content="row.content"
 					:aria-pressed="isSelected"
-					v-bind="previewLabel({ kind: 'catalog', view, entry: row.entry })"
 					@click="select(row.id)"
 				/>
 			</UiRowMenu>

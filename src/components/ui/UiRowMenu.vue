@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
+import UiButton from './UiButton.vue'
+import UiIconButton from './UiIconButton.vue'
 import UiPopover from './UiPopover.vue'
 
 type RowMenuItem = {
@@ -22,6 +24,7 @@ type Props = {
 	disabledReason?: string
 	showTrigger?: boolean
 	contextOnly?: boolean
+	inline?: 'icons' | 'labeled'
 }
 
 const {
@@ -93,7 +96,30 @@ function pick(item: RowMenuItem) {
 </script>
 
 <template>
+	<div v-if="inline" class="ui-row-menu__buttons">
+		<template v-for="(item, i) in items" :key="item.label">
+			<UiButton
+				v-if="inline === 'labeled' && i === 0"
+				variant="outline"
+				:icon="item.icon"
+				:disabled="!!(disabledReason || item.disabledReason)"
+				:title="disabledReason || item.disabledReason"
+				@click="pick(item)"
+				>{{ item.label }}</UiButton
+			>
+			<UiIconButton
+				v-else
+				:icon="item.icon"
+				:label="item.label"
+				:title="disabledReason || item.disabledReason || item.label"
+				:disabled="!!(disabledReason || item.disabledReason)"
+				:class="{ 'ui-row-menu__item--danger': item.danger }"
+				@click="pick(item)"
+			/>
+		</template>
+	</div>
 	<div
+		v-else
 		ref="row"
 		class="ui-row-menu"
 		:class="{
@@ -168,6 +194,13 @@ function pick(item: RowMenuItem) {
 </template>
 
 <style scoped>
+.ui-row-menu__buttons {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	margin-inline-start: auto;
+}
+
 .ui-row-menu {
 	position: relative;
 }

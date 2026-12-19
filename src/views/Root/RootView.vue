@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import UiIcon from '../../components/ui/UiIcon.vue'
 import { partyInterface } from '../../interface/application'
 import {
 	computed,
@@ -40,7 +39,7 @@ import MiniTimer from './components/MiniTimer.vue'
 import PartyStartBanner from './components/PartyStartBanner.vue'
 
 const route = useRoute()
-const { player, admin, revision, viewport } = usePageNavigation()
+const { admin, revision, viewport } = usePageNavigation()
 const page = computed(
 	() =>
 		String(route.name) +
@@ -328,9 +327,6 @@ onBeforeUnmount(() => {
 
 			<div class="main">
 				<AppTopbar in-party :admin="!!route.meta.admin">
-					<RouterLink v-if="route.meta.admin" class="back-player" :to="player"
-						><UiIcon name="arrow-left" :size="16" />К игроку</RouterLink
-					>
 					<UiIconButton
 						ref="panelButton"
 						class="panel-button"
@@ -453,24 +449,6 @@ onBeforeUnmount(() => {
 	min-height: 0;
 }
 
-.back-player {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	height: var(--form-control-height);
-	padding-inline: var(--space-2);
-	border-radius: var(--radius-sm);
-	font: var(--type-body-sm);
-	font-weight: 600;
-	text-decoration: none;
-	white-space: nowrap;
-}
-.back-player:hover {
-	color: var(--text-strong);
-	background: var(--surface-sunken);
-	text-decoration: underline;
-	text-decoration-color: var(--accent);
-}
 .content.admin {
 	padding: 0 var(--space-5) var(--space-4);
 	gap: var(--space-2);

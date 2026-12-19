@@ -183,6 +183,7 @@ function scroll(event: WheelEvent) {
 						></span>
 					</RouterLink>
 					<UiIconButton
+						class="close"
 						icon="x"
 						size="sm"
 						:label="'Закрыть «' + tab.section.label + '»'"
@@ -318,8 +319,6 @@ a {
 }
 .tile h2 a:hover {
 	color: var(--accent);
-	background: var(--surface-floating);
-	box-shadow: 0 0 0 var(--space-1) var(--surface-floating);
 }
 .tile h2 a:after {
 	content: '';
@@ -385,6 +384,10 @@ nav {
 	gap: 6px;
 	flex: none;
 }
+nav > button,
+.home {
+	flex: none;
+}
 .home {
 	padding: var(--space-2);
 }
@@ -398,8 +401,8 @@ nav {
 	display: none;
 }
 .tab {
+	position: relative;
 	flex: none;
-	padding-right: 4px;
 	border-radius: var(--radius-sm);
 }
 .tab a,
@@ -409,17 +412,25 @@ nav {
 	font-size: var(--fs-14);
 }
 .tab a {
+	padding-right: calc(var(--space-10) + var(--space-1));
 	color: var(--text-muted);
+	border-radius: 0;
+}
+.tab .close {
+	position: absolute;
+	right: var(--space-1);
+	--ui-icon-button-bg-hover: var(--border-default);
 }
 .tab.selected {
 	background: var(--surface-card);
 	box-shadow: inset 0 -3px var(--accent);
 }
-.selected a {
+.selected a,
+.tab:hover a {
 	color: var(--text-strong);
 }
 .home:hover,
-.tab a:hover,
+.tab:hover,
 .picker a:hover {
 	color: var(--text-strong);
 	background: var(--surface-sunken);

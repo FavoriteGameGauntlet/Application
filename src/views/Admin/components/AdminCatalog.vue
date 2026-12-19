@@ -31,8 +31,9 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { useToastStore } from '../../../stores/toastStore'
 import CatalogEntryDialog from './CatalogEntryDialog.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
-import UiButton from '../../../components/ui/UiButton.vue'
+import UiRowMenu, {
+	type RowMenuItems,
+} from '../../../components/ui/UiRowMenu.vue'
 import {
 	interfacePages,
 	catalogPageNames,
@@ -183,6 +184,11 @@ const menuOf = (entry: CatalogEntry) =>
 		(deleted) => setDeleted(entry, deleted),
 	)
 
+function cardActions(entry: CatalogEntry): RowMenuItems {
+	const [edit, restore, remove] = menuOf(entry)
+	return entry.deleted ? [restore] : [edit, remove]
+}
+
 watch(
 	() => resources.visiblePointIds,
 	() => {
@@ -232,6 +238,11 @@ async function save(input: CatalogEntryInput) {
 			@reset="clearFilters"
 			:menu="menuOf"
 			:disabled-reason="sessionStore.readOnlyReason"
+			:add-disabled-reason="
+				sessionStore.readOnlyReason ||
+				(openingEditor ? 'Выполняется запрос' : undefined)
+			"
+			@add="openEditor()"
 			:total="isPoints || view === 'items' ? showTotal : undefined"
 			v-model:saved-id="savedId"
 			@retry="failedRows ? loadRows() : retry()"
@@ -251,43 +262,13 @@ async function save(input: CatalogEntryInput) {
 					:active="!!selection"
 				/>
 			</template>
-			<template #add>
-				<UiButton
-					icon="plus"
-					size="sm"
-					:disabled="sessionStore.isReadOnly || openingEditor"
-					:title="sessionStore.readOnlyReason"
-					@click="openEditor()"
-					>Добавить</UiButton
-				>
-			</template>
 			<template #actions="{ entry }">
-				<div v-if="!sessionStore.isReadOnly" class="tools">
-					<UiButton
-						size="sm"
-						variant="outline"
-						v-if="entry.deleted"
-						icon="rotate-ccw"
-						@click="setDeleted(entry, false)"
-						>Вернуть</UiButton
-					>
-					<template v-else>
-						<UiButton
-							size="sm"
-							variant="outline"
-							icon="pencil"
-							:disabled="openingEditor"
-							@click="openEditor(entry)"
-							>Изменить</UiButton
-						>
-						<UiIconButton
-							size="sm"
-							icon="trash-2"
-							label="Удалить"
-							@click="setDeleted(entry, true)"
-						/>
-					</template>
-				</div>
+				<UiRowMenu
+					v-if="!sessionStore.isReadOnly"
+					inline="labeled"
+					:items="cardActions(entry)"
+					:disabled-reason="openingEditor ? 'Выполняется запрос' : undefined"
+				/>
 			</template>
 			<template #editor v-if="editing">
 				<CatalogEntryDialog
@@ -308,15 +289,6 @@ async function save(input: CatalogEntryInput) {
 <style scoped>
 .choice-list {
 	--filter-field-width: clamp(156px, 21cqi, 224px);
-}
-.choice-list :deep(.list__header) {
-	white-space: normal;
-}
-.tools {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	margin-left: auto;
 }
 .choice-list :deep(.identity .intro) {
 	flex-basis: 160px;

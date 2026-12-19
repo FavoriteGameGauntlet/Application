@@ -26,7 +26,6 @@ export function providePageState() {
 		if (!positions.has(key)) positions.set(key, { top: 0, left: 0 })
 		return positions.get(key)!
 	}
-	const player = ref<RouteLocationRaw>({ name: RouteName.Home })
 	const admin = ref<RouteLocationRaw>({ name: RouteName.Admin })
 	const revision = toRef(session, 'pageRevision')
 	provide(pageKey, (name = String(route.name)) => {
@@ -42,7 +41,6 @@ export function providePageState() {
 		() => {
 			pages.clear()
 			positions.clear()
-			player.value = { name: RouteName.Home }
 			admin.value = { name: RouteName.Admin }
 		},
 		{ flush: 'sync' },
@@ -56,23 +54,16 @@ export function providePageState() {
 				return
 			}
 			if (
-				!name ||
-				!session.season?.access.canRead ||
-				name === RouteName.Parties ||
-				name === RouteName.Feedback
+				name &&
+				route.meta.admin &&
+				session.isAdmin &&
+				session.season?.access.canRead
 			)
-				return
-			if (route.meta.admin) {
-				if (session.isAdmin)
-					admin.value =
-						name === RouteName.AdminWheel ? route.fullPath : { name }
-			} else {
-				player.value = name === RouteName.UserDetail ? route.fullPath : { name }
-			}
+				admin.value = name === RouteName.AdminWheel ? route.fullPath : { name }
 		},
 		{ immediate: true },
 	)
-	const navigation = { player, admin, revision, viewport }
+	const navigation = { admin, revision, viewport }
 	provide(navigationKey, navigation)
 	return navigation
 }

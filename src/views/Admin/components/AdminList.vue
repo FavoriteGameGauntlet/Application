@@ -10,8 +10,6 @@ import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import UiRowMenu, {
 	type RowMenuItems,
 } from '../../../components/ui/UiRowMenu.vue'
-import UiButton from '../../../components/ui/UiButton.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import FilterPanel from '../../../components/FilterPanel.vue'
 import ChoiceList from '../../../components/ChoiceList.vue'
 import { useColumns, type Column } from './sort'
@@ -159,18 +157,13 @@ const empty = computed(
 			:filters
 			:empty
 			:failed="!!error"
+			:addable="!noAdd"
+			:add-disabled-reason="
+				addDisabledReason || error || (busy ? 'Выполняется запрос' : undefined)
+			"
+			@add="$emit('add')"
 			@retry="$emit('retry')"
 		>
-			<template v-if="!noAdd" #actions>
-				<UiButton
-					icon="plus"
-					size="sm"
-					:disabled="!!addDisabledReason || busy || !!error"
-					:title="addDisabledReason"
-					@click="$emit('add')"
-					>Добавить</UiButton
-				>
-			</template>
 			<template #row="{ row: choice, selected: active }">
 				<h3 v-if="choice.group" class="group">{{ choice.group }}</h3>
 				<UiRowMenu
@@ -205,32 +198,12 @@ const empty = computed(
 						<slot name="heading" :row="choice.row"
 							><h2>{{ choice.name }}</h2></slot
 						>
-						<div v-if="choice.menu" class="tools">
-							<template v-for="(action, i) in choice.menu" :key="action.label">
-								<UiButton
-									v-if="!i"
-									size="sm"
-									variant="outline"
-									:icon="action.icon"
-									:disabled="!!(disabledReason || action.disabledReason)"
-									:title="disabledReason || action.disabledReason"
-									@click="action.select()"
-									>{{ action.label }}</UiButton
-								>
-								<UiIconButton
-									v-else
-									:icon="action.icon"
-									:label="action.label"
-									:title="
-										disabledReason || action.disabledReason || action.label
-									"
-									:disabled="!!(disabledReason || action.disabledReason)"
-									size="sm"
-									:class="{ danger: action.danger }"
-									@click="action.select()"
-								/>
-							</template>
-						</div>
+						<UiRowMenu
+							v-if="choice.menu"
+							inline="labeled"
+							:items="choice.menu"
+							:disabled-reason
+						/>
 					</div>
 					<slot :row="choice.row" />
 				</UiScrollArea>
@@ -249,7 +222,6 @@ const empty = computed(
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.tools,
 .head,
 .choice {
 	display: flex;
@@ -311,13 +283,6 @@ h2 {
 	margin: 0;
 	flex: 1 1 160px;
 }
-.tools {
-	margin-left: auto;
-	gap: 4px;
-}
-.danger {
-	color: var(--danger-text);
-}
 .details :deep(h3) {
 	font: var(--form-control-font);
 	font-weight: 700;
@@ -332,21 +297,6 @@ h2 {
 	color: var(--text-strong);
 	background: var(--surface-sunken);
 	text-decoration-color: var(--accent);
-}
-.admin-list :deep(.list__header) {
-	white-space: normal;
-	gap: 6px;
-	padding-inline: 12px;
-}
-.admin-list :deep(.table-header__line) {
-	white-space: normal;
-	font-size: var(--fs-16);
-}
-.admin-list :deep(.table-header__actions) {
-	flex-shrink: 0;
-}
-.admin-list :deep(.table-header__actions .ui-button) {
-	padding-inline: 8px;
 }
 [inert] {
 	opacity: 0.65;

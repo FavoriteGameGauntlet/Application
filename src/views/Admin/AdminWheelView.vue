@@ -22,8 +22,7 @@ import {
 } from '../../utils/formRows'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
-import UiButton from '../../components/ui/UiButton.vue'
-import UiIconButton from '../../components/ui/UiIconButton.vue'
+import UiRowMenu from '../../components/ui/UiRowMenu.vue'
 import WheelGroups from './components/WheelGroups.vue'
 import CatalogBrowser from '../Catalog/CatalogBrowser.vue'
 import { wheelEntry } from '../../components/catalogTable'
@@ -199,34 +198,37 @@ async function confirmRemoval() {
 			:state="store.state"
 			@retry="store.load()"
 			admin
+			:add-disabled-reason="
+				session.readOnlyReason ||
+				(!editable.length
+					? 'Сначала создайте группу'
+					: store.busy
+						? 'Выполняется запрос'
+						: undefined)
+			"
+			@add="addEntry"
 		>
-			<template #add="{ group: target }">
-				<UiButton
-					icon="plus"
-					:disabled="session.isReadOnly || store.busy || !editable.length"
-					:title="
-						session.readOnlyReason ||
-						(!editable.length ? 'Сначала создайте группу' : undefined)
-					"
-					@click="addEntry(target)"
-					>Добавить</UiButton
-				>
-			</template>
 			<template #actions="{ group, entry }">
-				<div v-if="group" class="tools">
-					<UiIconButton
-						icon="pencil"
-						:label="changes ? 'Изменить пункт' : 'Изменить игру'"
-						:disabled="session.isReadOnly || store.busy"
-						@click="selectEntry(group, entry.id)"
-					/>
-					<UiIconButton
-						icon="trash-2"
-						:label="changes ? 'Удалить пункт' : 'Удалить игру'"
-						:disabled="session.isReadOnly || store.busy"
-						@click="selectEntry(group, entry.id, true)"
-					/>
-				</div>
+				<UiRowMenu
+					v-if="group"
+					inline="icons"
+					:disabled-reason="
+						session.readOnlyReason ||
+						(store.busy ? 'Выполняется запрос' : undefined)
+					"
+					:items="[
+						{
+							icon: 'pencil',
+							label: changes ? 'Изменить пункт' : 'Изменить игру',
+							select: () => selectEntry(group, entry.id),
+						},
+						{
+							icon: 'trash-2',
+							label: changes ? 'Удалить пункт' : 'Удалить игру',
+							select: () => selectEntry(group, entry.id, true),
+						},
+					]"
+				/>
 			</template>
 			<template v-if="dialog" #editor>
 				<FormDialog
@@ -283,10 +285,3 @@ async function confirmRemoval() {
 	/>
 </template>
 <style scoped src="../../styles/choiceList.css"></style>
-<style scoped>
-.tools {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-</style>

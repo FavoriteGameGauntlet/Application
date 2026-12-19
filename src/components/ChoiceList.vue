@@ -7,6 +7,8 @@ import UiScrollArea from './ui/UiScrollArea.vue'
 const props = defineProps<{
 	title: string
 	countLabel?: string
+	addable?: boolean
+	addDisabledReason?: string
 	listLabel?: string
 	rows: Row[]
 	current?: Row
@@ -15,7 +17,7 @@ const props = defineProps<{
 	failed?: boolean
 	filters: string[]
 }>()
-defineEmits<{ retry: []; select: [row: Row] }>()
+defineEmits<{ add: []; retry: []; select: [row: Row] }>()
 const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
 watch(
 	[() => JSON.stringify(props.filters), () => props.current?.id, choices],
@@ -30,14 +32,18 @@ watch(
 )
 </script>
 <template>
-	<div class="layout" :class="{ 'with-actions': !!$slots.actions }">
+	<div class="layout" :class="{ 'with-actions': addable || !!$slots.actions }">
 		<section class="card list" :inert="!!$slots.editor">
 			<UiTableHeader
 				class="list__header"
+				:class="{ 'list__header--add': addable }"
 				:title
 				:count="current ? rows.length : 0"
 				:total
 				:count-label
+				:add-label="addable ? 'Добавить' : undefined"
+				:add-disabled-reason
+				@add="$emit('add')"
 				live-count
 			>
 				<template v-if="$slots.actions" #actions
@@ -173,16 +179,24 @@ watch(
 	overflow: auto;
 	justify-content: safe center;
 }
-.with-actions .list__header :deep(.ui-button) {
-	padding-inline: 9px;
+.list__header--add {
+	--list-action-width: auto;
+	white-space: normal;
+	padding-inline: var(--space-3);
 	gap: 6px;
+}
+.list__header--add :deep(.table-header__actions) {
+	flex-shrink: 0;
+}
+.list__header--add :deep(.table-header__line) {
+	font-size: var(--fs-16);
 }
 @container (max-width:940px) {
 	.layout.with-actions {
 		grid-template-columns: minmax(310px, 35%) minmax(0, 1fr);
 	}
 	.with-actions .list__header {
-		padding-inline: 12px;
+		padding-inline: var(--space-3);
 		gap: 6px;
 	}
 }
