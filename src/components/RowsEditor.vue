@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { isHeldAction, isTransfer, pickedKind } from '../utils/actionKind'
 import { computed } from 'vue'
-import ResourceFields, {
+import ResourceChangeRow, {
 	type ResourceAction,
 	type ResourceType,
-} from './ResourceFields.vue'
+} from './ResourceChangeRow.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiFormSection from './ui/UiFormSection.vue'
-import UiIconButton from './ui/UiIconButton.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 import UiPicker from './ui/UiPicker.vue'
 
@@ -159,48 +158,36 @@ function setAmount(row: FormRow, digits: string) {
 			<slot name="aside" />
 		</template>
 		<div v-if="rows.length" class="collection">
-			<div
+			<ResourceChangeRow
 				v-for="(row, i) in rows"
 				:key="i"
 				class="entry"
-				:class="`entry--${variant}`"
+				v-model:rows="rows"
+				:index="i"
+				:variant
+				:type="typeOf(row)"
+				:resources="options[typeOf(row)]"
+				:resource="isHeldAction(row.kind) ? pickedKind(row.kind) : row.targetId"
+				:fixed="isHeldAction(row.kind) && pickedKind(row.kind) !== 'user-item'"
+				:action="actionOf(row)"
+				:amount="variant === 'cost' ? row.amount : absolute(row)"
+				:invalid-amount="isWrong(i, 'amount')"
+				:invalid-resource="isWrong(i, 'target')"
+				@kind="setType(row, $event)"
+				@target="setTarget(row, $event)"
+				@act="setAction(row, $event)"
+				@quantity="setAmount(row, $event)"
 			>
-				<UiPicker
-					v-if="variant === 'item-entry'"
-					:label="isTransfer(row) ? 'Кто' : 'Кому'"
-					sub
-					:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
-					:model-value="row.who"
-					@update:model-value="row.who = $event as FormRow['who']"
-				/>
-				<ResourceFields
-					:variant
-					:type="typeOf(row)"
-					:resources="options[typeOf(row)]"
-					:resource="
-						isHeldAction(row.kind) ? pickedKind(row.kind) : row.targetId
-					"
-					:fixed="
-						isHeldAction(row.kind) && pickedKind(row.kind) !== 'user-item'
-					"
-					:action="actionOf(row)"
-					:amount="variant === 'cost' ? row.amount : absolute(row)"
-					:invalid-amount="isWrong(i, 'amount')"
-					:invalid-resource="isWrong(i, 'target')"
-					@kind="setType(row, $event)"
-					@target="setTarget(row, $event)"
-					@act="setAction(row, $event)"
-					@quantity="setAmount(row, $event)"
-				/>
-				<UiIconButton
-					class="entry__remove"
-					type="button"
-					icon="x"
-					size="sm"
-					label="Убрать"
-					@click="rows.splice(i, 1)"
-				/>
-			</div>
+				<template v-if="variant === 'item-entry'" #who>
+					<UiPicker
+						:label="isTransfer(row) ? 'Кто' : 'Кому'"
+						sub
+						:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
+						:model-value="row.who"
+						@update:model-value="row.who = $event as FormRow['who']"
+					/>
+				</template>
+			</ResourceChangeRow>
 		</div>
 	</UiFormSection>
 </template>
@@ -210,70 +197,9 @@ function setAmount(row: FormRow, digits: string) {
 	container-type: inline-size;
 }
 
-.entry {
-	display: grid;
-	align-items: end;
-	gap: 10px var(--space-2);
-	grid-template-columns: 125px minmax(0, 1fr) 120px 90px 32px;
-}
-
 .entry + .entry {
 	padding-top: var(--space-3);
 	margin-top: var(--space-3);
 	border-top: 1px solid var(--border-subtle);
-}
-
-.entry__remove {
-	margin-bottom: var(--space-1);
-}
-
-.entry--cost {
-	grid-template-columns: 128px minmax(0, 1fr) 90px 32px;
-}
-
-.entry--item-entry {
-	grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
-}
-
-.entry--item-entry .entry__remove {
-	grid-column: -2;
-	grid-row: 1 / 3;
-	min-width: 100%;
-	min-height: 100%;
-	margin-bottom: 0;
-}
-
-@container (width < 535px) {
-	.entry--item-entry {
-		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px;
-	}
-
-	.entry--item-entry .entry__remove {
-		grid-row: 1 / 4;
-	}
-
-	.entry:not(.entry--cost, .entry--item-entry) {
-		grid-template-columns: repeat(2, minmax(0, 1fr)) 32px;
-	}
-
-	.entry:not(.entry--cost, .entry--item-entry) .entry__remove {
-		grid-column: 3;
-		grid-row: 1 / 3;
-		align-self: center;
-	}
-}
-
-@container (width < 425px) {
-	.entry--cost {
-		grid-template-columns: minmax(0, 1fr) 95px 32px;
-	}
-	.entry--cost > :first-child {
-		grid-column: 1 / 3;
-	}
-	.entry--cost .entry__remove {
-		grid-column: 3;
-		grid-row: 1 / 3;
-		align-self: center;
-	}
 }
 </style>
