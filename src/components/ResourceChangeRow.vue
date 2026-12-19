@@ -1,10 +1,15 @@
 <script lang="ts">
-import type { ChangeRow } from '../api-facade/contracts'
+import type { ChangeRow, ResourceAction } from '../api-facade/contracts'
+export type { ResourceAction }
+export type ResourceType = ChangeRow['kind'] | 'shared-points' | ''
 
-export type ResourceType = ChangeRow['kind'] | 'shared-points' | 'picked'
-export type ResourceAction = 'get' | 'lose' | 'copy' | 'delete' | 'give'
+export function allowedType(type: ResourceType, action?: ResourceAction) {
+	if (type === 'shared-points')
+		return !action || action === 'add' || action === 'remove'
+	return !(type === 'points' && action === 'copy')
+}
 
-const types = [
+const types: { value: ResourceType; label: string }[] = [
 	{ value: 'points', label: 'Очки' },
 	{ value: 'shared-points', label: 'Общие очки' },
 	{ value: 'item', label: 'Предмет' },
@@ -12,25 +17,14 @@ const types = [
 	{ value: 'effect', label: 'Эффект' },
 ]
 const changes = [
-	{
-		options: [
-			{ value: 'get', label: 'Получает' },
-			{ value: 'lose', label: 'Теряет' },
-		],
-	},
+	{ value: 'add', label: 'Добавить' },
+	{ value: 'remove', label: 'Убрать' },
 ]
-const pointActions = [
-	{ options: [...changes[0].options, { value: 'give', label: 'Передаёт' }] },
-]
-const pickedActions = [
-	{
-		title: 'Выбор игрока',
-		options: [
-			{ value: 'copy', label: 'Копирует' },
-			{ value: 'delete', label: 'Удаляет' },
-			{ value: 'give', label: 'Передаёт' },
-		],
-	},
+const allActions = [
+	...changes,
+	{ value: 'copy', label: 'Скопировать' },
+	{ value: 'give', label: 'Передать' },
+	{ value: 'take', label: 'Забрать' },
 ]
 </script>
 
@@ -53,6 +47,7 @@ const { variant, type, resources, copy, action, index } = defineProps<{
 	action?: ResourceAction
 	amount: string
 	fixed?: boolean
+	fixedResource?: boolean
 	invalidResource?: boolean
 	invalidAmount?: boolean
 	invalidAction?: boolean
@@ -67,18 +62,15 @@ defineEmits<{
 }>()
 
 const sub = computed(() => variant !== 'manual')
-const picked = computed(() => type === 'picked')
-const typeOptions = computed(() => {
-	if (variant === 'modifier')
-		return types.filter(
-			(t) => t.value === 'points' || t.value === 'shared-points',
-		)
-	if (variant === 'item-entry')
-		return [...types, { value: 'picked', label: 'Выбор игрока' }]
-	return types
-})
+const typeOptions = computed(() =>
+	types.filter((t) =>
+		variant === 'modifier'
+			? t.value === 'points' || t.value === 'shared-points'
+			: allowedType(t.value, action),
+	),
+)
 const placeholder = computed(() => {
-	if (picked.value) return 'Выбирает игрок'
+	if (!type) return 'Выбери тип'
 	if (!resources.length) return copy ? 'Нет копий' : 'Нет вариантов'
 	return copy ? 'Выбери копию' : 'Выбери ресурс'
 })
@@ -96,44 +88,39 @@ function normalizeAmount(event: Event) {
 <template>
 	<div class="change" :class="`change--${variant}`">
 		<div class="change__fields">
-			<slot name="who" />
+			<UiPicker
+				v-if="action"
+				label="Действие"
+				:sub
+				:options="variant === 'action' ? allActions : changes"
+				:model-value="action"
+				:panel-width="190"
+				:invalid="invalidAction"
+				:aria-describedby="invalidAction ? errorId : undefined"
+				@update:model-value="$emit('act', $event as ResourceAction)"
+			/>
 			<UiPicker
 				label="Тип"
+				placeholder="Выбери тип"
 				:sub
 				:options="typeOptions"
 				:model-value="type"
 				:panel-width="200"
 				@update:model-value="$emit('kind', $event as ResourceType)"
 			/>
+			<slot name="who" />
 			<UiPicker
 				:label="copy ? 'Копия' : 'Ресурс'"
 				:sub
 				:options="resources"
 				:model-value="resource"
 				:panel-width="300"
-				:disabled="!resources.length"
+				:disabled="!resources.length || fixedResource"
 				:placeholder
 				:invalid="invalidResource"
 				:aria-describedby="invalidResource ? errorId : undefined"
 				:show-selected-hint="copy"
 				@update:model-value="$emit('target', $event)"
-			/>
-			<UiPicker
-				v-if="action"
-				label="Действие"
-				:sub
-				:groups="
-					picked
-						? pickedActions
-						: variant === 'item-entry' && type === 'points'
-							? pointActions
-							: changes
-				"
-				:model-value="action"
-				:panel-width="190"
-				:invalid="invalidAction"
-				:aria-describedby="invalidAction ? errorId : undefined"
-				@update:model-value="$emit('act', $event as ResourceAction)"
 			/>
 			<UiInput
 				label="Количество"
@@ -172,7 +159,7 @@ function normalizeAmount(event: Event) {
 
 .change__fields {
 	display: grid;
-	grid-template-columns: 125px minmax(0, 1fr) 120px 90px;
+	grid-template-columns: 138px 125px minmax(0, 1fr) 90px;
 	align-items: end;
 	gap: inherit;
 }
@@ -185,12 +172,12 @@ function normalizeAmount(event: Event) {
 	grid-template-columns: 128px minmax(0, 1fr) 90px;
 }
 
-.change--item-entry,
+.change--action,
 .change--manual {
 	grid-template-columns: minmax(0, 1fr) 44px;
 }
 
-.change--item-entry .change__fields {
+.change--action .change__fields {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -203,10 +190,18 @@ function normalizeAmount(event: Event) {
 }
 
 /* The fields determine the height. Validation messages occupy a separate row. */
-:is(.change--manual, .change--item-entry) .change__remove {
+:is(.change--manual, .change--action) .change__remove {
 	min-width: 100%;
 	min-height: 100%;
 	margin-bottom: 0;
+}
+
+@container (width >= 900px) {
+	.change--action .change__fields {
+		grid-template-columns:
+			158px 158px minmax(190px, 1fr) minmax(210px, 1.3fr)
+			92px;
+	}
 }
 
 @container (width < 590px) {
@@ -223,7 +218,7 @@ function normalizeAmount(event: Event) {
 }
 
 @container (width < 535px) {
-	.change--item-entry {
+	.change--action {
 		grid-template-columns: minmax(0, 1fr) 38px;
 	}
 	.change:not(.change--cost, .change--manual) .change__fields {

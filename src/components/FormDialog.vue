@@ -11,7 +11,6 @@ import UiDialog from './ui/UiDialog.vue'
 import UiField from './ui/UiField.vue'
 import UiFormSection from './ui/UiFormSection.vue'
 import UiCounter from './ui/UiCounter.vue'
-import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiPickChips from './ui/UiPickChips.vue'
@@ -119,8 +118,6 @@ const isListType = (field: FormField) =>
 	field.type === 'tags' || field.type === 'chips' || field.type === 'pick'
 
 const initField = (field: FormField) => {
-	if (field.type === 'arrow') return
-
 	const value = initial[field.key]
 
 	if (isListType(field)) {
@@ -392,7 +389,7 @@ const valuesNow = () => {
 	const values: FormValues = {}
 
 	for (const field of allFields.value) {
-		if (field.type === 'arrow' || !isStarted(field)) continue
+		if (!isStarted(field)) continue
 
 		if (field.type === 'pick') {
 			values[field.key] = pickedOf(field)
@@ -527,12 +524,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								:class="{ 'form__cell--placed': field.column }"
 								:style="{ gridColumn: field.column }"
 							>
-								<div v-if="field.type === 'arrow'" class="form__arrow">
-									<UiIcon name="arrow-right" :size="18" />
-								</div>
-
 								<div
-									v-else-if="field.type === 'check'"
+									v-if="field.type === 'check'"
 									class="form__check"
 									:style="{ width: field.width && `${field.width}px` }"
 									:title="field.disabledReason"
@@ -576,6 +569,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									v-else-if="field.type === 'rows'"
 									v-model="rowLists[field.key]"
 									:variant="field.variant ?? 'change'"
+									:default-action="field.defaultAction"
 									:label="field.label"
 									:hint="field.hint"
 									:empty="field.empty"
@@ -795,14 +789,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 .form__cell--placed {
 	display: block;
 	min-width: 0;
-}
-
-/* level with the first row of the rows next to it, under their title */
-.form__arrow {
-	display: flex;
-	justify-content: center;
-	padding-top: 54px;
-	color: var(--text-muted);
 }
 
 /* the link takes the place of a field: the gap above it is for fields */

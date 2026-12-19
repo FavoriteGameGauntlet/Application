@@ -5,13 +5,14 @@ import type {
 	ExchangeOffer,
 	ExchangeUse,
 	ItemUse,
-	ItemEntryRow,
+	ResourceActionRow,
 } from '../../../api-facade/contracts'
 import UseDialog, {
 	type UseSubject,
 	type SelectionSummary,
 } from '../../../components/UseDialog.vue'
 import { needsUseForm } from '../../../utils/itemUse'
+import { useManualStore } from '../../../stores/manualStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { isTransfer } from '../../../utils/actionKind'
 import { changeText, exchangeChange } from '../../../utils/formatResource'
@@ -44,6 +45,7 @@ const { preview } = useResourceCard()
 const { offer } = defineProps<{ offer: ExchangeOffer }>()
 const location = interfacePages.exchanges.children
 const session = useSessionStore()
+const manual = useManualStore()
 const resources = useResourcesStore()
 const exchanges = useExchangesStore()
 const toast = useToastStore()
@@ -74,7 +76,7 @@ function onPick(use: ItemUse, selections: SelectionSummary[]) {
 	confirming.value = true
 }
 
-function actionName(entry: ItemEntryRow) {
+function actionName(entry: ResourceActionRow) {
 	const selected = summaries.value.filter((s) => s.entryId === entry.entryId)
 	const targets = actions.value.targetLogins
 		?.map((login) => members.nameOf(login))
@@ -86,13 +88,13 @@ function actionName(entry: ItemEntryRow) {
 				const owner = members.nameOf(s.owner)
 				if (s.receiver)
 					return `Передать «${names}» от ${owner} игроку ${members.nameOf(s.receiver)}`
-				if (entry.amount < 0)
+				if (entry.action === 'remove')
 					return s.owner === session.login
 						? `Удалить «${names}»`
 						: `Удалить «${names}» у ${owner}`
 				return (
 					`Скопировать «${names}» у ${owner}` +
-					(entry.who === 'chosen' ? ` для ${targets}` : '')
+					(entry.target === 'chosen' ? ` для ${targets}` : '')
 				)
 			})
 			.join(', ')
@@ -112,9 +114,17 @@ const canExchange = computed(
 	() =>
 		offer.available &&
 		!session.isReadOnly &&
+		(selected.value.length > 0 || offer.isManualChange) &&
 		sides.every((side) => side.ready.value),
 )
 const problem = computed(() => {
+	if (
+		offer.available &&
+		!selected.value.length &&
+		!offer.isManualChange &&
+		sides.every((side) => side.ready.value)
+	)
+		return 'Выбери хотя бы одно действие.'
 	if (offer.unavailableReason === 'nothing_to_pick')
 		return 'В обмене не из чего выбрать.'
 	if (
@@ -137,15 +147,15 @@ async function execute(payment?: ExchangeUse['payment']) {
 		const { targetLogins, userItemIds, userPerkIds, userEffectIds } =
 			actions.value
 		await exchanges.execute(offer, {
-			chosenLogins: targetLogins,
+			targetLogins,
 			userItemIds,
 			userPerkIds,
 			userEffectIds,
 			...(source.chooses && {
-				sourceEntryIds: source.picked.value.map(Number),
+				sourceEntryIds: source.ids.value,
 			}),
 			...(target.chooses && {
-				targetEntryIds: target.picked.value.map(Number),
+				targetEntryIds: target.ids.value,
 			}),
 			payment,
 		})
@@ -208,15 +218,25 @@ async function pay(picked: Record<number, number[]>) {
 						class="option-scroll"
 						:remember="'offer:' + offer.id + ':' + side.label"
 					>
+						<span v-if="!side.options.value.length" class="description">{{
+							side === sides[0]
+								? 'Без оплаты'
+								: offer.isManualChange
+									? 'Ручное изменение'
+									: 'Без действий'
+						}}</span>
 						<UiPickList
-							v-if="side.chooses"
+							v-else-if="side.chooses"
 							v-model="side.picked.value"
 							:label="side.label"
-							:options="side.options.value"
+							:options="side.choices.value"
 							:limit="side.limit"
 						>
 							<template #meta="{ index }"
-								><ExchangeBalance :row="side.options.value[index]" in-list
+								><ExchangeBalance
+									v-if="side.options.value[index]"
+									:row="side.options.value[index]"
+									in-list
 							/></template>
 						</UiPickList>
 						<template v-else>
@@ -259,7 +279,19 @@ async function pay(picked: Record<number, number[]>) {
 			:width="500"
 			@close="confirming = false"
 		>
-			<div class="dialog__table" role="table" aria-label="Итог обмена">
+			<p v-if="offer.isManualChange">
+				{{
+					manual.canAccess
+						? 'После обмена откроется ручное изменение.'
+						: 'После обмена участник с правом выдачи сможет внести изменение вручную.'
+				}}
+			</p>
+			<div
+				v-if="rows.length"
+				class="dialog__table"
+				role="table"
+				aria-label="Итог обмена"
+			>
 				<div class="dialog__table-row" role="row">
 					<span class="label" role="columnheader">Ресурс</span>
 					<span class="label dialog__right" role="columnheader">Изменится</span>

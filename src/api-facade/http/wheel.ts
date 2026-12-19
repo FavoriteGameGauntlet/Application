@@ -1,5 +1,5 @@
 import type {
-	ApplyMode,
+	WheelEntry,
 	Api,
 	PointType,
 	WheelCatalogGroup,
@@ -10,13 +10,9 @@ import type {
 import { errorBody } from '../errors'
 import { http } from '../http'
 import { toPaymentBody } from './payment'
-import {
-	type NamedChangeEntryDto,
-	type NamedItemEntryDto,
-	toResourceRef,
-} from './changeEntry'
+import { type NamedChangeEntryDto, toResourceRef } from './changeEntry'
 import { currentLogin, getPointTypes, partyPath } from './context'
-import { toUseEntries } from './rows'
+import { toActionList } from './rows'
 
 type RolledWheelRowDto = {
 	name: string
@@ -36,15 +32,6 @@ type WheelGroupDto = {
 export type WheelCatalogGroupDto = WheelGroupDto & {
 	/** an item the user has already applied is left out of their next spins */
 	shouldCheckHistory: boolean
-}
-
-type WheelGroupRowDto = {
-	id: number
-	name: string
-	description?: string
-	isManualChange?: boolean
-	applyMode?: ApplyMode
-	entries?: NamedItemEntryDto[]
 }
 
 const GROUP_KINDS = {
@@ -78,7 +65,7 @@ const toSpinResult = (
 
 const getGroupRows = async (path: string, groupId: number) =>
 	(
-		await http.get<{ response: WheelGroupRowDto[] }>(
+		await http.get<{ response: WheelEntry[] }>(
 			`${path}/wheel/groups/${groupId}/rows`,
 		)
 	).body
@@ -109,7 +96,7 @@ const toCost = (entries: NamedChangeEntryDto[]) =>
 /** a wishlist comes with no rows, its games are the player's own */
 export const toCatalogGroup = (
 	group: WheelCatalogGroupDto,
-	rows: WheelGroupRowDto[],
+	rows: WheelEntry[],
 	pointTypes: PointType[],
 ): WheelCatalogGroup => ({
 	id: group.id,
@@ -123,9 +110,7 @@ export const toCatalogGroup = (
 		id: row.id,
 		name: row.name,
 		...(row.description !== undefined && { description: row.description }),
-		entries: toUseEntries(row.entries ?? [], pointTypes),
-		isManualChange: row.isManualChange === true,
-		applyMode: row.applyMode ?? 'all',
+		...toActionList(row, pointTypes),
 	})),
 })
 
@@ -151,7 +136,7 @@ const getCatalog = async (
 			.filter((g) => (g.kind === 'changes') === (kind === 'changes'))
 			.map(async (group) => {
 				const { body: rows } = await http.get<{
-					response: WheelGroupRowDto[]
+					response: WheelEntry[]
 				}>(`${path}/wheel/catalog/groups/${group.id}/rows`)
 
 				return toCatalogGroup(group, rows, pointTypes)
@@ -182,11 +167,7 @@ const getGroups = async (): Promise<WheelGroup[]> => {
 					...(row.description !== undefined && {
 						description: row.description,
 					}),
-					isManualChange: row.isManualChange === true,
-					...(row.applyMode !== undefined && {
-						applyMode: row.applyMode,
-					}),
-					entries: toUseEntries(row.entries ?? [], pointTypes),
+					...toActionList(row, pointTypes),
 				})),
 				cost: toCost(group.cost),
 			}

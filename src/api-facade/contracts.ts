@@ -23,7 +23,7 @@ export type TimerState = 'created' | 'running' | 'paused'
 
 /**
  * Which entries of a change one use applies: `all` every entry, `any` the
- * entries the user picks (at least one), `one` the single entry the user picks.
+ * entries the user picks, `one` a single entry. Skippable lists allow an empty selection.
  */
 export type ApplyMode = 'all' | 'any' | 'one'
 
@@ -150,19 +150,10 @@ export type GameReview = { rating: number; reviewComment: string }
 
 // 4. Wheel
 
-export type WheelEntry = {
+export type WheelEntry = Partial<ActionList> & {
 	id: number
 	name: string
 	description?: string
-	/** the manual change form has to be opened after the entry is applied */
-	isManualChange?: boolean
-	/** changes only */
-	applyMode?: ApplyMode
-	/**
-	 * changes only: what applying the item does, as the entries of an item; the
-	 * user who spun is the holder. There may be some next to isManualChange.
-	 */
-	entries?: ItemEntryRow[]
 }
 
 /**
@@ -225,7 +216,7 @@ export type PointsStanding = {
 }
 
 /** one copy of an item, a user can hold several copies of the same item */
-export type UserItem = {
+export type UserItem = ActionList & {
 	/** id of the copy */
 	id: number
 	/** id of the item in the catalogue */
@@ -234,11 +225,6 @@ export type UserItem = {
 	description: string
 	usesLeft: number
 	usesMax: number
-	applyMode: ApplyMode
-	/** the manual change form has to be opened after the copy is used */
-	isManualChange: boolean
-	/** what using the copy does; decides whether the user names targets and picks copies */
-	entries?: ItemEntryRow[]
 	/** what has to hold for the item to be used */
 	conditions?: ItemCondition[]
 }
@@ -402,7 +388,7 @@ export type ManualRequest = {
  * own list of holding IDs in entry order, then in target order within an entry.
  */
 export type ItemUse = {
-	/** the `entryId`s to apply; one or more for `any`, exactly one for `one`, none for `all` */
+	/** IDs of the chosen actions, omitted for `all` */
 	entryIds?: number[]
 	targetLogins?: Login[]
 	userItemIds?: number[]
@@ -413,10 +399,9 @@ export type ItemUse = {
 /**
  * Action targets and selected holdings are separate from the catalogue payment.
  */
-export type ExchangeUse = Omit<ItemUse, 'entryIds' | 'targetLogins'> & {
-	chosenLogins?: Login[]
+export type ExchangeUse = Omit<ItemUse, 'entryIds'> & {
 	/** the users who pay instead of the one making the exchange */
-	targetLogins?: Login[]
+	payerLogins?: Login[]
 	sourceEntryIds?: number[]
 	targetEntryIds?: number[]
 	payment?: Payment
@@ -477,39 +462,26 @@ export type ChangeRow = {
 	amount: number
 }
 
-/** whom an entry of an item or of a perk ability acts on */
-export type ItemEntryWho = 'self' | 'chosen'
-
 export type HeldResource = 'item' | 'perk' | 'effect'
-export type PickedKind = `user-${HeldResource}`
-export type HeldAction = PickedKind | `${PickedKind}-transfer`
+export type ResourceAction = 'add' | 'remove' | 'copy' | 'give' | 'take'
 
-/** One action in a change template. */
-export type ItemEntryRow = {
-	/** set on an entry read from the backend, see `ResourceRef.entryId` */
-	entryId?: number
-	/** Read only: resource name or inflected point unit, absent for picked copies. */
-	label?: string
-	kind: ChangeRow['kind'] | HeldAction | 'point-transfer'
-	/** Held actions pick a copy at use time and have no catalogue target. */
-	targetId?: number
-	/** keeps the sign, a negative amount takes; a transfer is always positive and counts the copies moved for each chosen player */
+/** One shared template action. Transfers define both participants by direction. */
+export type ResourceActionRow = {
+	readonly entryId?: number
+	readonly resourceName?: string
+	action: ResourceAction
+	resourceType: ChangeRow['kind']
+	selection: 'catalog' | 'pick'
+	resourceId?: number
+	target?: 'self' | 'chosen'
 	amount: number
-	/**
-	 * `chosen` = the users named when the item is used. For a transfer it is the
-	 * side that loses the copies: `self` gives them to the chosen players, `chosen`
-	 * hands them to the holder.
-	 */
-	who: ItemEntryWho
 }
 
-/** The checks and optional action policy of an item. */
 export type ItemCondition =
 	| 'target_not_self'
 	| 'target_online'
 	| 'target_offline'
 	| 'holder_not_playing'
-	| 'allow_action_skips'
 
 /** A point change an effect or a perk applies passively while it is active. */
 export type PointModifierRow = {
@@ -520,12 +492,15 @@ export type PointModifierRow = {
 	amount: number
 }
 
-/** What the holder of a perk can do on their own. */
-export type PerkAbility = {
+export type ActionList = {
 	applyMode: ApplyMode
-	/** the manual change form has to be opened after a use */
+	allowActionSkips: boolean
 	isManualChange: boolean
-	entries: ItemEntryRow[]
+	entries: ResourceActionRow[]
+}
+
+/** What the holder of a perk can do on their own. */
+export type PerkAbility = ActionList & {
 	/** how often it can be used; not set = without limit, then no charges and no renewal */
 	uses?: { max: number; start: number }
 	/** events that charge the ability: this many give one use; 0 = no charges */
@@ -559,12 +534,7 @@ export type PerkTrigger = {
 	itemName?: string | null
 }
 
-export type EffectEndChange = {
-	applyMode: ApplyMode
-	/** the manual change form has to be opened after the change is applied */
-	isManualChange: boolean
-	entries: ItemEntryRow[]
-}
+export type EffectEndChange = ActionList
 
 /**
  * An event that counts toward the end of every copy of the effect held by the
@@ -596,7 +566,7 @@ export type EffectEndCondition = {
 	triggers: EffectTrigger[]
 }
 
-export type CatalogEntry = {
+export type CatalogEntry = Partial<ActionList> & {
 	id: number
 	name: string
 	description: string
@@ -623,12 +593,6 @@ export type CatalogEntry = {
 	usesMax?: number | null
 	/** perks: `active` when the perk has an ability */
 	perkKind?: 'active' | 'passive'
-	/** items: what using the item does */
-	entries?: ItemEntryRow[]
-	/** items */
-	applyMode?: ApplyMode
-	/** items: the manual change form has to be opened after a use */
-	isManualChange?: boolean
 	/** items */
 	conditions?: ItemCondition[]
 	/** effects, perks: point changes applied while it is active or held */
@@ -677,21 +641,19 @@ export type AdminExchange = AdminExchangeInput & {
 export type AdminExchangeInput = {
 	name: string
 	description: string
-	sourceEntries: ItemEntryRow[]
+	sourceEntries: ResourceActionRow[]
 	sourceApplyMode: ApplyMode
-	targetEntries: ItemEntryRow[]
+	targetEntries: ResourceActionRow[]
 	targetApplyMode: ApplyMode
+	sourceAllowActionSkips: boolean
+	targetAllowActionSkips: boolean
+	isManualChange: boolean
 }
 
-export type WheelCatalogEntry = {
+export type WheelCatalogEntry = ActionList & {
 	id: number
 	name: string
 	description?: string
-	/** a change group only: what applying the item does, the user who spun is the holder */
-	entries: ItemEntryRow[]
-	/** the user makes a change by hand after the item fell, see `manual` */
-	isManualChange: boolean
-	applyMode: ApplyMode
 }
 
 export type WheelCatalogGroup = {
@@ -1012,7 +974,7 @@ export type Api = {
 		list: () => Promise<ExchangeOffer[]>
 		/**
 		 * Backend: POST {party}/exchanges/catalog/{id}/use. Both lists contain signed actions.
-		 * chosenLogins names action targets. targetLogins overrides the payers for catalogue costs.
+		 * targetLogins names action targets. payerLogins overrides the payers for catalogue costs.
 		 */
 		execute: (id: number, use?: ExchangeUse) => Promise<void>
 	}
@@ -1138,10 +1100,7 @@ export type Api = {
 			saveEntry: (
 				groupId: number,
 				entryId: number | undefined,
-				input: Pick<
-					WheelCatalogEntry,
-					'name' | 'description' | 'entries' | 'isManualChange' | 'applyMode'
-				>,
+				input: Omit<WheelCatalogEntry, 'id'>,
 			) => Promise<void>
 			removeEntry: (groupId: number, entryId: number) => Promise<void>
 			/**

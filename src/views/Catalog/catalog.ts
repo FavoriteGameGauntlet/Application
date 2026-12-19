@@ -1,9 +1,9 @@
-import { isHeldAction, isTransfer, resourceKind } from '../../utils/actionKind'
+import { actionDelta, isTransfer } from '../../utils/actionKind'
 import { withAll } from '../../components/filterOptions'
 import type {
 	ApplyMode,
 	CatalogEntry,
-	ItemEntryRow,
+	ResourceActionRow,
 	ResourceKind,
 	WheelCatalogGroup,
 	PointType,
@@ -61,12 +61,14 @@ const resourceKinds = {
 	perks: 'perk',
 	effects: 'effect',
 } as const
-const modifiersOf = (entry: Entry): ItemEntryRow[] =>
+const modifiersOf = (entry: Entry): ResourceActionRow[] =>
 	(entry.modifiers ?? []).map((m) => ({
-		kind: 'points',
-		targetId: m.pointTypeId,
-		amount: m.amount,
-		who: 'self',
+		resourceType: 'points',
+		resourceId: m.pointTypeId,
+		selection: 'catalog',
+		action: m.amount < 0 ? 'remove' : 'add',
+		amount: Math.abs(m.amount),
+		target: 'self',
 	}))
 
 export function indexCatalog(
@@ -84,7 +86,7 @@ export function indexCatalog(
 	function add(
 		view: ResourceKind | 'wheel',
 		source: CatalogEntry | WheelCatalogGroup | WheelEntry,
-		rows: ItemEntryRow[] | undefined,
+		rows: ResourceActionRow[] | undefined,
 		{
 			context,
 			mode,
@@ -108,8 +110,8 @@ export function indexCatalog(
 			iconLabel = catalogInterface.wheel.label
 		}
 		for (const row of rows ?? []) {
-			if (row.targetId === undefined || isHeldAction(row.kind)) continue
-			const target = targets[resourceKind(row.kind)].get(row.targetId)
+			if (row.resourceId === undefined) continue
+			const target = targets[row.resourceType].get(row.resourceId)
 			if (!target) continue
 			const list = index.get(target) ?? []
 			list.push({
@@ -121,14 +123,13 @@ export function indexCatalog(
 				modifier,
 				changes: [
 					{
-						amount:
-							isTransfer(row) && row.who === 'self' ? -row.amount : row.amount,
+						amount: actionDelta(row),
 						who: isTransfer(row)
-							? row.who === 'chosen'
+							? row.action === 'take'
 								? 'От выбранного игрока'
 								: 'Выбранному игроку'
-							: row.who === 'chosen'
-								? row.amount < 0
+							: row.target === 'chosen'
+								? row.action === 'remove'
 									? 'У выбранного игрока'
 									: 'Выбранному игроку'
 								: undefined,
@@ -171,10 +172,12 @@ export function indexCatalog(
 			'wheel',
 			group,
 			group.cost.map((c) => ({
-				kind: c.kind,
-				targetId: c.id,
-				amount: -c.amount,
-				who: 'self',
+				resourceType: c.kind,
+				resourceId: c.id,
+				amount: c.amount,
+				selection: 'catalog',
+				action: 'remove',
+				target: 'self',
 			})),
 			{ context: 'Цена прокрута' },
 		)
@@ -274,9 +277,9 @@ export function searchTerms(
 		entry.description,
 		...catalogChanges(entry).map(changeText),
 		...changes(entry).map((row) =>
-			resourceKind(row.kind) === 'points'
-				? types.find((p) => p.id === row.targetId)?.name
-				: row.label,
+			row.resourceType === 'points'
+				? types.find((p) => p.id === row.resourceId)?.name
+				: row.resourceName,
 		),
 	]
 	if (view === 'wheel')
@@ -330,7 +333,7 @@ export function filters(
 		Object.fromEntries(rows.map((row) => [row.id, row.name]))
 	const usesPoint = (e: Entry, id: string) =>
 		changes(e).some(
-			(a) => resourceKind(a.kind) === 'points' && String(a.targetId) === id,
+			(a) => a.resourceType === 'points' && String(a.resourceId) === id,
 		)
 	const points = () =>
 		picker(
@@ -382,8 +385,9 @@ export function filters(
 					'На кого действует',
 					{ self: 'На владельца', chosen: 'На другого игрока' },
 					(e, v) =>
-						!!e.entries?.some((a) =>
-							isTransfer(a) ? a.who !== v : a.who === v,
+						!!e.entries?.some(
+							(a) =>
+								(a.action === 'give' ? 'chosen' : (a.target ?? 'self')) === v,
 						),
 				),
 			]

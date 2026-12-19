@@ -1,5 +1,5 @@
 import type {
-	ApplyMode,
+	ActionList,
 	CatalogEntry,
 	EffectEndChange,
 	EffectTrigger,
@@ -8,21 +8,15 @@ import type {
 	ResourceKind,
 } from '../contracts'
 import { http } from '../http'
-import {
-	type NamedItemEntryDto,
-	type NamedPointModifierDto,
-} from './changeEntry'
+import { type NamedPointModifierDto } from './changeEntry'
 import { getMembers, partyPath, toSeconds } from './context'
-import { toUseEntries, toModifiers } from './rows'
+import { toActionList, toModifiers } from './rows'
 
-export type ItemDto = {
+export type ItemDto = ActionList & {
 	id: number
 	name: string
 	description: string
 	usesMax: number
-	applyMode: ApplyMode
-	isManualChange: boolean
-	entries: NamedItemEntryDto[]
 	conditions: NonNullable<CatalogEntry['conditions']>
 }
 
@@ -37,11 +31,7 @@ export type EffectDto = {
 		eventCount: number
 		triggers: EffectTrigger[]
 	}
-	endChange?: {
-		applyMode: ApplyMode
-		isManualChange: boolean
-		entries: NamedItemEntryDto[]
-	}
+	endChange?: EffectEndChange
 	modifiers: NamedPointModifierDto[]
 }
 
@@ -51,10 +41,7 @@ export type PerkDto = {
 	description: string
 	modifiers: NamedPointModifierDto[]
 	/** left out for a perk that is only a passive one */
-	ability?: {
-		applyMode: ApplyMode
-		isManualChange: boolean
-		entries: NamedItemEntryDto[]
+	ability?: ActionList & {
 		uses?: { max: number; start: number }
 		chargesMax: number
 		/** ISO 8601 duration */
@@ -91,9 +78,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 
 			return {
 				...base,
-				entries: toUseEntries(item.entries, pointTypes),
-				applyMode: item.applyMode,
-				isManualChange: item.isManualChange,
+				...toActionList(item, pointTypes),
 				conditions: item.conditions,
 				usesMax: item.usesMax,
 			}
@@ -108,9 +93,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 				perkKind: ability ? 'active' : 'passive',
 				...(ability && {
 					ability: {
-						applyMode: ability.applyMode,
-						isManualChange: ability.isManualChange,
-						entries: toUseEntries(ability.entries, pointTypes),
+						...toActionList(ability, pointTypes),
 						...(ability.uses && { uses: ability.uses }),
 						chargesMax: ability.chargesMax,
 						...(ability.renewalPeriod && {
@@ -124,11 +107,8 @@ export const toCatalogEntry = <K extends ResourceKind>(
 		}
 		case 'effects': {
 			const effect = dto as EffectDto
-			const endChange: EffectEndChange | undefined = effect.endChange && {
-				applyMode: effect.endChange.applyMode,
-				isManualChange: effect.endChange.isManualChange,
-				entries: toUseEntries(effect.endChange.entries, pointTypes),
-			}
+			const endChange =
+				effect.endChange && toActionList(effect.endChange, pointTypes)
 
 			return {
 				...base,

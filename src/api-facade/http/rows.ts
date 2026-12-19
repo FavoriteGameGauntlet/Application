@@ -1,17 +1,15 @@
-import { isHeldAction, resourceKind } from '../../utils/actionKind'
-import { pointUnit } from '../../utils/formatResource'
+import { pointUnit, withPointUnit } from '../../utils/formatResource'
 import type {
+	ActionList,
 	ChangeRow,
-	ItemEntryRow,
+	ResourceActionRow,
 	PointModifierRow,
 	PointType,
 	SpinCostRow,
 } from '../contracts'
 import {
 	type NamedChangeEntryDto,
-	type NamedItemEntryDto,
 	type NamedPointModifierDto,
-	entryName,
 } from './changeEntry'
 
 /** ChangeEntry of the backend: exactly one target id is set */
@@ -21,12 +19,6 @@ export type ChangeEntryDto = {
 	perkId?: number
 	effectId?: number
 	amount: number
-}
-
-/** ItemEntry: a change entry that also says whom it acts on, or a `kind` without a target */
-export type ItemEntryDto = ChangeEntryDto & {
-	kind: NamedItemEntryDto['kind']
-	target: 'self' | 'chosen'
 }
 
 const idKey = {
@@ -56,36 +48,27 @@ export const toChangeRow = (entry: NamedChangeEntryDto): ChangeRow => {
 	throw new Error('A change entry has no target')
 }
 
-const toItemEntryRow = (
-	entry: NamedItemEntryDto,
-	types?: PointType[],
-): ItemEntryRow => {
-	const who = entry.target
-	const entryId = entry.entryId === undefined ? {} : { entryId: entry.entryId }
-
-	if (entry.kind !== 'catalog' && entry.kind !== 'point_transfer') {
-		const kind = entry.kind.replaceAll('_', '-')
-		if (!isHeldAction(kind)) throw new Error('Unknown action kind')
-		return { kind, amount: entry.amount, who, ...entryId }
-	}
-	const row = toChangeRow(entry)
-	const name = entryName(entry)
+function mapActionList(
+	{
+		entries = [],
+		isManualChange = false,
+		allowActionSkips = false,
+		applyMode = 'all',
+	}: Partial<ActionList>,
+	map: (entry: ResourceActionRow) => ResourceActionRow,
+): ActionList {
 	return {
-		...row,
-		kind: entry.kind === 'point_transfer' ? 'point-transfer' : row.kind,
-		who,
-		...entryId,
-		label:
-			row.kind === 'points' && types
-				? pointUnit(row.targetId, row.amount, name, types)
-				: name,
+		entries: entries.map(map),
+		isManualChange,
+		allowActionSkips,
+		applyMode,
 	}
 }
 
-export const toUseEntries = (
-	entries: NamedItemEntryDto[],
-	pointTypes?: PointType[],
-): ItemEntryRow[] => entries.map((e) => toItemEntryRow(e, pointTypes))
+export const toActionList = (list: Partial<ActionList>, types: PointType[]) =>
+	mapActionList(list, (entry) => withPointUnit(entry, types))
+export const fromActionList = (list: Partial<ActionList>) =>
+	mapActionList(list, fromActionRow)
 
 export const toModifiers = (
 	modifiers: NamedPointModifierDto[],
@@ -103,21 +86,21 @@ export const fromChangeRow = ({
 	amount,
 }: ChangeRow): ChangeEntryDto => ({ [idKey[kind]]: targetId, amount })
 
-export const fromItemEntryRow = (row: ItemEntryRow): ItemEntryDto => {
-	const { kind, targetId, amount, who: target } = row
-	if (isHeldAction(kind))
-		return {
-			kind: kind.replaceAll('-', '_') as ItemEntryDto['kind'],
-			amount,
-			target,
-		}
-	if (targetId === undefined) throw new Error('An action has no target')
-	return {
-		...fromChangeRow({ kind: resourceKind(kind), targetId, amount }),
-		kind: kind === 'point-transfer' ? 'point_transfer' : 'catalog',
-		target,
-	}
-}
+export const fromActionRow = ({
+	action,
+	resourceType,
+	selection,
+	resourceId,
+	target,
+	amount,
+}: ResourceActionRow) => ({
+	action,
+	resourceType,
+	selection,
+	resourceId,
+	target,
+	amount,
+})
 
 /** the contract keeps a cost positive, the backend keeps it negative; a perk or an effect is held once */
 export const fromCostRow = ({ kind, targetId, amount }: SpinCostRow) =>

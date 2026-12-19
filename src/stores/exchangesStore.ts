@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { ExchangeOffer, ExchangeUse } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
+import { useManualStore } from './manualStore'
 import { useJournalStore } from './journalStore'
 import { useResourcesStore } from './resourcesStore'
 import { useSessionStore } from './sessionStore'
@@ -31,9 +32,9 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 				offers.some((offer) =>
 					[...offer.sourceEntries, ...offer.targetEntries].some(
 						(entry) =>
-							entry.kind === 'points' &&
-							entry.targetId != null &&
-							shared.has(entry.targetId),
+							entry.resourceType === 'points' &&
+							entry.resourceId != null &&
+							shared.has(entry.resourceId),
 					),
 				)
 			)
@@ -53,9 +54,22 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 
 		const toast = useToastStore()
 		try {
+			const manual = useManualStore()
+			if (
+				exchange.isManualChange &&
+				manual.canAccess &&
+				!(await manual.confirmReplacement())
+			)
+				return
 			await api.exchanges.execute(exchange.id, use)
 
 			useJournalStore().bump()
+			if (exchange.isManualChange && manual.canAccess)
+				await manual.startUse({
+					source: 'exchanges',
+					name: exchange.name,
+					description: exchange.description,
+				})
 		} catch (e) {
 			toast.error(e)
 		}

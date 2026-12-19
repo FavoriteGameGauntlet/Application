@@ -1,39 +1,57 @@
-import { isHeldAction, resourceKind, isTransfer } from '../../utils/actionKind'
+import { actionDelta, isTransfer } from '../../utils/actionKind'
 import { computed, ref } from 'vue'
 import type {
 	ApplyMode,
 	PointType,
 	CostRef,
-	ItemEntryRow,
+	ResourceActionRow,
 	ExchangeOffer,
 } from '../../api-facade/contracts'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
-import { isPickComplete, pickLimit, picksEntries } from '../../utils/applyMode'
+import {
+	isPickComplete,
+	pickLimit,
+	picksEntries,
+	noActionChoice,
+	pickedEntryIds,
+} from '../../utils/applyMode'
 import { exchangeChange, changeText } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 
 // A catalogue cost is paid separately. Held and chosen actions belong to the use.
-export const isPayment = (row: ItemEntryRow) =>
-	row.who === 'self' &&
-	row.amount < 0 &&
-	!isHeldAction(row.kind) &&
-	!isTransfer(row)
+export const isPayment = (row: ResourceActionRow) =>
+	row.target === 'self' &&
+	row.action === 'remove' &&
+	row.selection === 'catalog'
 
-export function paymentCosts(entries: ItemEntryRow[]) {
+export function paymentCosts(entries: ResourceActionRow[]) {
 	const costs: CostRef[] = []
 	for (const entry of entries) {
-		if (!isPayment(entry) || entry.targetId == null) continue
-		const kind = resourceKind(entry.kind)
-		const amount = -entry.amount
-		costs.push({ kind, id: entry.targetId, amount, name: entry.label ?? '' })
+		if (!isPayment(entry) || entry.resourceId == null) continue
+		const kind = entry.resourceType
+		const amount = entry.amount
+		costs.push({
+			kind,
+			id: entry.resourceId,
+			amount,
+			name: entry.resourceName ?? '',
+		})
 	}
 	return costs
 }
 
 export function useExchangeSides(offer: ExchangeOffer) {
-	const source = selection(offer.sourceEntries, offer.sourceApplyMode)
-	const target = selection(offer.targetEntries, offer.targetApplyMode)
+	const source = selection(
+		offer.sourceEntries,
+		offer.sourceApplyMode,
+		offer.sourceAllowActionSkips,
+	)
+	const target = selection(
+		offer.targetEntries,
+		offer.targetApplyMode,
+		offer.targetAllowActionSkips,
+	)
 	const selected = computed(() => [
 		...source.selected.value,
 		...target.selected.value,
@@ -41,7 +59,7 @@ export function useExchangeSides(offer: ExchangeOffer) {
 	const sides = [source, target].map((side, i) =>
 		useExchangeSide(
 			side,
-			i === 0 ? 'Первая часть' : 'Вторая часть',
+			i === 0 ? 'Стоимость' : 'Результат',
 			offer.available,
 			() => selected.value,
 		),
@@ -49,7 +67,11 @@ export function useExchangeSides(offer: ExchangeOffer) {
 	return { sides, source, target, selected }
 }
 
-function selection(entries: ItemEntryRow[], mode: ApplyMode) {
+function selection(
+	entries: ResourceActionRow[],
+	mode: ApplyMode,
+	optional: boolean,
+) {
 	const picked = ref<string[]>([])
 	const chooses = picksEntries(mode)
 	const selected = computed(() =>
@@ -59,23 +81,36 @@ function selection(entries: ItemEntryRow[], mode: ApplyMode) {
 				)
 			: entries,
 	)
-	return { entries, mode, picked, chooses, selected }
+	const ids = computed(() => pickedEntryIds(picked.value))
+	return { entries, mode, picked, chooses, selected, optional, ids }
 }
 
 function useExchangeSide(
-	{ entries, mode, picked, chooses, selected }: ReturnType<typeof selection>,
+	{
+		entries,
+		mode,
+		picked,
+		chooses,
+		selected,
+		optional,
+		ids,
+	}: ReturnType<typeof selection>,
 	label: string,
 	available: boolean,
-	allSelected: () => ItemEntryRow[],
+	allSelected: () => ResourceActionRow[],
 ) {
 	const resources = useResourcesStore()
 	const session = useSessionStore()
-	const have = (entry: ItemEntryRow, type?: PointType) => {
-		if (entry.targetId == null || entry.who === 'chosen' || isTransfer(entry))
+	const have = (entry: ResourceActionRow, type?: PointType) => {
+		if (
+			entry.resourceId == null ||
+			entry.target === 'chosen' ||
+			isTransfer(entry)
+		)
 			return undefined
-		const id = entry.targetId
+		const id = entry.resourceId
 		const mine = resources.byUser[session.login]
-		switch (entry.kind) {
+		switch (entry.resourceType) {
 			case 'points': {
 				if (!type) return undefined
 				return type.isShared ? resources.sharedPoints[id] : mine.points[id]
@@ -85,7 +120,8 @@ function useExchangeSide(
 			case 'perk':
 				return mine.perks.some(
 					(perk) =>
-						perk.id === id && (entry.amount > 0 || !perk.isConditionGranted),
+						perk.id === id &&
+						(entry.action === 'add' || !perk.isConditionGranted),
 				)
 					? 1
 					: 0
@@ -100,24 +136,29 @@ function useExchangeSide(
 
 	const options = computed(() =>
 		entries.map((entry) => {
-			const amount = Math.abs(entry.amount)
-			const id = entry.targetId
+			const amount = entry.amount
+			const id = entry.resourceId
 			const giving = isPayment(entry)
 			const dynamic =
-				isTransfer(entry) || isHeldAction(entry.kind) || entry.who === 'chosen'
+				isTransfer(entry) ||
+				entry.selection === 'pick' ||
+				entry.target === 'chosen'
 			const type =
-				entry.kind === 'points'
+				entry.resourceType === 'points'
 					? resources.visiblePointTypes.find((t) => t.id === id)
 					: undefined
 			const before = have(entry, type)
-			const minimum = entry.kind === 'points' ? type?.minimum : 0
+			const minimum = entry.resourceType === 'points' ? type?.minimum : 0
 			const maximum = type?.maximum
 			const after =
 				before === undefined
 					? undefined
 					: Math.min(before + amount, maximum ?? Infinity)
 			const owned =
-				!dynamic && entry.kind === 'perk' && before !== undefined && before > 0
+				!dynamic &&
+				entry.resourceType === 'perk' &&
+				before !== undefined &&
+				before > 0
 			const reason =
 				!giving && owned
 					? 'Уже есть'
@@ -134,11 +175,11 @@ function useExchangeSide(
 							(r) =>
 								r !== entry &&
 								isPayment(r) &&
-								r.kind === entry.kind &&
-								r.targetId === id &&
+								r.resourceType === entry.resourceType &&
+								r.resourceId === id &&
 								(mode !== 'one' || !entries.includes(r)),
 						)
-						.reduce((sum, r) => sum - r.amount, 0)
+						.reduce((sum, r) => sum + r.amount, 0)
 				: 0
 			const needed = amount + others
 			const spendable =
@@ -152,8 +193,9 @@ function useExchangeSide(
 			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
 			const change = exchangeChange(entry, resources.pointTypes)
-			const was = entry.kind === 'perk' ? (before ? 'Есть' : 'Нет') : before
-			const now = entry.kind === 'perk' ? 'Есть' : after
+			const was =
+				entry.resourceType === 'perk' ? (before ? 'Есть' : 'Нет') : before
+			const now = entry.resourceType === 'perk' ? 'Есть' : after
 			// Keep the balance hint accessible when the payment row has a counter.
 			const hasBalance = giving && before !== undefined
 			return {
@@ -189,15 +231,20 @@ function useExchangeSide(
 	)
 	const ready = computed(
 		() =>
-			isPickComplete(mode, picked.value.map(Number)) &&
+			isPickComplete(mode, ids.value, optional) &&
 			applied.value.every((o) => !o.unavailable) &&
-			(!chooses || applied.value.length === picked.value.length),
+			(!chooses || applied.value.length === ids.value.length),
 	)
 
 	return {
 		label,
 		chooses,
 		limit: pickLimit(mode),
+		choices: computed(() =>
+			optional && mode === 'one'
+				? [...options.value, noActionChoice]
+				: options.value,
+		),
 		options,
 		picked,
 		selected,
@@ -217,13 +264,17 @@ export function confirmationRows(sides: ExchangeSide[]) {
 		.flatMap((side) => side.applied.value)
 		.sort((a, b) => Number(b.giving) - Number(a.giving))
 		.map((row) => {
-			const { kind, targetId: id, label: name } = row.entry
+			const {
+				resourceType: kind,
+				resourceId: id,
+				resourceName: name,
+			} = row.entry
 			if (row.before === undefined)
 				return {
 					entry: row.entry,
 					resource: row.change.resource,
 					name,
-					delta: row.dynamic ? undefined : row.entry.amount,
+					delta: row.dynamic ? undefined : actionDelta(row.entry),
 					was: undefined,
 					now: undefined,
 				}

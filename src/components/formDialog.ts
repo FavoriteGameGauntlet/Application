@@ -1,7 +1,7 @@
 import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
 	HistoryEventKind,
-	ItemEntryRow,
+	ResourceActionRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
 import type { PickOption } from './ui/UiPickList.vue'
@@ -16,8 +16,7 @@ export type FormField = {
 	 * `segment` picks one of `options` in a segmented control (for the `aside`
 	 * of a section or of a `rows` field), `span` is a length as a number and a unit (its value is
 	 * the seconds), `dates` is a period of days (its value is «2026-11-01/2026-11-30»,
-	 * both days included), `arrow` is
-	 * a sign between two columns and holds no value, `pick` picks some of `options`
+	 * both days included), `pick` picks some of `options`
 	 * from a list of rows (the value is the picked `value`s), `rating` is a mark
 	 * from 1 to 10 (its value is the number as a string), `triggers` is a list of
 	 * the events that act on the charges of a perk ability
@@ -34,7 +33,6 @@ export type FormField = {
 		| 'choice'
 		| 'segment'
 		| 'span'
-		| 'arrow'
 		| 'pick'
 		| 'rating'
 		| 'triggers'
@@ -67,6 +65,7 @@ export type FormField = {
 	limit?: number
 	/** for `rows`: which resources a row names and what its amount means */
 	variant?: RowsVariant
+	defaultAction?: 'add' | 'remove'
 	/** for `rows`: what the rows are for, shown while there are none */
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
@@ -147,26 +146,19 @@ export type FormTab = {
 }
 
 /**
- * `change`: any resource, the amount keeps the sign. `cost`: any resource, the
- * amount is positive. `item-entry`: like `change`, plus a chosen item copy and
- * whom the row acts on. `modifier`: a point type only, the amount keeps the sign.
+ * Costs are positive. Rewards and point modifiers keep the sign in the API.
+ * Template entries carry an explicit action, resource and selection.
  */
-export type RowsVariant =
-	| 'change'
-	| 'cost'
-	| 'item-entry'
-	| 'modifier'
-	| 'reward'
+export type RowsVariant = 'change' | 'cost' | 'action' | 'modifier' | 'reward'
 
 /** a row of a `rows` field as the user types it */
 export type FormRow = {
-	/** Shared points use the points kind as soon as the player chooses a target. */
-	kind: ItemEntryRow['kind'] | 'shared-points'
-	/** the id of the point type, item, perk or effect */
+	action: ResourceActionRow['action']
+	kind: ResourceActionRow['resourceType'] | 'shared-points' | ''
+	/** A catalogue id, 'pick' for a player selection, or empty while editing. */
 	targetId: string
-	/** the sign is the action: a minus takes away, no sign gives */
 	amount: string
-	who: 'self' | 'chosen'
+	target: 'self' | 'chosen'
 }
 
 /** a row of a `triggers` field as the user picks it */
@@ -182,6 +174,18 @@ export type FormValues = Record<
 	string,
 	string | string[] | boolean | FormRow[] | TriggerFormRow[]
 >
+
+export const actionSkipsField = (key = 'allowActionSkips'): FormField => ({
+	key,
+	label: 'Разрешить пропуск действий',
+	type: 'check',
+	hint: 'В режимах «Одно» и «Несколько» можно ничего не выбрать. Если указанного перка или эффекта нет, его удаление пропускается. Оплата обязательна.',
+})
+export const manualChangeField = (key = 'isManualChange'): FormField => ({
+	key,
+	label: 'Потом ручное изменение',
+	type: 'check',
+})
 
 export const nameField = {
 	key: 'name',

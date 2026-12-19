@@ -5,11 +5,16 @@ import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useAdminWheelStore } from '../../stores/adminWheelStore'
 import { interfacePages as pages } from '../../interface/application'
-import { nameField, descriptionField } from '../../components/formDialog'
+import {
+	nameField,
+	descriptionField,
+	actionSkipsField,
+	manualChangeField,
+} from '../../components/formDialog'
 import { applyModeOptions } from '../../utils/applyMode'
 import {
-	itemEntriesToForm,
-	parseItemEntries,
+	actionsToForm,
+	parseActions,
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
@@ -87,7 +92,8 @@ const initial = computed(() => {
 		name: e?.name ?? '',
 		group: String(dialog.value?.target?.id ?? ''),
 		description: e?.description ?? '',
-		entries: e ? itemEntriesToForm(e.entries) : [],
+		entries: e ? actionsToForm(e.entries) : [],
+		allowActionSkips: e?.allowActionSkips ?? false,
 		isManualChange: e?.isManualChange ?? false,
 		applies: e?.applyMode ?? 'all',
 	}
@@ -126,15 +132,12 @@ const sections = computed<FormSection[]>(() => {
 					key: 'entries',
 					label: '',
 					type: 'rows',
-					variant: 'item-entry',
+					variant: 'action',
 					addLabel: 'Действие',
-					check: (v) => problemOf(parseItemEntries(v.entries as FormRow[])),
+					check: (v) => problemOf(parseActions(v.entries as FormRow[])),
 				},
-				{
-					key: 'isManualChange',
-					type: 'check',
-					label: 'Потом ручное изменение',
-				},
+				actionSkipsField(),
+				manualChangeField(),
 			],
 		},
 	]
@@ -150,8 +153,9 @@ async function save(v: FormValues) {
 		name: String(v.name).trim(),
 		description: String(v.description ?? '').trim(),
 		entries: changes.value
-			? parsedRows(parseItemEntries(v.entries as FormRow[]))
+			? parsedRows(parseActions(v.entries as FormRow[]))
 			: [],
+		allowActionSkips: changes.value && !!v.allowActionSkips,
 		isManualChange: changes.value && !!v.isManualChange,
 		applyMode: (v.applies ?? 'all') as ApplyMode,
 	}

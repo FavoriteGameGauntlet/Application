@@ -1,21 +1,16 @@
-import {
-	isHeldAction,
-	isTransfer,
-	heldKinds,
-	resourceNoun,
-} from '../utils/actionKind'
+import { isPickedResource, isTransfer, resourceNoun } from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import type {
 	ResourceKind,
 	CatalogEntry,
-	ItemEntryRow,
+	ResourceActionRow,
 	PerkAbility,
 	PointType,
 	WheelCatalogGroup,
 } from '../api-facade/contracts'
 import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
 import { formatSpanExact } from '../utils/format'
-import { itemActionSkips, itemConditionLabels } from '../utils/itemCondition'
+import { itemConditionLabels } from '../utils/itemCondition'
 import { triggerEventText } from '../utils/perkTrigger'
 import { costChange, entryChange } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
@@ -37,7 +32,7 @@ export type CatalogLink = {
 }
 
 export type Line = {
-	row?: ItemEntryRow
+	row?: ResourceActionRow
 	resource?: CardSource
 	label?: string
 	hint?: string
@@ -53,7 +48,7 @@ type Section = {
 }
 type Actions = Pick<
 	CatalogEntry,
-	'entries' | 'applyMode' | 'isManualChange' | 'conditions'
+	'entries' | 'applyMode' | 'isManualChange' | 'allowActionSkips'
 >
 
 function actions(title: string, source: Actions): Section {
@@ -63,11 +58,11 @@ function actions(title: string, source: Actions): Section {
 		return {
 			...change,
 			row,
-			label: row.who === 'chosen' ? 'Выбранному игроку' : 'Владельцу',
+			label: row.target === 'chosen' ? 'Выбранному игроку' : 'Владельцу',
 		}
 	})
 	if (source.isManualChange) lines.push({ text: 'Ручное изменение' })
-	const optional = source.conditions?.includes(itemActionSkips)
+	const optional = source.allowActionSkips
 	let note: string | undefined
 	if (source.applyMode === 'one')
 		note = optional ? 'Можно выбрать одно действие' : 'Выберите одно действие'
@@ -106,18 +101,19 @@ function wheelSections(entry: CatalogEntry): Section[] {
 	const sections: Section[] = []
 	if (entry.entries?.length) {
 		const result = actions('Результат', { ...entry, isManualChange: false })
-		const hasChosen = entry.entries.some((row) => row.who === 'chosen')
+		const hasChosen = entry.entries.some((row) => row.target === 'chosen')
 		for (const line of result.lines) {
 			if (!line.row) continue
 			line.label =
-				line.row.who === 'chosen'
+				line.row.target === 'chosen'
 					? 'Выбранные игроки'
 					: hasChosen
 						? 'Ты'
 						: undefined
 		}
-		if (entry.applyMode === 'one') result.note = 'Одно действие на выбор'
-		if (entry.applyMode === 'any')
+		if (!entry.allowActionSkips && entry.applyMode === 'one')
+			result.note = 'Одно действие на выбор'
+		if (!entry.allowActionSkips && entry.applyMode === 'any')
 			result.note = 'Одно или несколько действий на выбор'
 		sections.push(result)
 	}
@@ -137,13 +133,13 @@ export function actionSummary(source: Actions) {
 		return source.isManualChange ? { text: 'Ручное изменение' } : undefined
 	const more =
 		(source.entries?.length ?? 1) - 1 + (source.isManualChange ? 1 : 0)
-	if (isHeldAction(row.kind)) {
+	if (isPickedResource(row)) {
 		const action = isTransfer(row)
 			? 'Передача'
-			: row.amount < 0
+			: row.action === 'remove'
 				? 'Удаление'
 				: 'Копирование'
-		const noun = resourceNoun[heldKinds[row.kind]]
+		const noun = resourceNoun[row.resourceType]
 		return { text: `${action} ${noun}а`, more }
 	}
 	return { ...entryChange(row), more }

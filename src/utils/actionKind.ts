@@ -1,32 +1,18 @@
-import type {
-	ChangeRow,
-	HeldAction,
-	HeldResource,
-	ItemEntryRow,
-	PickedKind,
-} from '../api-facade/contracts'
+import type { ResourceActionRow, ResourceAction } from '../api-facade/contracts'
 
-export const heldKinds = {
-	'user-item': 'item',
-	'user-item-transfer': 'item',
-	'user-perk': 'perk',
-	'user-perk-transfer': 'perk',
-	'user-effect': 'effect',
-	'user-effect-transfer': 'effect',
-} as const satisfies Record<HeldAction, HeldResource>
+export const isTransfer = (entry: { action: ResourceAction }) =>
+	entry.action === 'give' || entry.action === 'take'
 
-export const isHeldAction = (kind: string): kind is HeldAction =>
-	Object.hasOwn(heldKinds, kind)
-export const pickedKind = (kind: HeldAction): PickedKind =>
-	`user-${heldKinds[kind]}`
-export const isTransfer = (entry: { kind: string }) =>
-	entry.kind.endsWith('-transfer')
-export const resourceKind = (kind: ItemEntryRow['kind']): ChangeRow['kind'] =>
-	isHeldAction(kind)
-		? heldKinds[kind]
-		: kind === 'point-transfer'
-			? 'points'
-			: kind
+export const actionDelta = (entry: ResourceActionRow) =>
+	entry.action === 'remove' || entry.action === 'give'
+		? -entry.amount
+		: entry.amount
+
+export function isPickedResource(
+	entry: ResourceActionRow,
+): entry is ResourceActionRow & { resourceType: 'item' | 'effect' | 'perk' } {
+	return entry.selection === 'pick' && entry.resourceType !== 'points'
+}
 
 export const resourceNoun = {
 	item: 'предмет',

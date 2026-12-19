@@ -57,6 +57,7 @@ const useLabels = {
 	items: 'Использован предмет',
 	perks: 'Использован перк',
 	effects: 'Завершён эффект',
+	exchanges: 'Выполнен обмен',
 }
 
 const parentLabel = computed(() => {
@@ -66,9 +67,12 @@ const parentLabel = computed(() => {
 		case 'free':
 			return 'Главная'
 		case 'use':
-			return { items: 'Предметы', perks: 'Перки', effects: 'Эффекты' }[
-				draft.value.source
-			]
+			return {
+				items: 'Предметы',
+				perks: 'Перки',
+				effects: 'Эффекты',
+				exchanges: 'Обмены',
+			}[draft.value.source]
 		default:
 			return 'Колесо'
 	}
@@ -287,7 +291,7 @@ const views = computed(() =>
 			removesItem,
 			hasAmount: !removesItem && isNumeric(row.type),
 			resources: removesItem ? itemsForRemoval(row) : resourceOptions(row.type),
-			action: loses(row) ? ('lose' as const) : ('get' as const),
+			action: loses(row) ? ('remove' as const) : ('add' as const),
 			errorId: result.error ? `manual-row-${row.id}-error` : undefined,
 		}
 	}),
@@ -310,7 +314,7 @@ function setDirection(row: Row, lose: boolean) {
 }
 
 function onType(row: Row, type: ResourceType) {
-	if (type === 'picked' || row.type === type) return
+	if (type === '' || row.type === type) return
 	const lose = loses(row)
 	row.type = type
 	row.resId = ''
@@ -318,7 +322,7 @@ function onType(row: Row, type: ResourceType) {
 }
 
 function onAction(row: Row, action: ResourceAction) {
-	const lose = action === 'lose'
+	const lose = action === 'remove'
 	if (row.type === 'item' && loses(row) !== lose) {
 		// Taking an item needs a copy ID, while granting one needs a catalogue ID.
 		const items = userItems(row)
@@ -574,7 +578,7 @@ watch(
 					<template #who>
 						<div class="row__who">
 							<UiPicker
-								label="Кому"
+								:label="view.action === 'remove' ? 'У кого' : 'Кому'"
 								:options="view.isShared ? SHARED_WHO : membersStore.userOptions"
 								:model-value="view.isShared ? '' : view.row.who"
 								:disabled="view.isShared"

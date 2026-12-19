@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { resourceNoun, isTransfer, isHeldAction } from '../utils/actionKind'
+import { resourceNoun, isTransfer } from '../utils/actionKind'
 import { useToastStore } from '../stores/toastStore'
 import type { PickOption } from './ui/UiPickList.vue'
 import ChangeList from './ChangeList.vue'
@@ -10,7 +10,7 @@ import { computed, ref, watch } from 'vue'
 import type {
 	ApplyMode,
 	ItemCondition,
-	ItemEntryRow,
+	ResourceActionRow,
 	ItemUse,
 	Login,
 } from '../api-facade/contracts'
@@ -19,8 +19,12 @@ import type { FormField, FormSection, FormValues } from './formDialog'
 import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
-import { picksEntries, pickLimit } from '../utils/applyMode'
-import { itemActionSkips } from '../utils/itemCondition'
+import {
+	picksEntries,
+	pickLimit,
+	noActionChoice,
+	pickedEntryIds,
+} from '../utils/applyMode'
 import { entryChange, changeText, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
@@ -39,8 +43,9 @@ export type UseSubject = {
 	/** the text of the main button, «Использовать» by default */
 	action?: string
 	text: string
-	entries: ItemEntryRow[]
+	entries: ResourceActionRow[]
 	applyMode: ApplyMode
+	allowActionSkips?: boolean
 	conditions: ItemCondition[]
 	/** whom `self` entries act on; the current user by default */
 	holder?: Login
@@ -80,17 +85,11 @@ const current = ref<FormValues>({})
 const listOf = (values: FormValues, key: string) =>
 	(values[key] as string[] | undefined) ?? []
 
-const noActionChoice = 'none'
-
 const entryIdsOf = (values: FormValues) =>
-	listOf(values, 'entries')
-		.filter((value) => value !== noActionChoice)
-		.map(Number)
+	pickedEntryIds(listOf(values, 'entries'))
 
 const targets = computed(() => listOf(current.value, 'targets'))
-const allowActionSkips = computed(
-	() => subject?.conditions.includes(itemActionSkips) ?? false,
-)
+const allowActionSkips = computed(() => subject?.allowActionSkips ?? false)
 
 const choosesEntries = computed(() => picksEntries(subject?.applyMode))
 
@@ -129,9 +128,7 @@ const candidates = computed(() =>
 
 /** the targets only receive copies, nothing is taken from them or done to them */
 const onlyReceive = computed(() =>
-	entries.value
-		.filter(actsOnChosen)
-		.every((e) => isTransfer(e) && e.who === 'self'),
+	entries.value.filter(actsOnChosen).every((e) => e.action === 'give'),
 )
 
 const slots = computed(() =>
@@ -207,12 +204,13 @@ const fromKey = (index: number) => `from-${index}`
 const takesFromTargets = computed(() =>
 	entries.value.filter(
 		(e) =>
-			e.who === 'chosen' &&
-			(isHeldAction(e.kind) || e.kind === 'item') &&
-			(e.amount < 0 || isTransfer(e)),
+			(e.action === 'take' && e.resourceType !== 'points') ||
+			(e.action === 'remove' &&
+				e.target === 'chosen' &&
+				(e.selection === 'pick' || e.resourceType === 'item')),
 	),
 )
-const lacksCopies = (login: Login, entries: ItemEntryRow[]) =>
+const lacksCopies = (login: Login, entries: ResourceActionRow[]) =>
 	!!resourcesStore.byUser[login] &&
 	useSlots(entries, holder.value, [login]).some(
 		(slot) => copiesOf(login, slot).length < slot.count,
@@ -318,7 +316,7 @@ const sections = computed<FormSection[]>(() => {
 							}
 						}),
 						...(allowActionSkips.value && subject?.applyMode === 'one'
-							? [{ value: noActionChoice, label: 'Без действий' }]
+							? [noActionChoice]
 							: []),
 					],
 				},

@@ -4,7 +4,7 @@ import type { ApplyMode } from '../api-facade/contracts'
 export const applyModeLabels: Record<ApplyMode, string> = {
 	all: 'Все',
 	any: 'Несколько',
-	one: 'Одна',
+	one: 'Одно',
 }
 
 /** the options of the segment that sets the mode in an admin form */
@@ -20,8 +20,18 @@ export const picksEntries = (mode: ApplyMode | undefined) =>
 export const pickLimit = (mode: ApplyMode | undefined) =>
 	mode === 'one' ? 1 : undefined
 
+export const noActionChoice = { value: 'none', label: 'Без действий' }
+
+export const pickedEntryIds = (values: string[]) =>
+	values.filter((id) => id !== noActionChoice.value).map(Number)
+
 /** the picked entries are enough for a use in this mode */
-export const isPickComplete = (mode: ApplyMode | undefined, picked: number[]) =>
+export const isPickComplete = (
+	mode: ApplyMode | undefined,
+	picked: number[],
+	optional = false,
+) =>
+	(optional && picked.length === 0) ||
 	!picksEntries(mode) ||
 	(mode === 'one' ? picked.length === 1 : picked.length > 0)
 

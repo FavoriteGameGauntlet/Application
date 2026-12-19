@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { isHeldAction, isTransfer, pickedKind } from '../utils/actionKind'
+import { isTransfer } from '../utils/actionKind'
+import { fixedAmount } from '../utils/formRows'
 import { computed } from 'vue'
 import ResourceChangeRow, {
+	allowedType,
 	type ResourceAction,
 	type ResourceType,
 } from './ResourceChangeRow.vue'
@@ -13,6 +15,7 @@ import UiPicker from './ui/UiPicker.vue'
 
 type Props = {
 	variant: RowsVariant
+	defaultAction?: 'add' | 'remove'
 	label: string
 	hint?: string
 	/** what the rows are for, shown while there are none */
@@ -23,7 +26,12 @@ type Props = {
 	problem?: FormProblem
 }
 
-const { variant, addLabel = 'Строка', problem } = defineProps<Props>()
+const {
+	variant,
+	defaultAction = 'add',
+	addLabel = 'Строка',
+	problem,
+} = defineProps<Props>()
 
 const isWrong = (i: number, cell: FormProblem['cell']) =>
 	problem?.row === i && problem.cell === cell
@@ -41,29 +49,7 @@ const whoGroups: OptionGroup[] = [
 	},
 ]
 
-/** in a transfer `who` is the side that gives the copies away */
-const transferWhoGroups: OptionGroup[] = [
-	{
-		options: [
-			{ value: 'self', label: 'Владелец → выбранному' },
-			{ value: 'chosen', label: 'Выбранный → владельцу' },
-		],
-	},
-]
-
-const isLose = (row: FormRow) => /^[-−]/.test(row.amount.trim())
-const absolute = (row: FormRow) => row.amount.trim().replace(/^[-−]/, '')
-
-function actionOf(row: FormRow): ResourceAction | undefined {
-	if (variant === 'cost') return
-	if (isTransfer(row)) return 'give'
-	if (isHeldAction(row.kind)) return isLose(row) ? 'delete' : 'copy'
-	return isLose(row) ? 'lose' : 'get'
-}
-
 function typeOf(row: FormRow): ResourceType {
-	if (isHeldAction(row.kind)) return 'picked'
-	if (row.kind === 'point-transfer') return 'points'
 	if (
 		row.kind === 'points' &&
 		store.targets.points.some(
@@ -89,58 +75,67 @@ const options = computed(() => {
 		item: item.map(option('item')),
 		perk: perk.map(option('perk')),
 		effect: effect.map(option('effect')),
-		picked: [
-			{ value: 'user-item', label: 'Предмет' },
-			{ value: 'user-perk', label: 'Перк' },
-			{ value: 'user-effect', label: 'Эффект' },
-		],
 	}
 })
+
+const partyGroup = [{ options: [{ value: 'self', label: 'Вся пати' }] }]
+
+const fixedPick = (row: FormRow) =>
+	!!row.kind &&
+	row.kind !== 'points' &&
+	row.kind !== 'shared-points' &&
+	(row.action === 'copy' || isTransfer(row))
+
+function optionsFor(row: FormRow): OptionGroup['options'] {
+	const type = typeOf(row)
+	if (!type) return []
+	if (fixedPick(row)) return [{ value: 'pick', label: 'На выбор игрока' }]
+	if (
+		variant === 'action' &&
+		type !== 'points' &&
+		type !== 'shared-points' &&
+		row.action === 'remove'
+	)
+		return [{ value: 'pick', label: 'Любой на выбор' }, ...options.value[type]]
+	return options.value[type]
+}
 
 function addRow() {
 	const kind = variant === 'cost' ? 'item' : 'points'
 	rows.value.push({
+		action: defaultAction,
 		kind,
-		targetId:
-			variant === 'reward' ? '' : String(store.targets[kind][0]?.id ?? ''),
+		targetId: variant === 'reward' ? '' : (options.value[kind][0]?.value ?? ''),
 		amount: '1',
-		who: 'self',
+		target: 'self',
 	})
+}
+
+function reconcile(row: FormRow) {
+	const type = typeOf(row)
+	if (!allowedType(type, row.action)) row.kind = ''
+	if (type === 'shared-points') row.target = 'self'
+	const options = optionsFor(row)
+	if (!options.some((o) => o.value === row.targetId))
+		row.targetId = options.length === 1 ? options[0].value : ''
+	if (fixedAmount(row, variant)) row.amount = '1'
 }
 
 function setType(row: FormRow, type: ResourceType) {
 	if (type === typeOf(row)) return
-	row.kind = type === 'picked' ? 'user-item' : type
+	row.kind = type
 	row.targetId = ''
-	if (type === 'perk' || (type === 'effect' && variant !== 'reward')) {
-		row.amount = isLose(row) ? '-1' : '1'
-	}
+	reconcile(row)
 }
 
 function setTarget(row: FormRow, id: string) {
-	if (isHeldAction(row.kind) && isHeldAction(id)) {
-		const kind = pickedKind(id)
-		row.kind = isTransfer(row) ? `${kind}-transfer` : kind
-		if (kind !== 'user-item') row.amount = isLose(row) ? '-1' : '1'
-		return
-	}
 	row.targetId = id
-	if (row.kind === 'shared-points') row.kind = 'points'
+	if (fixedAmount(row, variant)) row.amount = '1'
 }
 
 function setAction(row: FormRow, action: ResourceAction) {
-	if (isHeldAction(row.kind)) {
-		const kind = pickedKind(row.kind)
-		row.kind = action === 'give' ? `${kind}-transfer` : kind
-	} else if (typeOf(row) === 'points') {
-		row.kind = action === 'give' ? 'point-transfer' : 'points'
-	}
-	row.amount =
-		(action === 'delete' || action === 'lose' ? '-' : '') + absolute(row)
-}
-
-function setAmount(row: FormRow, digits: string) {
-	row.amount = (variant !== 'cost' && isLose(row) ? '-' : '') + digits
+	row.action = action
+	reconcile(row)
 }
 </script>
 
@@ -166,25 +161,31 @@ function setAmount(row: FormRow, digits: string) {
 				:index="i"
 				:variant
 				:type="typeOf(row)"
-				:resources="options[typeOf(row)]"
-				:resource="isHeldAction(row.kind) ? pickedKind(row.kind) : row.targetId"
-				:fixed="isHeldAction(row.kind) && pickedKind(row.kind) !== 'user-item'"
-				:action="actionOf(row)"
-				:amount="variant === 'cost' ? row.amount : absolute(row)"
+				:resources="optionsFor(row)"
+				:resource="row.targetId"
+				:fixed-resource="fixedPick(row)"
+				:fixed="fixedAmount(row, variant)"
+				:action="variant === 'cost' ? undefined : row.action"
+				:amount="row.amount"
 				:invalid-amount="isWrong(i, 'amount')"
 				:invalid-resource="isWrong(i, 'target')"
 				@kind="setType(row, $event)"
 				@target="setTarget(row, $event)"
 				@act="setAction(row, $event)"
-				@quantity="setAmount(row, $event)"
+				@quantity="row.amount = $event"
 			>
-				<template v-if="variant === 'item-entry'" #who>
+				<template v-if="variant === 'action'" #who>
 					<UiPicker
-						:label="isTransfer(row) ? 'Кто' : 'Кому'"
+						:label="
+							row.action === 'remove' || row.action === 'take'
+								? 'У кого'
+								: 'Кому'
+						"
 						sub
-						:groups="isTransfer(row) ? transferWhoGroups : whoGroups"
-						:model-value="row.who"
-						@update:model-value="row.who = $event as FormRow['who']"
+						:groups="typeOf(row) === 'shared-points' ? partyGroup : whoGroups"
+						:disabled="isTransfer(row) || typeOf(row) === 'shared-points'"
+						:model-value="isTransfer(row) ? 'chosen' : row.target"
+						@update:model-value="row.target = $event as FormRow['target']"
 					/>
 				</template>
 			</ResourceChangeRow>

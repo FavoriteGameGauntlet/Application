@@ -61,16 +61,6 @@ export const toResourceRef = (entry: NamedChangeEntryDto): ResourceRef => {
 	throw new Error('A change entry has no target')
 }
 
-/** NamedItemEntry: a NamedChangeEntry that also says whom it acts on */
-export type NamedItemEntryDto = NamedChangeEntryDto & {
-	kind:
-		| 'catalog'
-		| 'point_transfer'
-		| `user_${'item' | 'perk' | 'effect'}${'' | '_transfer'}`
-	/** for a transfer, the side that loses the copies */
-	target: 'self' | 'chosen'
-}
-
 export const entryName = (entry: NamedChangeEntryDto) =>
 	entry.pointTypeName ??
 	entry.itemName ??
