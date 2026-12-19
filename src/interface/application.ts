@@ -170,10 +170,21 @@ const partyPage = <T extends Record<string, InterfaceLocation>>(
 	children: T,
 ) => ({ label, children: { ...children, layout: partyInterface } })
 
+export const adminNavigation = {
+	openTab: { label: 'Открыть вкладку' },
+	closeTab: { label: 'Закрыть вкладку', title: 'Закрыть вкладку?' },
+}
+
 const adminPage = <T extends Record<string, InterfaceLocation>>(
 	title: string,
 	children: T,
-) => ({ ...partyPage(`Админка: ${title.toLowerCase()}`, children), title })
+) => ({
+	...partyPage(`Админка: ${title.toLowerCase()}`, {
+		...adminNavigation,
+		...children,
+	}),
+	title,
+})
 
 export const interfacePages = {
 	[RouteName.Home]: partyPage('Главная', {

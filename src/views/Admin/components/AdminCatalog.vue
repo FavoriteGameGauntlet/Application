@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../../composables/useEditorDraft'
 import { usePageState } from '../../../composables/usePageState'
 import { type Change, changeText } from '../../../utils/formatResource'
-import { useResourceCard } from '../../../composables/useResourceCard'
 import { useAdminRows } from './useAdminRows'
 import { choices } from '../../../components/filterOptions'
 import { column } from './sort'
@@ -9,21 +9,19 @@ import UiPicker from '../../../components/ui/UiPicker.vue'
 import AdminList from './AdminList.vue'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { computed, ref, watch } from 'vue'
-import type { CatalogEntry } from '../../../api-facade/contracts'
+import type {
+	CatalogEntry,
+	CatalogEntryInput,
+} from '../../../api-facade/contracts'
 import {
 	type CatalogView,
 	actionTags,
 	catalogKindOf,
 	pointVisibility as access,
 	modifierTags,
-	catalogTags,
 	filterCatalogEntries,
 } from '../../../components/catalogTable'
-import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
-import UiChange from '../../../components/ui/UiChange.vue'
 import { formatPointBound, formatSpan } from '../../../utils/format'
-import { itemConditionLabels } from '../../../utils/itemCondition'
-import UiBadge from '../../../components/ui/UiBadge.vue'
 import { useEntryStatus, entryMenu } from './useEntryStatus'
 import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
 import { useConditionsStore } from '../../../stores/conditionsStore'
@@ -31,13 +29,13 @@ import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { useToastStore } from '../../../stores/toastStore'
 import CatalogEntryDialog from './CatalogEntryDialog.vue'
-import CatalogEntryDrawer from './CatalogEntryDrawer.vue'
+import CatalogEntryCard from '../../../components/CatalogEntryCard.vue'
+import UiIconButton from '../../../components/ui/UiIconButton.vue'
+import UiButton from '../../../components/ui/UiButton.vue'
 import {
 	interfacePages,
 	catalogPageNames,
 } from '../../../interface/application'
-
-const { preview, close } = useResourceCard()
 
 type Props = {
 	/** the page of the catalogue: its own route picks it */
@@ -50,7 +48,6 @@ const { view } = defineProps<Props>()
 
 const firstChange = (changes: Change[]) =>
 	changes.length ? changeText(changes[0]) : undefined
-const bounds = ['minimum', 'maximum', 'startValue'] as const
 
 const store = useAdminCatalogStore()
 const conditions = useConditionsStore()
@@ -59,14 +56,8 @@ const grants = useConditionalGrantsStore()
 const toast = useToastStore()
 
 const query = usePageState('query', '')
-/** the entry in the drawer */
-const openId = usePageState<number>('openId')
-function openRow(id: number) {
-	close()
-	openId.value = id
-}
 /** the entry that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
-const editing = ref<{ entry?: CatalogEntry }>()
+const editing = useEditorTarget<{ entry?: CatalogEntry }>()
 
 const kind = computed(() => catalogKindOf(view))
 
@@ -168,13 +159,19 @@ const heads = (() => {
 		col('Длительность', (e) => e.duration, true),
 	]
 })()
-const current = computed(() =>
-	rows.value.find((entry) => entry.id === openId.value),
-)
-
+function summary(e: CatalogEntry) {
+	if (e.deleted) return 'Удалено'
+	if (isPoints.value) return access[e.visibility ?? 'all']
+	if (view === 'perks') return e.ability ? 'Активный' : 'Пассивный'
+	if (view === 'items') return modes[e.applyMode ?? 'all']
+	return e.duration
+		? formatSpan(e.duration)
+		: e.endCondition
+			? 'По событиям'
+			: 'Пока не снимут'
+}
 async function setDeleted(entry: CatalogEntry, deleted: boolean) {
 	await store.setDeleted(kind.value, entry, deleted)
-	if (!current.value) openId.value = undefined
 }
 
 const openingEditor = ref(false)
@@ -219,266 +216,126 @@ watch(
 const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
 	store.loadCatalog(kind.value),
 )
-watch([loadingRows, failedRows, entries], ([loading, failed, list]) => {
-	if (
-		!loading &&
-		!failed &&
-		list &&
-		!list.some((entry) => entry.id === openId.value)
-	)
-		openId.value = undefined
-})
 void loadRows()
-const catalogTitles = {
-	points: 'Типы личных очков',
-	shared: 'Типы общих очков',
-	items: 'Каталог предметов',
-	effects: 'Каталог эффектов',
-	perks: 'Каталог перков',
+const savedId = usePageState<number | string>('saved')
+const saving = usePageState('saving', false)
+async function save(input: CatalogEntryInput) {
+	if (saving.value || sessionStore.isReadOnly || !editing.value) return
+	saving.value = true
+	try {
+		const saved = await store.saveEntry(
+			kind.value,
+			editing.value.entry?.id,
+			input,
+		)
+		if (saved) {
+			savedId.value = saved.id
+			editing.value = undefined
+		}
+	} finally {
+		saving.value = false
+	}
 }
 </script>
 
 <template>
 	<AdminList
+		:identify="(e) => e.id"
+		:name="(e) => e.name"
+		:resource="(entry) => ({ kind: 'catalog', view, entry })"
+		:menu="menuOf"
+		:summary="summary"
+		:disabled-reason="sessionStore.readOnlyReason"
 		v-model:status="status"
 		:statuses
 		@clear="selection = ''"
 		:has-entries="!!entries?.length"
 		motif="catalog"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location
 		@add="openEditor()"
 		:filters="[selection]"
 		:columns="heads"
-		:title="catalogTitles[view]"
+		:title="location.title"
 		:class="view"
 		empty="Записей пока нет."
 		:busy="loadingRows"
 		:error="failedRows ? 'Не удалось загрузить каталог.' : undefined"
 		@retry="loadRows"
 	>
-		<template #fields
-			><UiPicker
+		<template #fields>
+			<UiPicker
 				v-model="selection"
 				:active="!!selection"
 				:label="picker.label"
 				:options="picker.options"
 			/>
 		</template>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				:disabled-reason="sessionStore.readOnlyReason"
-				v-for="entry in sorted"
+		<template #card="{ row: entry }">
+			<CatalogEntryCard
+				class="card"
+				admin
+				:total="
+					isPoints || view === 'items'
+						? formatPointBound(total(entry))
+						: undefined
+				"
 				:key="entry.id"
-				class="row"
-				role="row"
-				:class="{ chosen: entry.id === openId, 'row--dead': entry.deleted }"
-				:label="'Действия с записью «' + entry.name + '»'"
-				:items="menuOf(entry)"
-				@open="close"
-				@click="openRow(entry.id)"
+				:view
+				:entry
 			>
-				<div
-					class="cell name"
-					role="cell"
-					v-bind="preview({ kind: 'catalog', view, entry })"
-				>
-					<div class="name-line">
-						<button class="primary" data-card-label type="button">
-							{{ entry.name }}
-						</button>
-						<UiBadge v-if="view === 'perks' && entry.deleted" tone="danger"
-							>Удалено</UiBadge
-						>
-					</div>
-					<div v-if="view === 'perks'" class="perk-tags">
-						<UiBadge :tone="entry.ability ? 'info' : 'neutral'">{{
-							entry.ability ? 'Активный' : 'Пассивный'
-						}}</UiBadge>
-						<UiBadge v-if="entry.ability?.chargesMax">Заряды</UiBadge>
-					</div>
-					<UiBadge v-if="view !== 'perks' && entry.deleted" tone="danger"
-						>Удалено</UiBadge
+				<div v-if="!sessionStore.isReadOnly" class="tools">
+					<UiButton
+						size="sm"
+						variant="outline"
+						v-if="entry.deleted"
+						icon="rotate-ccw"
+						@click="setDeleted(entry, false)"
+						>Вернуть</UiButton
 					>
-				</div>
-				<template v-if="isPoints">
-					<div role="cell" class="units">
-						<span v-for="(form, i) in catalogTags(view, entry)" :key="i">{{
-							form.text
-						}}</span>
-					</div>
-					<span role="cell"
-						><UiBadge
-							:tone="
-								entry.visibility === 'all'
-									? 'neutral'
-									: entry.visibility === 'admins'
-										? 'info'
-										: 'danger'
-							"
-							>{{ access[entry.visibility ?? 'all'] }}</UiBadge
-						></span
-					>
-					<span v-for="k in bounds" :key="k" role="cell" class="num">{{
-						formatPointBound(entry[k])
-					}}</span>
-				</template>
-				<template v-else>
-					<div class="table-cell-list" role="cell">
-						<UiChange
-							v-for="(tag, i) in catalogTags(view, entry)"
-							:key="i"
-							:change="tag"
-						/>
-						<span
-							v-if="!catalogTags(view, entry).length && !entry.isManualChange"
-							>—</span
-						>
-						<UiBadge v-if="entry.isManualChange">Ручное изменение</UiBadge>
-					</div>
-					<template v-if="view === 'items'">
-						<div class="table-cell-list" role="cell">
-							<span>{{ modes[entry.applyMode ?? 'all'] }}</span>
-							<span
-								class="subtle"
-								v-for="rule in entry.conditions"
-								:key="rule"
-								>{{ itemConditionLabels[rule].label }}</span
-							>
-						</div>
-						<span role="cell" class="num">{{ entry.usesMax ?? 1 }}</span>
-					</template>
-					<template v-else-if="view === 'perks'">
-						<div class="table-cell-list" role="cell">
-							<UiChange
-								v-for="(action, i) in actionTags(entry.ability?.entries)"
-								:key="i"
-								:change="action"
-							/>
-							<UiBadge v-if="entry.ability?.isManualChange"
-								>Ручное изменение</UiBadge
-							>
-							<span
-								v-if="
-									!entry.ability?.entries.length &&
-									!entry.ability?.isManualChange
-								"
-								>—</span
-							>
-						</div>
-						<span role="cell" class="num">{{
-							entry.ability?.uses?.max ?? '—'
-						}}</span>
-					</template>
 					<template v-else>
-						<span role="cell" class="num">{{
-							entry.endCondition?.eventCount ?? '—'
-						}}</span>
-						<span role="cell" class="num">{{
-							entry.duration
-								? formatSpan(entry.duration)
-								: entry.endCondition
-									? '—'
-									: 'Пока не снимут'
-						}}</span>
+						<UiButton
+							size="sm"
+							variant="outline"
+							icon="pencil"
+							:disabled="openingEditor"
+							@click="openEditor(entry)"
+							>Изменить</UiButton
+						>
+						<UiIconButton
+							size="sm"
+							icon="trash-2"
+							label="Удалить"
+							@click="setDeleted(entry, true)"
+						/>
 					</template>
-				</template>
-				<span v-if="isPoints || view === 'items'" role="cell" class="num">{{
-					formatPointBound(total(entry))
-				}}</span>
-			</UiRowMenu>
-		</template></AdminList
-	>
-	<CatalogEntryDrawer
-		v-if="current && !loadingRows && !failedRows"
-		:key="current.id"
-		:view
-		:entry="current"
-		@close="openId = undefined"
-		@edit="openEditor(current)"
-		@remove="setDeleted(current, true)"
-		@restore="setDeleted(current, false)"
-	/>
-
-	<CatalogEntryDialog
-		:open="!!editing"
-		:kind="kind"
-		:entry="editing?.entry"
-		:shared="view === 'shared'"
-		@created="status === 'deleted' && (status = 'active')"
-		@close="editing = undefined"
-	/>
+				</div>
+			</CatalogEntryCard>
+		</template>
+		<template #editor v-if="editing">
+			<CatalogEntryDialog
+				:open="!!editing"
+				:kind="kind"
+				:entry="editing?.entry"
+				:shared="view === 'shared'"
+				:busy="saving"
+				@save="save"
+				@close="editing = undefined"
+			/>
+		</template>
+	</AdminList>
 </template>
 
 <style scoped>
-.entries.points,
-.entries.shared {
-	--columns: minmax(132px, 1.3fr) minmax(94px, 1fr) 115px 53px 55px 62px 85px;
-	--row-width: 735px;
-}
-.entries.items {
-	--columns: minmax(155px, 1.45fr) minmax(119px, 1fr) minmax(120px, 1fr) 82px
-		95px;
-	--row-width: 735px;
-}
-.entries.perks {
-	--columns: minmax(152px, 1.15fr) repeat(2, minmax(128px, 1fr)) 68px;
-	--row-width: 580px;
-}
-.entries.effects {
-	--columns: minmax(174px, 1.3fr) minmax(160px, 1fr) 100px 142px;
-}
-.row {
-	cursor: pointer;
-}
-.row:hover {
-	background: var(--surface-sunken);
-}
-.name,
-.units {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	min-width: 0;
-}
-.units {
-	font: var(--type-caption);
-	color: var(--text-body);
-}
-.name-line {
-	display: contents;
-}
-.entries.perks .name-line,
-.perk-tags {
+.tools {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
-	min-width: 0;
+	gap: 4px;
+	margin-left: auto;
 }
-.name-line .ui-badge,
-.perk-tags .ui-badge {
-	flex: none;
-}
-.entries.perks .name-line button {
-	min-width: 0;
-	align-self: center;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.name-line button {
-	align-self: flex-start;
-	border: 0;
-	text-align: left;
-	background: none;
-	padding: 0;
-	overflow-wrap: anywhere;
-}
-.row--dead > [role='cell'] {
-	opacity: 0.8;
+.card :deep(.intro) {
+	flex-basis: 160px;
 }
 </style>

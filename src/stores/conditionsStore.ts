@@ -26,7 +26,7 @@ export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 					: await api.conditions.update(id, input)
 			list.value = [...list.value.filter((c) => c.id !== entry.id), entry]
 			await useConditionalGrantsStore().refresh()
-			return true
+			return entry
 		} catch (e) {
 			toast.error(e)
 			return false

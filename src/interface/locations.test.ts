@@ -190,3 +190,19 @@ test('Wheel groups can be managed separately from entries', () => {
 		assert.ok(!catalog.includes(label), label)
 	}
 })
+
+test('Tab dialogs belong to admin sections and keep separate editor locations', () => {
+	for (const [name, page] of Object.entries(interfacePages)) {
+		const labels = locationOptions(page).map(({ label }) => label)
+		for (const label of ['Открыть вкладку', 'Закрыть вкладку'])
+			assert.equal(labels.includes(label), name.startsWith('admin-'), name)
+	}
+	const conditions = locationOptions(interfacePages['admin-conditions']).map(
+		({ label }) => label,
+	)
+	const grants = locationOptions(
+		interfacePages['admin-conditional-grants'],
+	).map(({ label }) => label)
+	assert.ok(conditions.includes('Условие') && !conditions.includes('Выдача'))
+	assert.ok(grants.includes('Выдача') && !grants.includes('Условие'))
+})

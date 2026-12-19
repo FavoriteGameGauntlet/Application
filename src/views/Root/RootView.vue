@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '../../components/ui/UiIcon.vue'
 import { partyInterface } from '../../interface/application'
 import {
 	computed,
@@ -41,7 +42,12 @@ import PartyStartBanner from './components/PartyStartBanner.vue'
 const route = useRoute()
 const { player, admin, revision, viewport } = usePageNavigation()
 const page = computed(
-	() => String(route.name) + ':' + (route.params.login ?? ''),
+	() =>
+		String(route.name) +
+		':' +
+		(route.name === RouteName.AdminWheel
+			? (route.query.tab ?? '')
+			: (route.params.login ?? '')),
 )
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
@@ -318,10 +324,13 @@ onBeforeUnmount(() => {
 				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
 			}"
 		>
-			<AppSidebar :player :admin :compact="pinned && narrow" />
+			<AppSidebar v-if="!route.meta.admin" :admin :compact="pinned && narrow" />
 
 			<div class="main">
-				<AppTopbar in-party>
+				<AppTopbar in-party :admin="!!route.meta.admin">
+					<RouterLink v-if="route.meta.admin" class="back-player" :to="player"
+						><UiIcon name="arrow-left" :size="16" />К игроку</RouterLink
+					>
 					<UiIconButton
 						ref="panelButton"
 						class="panel-button"
@@ -350,7 +359,7 @@ onBeforeUnmount(() => {
 								route.name === RouteName.Users,
 						}"
 					>
-						<div class="content">
+						<div class="content" :class="{ admin: route.meta.admin }">
 							<PartyStartBanner
 								v-if="session.season && session.isReadOnly"
 								:season="session.season"
@@ -442,5 +451,24 @@ onBeforeUnmount(() => {
 .scroll--contained > .content {
 	height: 100%;
 	min-height: 0;
+}
+
+.back-player {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	font: var(--type-body-sm);
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.back-player:hover {
+	text-decoration: underline;
+	text-decoration-color: var(--accent);
+}
+.content.admin {
+	padding: 0 var(--space-5) var(--space-4);
+	gap: var(--space-2);
+	max-width: calc(var(--container-max) + 2 * var(--space-5));
 }
 </style>

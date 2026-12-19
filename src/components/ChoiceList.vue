@@ -18,7 +18,7 @@ const props = defineProps<{
 defineEmits<{ retry: []; select: [row: Row] }>()
 const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
 watch(
-	[() => props.filters, () => props.current?.id, choices],
+	[() => JSON.stringify(props.filters), () => props.current?.id, choices],
 	([filters], [previous]) => {
 		const el = choices.value?.el
 		if (filters !== previous) el?.scrollTo(0, 0)
@@ -31,7 +31,7 @@ watch(
 </script>
 <template>
 	<div class="layout" :class="{ 'with-actions': !!$slots.actions }">
-		<section class="card list">
+		<section class="card list" :inert="!!$slots.editor">
 			<UiTableHeader
 				class="list__header"
 				:title
@@ -78,7 +78,8 @@ watch(
 				</template>
 			</UiScrollArea>
 		</section>
-		<slot v-if="current" name="details" :current />
+		<slot v-if="$slots.editor" name="editor" />
+		<slot v-else-if="current" name="details" :current />
 	</div>
 </template>
 <style scoped>

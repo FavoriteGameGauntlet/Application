@@ -10,7 +10,7 @@ import { partyInterface } from '../interface/application'
 import { partyRoleLabel } from '../utils/partyRole'
 
 import AppLogo from './AppLogo.vue'
-defineProps<{ inParty?: boolean }>()
+defineProps<{ inParty?: boolean; admin?: boolean }>()
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const sessionStore = useSessionStore()
@@ -18,9 +18,9 @@ const sessionStore = useSessionStore()
 
 <template>
 	<header class="topbar">
-		<AppLogo v-if="!inParty" :height="32" home-link />
+		<AppLogo v-if="!inParty || admin" :height="32" home-link />
 		<button
-			v-else
+			v-if="inParty"
 			class="season"
 			type="button"
 			title="Сменить пати"

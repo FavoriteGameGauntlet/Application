@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useEditorFields } from '../composables/useEditorDraft'
 import type { CardSource } from '../composables/useResourceCard'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, toRef, watch } from 'vue'
 import ColorPicker from './ColorPicker.vue'
 import RowsEditor from './RowsEditor.vue'
 import TriggersEditor from './TriggersEditor.vue'
@@ -41,6 +42,7 @@ import type {
 } from './formDialog'
 
 type Props = {
+	inline?: boolean
 	location: InterfaceLocation
 	open: boolean
 	title?: string
@@ -66,6 +68,7 @@ type Props = {
 }
 
 const {
+	inline,
 	open,
 	sections,
 	tabs = [],
@@ -85,14 +88,18 @@ const emit = defineEmits<{
 	change: [values: FormValues]
 }>()
 
-const texts = reactive<Record<string, string>>({})
-const lists = reactive<Record<string, string[]>>({})
-const flags = reactive<Record<string, boolean>>({})
-const drafts = reactive<Record<string, string>>({})
-const rowLists = reactive<Record<string, FormRow[]>>({})
-const triggerLists = reactive<Record<string, TriggerFormRow[]>>({})
-/** the optional fields that are unfolded */
-const unfolded = reactive<Record<string, boolean>>({})
+const { fields, restoring } = useEditorFields(!!inline, {
+	texts: {} as Record<string, string>,
+	lists: {} as Record<string, string[]>,
+	flags: {} as Record<string, boolean>,
+	drafts: {} as Record<string, string>,
+	rowLists: {} as Record<string, FormRow[]>,
+	triggerLists: {} as Record<string, TriggerFormRow[]>,
+	unfolded: {} as Record<string, boolean>,
+	chosenTab: '',
+	position: { top: 0, left: 0 },
+})
+const { texts, lists, flags, drafts, rowLists, triggerLists, unfolded } = fields
 /** the elements of the unfolded fields, to put the focus into the one just asked for */
 const fieldEls: Record<string, HTMLElement | null> = {}
 
@@ -172,7 +179,7 @@ const readTargetsIfNeeded = () => {
 		.catch((e) => useToastStore().error(e))
 }
 
-const chosenTab = ref('')
+const chosenTab = toRef(fields, 'chosenTab')
 let lastTold = ''
 
 watch(
@@ -195,10 +202,11 @@ watch(
 			}
 			lastTold = ''
 		}
-		chosenTab.value = ''
+		if (!restoring) chosenTab.value = ''
 		hasReadTargets = false
 
-		allFields.value.forEach(initField)
+		for (const field of allFields.value)
+			if (!restoring || !isStarted(field)) initField(field)
 		readTargetsIfNeeded()
 	},
 	{ immediate: true },
@@ -431,6 +439,9 @@ watch(
 	},
 )
 
+// Inline forms mount already open, including when a draft is resumed.
+if (inline && open) emit('change', valuesNow())
+
 const groupsOf = (field: FormField) =>
 	field.groups ?? [{ options: field.options ?? [] }]
 
@@ -454,6 +465,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 <template>
 	<UiDialog
+		:inline
+		:position="inline ? fields.position : undefined"
 		:location
 		:open
 		:title

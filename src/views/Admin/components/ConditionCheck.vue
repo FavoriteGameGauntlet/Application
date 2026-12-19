@@ -16,7 +16,6 @@ const point = computed(() =>
 </script>
 <template>
 	<div
-		role="cell"
 		class="table-cell-list"
 		:tabindex="point ? 0 : undefined"
 		v-bind="preview(point && { kind: 'points', id: point.id })"
@@ -24,7 +23,7 @@ const point = computed(() =>
 		<span data-card-label>{{ point?.name ?? 'Тип очков удалён' }}</span>
 		<UiBadge v-if="point?.isShared" tone="info">Общие очки</UiBadge>
 	</div>
-	<span role="cell" class="num threshold">
+	<span class="num threshold">
 		<template v-if="condition">
 			<span :title="conditionComparisons[condition.comparison].label">{{
 				conditionComparisons[condition.comparison].symbol
@@ -37,7 +36,6 @@ const point = computed(() =>
 <style scoped>
 .threshold {
 	display: flex;
-	justify-content: flex-end;
 	align-items: center;
 	gap: 8px;
 }

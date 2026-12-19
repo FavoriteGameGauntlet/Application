@@ -101,14 +101,13 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 		const toast = useToastStore()
 
 		try {
-			if (id === undefined) {
-				await api.admin.catalog.create(kind, input)
-			} else {
-				await api.admin.catalog.update(kind, id, input)
-			}
+			const saved =
+				id === undefined
+					? await api.admin.catalog.create(kind, input)
+					: await api.admin.catalog.update(kind, id, input)
 
 			await Promise.all([loadCatalog(kind), refreshUserData(kind)])
-			return true
+			return saved
 		} catch (e) {
 			toast.error(e)
 			return false
@@ -142,14 +141,13 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 		const toast = useToastStore()
 
 		try {
-			if (id === undefined) {
-				await api.admin.exchanges.create(input)
-			} else {
-				await api.admin.exchanges.update(id, input)
-			}
+			const saved =
+				id === undefined
+					? await api.admin.exchanges.create(input)
+					: await api.admin.exchanges.update(id, input)
 
 			await loadExchanges()
-			return true
+			return saved
 		} catch (e) {
 			toast.error(e)
 			return false

@@ -38,7 +38,7 @@ const {
 	source,
 	links,
 	incomplete,
-	drawer,
+	admin,
 	previewGroup = true,
 } = defineProps<{
 	view: CatalogCardView
@@ -48,7 +48,8 @@ const {
 	incomplete?: boolean
 	query?: string
 	source?: string
-	drawer?: boolean
+	admin?: boolean
+	total?: string
 	inventoryId?: number
 }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -113,7 +114,7 @@ const sections = computed(() => {
 				: undefined
 		const message =
 			note ??
-			(drawer && kind === 'actions' && lines.length
+			(admin && kind === 'actions' && lines.length
 				? 'Все действия применяются сразу'
 				: undefined)
 		if (!(recoveryLines ?? lines).length && !message) return []
@@ -165,8 +166,7 @@ const sections = computed(() => {
 					: 'card:' + view + ':' + (entry.group?.id ?? '') + ':' + entry.id
 			"
 			class="body"
-			:class="{ drawer }"
-			:tabindex="drawer ? undefined : 0"
+			tabindex="0"
 			@scroll="scrollList"
 		>
 			<CatalogIdentity :view :entry
@@ -188,7 +188,11 @@ const sections = computed(() => {
 					</dd>
 				</div>
 			</dl>
-			<template v-if="drawer && entry.unitForms">
+			<section v-if="total !== undefined" class="section">
+				<h3>{{ view === 'shared' ? 'Баланс' : 'У игроков' }}</h3>
+				<strong>{{ total }}</strong>
+			</section>
+			<template v-if="admin && entry.unitForms">
 				<section class="section">
 					<h3>Формы единиц</h3>
 					<dl class="recovery">
@@ -217,7 +221,7 @@ const sections = computed(() => {
 				<strong>Без лимита</strong>
 			</section>
 			<section
-				v-if="drawer && view === 'items' && !entry.conditions?.length"
+				v-if="admin && view === 'items' && !entry.conditions?.length"
 				class="section"
 			>
 				<h3>Условия применения</h3>
@@ -258,7 +262,7 @@ const sections = computed(() => {
 									{{ line.text }}
 								</strong>
 								<span
-									v-if="(drawer || inventoryId !== undefined) && line.hint"
+									v-if="(admin || inventoryId !== undefined) && line.hint"
 									class="quiet"
 									>{{ line.hint }}</span
 								>
@@ -349,10 +353,7 @@ dl,
 dd {
 	margin: 0;
 }
-.body.drawer {
-	flex: none;
-	overflow: visible;
-}
+
 .description {
 	margin-top: var(--space-3);
 	font: var(--type-body-sm);

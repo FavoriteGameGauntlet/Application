@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="conditions-header" viewBox="0 0 216 70" fill="none" stroke="var(--text-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g stroke="var(--text-muted)">
+<path d="M23 39h9m11-15h6m134 20h8m-23-23h9m-135 30h7m117 7h3"/>
+<path d="M34 14v8m-4-4h8m144 5v8m-4-4h8" stroke="var(--accent)"/>
+</g>
+<path d="M70 46V24h76v22" stroke="var(--text-muted)"/>
+<path d="m108 5 21 19-21 19-21-19z" fill="var(--accent)"/>
+<path d="M103 20a5 5 0 1 1 8 4l-3 2m0 5v.1"/>
+<circle cx="70" cy="50" r="12" fill="var(--surface-card)"/>
+<circle cx="146" cy="50" r="12" fill="var(--surface-card)"/>
+<path d="m64 50 4 4 8-8m66 0 8 8m0-8-8 8"/>
+</svg>

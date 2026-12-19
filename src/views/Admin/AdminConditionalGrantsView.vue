@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../composables/useEditorDraft'
+import { usePageState } from '../../composables/usePageState'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
@@ -17,7 +19,7 @@ import type {
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { RouteName } from '../../router/routeNames'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
@@ -50,7 +52,7 @@ const {
 	readOptions,
 } = useConditionList(false)
 const opening = ref(false)
-const editing = ref<{ grant?: ConditionalGrant }>()
+const editing = useEditorTarget<{ grant?: ConditionalGrant }>()
 const removing = ref<ConditionalGrant>()
 
 const perkOptions = computed(() =>
@@ -199,14 +201,15 @@ const menuOf = (grant: ConditionalGrant): RowMenuItems => [
 ]
 
 const onSave = async (values: FormValues) => {
-	if (
-		await store.save(editing.value?.grant?.id, {
-			conditionId: Number(values.conditionId),
-			perkId: Number(values.perkId),
-			revokeWhenFalse: values.revokeWhenFalse === true,
-		})
-	)
+	const saved = await store.save(editing.value?.grant?.id, {
+		conditionId: Number(values.conditionId),
+		perkId: Number(values.perkId),
+		revokeWhenFalse: values.revokeWhenFalse === true,
+	})
+	if (saved) {
+		savedId.value = saved.id
 		editing.value = undefined
+	}
 }
 
 const onRemove = async () => {
@@ -225,14 +228,22 @@ const removalText = computed(() =>
 			}
 		: '',
 )
+const savedId = usePageState<number | string>('saved')
 </script>
 
 <template>
 	<AdminList
+		:menu="menuOf"
+		:identify="(r) => r.id"
+		:disabled-reason="
+			sessionStore.readOnlyReason ??
+			(store.busy || opening ? 'Выполняется запрос' : undefined)
+		"
+		:name="(r) => perkName(r.perkId)"
+		:summary="(r) => conditionOf(r.conditionId)?.name"
 		@clear="clearFilters"
-		motif="resources"
+		motif="grants"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location="pages['admin-conditional-grants']"
@@ -241,73 +252,56 @@ const removalText = computed(() =>
 		:filter-tag
 		@remove-tag="clearCondition"
 		:columns="columns"
-		title="Автоматические выдачи"
+		title="Выдачи"
 		:busy="!loading.isLoaded.value"
 		:error="loading.isError.value ? 'Не удалось загрузить выдачи.' : undefined"
 		@retry="load"
 		:empty="filterId ? 'Для этого условия нет выдач.' : 'Выдач пока нет.'"
 	>
-		<template #fields
-			><UiPicker
+		<template #fields>
+			<UiPicker
 				v-model="scope"
 				:active="!!scope"
 				label="При нарушении условия"
 				:options="filterOptions"
-		/></template>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				v-for="grant in sorted"
-				:key="grant.id"
-				class="row"
-				role="row"
-				label="Действия с выдачей"
-				:items="menuOf(grant)"
-				:disabled-reason="
-					sessionStore.readOnlyReason ??
-					(store.busy || opening ? 'Выполняется запрос' : undefined)
-				"
+			/>
+		</template>
+		<template #default="{ row: grant }">
+			<span tabindex="0" v-bind="preview({ kind: 'perk', id: grant.perkId })"
+				>Перк «{{ perkName(grant.perkId) }}»</span
 			>
-				<span
-					class="name"
-					role="cell"
-					tabindex="0"
-					v-bind="preview({ kind: 'perk', id: grant.perkId })"
-					>{{ perkName(grant.perkId) }}</span
-				>
-				<div class="links" role="cell">
-					<RouterLink
-						class="link"
-						:to="{
-							name: RouteName.AdminConditions,
-							query: { condition: grant.conditionId },
-						}"
-						>{{
-							conditionOf(grant.conditionId)?.name ?? 'Условие удалено'
-						}}</RouterLink
-					>
-				</div>
-				<ConditionCheck :condition="conditionOf(grant.conditionId)" />
-				<div role="cell" class="behavior last-column">
-					<UiBadge :tone="grant.revokeWhenFalse ? 'danger' : 'neutral'">{{
-						grant.revokeWhenFalse ? 'Забрать перк' : 'Оставить перк'
-					}}</UiBadge>
-				</div></UiRowMenu
+			<h3>Условие</h3>
+			<RouterLink
+				:to="{
+					name: RouteName.AdminConditions,
+					query: { condition: grant.conditionId },
+				}"
+				>{{
+					conditionOf(grant.conditionId)?.name ?? 'Условие удалено'
+				}}</RouterLink
 			>
-		</template></AdminList
-	>
-	<FormDialog
-		:location="pages['admin-conditional-grants'].children.entry"
-		:open="!!editing"
-		:title="editing?.grant ? 'Изменить выдачу' : undefined"
-		:submit-label="editing?.grant ? 'Сохранить' : 'Создать'"
-		:width="560"
-		:sections
-		:checks
-		:initial
-		@close="!store.busy && (editing = undefined)"
-		@save="onSave"
-	/>
+			<ConditionCheck :condition="conditionOf(grant.conditionId)" />
+			<h3>При нарушении условия</h3>
+			<UiBadge :tone="grant.revokeWhenFalse ? 'danger' : 'neutral'">{{
+				grant.revokeWhenFalse ? 'Забрать перк' : 'Оставить перк'
+			}}</UiBadge>
+		</template>
+		<template #editor v-if="editing">
+			<FormDialog
+				inline
+				:location="pages['admin-conditional-grants'].children.entry"
+				:open="!!editing"
+				:title="editing?.grant ? 'Изменить выдачу' : undefined"
+				:submit-label="editing?.grant ? 'Сохранить' : 'Создать'"
+				:sections
+				:checks
+				:initial
+				:busy="store.busy"
+				@close="editing = undefined"
+				@save="onSave"
+			/>
+		</template>
+	</AdminList>
 	<ConfirmDialog
 		:location="pages['admin-conditional-grants'].children.remove"
 		:open="!!removing"
@@ -317,20 +311,3 @@ const removalText = computed(() =>
 		@confirm="onRemove"
 	/>
 </template>
-
-<style scoped src="./components/conditionList.css"></style>
-<style scoped>
-.entries {
-	--columns: minmax(134px, 1.1fr) minmax(144px, 1.1fr) minmax(121px, 1fr) 78px
-		150px;
-	--row-width: 755px;
-}
-
-.behavior {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font: var(--type-body-sm);
-	color: var(--text-body);
-}
-</style>

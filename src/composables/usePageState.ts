@@ -16,7 +16,7 @@ type Fields = Map<string, Ref<unknown>>
 const pageKey: InjectionKey<(name?: string) => Fields> = Symbol('page')
 const tabKey: InjectionKey<() => string> = Symbol('tab')
 
-/** Owned by the party workspace. Retain only view preferences and IDs, never rows or component instances. */
+/** Owned by the party workspace. Views store preferences and IDs. An open editor also owns its unsaved draft. */
 export function providePageState() {
 	const route = useRoute()
 	const session = useSessionStore()
@@ -27,7 +27,7 @@ export function providePageState() {
 		return positions.get(key)!
 	}
 	const player = ref<RouteLocationRaw>({ name: RouteName.Home })
-	const admin = ref<RouteName>(RouteName.Admin)
+	const admin = ref<RouteLocationRaw>({ name: RouteName.Admin })
 	const revision = toRef(session, 'pageRevision')
 	provide(pageKey, (name = String(route.name)) => {
 		let fields = pages.get(name)
@@ -43,7 +43,7 @@ export function providePageState() {
 			pages.clear()
 			positions.clear()
 			player.value = { name: RouteName.Home }
-			admin.value = RouteName.Admin
+			admin.value = { name: RouteName.Admin }
 		},
 		{ flush: 'sync' },
 	)
@@ -63,7 +63,9 @@ export function providePageState() {
 			)
 				return
 			if (route.meta.admin) {
-				if (session.isAdmin) admin.value = name as RouteName
+				if (session.isAdmin)
+					admin.value =
+						name === RouteName.AdminWheel ? route.fullPath : { name }
 			} else {
 				player.value = name === RouteName.UserDetail ? route.fullPath : { name }
 			}

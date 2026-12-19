@@ -24,7 +24,6 @@ import {
 	manualChangeField,
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
-import { useAdminCatalogStore } from '../../../stores/adminCatalogStore'
 import { grantModifierConflict } from '../../../utils/condition'
 import { useConditionsStore } from '../../../stores/conditionsStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -54,6 +53,7 @@ import type {
 } from '../../../api-facade/contracts'
 
 type Props = {
+	busy: boolean
 	open: boolean
 	kind: CatalogKind
 	/** undefined is a new entry */
@@ -64,9 +64,8 @@ type Props = {
 
 const { open, kind, entry, shared = false } = defineProps<Props>()
 
-const emit = defineEmits<{ close: []; created: [] }>()
+const emit = defineEmits<{ close: []; save: [input: CatalogEntryInput] }>()
 
-const store = useAdminCatalogStore()
 const conditions = useConditionsStore()
 const resources = useResourcesStore()
 const grants = useConditionalGrantsStore()
@@ -707,7 +706,7 @@ const onChange = (values: FormValues) => {
 	hasAbilityEntries.value = rowsOf(values, 'abilityEntries').length > 0
 }
 
-const onSave = async (values: FormValues) => {
+const onSave = (values: FormValues) => {
 	const input: CatalogEntryInput = {
 		name: textOf(values, 'name'),
 		description: textOf(values, 'description'),
@@ -780,15 +779,13 @@ const onSave = async (values: FormValues) => {
 			input.ability = ability
 	}
 
-	if (await store.saveEntry(kind, entry?.id, input)) {
-		if (!entry) emit('created')
-		emit('close')
-	}
+	emit('save', input)
 }
 </script>
 
 <template>
 	<FormDialog
+		inline
 		:location="catalogEditors[kind]"
 		:title-resource="
 			entry && {
@@ -803,13 +800,13 @@ const onSave = async (values: FormValues) => {
 			}
 		"
 		:open
+		:busy
 		:title
 		:sections
 		:tabs
 		:checks
 		:initial
 		:submit-label
-		:width="kind === 'perks' ? 680 : undefined"
 		@close="emit('close')"
 		@change="onChange"
 		@save="onSave"

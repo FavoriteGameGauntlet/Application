@@ -196,8 +196,10 @@ watch(
 )
 const listFilters = computed(() => [key.value, query.value, ...picked.value])
 </script>
+
 <template>
 	<FilterPanel
+		:inert="!!$slots.editor"
 		v-model:query="query"
 		:class="{ 'filters--wheel': wheel }"
 		:aria-label="catalogInterface.filters.label"
@@ -231,9 +233,12 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		:failed="state === 'error'"
 		@retry="$emit('retry')"
 	>
-		<template v-if="$slots.add && !state && !pickedGroup?.system" #actions
-			><slot name="add" :group="pickedGroup"
-		/></template>
+		<template v-if="$slots.add && !state && !pickedGroup?.system" #actions>
+			<slot name="add" :group="pickedGroup" />
+		</template>
+		<template v-if="$slots.editor" #editor>
+			<slot name="editor" />
+		</template>
 		<template #empty>
 			<div
 				v-if="emptyGroup && !emptyGroup.system && !state"
