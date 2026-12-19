@@ -328,6 +328,11 @@ h2 {
 .details :deep(p) {
 	white-space: pre-line;
 }
+.details :deep(a:hover) {
+	color: var(--text-strong);
+	background: var(--surface-sunken);
+	text-decoration-color: var(--accent);
+}
 .admin-list :deep(.list__header) {
 	white-space: normal;
 	gap: 6px;

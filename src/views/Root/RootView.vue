@@ -457,12 +457,17 @@ onBeforeUnmount(() => {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
+	height: var(--form-control-height);
+	padding-inline: var(--space-2);
+	border-radius: var(--radius-sm);
 	font: var(--type-body-sm);
 	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
 }
 .back-player:hover {
+	color: var(--text-strong);
+	background: var(--surface-sunken);
 	text-decoration: underline;
 	text-decoration-color: var(--accent);
 }

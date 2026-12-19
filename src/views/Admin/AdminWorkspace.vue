@@ -316,8 +316,10 @@ a {
 	font: inherit;
 	letter-spacing: inherit;
 }
-:root:not([data-theme='dark']) .tile h2 a:hover {
-	color: var(--text-strong);
+.tile h2 a:hover {
+	color: var(--accent);
+	background: var(--surface-floating);
+	box-shadow: 0 0 0 var(--space-1) var(--surface-floating);
 }
 .tile h2 a:after {
 	content: '';
@@ -419,6 +421,7 @@ nav {
 .home:hover,
 .tab a:hover,
 .picker a:hover {
+	color: var(--text-strong);
 	background: var(--surface-sunken);
 }
 .dirty {
