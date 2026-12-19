@@ -9,7 +9,8 @@ import ResourceRow, {
 	type ResourceRowContent,
 } from '../../components/ResourceRow.vue'
 import UiPicker from '../../components/ui/UiPicker.vue'
-import FilterPanel from '../../components/FilterPanel.vue'
+import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import FilterPanel, { type SortControl } from '../../components/FilterPanel.vue'
 import CatalogEntryCard from '../../components/CatalogEntryCard.vue'
 import { price, repeatRule } from '../../components/catalogDetails'
 import {
@@ -33,28 +34,39 @@ import { useResourcesStore } from '../../stores/resourcesStore'
 
 import type { WheelCatalogGroup } from '../../api-facade/contracts'
 
-const { trigger } = useResourceCard()
+const { trigger, previewLabel, close } = useResourceCard()
 
 const {
 	view,
-	kind,
+	kind = 'changes',
 	entries,
-	groups,
+	groups = [],
 	index,
 	state,
 	incomplete = false,
+	linksLoading = false,
 	admin = false,
+	sort,
+	extraFilters = [],
+	menu,
 } = defineProps<{
 	view: Tab
-	kind: WheelKind
+	kind?: WheelKind
 	entries: Entry[]
-	groups: WheelCatalogGroup[]
+	groups?: WheelCatalogGroup[]
 	index: Index
 	state?: 'error' | 'loading'
 	incomplete?: boolean
+	linksLoading?: boolean
 	admin?: boolean
+	sort?: SortControl
+	extraFilters?: string[]
+	menu?: (entry: Entry) => RowMenuItems
+	disabledReason?: string
+	total?: (entry: Entry) => string
 }>()
-defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; reset: [] }>()
+const savedId = defineModel<number>('savedId')
 const key = computed(() => (view === 'wheel' ? kind : view))
 const wheel = computed(() => view === 'wheel')
 const resources = useResourcesStore()
@@ -83,11 +95,15 @@ function focusEntry(groupId: number, entryId?: number) {
 	selected.value = entryId === undefined ? undefined : groupId + '-' + entryId
 }
 defineExpose({ focusEntry })
+const pointTypes = computed(() =>
+	admin && !wheel.value ? resources.pointTypes : resources.visiblePointTypes,
+)
 const fields = computed(() =>
-	filters(view, entries, resources.visiblePointTypes, groups, index),
+	filters(view, entries, pointTypes.value, groups, index),
 )
 function resetFilters() {
 	picked.value = fields.value.map(() => '')
+	emit('reset')
 }
 const filtered = computed(() =>
 	state
@@ -100,6 +116,7 @@ const filtered = computed(() =>
 )
 function rowContent(entry: Entry): ResourceRowContent {
 	const facts: NonNullable<ResourceRowContent['facts']> = []
+	if (entry.deleted) facts.push({ text: 'Удалено' })
 	if (entry.group && entry.isManualChange && entry.entries?.length)
 		facts.push({ text: 'Затем ручное изменение' })
 	if (entry.group) facts.push({ text: entry.group.name })
@@ -127,17 +144,19 @@ const rows = computed(() =>
 		.filter(
 			(e) =>
 				!query.value.trim() ||
-				matches(
-					query.value,
-					searchTerms(view, e, index, resources.visiblePointTypes),
-				),
+				matches(query.value, searchTerms(view, e, index, pointTypes.value)),
 		)
 		.map((entry) => ({
 			entry,
 			id: entryKey(entry),
 			content: rowContent(entry),
+			items: menu?.(entry),
 		})),
 )
+function select(id: string) {
+	selected.value = id
+	close()
+}
 const current = computed(
 	() => rows.value.find((row) => row.id === selected.value) ?? rows.value[0],
 )
@@ -167,14 +186,16 @@ const empty = computed(() =>
 					: kind === 'games'
 						? 'В группе нет игр'
 						: 'В группе нет пунктов'
-				: entries.length
+				: entries.length || extraFilters.some(Boolean)
 					? 'Ничего не найдено'
 					: 'Пока ничего нет',
 )
 watch(
-	[fields, () => state],
-	([options, status]) => {
+	[fields, () => state, () => linksLoading],
+	([options, status, loading]) => {
 		if (status) return
+		// Point source options arrive with the other catalogues and the wheel.
+		if (loading && (view === 'points' || view === 'shared')) return
 		for (const [i, field] of options.entries()) {
 			if (!field.options.some((o) => o.value === picked.value[i]))
 				picked.value[i] = ''
@@ -194,7 +215,27 @@ watch(
 	},
 	{ immediate: true },
 )
-const listFilters = computed(() => [key.value, query.value, ...picked.value])
+watch(
+	[savedId, () => state],
+	([id, status]) => {
+		if (id === undefined || status) return
+		selected.value = String(id)
+		if (!rows.value.some((row) => row.id === selected.value)) {
+			query.value = ''
+			resetFilters()
+		}
+		savedId.value = undefined
+	},
+	{ immediate: true },
+)
+const listFilters = computed(() => [
+	key.value,
+	query.value,
+	...picked.value,
+	...extraFilters,
+	sort?.key ?? '',
+	String(sort?.descending),
+])
 </script>
 
 <template>
@@ -208,7 +249,11 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 				? 'Поиск по названию, описанию, группе и результату'
 				: 'Поиск по вкладке'
 		"
-		:filters-active="picked.some(Boolean)"
+		:sort
+		:extra-active="extraFilters.some(Boolean)"
+		:filters-active="
+			picked.some(Boolean) || extraFilters.some(Boolean) || !!sort?.key
+		"
 		@reset="resetFilters"
 	>
 		<slot name="filters" />
@@ -221,6 +266,7 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 			:active="!!picked[i]"
 			:panel-width="wheel ? undefined : 224"
 		/>
+		<template v-if="$slots.extra" #extra><slot name="extra" /></template>
 	</FilterPanel>
 	<ChoiceList
 		:key
@@ -262,7 +308,24 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 			</div>
 		</template>
 		<template #row="{ row, selected: isSelected }">
+			<UiRowMenu
+				v-if="row.items"
+				:items="row.items"
+				:disabled-reason
+				context-only
+				:label="'Действия с записью «' + row.entry.name + '»'"
+				@open="select(row.id)"
+			>
+				<ResourceRow
+					perk-type-text
+					:content="row.content"
+					:aria-pressed="isSelected"
+					v-bind="previewLabel({ kind: 'catalog', view, entry: row.entry })"
+					@click="select(row.id)"
+				/>
+			</UiRowMenu>
 			<ResourceRow
+				v-else
 				perk-type-text
 				:content="row.content"
 				:aria-pressed="isSelected"
@@ -272,6 +335,8 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 		<template #details="{ current }">
 			<CatalogEntryCard
 				:links
+				:admin="admin && !wheel"
+				:total="total?.(current.entry)"
 				:incomplete
 				:preview-group="!admin || kind !== 'changes'"
 				@retry="$emit('retry')"
@@ -281,8 +346,9 @@ const listFilters = computed(() => [key.value, query.value, ...picked.value])
 				:entry="current.entry"
 				:source="picked[0]"
 				:query
-				><slot
-					v-if="current.entry.group && !current.entry.group.system"
+			>
+				<slot
+					v-if="!current.entry.group?.system"
 					name="actions"
 					:entry="current.entry"
 					:group="current.entry.group"

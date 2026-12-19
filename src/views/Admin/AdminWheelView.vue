@@ -213,7 +213,7 @@ async function confirmRemoval() {
 				>
 			</template>
 			<template #actions="{ group, entry }">
-				<div class="tools">
+				<div v-if="group" class="tools">
 					<UiIconButton
 						icon="pencil"
 						:label="changes ? 'Изменить пункт' : 'Изменить игру'"

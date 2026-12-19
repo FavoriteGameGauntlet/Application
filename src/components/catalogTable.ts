@@ -1,11 +1,5 @@
 import type { CardSource } from '../composables/useResourceCard'
-import {
-	entryChange,
-	normalizeChangeSearch,
-	namedChange,
-	changeText,
-	type Change,
-} from '../utils/formatResource'
+import { entryChange, namedChange, type Change } from '../utils/formatResource'
 import type {
 	CatalogEntry,
 	CatalogKind,
@@ -113,24 +107,6 @@ export const catalogTags = (
 		case 'effects':
 			return modifierTags(entry)
 	}
-}
-
-/** the entries that match the search text by the name, the description or the changes */
-export const filterCatalogEntries = (
-	entries: CatalogEntry[],
-	query: string,
-) => {
-	const q = normalizeChangeSearch(query)
-
-	return entries.filter(
-		(entry) =>
-			!q ||
-			[
-				entry.name,
-				entry.description,
-				...catalogChanges(entry).map(changeText),
-			].some((s) => normalizeChangeSearch(s).includes(q)),
-	)
 }
 
 export function triggerResource({

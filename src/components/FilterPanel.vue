@@ -1,6 +1,18 @@
+<script lang="ts">
+export type SortControl = {
+	key: string
+	descending: boolean
+	options: { value: string; label: string }[]
+	select: (key: string) => void
+	toggleDirection: () => void
+}
+</script>
+
 <script setup lang="ts">
 import { nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import UiIconButton from './ui/UiIconButton.vue'
+import UiPopover from './ui/UiPopover.vue'
+import UiPicker from './ui/UiPicker.vue'
 import UiInput from './ui/UiInput.vue'
 
 const {
@@ -8,11 +20,28 @@ const {
 	searchDisabled,
 	filtersActive = undefined,
 } = defineProps<{
+	sort?: SortControl
+	extraActive?: boolean
 	filtersActive?: boolean
 	searchLabel?: string
 	searchDisabled?: boolean
 }>()
 defineEmits<{ reset: [] }>()
+const extraOpen = ref(false)
+const anchor = ref<HTMLButtonElement | null>(null)
+const extraLabelId = useId()
+async function toggleExtra(event: MouseEvent) {
+	anchor.value = event.currentTarget as HTMLButtonElement
+	extraOpen.value = !extraOpen.value
+	if (extraOpen.value) {
+		await nextTick()
+		extra.value
+			?.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')
+			?.focus()
+	}
+}
+const extra = useTemplateRef<HTMLElement>('extra')
+
 const resetLabelId = useId()
 const query = defineModel<string>('query')
 const panel = useTemplateRef('panel')
@@ -84,16 +113,82 @@ function onSearchKey(event: KeyboardEvent) {
 	<section ref="panel" class="filter-panel">
 		<div class="filter-panel__bar" :class="{ expanded }">
 			<div
-				v-if="$slots.default || $slots.actions || filtersActive !== undefined"
+				v-if="
+					$slots.default ||
+					sort ||
+					$slots.extra ||
+					$slots.actions ||
+					filtersActive !== undefined
+				"
 				class="filter-panel__controls"
 				:inert="expanded"
 			>
-				<div v-if="$slots.default" class="filter-panel__fields"><slot /></div>
+				<div v-if="$slots.default || sort" class="filter-panel__fields">
+					<slot />
+					<div v-if="sort" class="sort">
+						<UiPicker
+							label="Сортировка"
+							:model-value="sort.key"
+							:active="!!sort.key"
+							:options="sort.options"
+							:panel-width="220"
+							@update:model-value="sort.select"
+						/>
+						<UiIconButton
+							v-if="sort.key"
+							:icon="sort.descending ? 'chevron-down' : 'chevron-up'"
+							:label="sort.descending ? 'По убыванию' : 'По возрастанию'"
+							@click="sort.toggleDirection()"
+						/>
+					</div>
+				</div>
 				<div
-					v-if="$slots.actions || filtersActive !== undefined"
+					v-if="$slots.extra || $slots.actions || filtersActive !== undefined"
 					class="filter-panel__actions"
 				>
 					<slot name="actions" />
+					<template v-if="$slots.extra">
+						<span class="filters__action">
+							<UiIconButton
+								type="button"
+								icon="sliders-horizontal"
+								:aria-labelledby="extraLabelId"
+								:aria-description="
+									extraActive
+										? 'Есть применённые дополнительные фильтры'
+										: undefined
+								"
+								:aria-expanded="extraOpen"
+								@click="toggleExtra"
+							/>
+							<span
+								v-if="extraActive"
+								class="attention-dot"
+								aria-hidden="true"
+							></span>
+							<span
+								:id="extraLabelId"
+								class="filters__tooltip"
+								aria-hidden="true"
+								>Дополнительные фильтры</span
+							>
+						</span>
+						<UiPopover
+							:open="extraOpen"
+							:anchor
+							:min-width="340"
+							@close="extraOpen = false"
+						>
+							<div
+								ref="extra"
+								class="filters__extra"
+								@keydown.up.stop
+								@keydown.down.stop
+							>
+								<slot name="extra" />
+							</div>
+						</UiPopover>
+					</template>
 					<span v-if="filtersActive !== undefined" class="filters__action">
 						<UiIconButton
 							type="button"
@@ -185,6 +280,16 @@ function onSearchKey(event: KeyboardEvent) {
 	width: var(--filter-field-width, 224px);
 	max-width: 100%;
 }
+.sort {
+	display: flex;
+	align-items: flex-end;
+	gap: 4px;
+	width: var(--filter-field-width, 210px);
+}
+.sort > .ui-picker-field {
+	flex: 1;
+	min-width: 0;
+}
 .filter-panel__actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -236,5 +341,14 @@ function onSearchKey(event: KeyboardEvent) {
 .filter-panel :deep(.filters__action:hover .filters__tooltip),
 .filter-panel :deep(.filters__action:has(:focus-visible) .filters__tooltip) {
 	display: block;
+}
+.filters__action .attention-dot {
+	top: var(--space-1);
+	right: var(--space-1);
+}
+.filters__extra {
+	display: grid;
+	gap: var(--space-4);
+	padding: var(--space-3);
 }
 </style>

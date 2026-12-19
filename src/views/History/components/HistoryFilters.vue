@@ -2,7 +2,7 @@
 import { usePageState } from '../../../composables/usePageState'
 import { withAll } from '../../../components/filterOptions'
 import { Temporal } from '@js-temporal/polyfill'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type {
 	CatalogOption,
 	JournalQuery,
@@ -10,9 +10,7 @@ import type {
 	ResourceRef,
 } from '../../../api-facade/contracts'
 import FilterPanel from '../../../components/FilterPanel.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
-import UiPopover from '../../../components/ui/UiPopover.vue'
 import { interfacePages } from '../../../interface/application'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
@@ -42,9 +40,6 @@ else if (
 )
 	filters.user = ''
 
-const open = ref(false)
-const anchor = ref<HTMLButtonElement | null>(null)
-const extraLabelId = useId()
 const eventGroups = [
 	{ options: [{ value: '', label: 'Все' }] },
 	...historyKindGroups,
@@ -83,18 +78,6 @@ watch(
 	},
 	{ immediate: true },
 )
-async function toggleExtra(event: MouseEvent) {
-	anchor.value = event.currentTarget as HTMLButtonElement
-	open.value = !open.value
-	if (open.value) {
-		await nextTick()
-		extra.value
-			?.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')
-			?.focus()
-	}
-}
-const extra = useTemplateRef<HTMLElement>('extra')
-
 const hasExtraFilters = computed(() =>
 	Boolean(filters.resource || filters.id || filters.from || filters.to),
 )
@@ -152,6 +135,7 @@ watch(
 <template>
 	<FilterPanel
 		:filters-active="changed"
+		:extra-active="hasExtraFilters"
 		@reset="Object.assign(filters, empty)"
 		:aria-label="interfacePages.history.children.filters.label"
 	>
@@ -165,66 +149,24 @@ watch(
 			label="Вид события"
 			:groups="eventGroups"
 		/>
-		<template #actions>
-			<span class="filters__action">
-				<UiIconButton
-					type="button"
-					icon="sliders-horizontal"
-					:aria-labelledby="extraLabelId"
-					:aria-description="
-						hasExtraFilters
-							? 'Есть применённые дополнительные фильтры'
-							: undefined
-					"
-					:aria-expanded="open"
-					@click="toggleExtra"
-				/>
-				<span
-					v-if="hasExtraFilters"
-					class="attention-dot"
-					aria-hidden="true"
-				></span>
-				<span :id="extraLabelId" class="filters__tooltip" aria-hidden="true"
-					>Дополнительные фильтры</span
-				>
-			</span>
-			<UiPopover :open :anchor :min-width="340" @close="open = false">
-				<div
-					ref="extra"
-					class="filters__extra"
-					@keydown.up.stop
-					@keydown.down.stop
-				>
-					<UiPicker
-						v-model="filters.resource"
-						label="Ресурс"
-						:options="withAll('Все ресурсы', resourceOptions)"
-					/>
-					<UiPicker
-						v-model="filters.id"
-						label="Название ресурса"
-						:options="withAll('Все названия', names)"
-						:disabled="!filters.resource"
-					/>
-					<UiPeriodCalendar
-						v-model:start="filters.from"
-						v-model:end="filters.to"
-						:max-start="filters.to"
-						optional-start
-					/>
-				</div>
-			</UiPopover>
+		<template #extra>
+			<UiPicker
+				v-model="filters.resource"
+				label="Ресурс"
+				:options="withAll('Все ресурсы', resourceOptions)"
+			/>
+			<UiPicker
+				v-model="filters.id"
+				label="Название ресурса"
+				:options="withAll('Все названия', names)"
+				:disabled="!filters.resource"
+			/>
+			<UiPeriodCalendar
+				v-model:start="filters.from"
+				v-model:end="filters.to"
+				:max-start="filters.to"
+				optional-start
+			/>
 		</template>
 	</FilterPanel>
 </template>
-<style scoped>
-.filters__action .attention-dot {
-	top: var(--space-1);
-	right: var(--space-1);
-}
-.filters__extra {
-	display: grid;
-	gap: var(--space-4);
-	padding: var(--space-3);
-}
-</style>

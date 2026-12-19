@@ -1,10 +1,7 @@
 <script setup lang="ts" generic="Row">
 import { computed, toRef, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
-import {
-	useResourceCard,
-	type CardSource,
-} from '../../../composables/useResourceCard'
+import { useResourceCard } from '../../../composables/useResourceCard'
 import type { InterfaceLocation } from '../../../interface/locations'
 import UiTag from '../../../components/ui/UiTag.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
@@ -29,7 +26,6 @@ const props = defineProps<{
 	name: (row: Row) => string
 	summary?: (row: Row) => string | undefined
 	group?: (row: Row) => string
-	resource?: (row: Row) => CardSource
 	menu: (row: Row) => RowMenuItems | undefined
 	disabledReason?: string
 	motif: keyof typeof motifs
@@ -46,25 +42,13 @@ const props = defineProps<{
 const emit = defineEmits<{ clear: []; removeTag: []; add: []; retry: [] }>()
 const status = defineModel<string>('status')
 const query = defineModel<string>('query', { required: true })
-const { close, previewLabel } = useResourceCard()
+const { close } = useResourceCard()
 const {
 	sorted,
 	selected,
-	direction,
 	sort,
 	reset: resetSort,
 } = useColumns(toRef(props, 'rows'), props.columns)
-const sortOptions = computed(() => [
-	{ value: '', label: 'По умолчанию' },
-	...props.columns.map((c, i) => ({ value: String(i), label: c.label })),
-])
-const sortKey = computed(() =>
-	selected.value ? String(props.columns.indexOf(selected.value)) : '',
-)
-function changeSort(key: string) {
-	if (key === '') resetSort()
-	else sort(props.columns[Number(key)])
-}
 function clear() {
 	if (props.statuses) status.value = 'active'
 	emit('clear')
@@ -86,8 +70,8 @@ const filters = computed(() =>
 	[
 		query.value,
 		status.value,
-		sortKey.value,
-		direction.value,
+		sort.value.key,
+		sort.value.descending,
 		...(props.filters ?? []),
 	].map(String),
 )
@@ -147,6 +131,7 @@ const empty = computed(
 		<FilterPanel
 			:inert="!!$slots.editor"
 			v-model:query="query"
+			:sort
 			:filters-active="filtered || !!selected"
 			@reset="reset"
 			aria-label="Фильтры"
@@ -159,21 +144,6 @@ const empty = computed(
 				:active="status !== 'active'"
 				:options="statuses"
 			/>
-			<div class="sort">
-				<UiPicker
-					:model-value="sortKey"
-					:active="!!selected"
-					label="Сортировка"
-					:options="sortOptions"
-					@update:model-value="changeSort"
-				/>
-				<UiIconButton
-					v-if="selected"
-					:icon="direction === 'descending' ? 'chevron-down' : 'chevron-up'"
-					:label="direction === 'descending' ? 'По убыванию' : 'По возрастанию'"
-					@click="sort(selected)"
-				/>
-			</div>
 			<template v-if="filterTag" #actions>
 				<UiTag removable @remove="$emit('removeTag')"
 					><span class="filter-tag" :title="filterTag">{{
@@ -212,12 +182,11 @@ const empty = computed(
 				>
 					<button
 						class="choice"
-						v-bind="previewLabel(resource?.(choice.row))"
 						type="button"
 						:aria-pressed="active"
 						@click="chosen = choice.id"
 					>
-						<span data-card-label>{{ choice.name }}</span
+						<span>{{ choice.name }}</span
 						><small v-if="summary">{{ summary(choice.row) }}</small>
 					</button></UiRowMenu
 				>
@@ -226,9 +195,7 @@ const empty = computed(
 				<slot name="editor" />
 			</template>
 			<template #details="{ current: choice }">
-				<slot v-if="$slots.card" name="card" :row="choice.row" />
 				<UiScrollArea
-					v-else
 					:key="choice.id"
 					class="card details"
 					tabindex="0"
@@ -282,21 +249,12 @@ const empty = computed(
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.sort,
 .tools,
 .head,
 .choice {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-}
-.sort {
-	align-items: flex-end;
-	gap: 4px;
-}
-.sort > :first-child {
-	flex: 1;
-	min-width: 0;
 }
 .choice {
 	position: relative;

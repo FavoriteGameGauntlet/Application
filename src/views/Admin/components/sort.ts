@@ -38,13 +38,24 @@ export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
 			)
 		})
 	})
-	return {
-		sorted,
-		selected: sortColumn,
-		direction: sortDirection,
-		sort: sortBy,
-		reset: () => {
-			sortColumn.value = undefined
-		},
+	const options = [
+		{ value: '', label: 'По умолчанию' },
+		...columns.map(({ label }, i) => ({ label, value: String(i) })),
+	]
+	const reset = () => {
+		sortColumn.value = undefined
 	}
+	const sort = computed(() => ({
+		key: sortColumn.value ? String(columns.indexOf(sortColumn.value)) : '',
+		descending: sortDirection.value === 'descending',
+		options,
+		select(key: string) {
+			if (key === '') reset()
+			else sortBy(columns[Number(key)])
+		},
+		toggleDirection() {
+			if (sortColumn.value) sortBy(sortColumn.value)
+		},
+	}))
+	return { sorted, selected: sortColumn, sort, reset }
 }
