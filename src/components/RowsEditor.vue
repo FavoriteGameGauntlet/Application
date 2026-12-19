@@ -232,21 +232,31 @@ function setAmount(row: FormRow, digits: string) {
 }
 
 .entry--item-entry {
-	grid-template-columns: repeat(3, minmax(0, 1fr)) 32px;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
 }
 
 .entry--item-entry .entry__remove {
-	grid-column: 4;
+	grid-column: -2;
 	grid-row: 1 / 3;
-	align-self: center;
+	min-width: 100%;
+	min-height: 100%;
+	margin-bottom: 0;
 }
 
 @container (width < 535px) {
-	.entry:not(.entry--cost) {
+	.entry--item-entry {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px;
+	}
+
+	.entry--item-entry .entry__remove {
+		grid-row: 1 / 4;
+	}
+
+	.entry:not(.entry--cost, .entry--item-entry) {
 		grid-template-columns: repeat(2, minmax(0, 1fr)) 32px;
 	}
 
-	.entry:not(.entry--cost) .entry__remove {
+	.entry:not(.entry--cost, .entry--item-entry) .entry__remove {
 		grid-column: 3;
 		grid-row: 1 / 3;
 		align-self: center;
