@@ -1,3 +1,4 @@
+import { isHeldAction, isTransfer, resourceKind } from '../../utils/actionKind'
 import { withAll } from '../../components/filterOptions'
 import type {
 	ApplyMode,
@@ -107,13 +108,8 @@ export function indexCatalog(
 			iconLabel = catalogInterface.wheel.label
 		}
 		for (const row of rows ?? []) {
-			if (
-				row.targetId === undefined ||
-				row.kind === 'user-item' ||
-				row.kind === 'user-item-transfer'
-			)
-				continue
-			const target = targets[row.kind].get(row.targetId)
+			if (row.targetId === undefined || isHeldAction(row.kind)) continue
+			const target = targets[resourceKind(row.kind)].get(row.targetId)
 			if (!target) continue
 			const list = index.get(target) ?? []
 			list.push({
@@ -125,9 +121,13 @@ export function indexCatalog(
 				modifier,
 				changes: [
 					{
-						amount: row.amount,
-						who:
-							row.who === 'chosen'
+						amount:
+							isTransfer(row) && row.who === 'self' ? -row.amount : row.amount,
+						who: isTransfer(row)
+							? row.who === 'chosen'
+								? 'От выбранного игрока'
+								: 'Выбранному игроку'
+							: row.who === 'chosen'
 								? row.amount < 0
 									? 'У выбранного игрока'
 									: 'Выбранному игроку'
@@ -274,7 +274,7 @@ export function searchTerms(
 		entry.description,
 		...catalogChanges(entry).map(changeText),
 		...changes(entry).map((row) =>
-			row.kind === 'points'
+			resourceKind(row.kind) === 'points'
 				? types.find((p) => p.id === row.targetId)?.name
 				: row.label,
 		),
@@ -329,7 +329,9 @@ export function filters(
 	const options = (rows: { id: number; name: string }[]) =>
 		Object.fromEntries(rows.map((row) => [row.id, row.name]))
 	const usesPoint = (e: Entry, id: string) =>
-		changes(e).some((a) => a.kind === 'points' && String(a.targetId) === id)
+		changes(e).some(
+			(a) => resourceKind(a.kind) === 'points' && String(a.targetId) === id,
+		)
 	const points = () =>
 		picker(
 			'Какие очки меняет',
@@ -381,7 +383,7 @@ export function filters(
 					{ self: 'На владельца', chosen: 'На другого игрока' },
 					(e, v) =>
 						!!e.entries?.some((a) =>
-							a.kind === 'user-item-transfer' ? a.who !== v : a.who === v,
+							isTransfer(a) ? a.who !== v : a.who === v,
 						),
 				),
 			]

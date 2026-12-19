@@ -237,17 +237,12 @@ export const wheel: Api['wheel'] = {
 		)
 	},
 
-	apply: async (
-		groupId,
-		{ payment, targetLogins, entryIds, userItemIds } = {},
-	) => {
+	apply: async (groupId, { payment, ...use } = {}) => {
 		await http.post(
 			`${await partyPath()}/wheel/groups/${groupId}/spins/last/apply`,
 			{
 				body: {
-					...(entryIds && { entryIds }),
-					...(targetLogins && { targetLogins }),
-					...(userItemIds?.length && { userItemIds }),
+					...use,
 					...(payment && { payment: toPaymentBody(payment) }),
 				},
 			},

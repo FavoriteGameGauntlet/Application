@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { resourceKind } from '../../utils/actionKind'
+
 import { usePageState } from '../../composables/usePageState'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
@@ -8,11 +10,7 @@ import AdminList from './components/AdminList.vue'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, ref, watch } from 'vue'
-import type {
-	AdminExchange,
-	ApplyMode,
-	SpinCostRow,
-} from '../../api-facade/contracts'
+import type { AdminExchange, ApplyMode } from '../../api-facade/contracts'
 import {
 	nameField,
 	descriptionField,
@@ -35,8 +33,8 @@ import {
 	normalizeChangeSearch,
 } from '../../utils/formatResource'
 import {
-	changeRowsToForm,
-	parseCostRows,
+	itemEntriesToForm,
+	parseItemEntries,
 	parsedRows,
 	problemOf,
 } from '../../utils/formRows'
@@ -56,52 +54,35 @@ const sides = 'minmax(0, 1fr) 40px minmax(0, 1fr)'
 const hasSourceRows = ref(false)
 const hasTargetRows = ref(false)
 
-const applies = (key: string, label: string, hasRows: boolean): FormField => ({
-	key,
-	type: 'segment',
-	label,
-	options: applyModeOptions,
-	disabled: !hasRows,
-})
+function actionList(side: 'source' | 'target'): FormField {
+	const first = side === 'source'
+	const key = `${side}Entries`
+	return {
+		key,
+		label: first ? 'Первая часть' : 'Вторая часть',
+		required: first ? 'первую часть' : 'вторую часть',
+		type: 'rows',
+		variant: 'item-entry',
+		addLabel: 'Действие',
+		check: (values) => problemOf(parseItemEntries(values[key] as FormRow[])),
+		aside: {
+			key: `${side}Applies`,
+			type: 'segment',
+			label: first ? 'Действия первой части' : 'Действия второй части',
+			options: applyModeOptions,
+			disabled: !(first ? hasSourceRows.value : hasTargetRows.value),
+		},
+	}
+}
 
 const sections = computed<FormSection[]>(() => [
-	{
-		fields: [nameField, descriptionField],
-	},
+	{ fields: [nameField, descriptionField] },
 	{
 		columns: sides,
 		fields: [
-			{
-				key: 'sourceEntries',
-				label: 'Игрок отдаёт',
-				required: 'отдаваемый ресурс',
-				type: 'rows',
-				variant: 'cost',
-				addLabel: 'Ресурс',
-				check: (values) =>
-					problemOf(parseCostRows(values.sourceEntries as FormRow[])),
-				aside: applies(
-					'sourceApplies',
-					'Что игрок отдаёт',
-					hasSourceRows.value,
-				),
-			},
+			actionList('source'),
 			{ key: 'arrow', label: '', type: 'arrow' },
-			{
-				key: 'targetEntries',
-				label: 'Игрок получает',
-				required: 'получаемый ресурс',
-				type: 'rows',
-				variant: 'cost',
-				addLabel: 'Ресурс',
-				check: (values) =>
-					problemOf(parseCostRows(values.targetEntries as FormRow[])),
-				aside: applies(
-					'targetApplies',
-					'Что игрок получает',
-					hasTargetRows.value,
-				),
-			},
+			actionList('target'),
 		],
 	},
 ])
@@ -111,36 +92,23 @@ const onChange = (values: FormValues) => {
 	hasTargetRows.value = (values.targetEntries as FormRow[]).length > 0
 }
 
-const sideRows = (refs: AdminExchange['sourceEntries']): FormRow[] =>
-	changeRowsToForm(
-		refs.map(
-			(r): SpinCostRow => ({
-				kind: r.kind,
-				targetId: r.id,
-				amount: 'amount' in r ? r.amount : 1,
-			}),
-		),
-	)
-
 const initial = computed<FormValues>(() => ({
 	name: editing.value?.exchange?.name ?? '',
 	description: editing.value?.exchange?.description ?? '',
-	sourceEntries: sideRows(editing.value?.exchange?.sourceEntries ?? []),
-	targetEntries: sideRows(editing.value?.exchange?.targetEntries ?? []),
+	sourceEntries: itemEntriesToForm(
+		editing.value?.exchange?.sourceEntries ?? [],
+	),
+	targetEntries: itemEntriesToForm(
+		editing.value?.exchange?.targetEntries ?? [],
+	),
 	sourceApplies: editing.value?.exchange?.sourceApplyMode ?? 'all',
 	targetApplies: editing.value?.exchange?.targetApplyMode ?? 'all',
 }))
 
 watch(initial, onChange)
 
-const side = (
-	refs: AdminExchange['sourceEntries'],
-	mode: ApplyMode,
-	giving: boolean,
-) => {
-	const changes = refs.map((r) =>
-		exchangeChange(r, giving, resourcesStore.pointTypes),
-	)
+const side = (refs: AdminExchange['sourceEntries'], mode: ApplyMode) => {
+	const changes = refs.map((r) => exchangeChange(r, resourcesStore.pointTypes))
 	return {
 		changes,
 		labels: changes.map(changeText),
@@ -162,13 +130,16 @@ const matching = computed(() =>
 		.map((exchange) => ({
 			exchange,
 			deleted: exchange.deleted,
-			give: side(exchange.sourceEntries, exchange.sourceApplyMode, true),
-			get: side(exchange.targetEntries, exchange.targetApplyMode, false),
+			first: side(exchange.sourceEntries, exchange.sourceApplyMode),
+			second: side(exchange.targetEntries, exchange.targetApplyMode),
 		}))
 		.filter(
-			({ exchange: x, give, get }) =>
-				(!kind.value || x.targetEntries.some((e) => e.kind === kind.value)) &&
-				[x.name, x.description, ...give.labels, ...get.labels].some((t) =>
+			({ exchange: x, first, second }) =>
+				(!kind.value ||
+					[...x.sourceEntries, ...x.targetEntries].some(
+						(e) => resourceKind(e.kind) === kind.value,
+					)) &&
+				[x.name, x.description, ...first.labels, ...second.labels].some((t) =>
 					normalizeChangeSearch(t).includes(normalizeChangeSearch(query.value)),
 				),
 		),
@@ -177,8 +148,8 @@ const { rows, status, statuses } = useEntryStatus(matching)
 const col = column<(typeof matching.value)[number]>
 const columns = [
 	col('Обмен', (r) => r.exchange.name),
-	col('Игрок отдаёт', (r) => r.give.labels[0] ?? '—'),
-	col('Игрок получает', (r) => r.get.labels[0] ?? '—'),
+	col('Первая часть', (r) => r.first.labels[0] ?? '—'),
+	col('Вторая часть', (r) => r.second.labels[0] ?? '—'),
 ]
 const menuOf = (exchange: AdminExchange) =>
 	entryMenu(
@@ -195,9 +166,13 @@ const onSave = async (values: FormValues) => {
 	const input = {
 		name,
 		description: String(values.description).trim(),
-		sourceEntries: parsedRows(parseCostRows(values.sourceEntries as FormRow[])),
+		sourceEntries: parsedRows(
+			parseItemEntries(values.sourceEntries as FormRow[]),
+		),
 		sourceApplyMode: values.sourceApplies as ApplyMode,
-		targetEntries: parsedRows(parseCostRows(values.targetEntries as FormRow[])),
+		targetEntries: parsedRows(
+			parseItemEntries(values.targetEntries as FormRow[]),
+		),
 		targetApplyMode: values.targetApplies as ApplyMode,
 	}
 
@@ -239,7 +214,7 @@ void loadRows()
 			><UiPicker
 				v-model="kind"
 				:active="!!kind"
-				label="Тип награды"
+				label="Тип ресурса"
 				:options="resources"
 			/>
 		</template>
@@ -266,7 +241,7 @@ void loadRows()
 				</div>
 
 				<div
-					v-for="key in ['give', 'get'] as const"
+					v-for="key in ['first', 'second'] as const"
 					:key="key"
 					class="cell exchange-side"
 					role="cell"

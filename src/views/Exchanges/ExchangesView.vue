@@ -43,10 +43,10 @@ const offers = computed(() => {
 			offer.name,
 			offer.description,
 			...offer.sourceEntries.map((e) =>
-				changeText(exchangeChange(e, true, resources.pointTypes)),
+				changeText(exchangeChange(e, resources.pointTypes)),
 			),
 			...offer.targetEntries.map((e) =>
-				changeText(exchangeChange(e, false, resources.pointTypes)),
+				changeText(exchangeChange(e, resources.pointTypes)),
 			),
 		].some((value) => normalizeChangeSearch(value).includes(text))
 	})

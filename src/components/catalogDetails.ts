@@ -1,3 +1,9 @@
+import {
+	isHeldAction,
+	isTransfer,
+	heldKinds,
+	resourceNoun,
+} from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import type {
 	ResourceKind,
@@ -131,13 +137,15 @@ export function actionSummary(source: Actions) {
 		return source.isManualChange ? { text: 'Ручное изменение' } : undefined
 	const more =
 		(source.entries?.length ?? 1) - 1 + (source.isManualChange ? 1 : 0)
-	if (row.kind === 'user-item-transfer')
-		return { text: 'Передача предмета', more }
-	if (row.kind === 'user-item')
-		return {
-			text: row.amount < 0 ? 'Удаление предмета' : 'Копирование предмета',
-			more,
-		}
+	if (isHeldAction(row.kind)) {
+		const action = isTransfer(row)
+			? 'Передача'
+			: row.amount < 0
+				? 'Удаление'
+				: 'Копирование'
+		const noun = resourceNoun[heldKinds[row.kind]]
+		return { text: `${action} ${noun}а`, more }
+	}
 	return { ...entryChange(row), more }
 }
 

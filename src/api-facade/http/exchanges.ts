@@ -5,19 +5,19 @@ import type {
 	ExchangeOffer,
 } from '../contracts'
 import { http } from '../http'
-import { type NamedChangeEntryDto, toResourceRef } from './changeEntry'
+import { type NamedItemEntryDto } from './changeEntry'
 import { partyPath } from './context'
 import { toPaymentBody } from './payment'
-import { fromCostRow, fromGainRow } from './rows'
+import { fromItemEntryRow, toUseEntries } from './rows'
 
 type ExchangeDto = {
 	id: number
 	name: string
 	description: string
 	sourceApplyMode: ApplyMode
-	sourceEntries: NamedChangeEntryDto[]
+	sourceEntries: NamedItemEntryDto[]
 	targetApplyMode: ApplyMode
-	targetEntries: NamedChangeEntryDto[]
+	targetEntries: NamedItemEntryDto[]
 }
 
 type ExchangeOfferDto = ExchangeDto & {
@@ -26,8 +26,8 @@ type ExchangeOfferDto = ExchangeDto & {
 }
 
 const toSides = (e: ExchangeDto) => ({
-	sourceEntries: e.sourceEntries.map(toResourceRef),
-	targetEntries: e.targetEntries.map(toResourceRef),
+	sourceEntries: toUseEntries(e.sourceEntries),
+	targetEntries: toUseEntries(e.targetEntries),
 })
 
 const toBody = ({
@@ -41,9 +41,9 @@ const toBody = ({
 	name,
 	description,
 	sourceApplyMode,
-	sourceEntries: sourceEntries.map(fromCostRow),
+	sourceEntries: sourceEntries.map(fromItemEntryRow),
 	targetApplyMode,
-	targetEntries: targetEntries.map(fromGainRow),
+	targetEntries: targetEntries.map(fromItemEntryRow),
 })
 
 export const exchanges: Api['exchanges'] = {

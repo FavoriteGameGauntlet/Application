@@ -1,3 +1,4 @@
+import { isHeldAction, resourceKind } from '../../utils/actionKind'
 import { pointUnit } from '../../utils/formatResource'
 import type {
 	ChangeRow,
@@ -22,12 +23,9 @@ export type ChangeEntryDto = {
 	amount: number
 }
 
-/** what an item entry names: a catalogue target, or the copies picked at the use (taken, copied or moved) */
-export type ItemEntryKindDto = 'catalog' | 'user_item' | 'user_item_transfer'
-
 /** ItemEntry: a change entry that also says whom it acts on, or a `kind` without a target */
 export type ItemEntryDto = ChangeEntryDto & {
-	kind: ItemEntryKindDto
+	kind: NamedItemEntryDto['kind']
 	target: 'self' | 'chosen'
 }
 
@@ -60,27 +58,25 @@ export const toChangeRow = (entry: NamedChangeEntryDto): ChangeRow => {
 
 const toItemEntryRow = (
 	entry: NamedItemEntryDto,
-	types: PointType[],
+	types?: PointType[],
 ): ItemEntryRow => {
 	const who = entry.target
 	const entryId = entry.entryId === undefined ? {} : { entryId: entry.entryId }
 
-	if (entry.kind === 'user_item') {
-		return { kind: 'user-item', amount: entry.amount, who, ...entryId }
+	if (entry.kind !== 'catalog' && entry.kind !== 'point_transfer') {
+		const kind = entry.kind.replaceAll('_', '-')
+		if (!isHeldAction(kind)) throw new Error('Unknown action kind')
+		return { kind, amount: entry.amount, who, ...entryId }
 	}
-
-	if (entry.kind === 'user_item_transfer') {
-		return { kind: 'user-item-transfer', amount: entry.amount, who, ...entryId }
-	}
-
 	const row = toChangeRow(entry)
 	const name = entryName(entry)
 	return {
 		...row,
+		kind: entry.kind === 'point_transfer' ? 'point-transfer' : row.kind,
 		who,
 		...entryId,
 		label:
-			row.kind === 'points'
+			row.kind === 'points' && types
 				? pointUnit(row.targetId, row.amount, name, types)
 				: name,
 	}
@@ -88,7 +84,7 @@ const toItemEntryRow = (
 
 export const toUseEntries = (
 	entries: NamedItemEntryDto[],
-	pointTypes: PointType[],
+	pointTypes?: PointType[],
 ): ItemEntryRow[] => entries.map((e) => toItemEntryRow(e, pointTypes))
 
 export const toModifiers = (
@@ -108,24 +104,18 @@ export const fromChangeRow = ({
 }: ChangeRow): ChangeEntryDto => ({ [idKey[kind]]: targetId, amount })
 
 export const fromItemEntryRow = (row: ItemEntryRow): ItemEntryDto => {
-	if (row.kind === 'user-item') {
-		return { kind: 'user_item', target: row.who, amount: row.amount }
-	}
-
-	if (row.kind === 'user-item-transfer') {
-		return { kind: 'user_item_transfer', target: row.who, amount: row.amount }
-	}
-
-	if (row.targetId === undefined) throw new Error('An item entry has no target')
-
+	const { kind, targetId, amount, who: target } = row
+	if (isHeldAction(kind))
+		return {
+			kind: kind.replaceAll('-', '_') as ItemEntryDto['kind'],
+			amount,
+			target,
+		}
+	if (targetId === undefined) throw new Error('An action has no target')
 	return {
-		...fromChangeRow({
-			kind: row.kind,
-			targetId: row.targetId,
-			amount: row.amount,
-		}),
-		kind: 'catalog',
-		target: row.who,
+		...fromChangeRow({ kind: resourceKind(kind), targetId, amount }),
+		kind: kind === 'point-transfer' ? 'point_transfer' : 'catalog',
+		target,
 	}
 }
 
@@ -135,12 +125,4 @@ export const fromCostRow = ({ kind, targetId, amount }: SpinCostRow) =>
 		kind,
 		targetId,
 		amount: kind === 'perk' ? -1 : -Math.abs(amount),
-	})
-
-/** what an exchange gives: positive, and a perk or an effect is held once */
-export const fromGainRow = ({ kind, targetId, amount }: SpinCostRow) =>
-	fromChangeRow({
-		kind,
-		targetId,
-		amount: kind === 'perk' ? 1 : Math.abs(amount),
 	})

@@ -40,7 +40,6 @@ import {
 	parsedRows,
 	parseEffectTriggers,
 	parseItemEntries,
-	parseEffectEndEntries,
 	parseModifiers,
 	parseTriggers,
 	problemOf,
@@ -343,7 +342,7 @@ const sections = computed<FormSection[]>(() => {
 							addLabel: 'Изменение',
 							aside: applies('endApplies', hasEndEntries.value),
 							check: (values) =>
-								problemOf(parseEffectEndEntries(rowsOf(values, 'endEntries'))),
+								problemOf(parseItemEntries(rowsOf(values, 'endEntries'))),
 						},
 						{
 							key: 'endIsManualChange',
@@ -749,9 +748,7 @@ const onSave = async (values: FormValues) => {
 
 	if (kind === 'effects') {
 		const preset = textOf(values, 'durationPreset')
-		const entries = parsedRows(
-			parseEffectEndEntries(rowsOf(values, 'endEntries')),
-		)
+		const entries = parsedRows(parseItemEntries(rowsOf(values, 'endEntries')))
 		const isManualChange = values.endIsManualChange === true
 		if (values.endChangeOn === true)
 			input.endChange = {

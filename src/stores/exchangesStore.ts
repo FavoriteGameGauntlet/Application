@@ -30,7 +30,10 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 			if (
 				offers.some((offer) =>
 					[...offer.sourceEntries, ...offer.targetEntries].some(
-						(entry) => entry.kind === 'points' && shared.has(entry.id),
+						(entry) =>
+							entry.kind === 'points' &&
+							entry.targetId != null &&
+							shared.has(entry.targetId),
 					),
 				)
 			)

@@ -33,10 +33,12 @@ export const triggerEventGroups = [
 	{
 		title: 'Перки и эффекты',
 		options: [
+			{ value: 'perk_transferred', label: 'Перк передан' },
 			{ value: 'perk_added', label: 'Получен перк' },
 			{ value: 'perk_uses_changed', label: 'Изменились применения перка' },
 			{ value: 'perk_charges_changed', label: 'Изменились заряды перка' },
 			{ value: 'perk_removed', label: 'Перк удалён' },
+			{ value: 'effect_transferred', label: 'Эффект передан' },
 			{ value: 'effect_added', label: 'Получен эффект' },
 			{ value: 'effect_removed', label: 'Эффект удалён' },
 		],

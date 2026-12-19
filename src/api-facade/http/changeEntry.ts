@@ -15,7 +15,7 @@ export type NamedChangeEntryDto = {
 	amount: number
 }
 
-/** Exchange quantities are absolute. The side determines the displayed sign. */
+/** Wheel prices use positive quantities. */
 export const toResourceRef = (entry: NamedChangeEntryDto): ResourceRef => {
 	const amount = Math.abs(entry.amount)
 	const entryId = entry.entryId === undefined ? {} : { entryId: entry.entryId }
@@ -63,8 +63,10 @@ export const toResourceRef = (entry: NamedChangeEntryDto): ResourceRef => {
 
 /** NamedItemEntry: a NamedChangeEntry that also says whom it acts on */
 export type NamedItemEntryDto = NamedChangeEntryDto & {
-	/** `catalog` names a target; the other kinds have none, their copies are picked when the item is used */
-	kind: 'catalog' | 'user_item' | 'user_item_transfer'
+	kind:
+		| 'catalog'
+		| 'point_transfer'
+		| `user_${'item' | 'perk' | 'effect'}${'' | '_transfer'}`
 	/** for a transfer, the side that loses the copies */
 	target: 'self' | 'chosen'
 }

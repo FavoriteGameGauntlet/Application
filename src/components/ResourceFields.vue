@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { ChangeRow } from '../api-facade/contracts'
 
-export type ResourceType = ChangeRow['kind'] | 'shared-points' | 'user-item'
+export type ResourceType = ChangeRow['kind'] | 'shared-points' | 'picked'
 export type ResourceAction = 'get' | 'lose' | 'copy' | 'delete' | 'give'
 
 const types = [
@@ -19,9 +19,12 @@ const changes = [
 		],
 	},
 ]
+const pointActions = [
+	{ options: [...changes[0].options, { value: 'give', label: 'Передаёт' }] },
+]
 const pickedActions = [
 	{
-		title: 'Предмет, выбранный игроком',
+		title: 'Выбор игрока',
 		options: [
 			{ value: 'copy', label: 'Копирует' },
 			{ value: 'delete', label: 'Удаляет' },
@@ -61,14 +64,14 @@ defineEmits<{
 }>()
 
 const sub = computed(() => variant !== 'manual')
-const picked = computed(() => type === 'user-item')
+const picked = computed(() => type === 'picked')
 const typeOptions = computed(() => {
 	if (variant === 'modifier')
 		return types.filter(
 			(t) => t.value === 'points' || t.value === 'shared-points',
 		)
 	if (variant === 'item-entry')
-		return [...types, { value: 'user-item', label: 'Выбор игрока' }]
+		return [...types, { value: 'picked', label: 'Выбор игрока' }]
 	return types
 })
 const placeholder = computed(() => {
@@ -102,7 +105,7 @@ function normalizeAmount(event: Event) {
 		:options="resources"
 		:model-value="resource"
 		:panel-width="300"
-		:disabled="picked || !resources.length"
+		:disabled="!resources.length"
 		:placeholder
 		:invalid="invalidResource"
 		:aria-describedby="invalidResource ? errorId : undefined"
@@ -113,7 +116,13 @@ function normalizeAmount(event: Event) {
 		v-if="action"
 		label="Действие"
 		:sub
-		:groups="picked ? pickedActions : changes"
+		:groups="
+			picked
+				? pickedActions
+				: variant === 'item-entry' && type === 'points'
+					? pointActions
+					: changes
+		"
 		:model-value="action"
 		:panel-width="190"
 		:invalid="invalidAction"

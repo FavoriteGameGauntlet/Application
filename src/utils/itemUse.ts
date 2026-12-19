@@ -1,6 +1,8 @@
+import { isTransfer, isHeldAction, heldKinds } from './actionKind'
 import { picksEntries } from './applyMode'
 import type {
 	ApplyMode,
+	HeldResource,
 	ItemCondition,
 	ItemEntryRow,
 	Login,
@@ -9,18 +11,20 @@ import type {
 
 /** the copies the user picks for one entry, for one user it acts on */
 export type UseSlot = {
+	kind: HeldResource
+
 	/** whose inventory the copies are taken from, or the whole party */
-	owner: Login | 'party'
+	owner?: Login
+	entryId?: number
 	/** a catalogue item the copies have to be of; undefined = a copy of any item */
 	itemId?: number
 	/** how many copies the entry takes, duplicates or moves */
 	count: number
 	/** the player the copies are moved to; set on a transfer only */
 	receiver?: Login
+	/** players receiving a new copy */
+	copyTo?: Login[]
 }
-
-export const isTransfer = (entry: ItemEntryRow) =>
-	entry.kind === 'user-item-transfer'
 
 /**
  * An entry acts on the chosen users when its who is `chosen`, and a transfer
@@ -28,7 +32,7 @@ export const isTransfer = (entry: ItemEntryRow) =>
  * item form takes its rows as text, so only these two fields are required.
  */
 export const actsOnChosen = (entry: { kind: string; who: 'self' | 'chosen' }) =>
-	entry.who === 'chosen' || entry.kind === 'user-item-transfer'
+	entry.who === 'chosen' || isTransfer(entry)
 
 /** an entry that acts on the chosen users needs them named */
 export const needsTargets = (entries: ItemEntryRow[]) =>
@@ -37,8 +41,8 @@ export const needsTargets = (entries: ItemEntryRow[]) =>
 /**
  * The copies the entries take, duplicate or move, in the order of the entries.
  * An entry with a negative amount, or a transfer, takes its copies for each
- * chosen user in turn, in the order of `targets`; a positive amount of a user
- * item duplicates copies taken from any inventory of the party. A transfer
+ * chosen user in turn, in the order of `targets`; a positive amount of a held
+ * resource duplicates copies taken from any inventory of the party. A transfer
  * takes from the holder (`self`) and gives to the chosen players, or takes from
  * the chosen players and gives to the holder.
  */
@@ -49,30 +53,31 @@ export const useSlots = (
 ): UseSlot[] =>
 	entries.flatMap<UseSlot>((entry) => {
 		const count = Math.abs(entry.amount)
-
-		if (isTransfer(entry)) {
+		const entryId = entry.entryId
+		if (entry.kind === 'item' && entry.amount < 0) {
+			return (entry.who === 'chosen' ? targets : [holder]).map((owner) => ({
+				kind: 'item' as const,
+				entryId,
+				owner,
+				count,
+				itemId: entry.targetId,
+			}))
+		}
+		if (!isHeldAction(entry.kind)) return []
+		const kind = heldKinds[entry.kind]
+		if (isTransfer(entry))
 			return targets.map((target) =>
 				entry.who === 'chosen'
-					? { owner: target, count, receiver: holder }
-					: { owner: holder, count, receiver: target },
+					? { kind, entryId, owner: target, count, receiver: holder }
+					: { kind, entryId, owner: holder, count, receiver: target },
 			)
-		}
-
-		if (entry.kind === 'user-item' && entry.amount > 0) {
-			return [{ owner: 'party', count }]
-		}
-
-		const takesCopies =
-			entry.amount < 0 && (entry.kind === 'user-item' || entry.kind === 'item')
-
-		if (!takesCopies) return []
-
-		const owners = entry.who === 'chosen' ? targets : [holder]
-
-		return owners.map((owner) => ({
+		const recipients = entry.who === 'chosen' ? targets : [holder]
+		if (entry.amount > 0) return [{ kind, entryId, count, copyTo: recipients }]
+		return recipients.map((owner) => ({
+			kind,
+			entryId,
 			owner,
 			count,
-			...(entry.kind === 'item' && { itemId: entry.targetId }),
 		}))
 	})
 

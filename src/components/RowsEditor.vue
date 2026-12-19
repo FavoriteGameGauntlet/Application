@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isHeldAction, isTransfer, pickedKind } from '../utils/actionKind'
 import { computed } from 'vue'
 import ResourceFields, {
 	type ResourceAction,
@@ -51,19 +52,19 @@ const transferWhoGroups: OptionGroup[] = [
 	},
 ]
 
-const isTransfer = (row: FormRow) => row.kind === 'user-item-transfer'
 const isLose = (row: FormRow) => /^[-−]/.test(row.amount.trim())
 const absolute = (row: FormRow) => row.amount.trim().replace(/^[-−]/, '')
 
 function actionOf(row: FormRow): ResourceAction | undefined {
 	if (variant === 'cost') return
 	if (isTransfer(row)) return 'give'
-	if (row.kind === 'user-item') return isLose(row) ? 'delete' : 'copy'
+	if (isHeldAction(row.kind)) return isLose(row) ? 'delete' : 'copy'
 	return isLose(row) ? 'lose' : 'get'
 }
 
 function typeOf(row: FormRow): ResourceType {
-	if (row.kind === 'user-item-transfer') return 'user-item'
+	if (isHeldAction(row.kind)) return 'picked'
+	if (row.kind === 'point-transfer') return 'points'
 	if (
 		row.kind === 'points' &&
 		store.targets.points.some(
@@ -89,7 +90,11 @@ const options = computed(() => {
 		item: item.map(option('item')),
 		perk: perk.map(option('perk')),
 		effect: effect.map(option('effect')),
-		'user-item': [],
+		picked: [
+			{ value: 'user-item', label: 'Предмет' },
+			{ value: 'user-perk', label: 'Перк' },
+			{ value: 'user-effect', label: 'Эффект' },
+		],
 	}
 })
 
@@ -106,7 +111,7 @@ function addRow() {
 
 function setType(row: FormRow, type: ResourceType) {
 	if (type === typeOf(row)) return
-	row.kind = type
+	row.kind = type === 'picked' ? 'user-item' : type
 	row.targetId = ''
 	if (type === 'perk' || (type === 'effect' && variant !== 'reward')) {
 		row.amount = isLose(row) ? '-1' : '1'
@@ -114,14 +119,22 @@ function setType(row: FormRow, type: ResourceType) {
 }
 
 function setTarget(row: FormRow, id: string) {
+	if (isHeldAction(row.kind) && isHeldAction(id)) {
+		const kind = pickedKind(id)
+		row.kind = isTransfer(row) ? `${kind}-transfer` : kind
+		if (kind !== 'user-item') row.amount = isLose(row) ? '-1' : '1'
+		return
+	}
 	row.targetId = id
 	if (row.kind === 'shared-points') row.kind = 'points'
 }
 
 function setAction(row: FormRow, action: ResourceAction) {
-	if (action === 'copy' || action === 'delete' || action === 'give') {
-		row.kind = action === 'give' ? 'user-item-transfer' : 'user-item'
-		row.targetId = ''
+	if (isHeldAction(row.kind)) {
+		const kind = pickedKind(row.kind)
+		row.kind = action === 'give' ? `${kind}-transfer` : kind
+	} else if (typeOf(row) === 'points') {
+		row.kind = action === 'give' ? 'point-transfer' : 'points'
 	}
 	row.amount =
 		(action === 'delete' || action === 'lose' ? '-' : '') + absolute(row)
@@ -164,7 +177,12 @@ function setAmount(row: FormRow, digits: string) {
 					:variant
 					:type="typeOf(row)"
 					:resources="options[typeOf(row)]"
-					:resource="row.targetId"
+					:resource="
+						isHeldAction(row.kind) ? pickedKind(row.kind) : row.targetId
+					"
+					:fixed="
+						isHeldAction(row.kind) && pickedKind(row.kind) !== 'user-item'
+					"
 					:action="actionOf(row)"
 					:amount="variant === 'cost' ? row.amount : absolute(row)"
 					:invalid-amount="isWrong(i, 'amount')"

@@ -1,3 +1,4 @@
+import { isTransfer } from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import {
 	entryChange,
@@ -49,10 +50,7 @@ export const catalogViews: { value: CatalogView; label: string }[] = [
 
 // A transfer names the giver. Other changes name the player they affect.
 export function entryRecipient(row: ItemEntryRow) {
-	const chosen =
-		row.kind === 'user-item-transfer'
-			? row.who === 'self'
-			: row.who === 'chosen'
+	const chosen = isTransfer(row) ? row.who === 'self' : row.who === 'chosen'
 	return chosen ? 'Выбранный игрок' : 'Владелец'
 }
 

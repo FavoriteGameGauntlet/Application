@@ -248,6 +248,8 @@ export type Perk = Pick<
 	'id' | 'name' | 'description' | 'modifiers' | 'ability'
 > & {
 	kind: 'active' | 'passive'
+	userPerkId: number
+	isConditionGranted: boolean
 	/** Omitted on passive perks and on abilities without a limit. */
 	usesLeft?: number
 	usesMax?: number
@@ -365,16 +367,8 @@ export type Member = {
 
 // 8. Exchanges
 
-export type ExchangeOffer = {
+export type ExchangeOffer = AdminExchangeInput & {
 	id: number
-	name: string
-	description: string
-	/** what the user gives */
-	sourceEntries: ResourceRef[]
-	/** what the user gets */
-	targetEntries: ResourceRef[]
-	sourceApplyMode: ApplyMode
-	targetApplyMode: ApplyMode
 	available: boolean
 	unavailableReason?: 'nothing_to_pick' | 'insufficient' | 'perk_owned'
 }
@@ -404,25 +398,23 @@ export type ManualRequest = {
 }
 
 /**
- * What the user adds to the use of an item or of a perk ability. `targetLogins`
- * are required exactly when an entry acts on the `chosen` users or transfers
- * copies (none of them the holder); `userItemIds` are the copies picked for the
- * entries that take, duplicate or transfer user items, in the order of the
- * entries.
+ * A transfer excludes the holder from targetLogins. Each resource kind has its
+ * own list of holding IDs in entry order, then in target order within an entry.
  */
 export type ItemUse = {
 	/** the `entryId`s to apply; one or more for `any`, exactly one for `one`, none for `all` */
 	entryIds?: number[]
 	targetLogins?: Login[]
 	userItemIds?: number[]
+	userPerkIds?: number[]
+	userEffectIds?: number[]
 }
 
 /**
- * What the user adds to an exchange: who pays, the entries of a side that
- * doesn't apply to all, and the payment of the items, perks and effects of the
- * chosen cost.
+ * Action targets and selected holdings are separate from the catalogue payment.
  */
-export type ExchangeUse = {
+export type ExchangeUse = Omit<ItemUse, 'entryIds' | 'targetLogins'> & {
+	chosenLogins?: Login[]
 	/** the users who pay instead of the one making the exchange */
 	targetLogins?: Login[]
 	sourceEntryIds?: number[]
@@ -488,19 +480,18 @@ export type ChangeRow = {
 /** whom an entry of an item or of a perk ability acts on */
 export type ItemEntryWho = 'self' | 'chosen'
 
-/** One thing using an item or a perk ability does. */
+export type HeldResource = 'item' | 'perk' | 'effect'
+export type PickedKind = `user-${HeldResource}`
+export type HeldAction = PickedKind | `${PickedKind}-transfer`
+
+/** One action in a change template. */
 export type ItemEntryRow = {
 	/** set on an entry read from the backend, see `ResourceRef.entryId` */
 	entryId?: number
 	/** Read only: resource name or inflected point unit, absent for picked copies. */
 	label?: string
-	/**
-	 * `user-item`: no target in the catalogue, the copies are picked when the item
-	 * is used. `user-item-transfer`: the picked copies move from one player to
-	 * another and stay as they are.
-	 */
-	kind: ChangeRow['kind'] | 'user-item' | 'user-item-transfer'
-	/** not set for `user-item` and `user-item-transfer` */
+	kind: ChangeRow['kind'] | HeldAction | 'point-transfer'
+	/** Held actions pick a copy at use time and have no catalogue target. */
 	targetId?: number
 	/** keeps the sign, a negative amount takes; a transfer is always positive and counts the copies moved for each chosen player */
 	amount: number
@@ -678,25 +669,17 @@ export type ConditionalGrant = {
 
 export type ConditionalGrantInput = Omit<ConditionalGrant, 'id'>
 
-export type AdminExchange = {
+export type AdminExchange = AdminExchangeInput & {
 	id: number
-	name: string
-	description: string
-	sourceEntries: ResourceRef[]
-	targetEntries: ResourceRef[]
-	sourceApplyMode: ApplyMode
-	targetApplyMode: ApplyMode
 	deleted: boolean
 }
 
 export type AdminExchangeInput = {
 	name: string
 	description: string
-	/** what the user gives, amounts are positive */
-	sourceEntries: SpinCostRow[]
+	sourceEntries: ItemEntryRow[]
 	sourceApplyMode: ApplyMode
-	/** what the user gets, amounts are positive */
-	targetEntries: SpinCostRow[]
+	targetEntries: ItemEntryRow[]
 	targetApplyMode: ApplyMode
 }
 
@@ -1028,10 +1011,8 @@ export type Api = {
 		/** Backend: GET {party}/exchanges/catalog */
 		list: () => Promise<ExchangeOffer[]>
 		/**
-		 * Backend: POST {party}/exchanges/catalog/{id}/use. With `targetLogins` the
-		 * source side is what the named users lose and the target side is what the
-		 * user making the exchange gains. A payment that does not cover the items,
-		 * perks and effects of the chosen cost exactly answers 409 INVALID_PAYMENT.
+		 * Backend: POST {party}/exchanges/catalog/{id}/use. Both lists contain signed actions.
+		 * chosenLogins names action targets. targetLogins overrides the payers for catalogue costs.
 		 */
 		execute: (id: number, use?: ExchangeUse) => Promise<void>
 	}

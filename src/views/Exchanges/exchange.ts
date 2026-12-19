@@ -1,80 +1,113 @@
+import { isHeldAction, resourceKind, isTransfer } from '../../utils/actionKind'
 import { computed, ref } from 'vue'
 import type {
 	ApplyMode,
 	PointType,
 	CostRef,
-	ResourceRef,
+	ItemEntryRow,
+	ExchangeOffer,
 } from '../../api-facade/contracts'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { isPickComplete, pickLimit, picksEntries } from '../../utils/applyMode'
-import {
-	resourceAmount,
-	exchangeChange,
-	changeText,
-} from '../../utils/formatResource'
+import { exchangeChange, changeText } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 
-// Only payment uses totals. The choice on each side still refers to individual entries.
-export function paymentCosts(entries: ResourceRef[]) {
+// A catalogue cost is paid separately. Held and chosen actions belong to the use.
+export const isPayment = (row: ItemEntryRow) =>
+	row.who === 'self' &&
+	row.amount < 0 &&
+	!isHeldAction(row.kind) &&
+	!isTransfer(row)
+
+export function paymentCosts(entries: ItemEntryRow[]) {
 	const costs: CostRef[] = []
 	for (const entry of entries) {
-		const amount = resourceAmount(entry)
-		const existing = costs.find(
-			(cost) => cost.kind === entry.kind && cost.id === entry.id,
-		)
-		if (existing) existing.amount += amount
-		else
-			costs.push({ kind: entry.kind, id: entry.id, name: entry.name, amount })
+		if (!isPayment(entry) || entry.targetId == null) continue
+		const kind = resourceKind(entry.kind)
+		const amount = -entry.amount
+		costs.push({ kind, id: entry.targetId, amount, name: entry.label ?? '' })
 	}
 	return costs
 }
 
-export function useExchangeSide(
-	entries: ResourceRef[],
-	mode: ApplyMode,
-	giving: boolean,
-	available: boolean,
-) {
-	const resources = useResourcesStore()
-	const session = useSessionStore()
+export function useExchangeSides(offer: ExchangeOffer) {
+	const source = selection(offer.sourceEntries, offer.sourceApplyMode)
+	const target = selection(offer.targetEntries, offer.targetApplyMode)
+	const selected = computed(() => [
+		...source.selected.value,
+		...target.selected.value,
+	])
+	const sides = [source, target].map((side, i) =>
+		useExchangeSide(
+			side,
+			i === 0 ? 'Первая часть' : 'Вторая часть',
+			offer.available,
+			() => selected.value,
+		),
+	)
+	return { sides, source, target, selected }
+}
+
+function selection(entries: ItemEntryRow[], mode: ApplyMode) {
 	const picked = ref<string[]>([])
 	const chooses = picksEntries(mode)
 	const selected = computed(() =>
 		chooses
 			? entries.filter(
-					(entry) =>
-						entry.entryId !== undefined &&
-						picked.value.includes(String(entry.entryId)),
+					(e) => e.entryId != null && picked.value.includes(String(e.entryId)),
 				)
 			: entries,
 	)
+	return { entries, mode, picked, chooses, selected }
+}
 
-	const have = (entry: ResourceRef, type?: PointType) => {
+function useExchangeSide(
+	{ entries, mode, picked, chooses, selected }: ReturnType<typeof selection>,
+	label: string,
+	available: boolean,
+	allSelected: () => ItemEntryRow[],
+) {
+	const resources = useResourcesStore()
+	const session = useSessionStore()
+	const have = (entry: ItemEntryRow, type?: PointType) => {
+		if (entry.targetId == null || entry.who === 'chosen' || isTransfer(entry))
+			return undefined
+		const id = entry.targetId
 		const mine = resources.byUser[session.login]
 		switch (entry.kind) {
 			case 'points': {
 				if (!type) return undefined
-				return type.isShared
-					? resources.sharedPoints[entry.id]
-					: mine.points[entry.id]
+				return type.isShared ? resources.sharedPoints[id] : mine.points[id]
 			}
 			case 'item':
-				return countItems(mine.items, entry.id)
+				return countItems(mine.items, id)
 			case 'perk':
-				return mine.perks.some((perk) => perk.id === entry.id) ? 1 : 0
+				return mine.perks.some(
+					(perk) =>
+						perk.id === id && (entry.amount > 0 || !perk.isConditionGranted),
+				)
+					? 1
+					: 0
 			case 'effect':
-				return mine.effects.filter((effect) => effect.effectId === entry.id)
-					.length
+				return mine.effects.filter(
+					(effect) =>
+						effect.effectId === id &&
+						(effect.remainingTime == null || effect.remainingTime > 0),
+				).length
 		}
 	}
 
 	const options = computed(() =>
 		entries.map((entry) => {
-			const amount = resourceAmount(entry)
+			const amount = Math.abs(entry.amount)
+			const id = entry.targetId
+			const giving = isPayment(entry)
+			const dynamic =
+				isTransfer(entry) || isHeldAction(entry.kind) || entry.who === 'chosen'
 			const type =
 				entry.kind === 'points'
-					? resources.visiblePointTypes.find((t) => t.id === entry.id)
+					? resources.visiblePointTypes.find((t) => t.id === id)
 					: undefined
 			const before = have(entry, type)
 			const minimum = entry.kind === 'points' ? type?.minimum : 0
@@ -83,7 +116,8 @@ export function useExchangeSide(
 				before === undefined
 					? undefined
 					: Math.min(before + amount, maximum ?? Infinity)
-			const owned = entry.kind === 'perk' && before !== undefined && before > 0
+			const owned =
+				!dynamic && entry.kind === 'perk' && before !== undefined && before > 0
 			const reason =
 				!giving && owned
 					? 'Уже есть'
@@ -94,15 +128,18 @@ export function useExchangeSide(
 						? 'Максимум'
 						: ''
 			// Several chosen rows may draw on the same stock. A radio replaces the previous choice.
-			const others =
-				giving && mode !== 'one'
-					? selected.value
-							.filter(
-								(r) =>
-									r !== entry && r.kind === entry.kind && r.id === entry.id,
-							)
-							.reduce((sum, r) => sum + resourceAmount(r), 0)
-					: 0
+			const others = giving
+				? allSelected()
+						.filter(
+							(r) =>
+								r !== entry &&
+								isPayment(r) &&
+								r.kind === entry.kind &&
+								r.targetId === id &&
+								(mode !== 'one' || !entries.includes(r)),
+						)
+						.reduce((sum, r) => sum - r.amount, 0)
+				: 0
 			const needed = amount + others
 			const spendable =
 				before === undefined || minimum == null
@@ -114,21 +151,24 @@ export function useExchangeSide(
 					: 0
 			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
-			const change = exchangeChange(entry, giving, resources.pointTypes)
+			const change = exchangeChange(entry, resources.pointTypes)
 			const was = entry.kind === 'perk' ? (before ? 'Есть' : 'Нет') : before
 			const now = entry.kind === 'perk' ? 'Есть' : after
 			// Keep the balance hint accessible when the payment row has a counter.
 			const hasBalance = giving && before !== undefined
 			return {
 				entry,
-				resource: hasBalance ? undefined : entry,
+				resource: hasBalance ? undefined : change.resource,
+				dynamic,
+				giving,
 				value,
 				label: changeText(change),
 				change,
 				amount,
 				maximum,
-				meta:
-					before === undefined
+				meta: dynamic
+					? ''
+					: before === undefined
 						? '—'
 						: reason || (!giving ? was + ' → ' + now : ''),
 				needed,
@@ -155,8 +195,7 @@ export function useExchangeSide(
 	)
 
 	return {
-		label: giving ? 'Отдаёшь' : 'Получаешь',
-		giving,
+		label,
 		chooses,
 		limit: pickLimit(mode),
 		options,
@@ -173,30 +212,34 @@ export type ExchangeRow = ExchangeSide['options']['value'][number]
 // A later row starts from the balance left by the preceding rows of the same resource.
 export function confirmationRows(sides: ExchangeSide[]) {
 	const balances = new Map<string, number>()
-	return sides.flatMap((side) =>
-		side.applied.value.map((row) => {
-			const { kind, id, name } = row.entry
+	// Payments run before grants, regardless of which list contains them.
+	return sides
+		.flatMap((side) => side.applied.value)
+		.sort((a, b) => Number(b.giving) - Number(a.giving))
+		.map((row) => {
+			const { kind, targetId: id, label: name } = row.entry
 			if (row.before === undefined)
 				return {
 					entry: row.entry,
+					resource: row.change.resource,
 					name,
-					delta: side.giving ? -row.amount : row.amount,
+					delta: row.dynamic ? undefined : row.entry.amount,
 					was: undefined,
 					now: undefined,
 				}
 			const key = kind + ':' + id
 			const before = balances.get(key) ?? row.before
-			const after = side.giving
+			const after = row.giving
 				? before - row.amount
 				: Math.min(before + row.amount, row.maximum ?? Infinity)
 			balances.set(key, after)
 			return {
 				entry: row.entry,
+				resource: row.change.resource,
 				name: kind === 'perk' ? 'перк ' + name : name,
 				was: kind === 'perk' ? (before ? 'Есть' : 'Нет') : before,
 				now: kind === 'perk' ? (after ? 'Есть' : 'Нет') : after,
 				delta: after - before,
 			}
-		}),
-	)
+		})
 }

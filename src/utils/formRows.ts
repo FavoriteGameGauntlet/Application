@@ -1,3 +1,9 @@
+import {
+	isHeldAction,
+	isTransfer,
+	pickedKind,
+	resourceKind,
+} from './actionKind'
 import type {
 	ChangeRow,
 	EffectTrigger,
@@ -58,14 +64,17 @@ export const modifiersToForm = (rows: PointModifierRow[]): FormRow[] =>
 		}),
 	)
 
-const isHeldOnce = (kind: string) => kind === 'perk' || kind === 'effect'
+const isHeldOnce = (kind: string) =>
+	kind === 'perk' ||
+	kind === 'effect' ||
+	(isHeldAction(kind) && pickedKind(kind) !== 'user-item')
 
 const readAmount = (row: FormRow, signed: boolean) => {
 	const amount = Number(row.amount.trim().replace('−', '-'))
 
 	if (!Number.isInteger(amount) || amount === 0) return undefined
 	if (!signed && amount < 0) return undefined
-	// a perk or an effect is held once
+	// These actions affect one holding at a time.
 	if (isHeldOnce(row.kind) && Math.abs(amount) !== 1) return undefined
 
 	return amount
@@ -73,7 +82,7 @@ const readAmount = (row: FormRow, signed: boolean) => {
 
 const amountRule = (row: FormRow, signed: boolean) =>
 	isHeldOnce(row.kind)
-		? 'должно быть 1: перк или эффект у игрока один'
+		? 'должно быть равно 1'
 		: signed
 			? 'должно быть целым и не нулём'
 			: 'должно быть целым и больше нуля'
@@ -111,7 +120,7 @@ const parseRows = <T>(
 		}
 
 		// a transfer moves copies, so its amount is a plain count
-		const rowSigned = signed && row.kind !== 'user-item-transfer'
+		const rowSigned = signed && !isTransfer(row)
 		const amount = amountOf(row, rowSigned)
 
 		if (typeof amount === 'string')
@@ -129,20 +138,12 @@ const parseRows = <T>(
 	return { value }
 }
 
-const resourceKind = (row: FormRow) => row.kind as ChangeRow['kind']
-
-/** the copies are picked when the item is used, so the row names no resource */
-const isPickedCopies = (
-	row: FormRow,
-): row is FormRow & { kind: 'user-item' | 'user-item-transfer' } =>
-	row.kind === 'user-item' || row.kind === 'user-item-transfer'
-
 const toChange = (
 	row: FormRow,
 	targetId: number | undefined,
 	amount: number,
 ): ChangeRow => ({
-	kind: resourceKind(row),
+	kind: row.kind === 'shared-points' ? 'points' : resourceKind(row.kind),
 	targetId: targetId ?? 0,
 	amount,
 })
@@ -161,52 +162,30 @@ const rewardAmountOf = ({ kind, amount: input }: FormRow) => {
 export const parseRewardRows = (rows: FormRow[]): Parsed<ChangeRow> =>
 	parseRows(rows, true, toChange, undefined, rewardAmountOf)
 
-/**
- * The entries of an effect end change: full item entries, but taking a
- * catalogue item away is not supported (422 ITEM_REMOVAL_NOT_SUPPORTED) —
- * only the copies picked at the apply can be taken.
- */
-export const parseEffectEndEntries = (
-	rows: FormRow[],
-): Parsed<ItemEntryRow> => {
-	const parsed = parseItemEntries(rows)
-	if ('problem' in parsed) return parsed
-
-	for (const [i, row] of parsed.value.entries()) {
-		const text =
-			row.amount < -2147483648 || row.amount > 2147483647
-				? `Количество в строке ${i + 1} должно быть от −2147483648 до 2147483647`
-				: row.kind === 'item' && row.amount < 0
-					? `Ресурс в строке ${i + 1} можно только выдать`
-					: undefined
-
-		if (text) return { problem: { text, row: i, cell: 'amount' } }
-	}
-
-	return parsed
-}
-
 export const parseCostRows = (rows: FormRow[]): Parsed<SpinCostRow> =>
-	parseRows(rows, false, (row, targetId, amount) => ({
-		kind: resourceKind(row),
-		targetId: targetId ?? 0,
-		amount,
-	}))
+	parseRows(rows, false, toChange)
 
 export const parseItemEntries = (rows: FormRow[]): Parsed<ItemEntryRow> =>
 	parseRows(
 		rows,
 		true,
 		(row, targetId, amount): ItemEntryRow =>
-			isPickedCopies(row)
+			isHeldAction(row.kind)
 				? { kind: row.kind, amount, who: row.who }
 				: {
-						kind: resourceKind(row),
+						kind: row.kind === 'shared-points' ? 'points' : row.kind,
 						targetId: targetId ?? 0,
 						amount,
 						who: row.who,
 					},
-		(row) => !isPickedCopies(row),
+		(row) => !isHeldAction(row.kind),
+		(row, signed) => {
+			const n = readAmount(row, signed)
+			if (n === undefined) return amountRule(row, signed)
+			return n < -2147483648 || n > 2147483647
+				? 'должно быть от −2147483648 до 2147483647'
+				: n
+		},
 	)
 
 export const parseModifiers = (rows: FormRow[]): Parsed<PointModifierRow> =>

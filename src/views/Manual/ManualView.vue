@@ -311,7 +311,7 @@ function setDirection(row: Row, lose: boolean) {
 }
 
 function onType(row: Row, type: ResourceType) {
-	if (type === 'user-item' || row.type === type) return
+	if (type === 'picked' || row.type === type) return
 	const lose = loses(row)
 	row.type = type
 	row.resId = ''

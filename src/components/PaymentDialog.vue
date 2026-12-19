@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resourceNoun } from '../utils/actionKind'
 import { paymentInterface } from '../interface/application'
 import { computed } from 'vue'
 import FormDialog from './FormDialog.vue'
@@ -23,8 +24,6 @@ const emit = defineEmits<{
 }>()
 
 const resourcesStore = useResourcesStore()
-
-const nounOf = { item: 'предмет', perk: 'перк', effect: 'эффект' } as const
 
 const rows = computed(() =>
 	(choices ?? []).map((choice, index) => ({
@@ -55,10 +54,14 @@ const sections = computed<FormSection[]>(() =>
 					label: changeText(r.change),
 					type: 'pick',
 					limit: r.choice.cost.amount,
+					...(r.choice.options.length < r.choice.cost.amount && {
+						invalid: true,
+						hint: 'Не хватает доступных экземпляров для оплаты.',
+					}),
 					required:
 						r.choice.cost.kind === 'points'
 							? 'выбор'
-							: nounOf[r.choice.cost.kind],
+							: resourceNoun[r.choice.cost.kind],
 					options: r.choice.options.map((o) => ({
 						value: String(o.id),
 						label: o.label,

@@ -27,6 +27,8 @@ type PointValueDto = { pointType: PointType; value: number }
 type UserItemDto = CatalogDto['items'] & { itemId: number; usesLeft: number }
 
 type UserPerkDto = Omit<CatalogDto['perks'], 'id' | 'ability'> & {
+	id: number
+	isConditionGranted: boolean
 	perkId: number
 	ability?: NonNullable<CatalogDto['perks']['ability']> & { usesLeft?: number }
 }
@@ -72,6 +74,8 @@ const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
 	)
 	return {
 		id,
+		userPerkId: dto.id,
+		isConditionGranted: dto.isConditionGranted,
 		name,
 		description,
 		modifiers,
