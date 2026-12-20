@@ -120,7 +120,7 @@ test('Party parameters and membership actions have feedback locations', () => {
 	]) {
 		const actions = locationOptions(page).map(({ label }) => label)
 		assert.ok(actions.includes('Выход из партии'))
-		assert.ok(actions.includes('Передача роли Создателя'))
+		assert.ok(actions.includes('Передача роли создателя'))
 	}
 })
 

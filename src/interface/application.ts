@@ -118,8 +118,8 @@ export const paymentInterface = { label: 'Чем заплатить' }
 export const spinCostInterface = { label: 'Цена прокрута' }
 const leaveParty = { label: 'Выход из партии', title: 'Выйти из партии?' }
 const transferCreator = {
-	label: 'Передача роли Создателя',
-	title: 'Передать роль Создателя?',
+	label: 'Передача роли создателя',
+	title: 'Передать роль создателя?',
 }
 
 export const catalogInterface = {

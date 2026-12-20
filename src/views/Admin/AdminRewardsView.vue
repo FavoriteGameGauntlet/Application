@@ -23,7 +23,7 @@ import type {
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import UiChange from '../../components/ui/UiChange.vue'
+import ChangeList from '../../components/ChangeList.vue'
 import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
@@ -83,11 +83,13 @@ const optionsOf = (targets: CatalogOption[], kind?: 'points' | 'item') =>
 
 const filters = computed(() => ({
 	'point-type': {
+		label: 'Тип очков',
 		any: 'Любые очки',
 		missing: 'Тип очков удалён',
 		options: optionsOf(catalog.targets.points, 'points'),
 	},
 	'end-state': {
+		label: 'Исход игры',
 		any: 'Любой исход',
 		missing: 'Исход недоступен',
 		options: Object.entries(gameEndStateLabels).map(([value, label]) => ({
@@ -96,22 +98,29 @@ const filters = computed(() => ({
 		})),
 	},
 	exchange: {
+		label: 'Обмен',
 		any: 'Любой обмен',
 		missing: 'Обмен удалён',
 		options: optionsOf(catalog.exchangeOptions),
 	},
 	item: {
+		label: 'Предмет',
 		any: 'Любой предмет',
 		missing: 'Предмет удалён',
 		options: optionsOf(catalog.targets.item, 'item'),
 	},
 }))
 
+const filterFor = (event: string) => {
+	const kind = triggerFilterOf(event)
+	return kind && filters.value[kind]
+}
+
 const filterLabel = (trigger: RewardTrigger) => {
-	const kind = triggerFilterOf(trigger.eventKind)
-	if (!kind) return ''
+	const filter = filterFor(trigger.eventKind)
+	if (!filter) return ''
 	const value = triggerFilterValue(trigger)
-	const { any, missing, options } = filters.value[kind]
+	const { any, missing, options } = filter
 	return value
 		? (options.find((option) => option.value === value)?.label ?? missing)
 		: any
@@ -162,8 +171,7 @@ const checks: FormCheck[] = [
 ]
 
 const sections = computed<FormSection[]>(() => {
-	const kind = triggerFilterOf(eventKind.value)
-	const filter = kind ? filters.value[kind] : undefined
+	const filter = filterFor(eventKind.value)
 	const savedEvent = editing.value?.rule?.trigger.eventKind
 	const groups =
 		savedEvent &&
@@ -193,7 +201,7 @@ const sections = computed<FormSection[]>(() => {
 				{
 					key: 'filter',
 					type: 'select',
-					label: 'Уточнение',
+					label: filter?.label ?? 'Уточнение',
 					disabled: !filter,
 					placeholder:
 						filter?.any ??
@@ -356,14 +364,19 @@ const savedId = usePageState<number | string>('saved')
 			/>
 		</template>
 		<template #default="{ row: rule }">
-			<div v-bind="trigger(triggerResource(rule.trigger))">
-				{{ filterLabel(rule.trigger) }}
-			</div>
+			<template v-if="filterFor(rule.trigger.eventKind)">
+				<h3>{{ filterFor(rule.trigger.eventKind)?.label }}</h3>
+				<span v-bind="trigger(triggerResource(rule.trigger))">
+					{{ filterLabel(rule.trigger) }}
+				</span>
+			</template>
 			<h3>Изменения</h3>
-			<div v-for="(change, index) in changesOf(rule)" :key="index">
-				<UiChange :change />
-			</div>
-			<span v-if="!rule.entries.length">Без изменений</span>
+			<ChangeList
+				v-if="rule.entries.length"
+				class="changes"
+				:changes="changesOf(rule)"
+			/>
+			<span v-else>Без изменений</span>
 		</template>
 		<template #editor v-if="editing">
 			<FormDialog
@@ -391,3 +404,10 @@ const savedId = usePageState<number | string>('saved')
 		@confirm="remove"
 	/>
 </template>
+<style scoped>
+.changes {
+	flex-flow: column nowrap;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
+</style>

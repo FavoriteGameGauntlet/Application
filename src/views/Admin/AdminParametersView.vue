@@ -137,6 +137,7 @@ void loadRows()
 		:name="(p) => p.name"
 		:group="groupOf"
 		:summary="(p) => show(p, p.value)"
+		summary-below
 		:menu="menuOf"
 		:columns
 		:filters="[group, overrides]"

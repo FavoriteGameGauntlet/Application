@@ -23,6 +23,7 @@ const props = defineProps<{
 	identify: (row: Row) => number | string
 	name: (row: Row) => string
 	summary?: (row: Row) => string | undefined
+	summaryBelow?: boolean
 	group?: (row: Row) => string
 	menu: (row: Row) => RowMenuItems | undefined
 	disabledReason?: string
@@ -175,6 +176,7 @@ const empty = computed(
 				>
 					<button
 						class="choice"
+						:class="{ 'choice--stacked': summaryBelow }"
 						type="button"
 						:aria-pressed="active"
 						@click="chosen = choice.id"
@@ -248,11 +250,18 @@ const empty = computed(
 	overflow-wrap: anywhere;
 }
 .choice small {
-	max-width: 45%;
-	text-align: right;
 	color: var(--text-muted);
 	font: var(--type-caption);
+}
+.choice:not(.choice--stacked) small {
+	max-width: 45%;
+	text-align: right;
 	flex-shrink: 0;
+}
+.choice--stacked {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--space-1);
 }
 .choice:hover,
 .choice[aria-pressed='true'] {

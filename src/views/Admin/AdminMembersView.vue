@@ -149,7 +149,7 @@ function menuOf(member: PartyMember): RowMenuItems {
 			select: () => store.restoreMember(member),
 		},
 		{
-			label: 'Передать роль Создателя',
+			label: 'Передать роль создателя',
 			icon: 'arrow-left-right',
 			disabledReason: sessionStore.isCreator
 				? creatorRecipientReason(member)
@@ -373,7 +373,7 @@ const savedId = usePageState<number | string>('saved')
 		@add="openAdd"
 		:filters="[role, membership]"
 		:columns="columns"
-		title="Участники партии"
+		title="Участники"
 		empty="Таких участников нет."
 		:busy="loadingRows"
 		:error="failedRows ? 'Не удалось загрузить участников.' : undefined"

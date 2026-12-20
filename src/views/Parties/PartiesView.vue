@@ -128,7 +128,7 @@ function menuOf(party: Party): RowMenuItems {
 			},
 		},
 		{
-			label: 'Передать роль Создателя',
+			label: 'Передать роль создателя',
 			icon: 'arrow-left-right',
 			disabledReason: creatorReason,
 			select: () => {
