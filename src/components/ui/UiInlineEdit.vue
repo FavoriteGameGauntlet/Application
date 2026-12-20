@@ -22,20 +22,22 @@ const emit = defineEmits<{ save: []; cancel: [] }>()
 		@submit.prevent="!busy && !invalid && emit('save')"
 		@keydown.esc.stop.prevent="!busy && emit('cancel')"
 	>
-		<div class="inline-edit__field">
-			<UiInput
-				v-model="value"
-				:aria-label="label"
-				:placeholder
-				:max-length
-				:numeric
-				:invalid
-				:error="problem"
-				:disabled="busy"
-				compact
-				auto-focus
-			/>
-		</div>
+		<slot name="field">
+			<div class="inline-edit__field">
+				<UiInput
+					v-model="value"
+					:aria-label="label"
+					:placeholder
+					:max-length
+					:numeric
+					:invalid
+					:error="problem"
+					:disabled="busy"
+					compact
+					auto-focus
+				/>
+			</div>
+		</slot>
 		<UiIconButton
 			:size="small ? 'sm' : 'md'"
 			type="submit"

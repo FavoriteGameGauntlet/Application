@@ -79,8 +79,6 @@ function menuOf(p: SystemParameter): RowMenuItems {
 		{
 			label: 'Изменить',
 			icon: 'pencil',
-			disabledReason:
-				p.type === 'bool' ? 'Используйте переключатель в карточке' : undefined,
 			select: () => edit(p),
 		},
 		{
@@ -112,11 +110,12 @@ async function change(p: SystemParameter, value: string | null, reset = false) {
 	}
 }
 function submit(p: SystemParameter) {
-	if (!problem.value)
-		void change(
-			p,
-			draft.value.trim() ? BigInt(draft.value.trim()).toString() : null,
-		)
+	if (problem.value) return
+	const value = draft.value.trim()
+	void change(
+		p,
+		p.type === 'bool' ? value : value ? BigInt(value).toString() : null,
+	)
 }
 
 const { loadingRows, failedRows, loadRows } = useAdminRows(store.load)
@@ -169,17 +168,8 @@ void loadRows()
 		<template #default="{ row: p }">
 			<p>{{ p.description }}</p>
 			<h3>Значение</h3>
-			<UiSwitch
-				v-if="p.type === 'bool'"
-				class="parameter-switch"
-				:model-value="p.value === 'true'"
-				:label="show(p, p.value)"
-				:control-label="p.name"
-				:disabled="busy"
-				@update:model-value="(v) => change(p, String(v))"
-			/>
 			<UiInlineEdit
-				v-else-if="editing === p.code"
+				v-if="editing === p.code"
 				v-model="draft"
 				:label="p.name"
 				:placeholder="p.allowsNull ? 'Без ограничения' : undefined"
@@ -189,7 +179,19 @@ void loadRows()
 				:busy
 				@save="submit(p)"
 				@cancel="editing = undefined"
-			/>
+			>
+				<template v-if="p.type === 'bool'" #field>
+					<UiSwitch
+						class="parameter-switch"
+						auto-focus
+						:model-value="draft === 'true'"
+						:label="show(p, draft)"
+						:control-label="p.name"
+						:disabled="busy"
+						@update:model-value="(v) => (draft = String(v))"
+					/>
+				</template>
+			</UiInlineEdit>
 			<template v-else>{{ show(p, p.value) }}</template>
 			<h3>По умолчанию</h3>
 			{{ show(p, p.defaultValue) }}
@@ -200,6 +202,8 @@ void loadRows()
 .parameter-switch {
 	font: inherit;
 	align-items: center;
+	align-self: center;
+	min-width: var(--space-20);
 }
 .parameter-heading {
 	flex: 1 1 160px;

@@ -20,7 +20,6 @@ import type {
 	FormValues,
 } from '../../components/formDialog'
 import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
-import { RouteName } from '../../router/routeNames'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -40,17 +39,13 @@ const {
 	loading,
 	query,
 	scope,
-	filterId,
-	filterTag,
-	clearCondition,
-	clearFilters,
 	perks,
 	pointName,
 	perkName,
 	conditionOf,
 	load,
 	readOptions,
-} = useConditionList(false)
+} = useConditionList('grants')
 const opening = ref(false)
 const editing = useEditorTarget<{ grant?: ConditionalGrant }>()
 const removing = ref<ConditionalGrant>()
@@ -138,9 +133,7 @@ const checks: FormCheck[] = [
 ]
 
 const initial = computed<FormValues>(() => ({
-	conditionId: String(
-		editing.value?.grant?.conditionId ?? filterId.value ?? '',
-	),
+	conditionId: String(editing.value?.grant?.conditionId ?? ''),
 	perkId: String(editing.value?.grant?.perkId ?? ''),
 	revokeWhenFalse: editing.value?.grant?.revokeWhenFalse ?? false,
 }))
@@ -180,7 +173,6 @@ const rows = computed(() => {
 	return store.list.filter(
 		(g) =>
 			(!scope.value || g.revokeWhenFalse === (scope.value === 'revoke')) &&
-			(!filterId.value || g.conditionId === filterId.value) &&
 			(!q ||
 				perkName(g.perkId).toLowerCase().includes(q) ||
 				conditionOf(g.conditionId)?.name.toLowerCase().includes(q) ||
@@ -241,22 +233,20 @@ const savedId = usePageState<number | string>('saved')
 		"
 		:name="(r) => perkName(r.perkId)"
 		:summary="(r) => conditionOf(r.conditionId)?.name"
-		@clear="clearFilters"
+		@clear="scope = ''"
 		motif="grants"
 		:rows="rows"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location="pages['admin-conditional-grants']"
 		@add="openEditor()"
-		:filters="[filterId, scope]"
-		:filter-tag
-		@remove-tag="clearCondition"
+		:filters="[scope]"
 		:columns="columns"
 		title="Выдачи"
 		:busy="!loading.isLoaded.value"
 		:error="loading.isError.value ? 'Не удалось загрузить выдачи.' : undefined"
 		@retry="load"
-		:empty="filterId ? 'Для этого условия нет выдач.' : 'Выдач пока нет.'"
+		empty="Выдач пока нет."
 	>
 		<template #fields>
 			<UiPicker
@@ -271,15 +261,7 @@ const savedId = usePageState<number | string>('saved')
 				>Перк «{{ perkName(grant.perkId) }}»</span
 			>
 			<h3>Условие</h3>
-			<RouterLink
-				:to="{
-					name: RouteName.AdminConditions,
-					query: { condition: grant.conditionId },
-				}"
-				>{{
-					conditionOf(grant.conditionId)?.name ?? 'Условие удалено'
-				}}</RouterLink
-			>
+			{{ conditionOf(grant.conditionId)?.name ?? 'Условие удалено' }}
 			<ConditionCheck :condition="conditionOf(grant.conditionId)" />
 			<h3>При нарушении условия</h3>
 			<UiBadge :tone="grant.revokeWhenFalse ? 'danger' : 'neutral'">{{

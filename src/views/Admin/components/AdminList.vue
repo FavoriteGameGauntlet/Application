@@ -3,7 +3,6 @@ import { computed, toRef, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import type { InterfaceLocation } from '../../../interface/locations'
-import UiTag from '../../../components/ui/UiTag.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiPageHeader from '../../../components/ui/UiPageHeader.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
@@ -30,7 +29,6 @@ const props = defineProps<{
 	disabledReason?: string
 	motif: keyof typeof motifs
 	filters?: (string | number | undefined)[]
-	filterTag?: string
 	statuses?: { value: string; label: string }[]
 	addDisabledReason?: string
 	noAdd?: boolean
@@ -39,7 +37,7 @@ const props = defineProps<{
 	empty: string
 	hasEntries?: boolean
 }>()
-const emit = defineEmits<{ clear: []; removeTag: []; add: []; retry: [] }>()
+const emit = defineEmits<{ clear: []; add: []; retry: [] }>()
 const status = defineModel<string>('status')
 const query = defineModel<string>('query', { required: true })
 const { close } = useResourceCard()
@@ -150,13 +148,6 @@ const empty = computed(
 				:active="status !== 'active'"
 				:options="statuses"
 			/>
-			<template v-if="filterTag" #actions>
-				<UiTag removable @remove="$emit('removeTag')"
-					><span class="filter-tag" :title="filterTag">{{
-						filterTag
-					}}</span></UiTag
-				>
-			</template>
 		</FilterPanel>
 		<ChoiceList
 			:title
@@ -228,12 +219,6 @@ const empty = computed(
 <style scoped>
 .admin-list {
 	--filter-field-width: clamp(150px, 20cqi, 210px);
-}
-.filter-tag {
-	max-width: 24cqi;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .head,
 .choice {
@@ -312,11 +297,6 @@ h2 {
 }
 .details :deep(p) {
 	white-space: pre-line;
-}
-.details :deep(a:hover) {
-	color: var(--text-strong);
-	background: var(--surface-sunken);
-	text-decoration-color: var(--accent);
 }
 [inert] {
 	opacity: 0.65;

@@ -20,7 +20,6 @@ import type {
 	FormValues,
 } from '../../components/formDialog'
 import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
-import { RouteName } from '../../router/routeNames'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -33,20 +32,8 @@ const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
 const resources = useResourcesStore()
 const toast = useToastStore()
-const {
-	loading,
-	query,
-	scope,
-	filterId,
-	filterTag,
-	clearCondition,
-	clearFilters,
-	perks,
-	pointName,
-	perkName,
-	load,
-	readOptions,
-} = useConditionList(true)
+const { loading, query, scope, perks, pointName, perkName, load, readOptions } =
+	useConditionList('conditions')
 const opening = ref(false)
 const editing = useEditorTarget<{ condition?: Condition }>()
 const removing = ref<Condition>()
@@ -184,7 +171,6 @@ const rows = computed(() => {
 	return store.list.filter(
 		(c) =>
 			(!scope.value || String(c.pointTypeId) === scope.value) &&
-			(!filterId.value || c.id === filterId.value) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
 				linkedGrants(c.id).some((g) =>
@@ -247,22 +233,20 @@ const savedId = usePageState<number | string>('saved')
 		"
 		:name="(r) => r.name"
 		:summary="pointName"
-		@clear="clearFilters"
+		@clear="scope = ''"
 		motif="conditions"
 		:rows="rows"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location="pages['admin-conditions']"
 		@add="openEditor()"
-		:filters="[filterId, scope]"
-		:filter-tag
-		@remove-tag="clearCondition"
+		:filters="[scope]"
 		:columns="columns"
 		title="Условия"
 		:busy="!loading.isLoaded.value"
 		:error="loading.isError.value ? 'Не удалось загрузить условия.' : undefined"
 		@retry="load"
-		:empty="filterId ? 'Условие не найдено.' : 'Условий пока нет.'"
+		empty="Условий пока нет."
 	>
 		<template #fields>
 			<UiPicker
@@ -276,13 +260,7 @@ const savedId = usePageState<number | string>('saved')
 			<ConditionCheck :condition />
 			<h3>Выдачи</h3>
 			<div v-for="grant in linkedGrants(condition.id)" :key="grant.id">
-				<RouterLink
-					:to="{
-						name: RouteName.AdminConditionalGrants,
-						query: { condition: condition.id },
-					}"
-					>{{ perkName(grant.perkId) }}</RouterLink
-				>
+				{{ perkName(grant.perkId) }}
 			</div>
 			<span v-if="!linkedGrants(condition.id).length">Не используется</span>
 		</template>
