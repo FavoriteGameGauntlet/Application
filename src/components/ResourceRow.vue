@@ -50,7 +50,7 @@ const expandable = computed(() => content.expanded !== undefined)
 				<span v-else-if="card" v-bind="card" role="button">{{
 					content.name
 				}}</span>
-				<template v-else>{{ content.name }}</template>
+				<span v-else data-card-label>{{ content.name }}</span>
 			</b>
 			<span
 				v-if="content.perkKind && !perkTypeText"

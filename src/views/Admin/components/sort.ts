@@ -9,15 +9,14 @@ type Cell = string | number | undefined | null
 export type Column<Row> = {
 	label: string
 	get: (row: Row) => Cell
-	right: boolean
 	direction: TableSortDirection
 }
 export function column<Row>(
 	label: string,
 	get: Column<Row>['get'],
-	right = false,
+	descending = false,
 ): Column<Row> {
-	return { label, get, right, direction: right ? 'descending' : 'ascending' }
+	return { label, get, direction: descending ? 'descending' : 'ascending' }
 }
 export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
 	const { sortColumn, sortDirection, sortBy } = useTableSort<
@@ -39,10 +38,24 @@ export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
 			)
 		})
 	})
-	return {
-		sorted,
-		selected: sortColumn,
-		direction: sortDirection,
-		sort: sortBy,
+	const options = [
+		{ value: '', label: 'По умолчанию' },
+		...columns.map(({ label }, i) => ({ label, value: String(i) })),
+	]
+	const reset = () => {
+		sortColumn.value = undefined
 	}
+	const sort = computed(() => ({
+		key: sortColumn.value ? String(columns.indexOf(sortColumn.value)) : '',
+		descending: sortDirection.value === 'descending',
+		options,
+		select(key: string) {
+			if (key === '') reset()
+			else sortBy(columns[Number(key)])
+		},
+		toggleDirection() {
+			if (sortColumn.value) sortBy(sortColumn.value)
+		},
+	}))
+	return { sorted, selected: sortColumn, sort, reset }
 }

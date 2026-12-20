@@ -52,7 +52,7 @@ watch(
 /** admins see every review; the members only when the party lets them */
 const title = computed(() =>
 	parametersStore.isOn('GameReviewsVisibleToMembers')
-		? 'Отзыв для всей пати'
+		? 'Отзыв для всей партии'
 		: 'Отзыв для админов',
 )
 

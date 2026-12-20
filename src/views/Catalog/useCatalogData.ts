@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { api } from '../../api-facade/api'
 import type {
+	CatalogEntry,
 	ResourceKind,
 	WheelCatalogGroup,
 } from '../../api-facade/contracts'
@@ -14,7 +15,10 @@ type Source = ResourceKind | WheelKind
 type Status = 'loading' | 'ready' | 'error'
 const sources: Source[] = ['items', 'perks', 'effects', 'changes']
 
-export function useCatalogData(tab: Ref<CatalogView | WheelKind>) {
+export function useCatalogData(
+	tab: Ref<CatalogView | WheelKind>,
+	managed?: Ref<CatalogEntry[]>,
+) {
 	const resources = useResourcesStore()
 	const session = useSessionStore()
 	const toast = useToastStore()
@@ -44,7 +48,9 @@ export function useCatalogData(tab: Ref<CatalogView | WheelKind>) {
 		() => {
 			status.value = {}
 			wheel.value = {}
-			for (const source of sources) void load(source)
+			// The admin endpoint already supplies the current section, including deleted entries.
+			for (const source of sources)
+				if (!managed || source !== tab.value) void load(source)
 			if (tab.value === 'games') void load('games')
 		},
 		{ immediate: true },
@@ -72,14 +78,25 @@ export function useCatalogData(tab: Ref<CatalogView | WheelKind>) {
 				: [],
 	}))
 	const index = computed(() =>
-		indexCatalog(catalog.value, wheel.value.changes ?? []),
+		indexCatalog(
+			managed
+				? {
+						...catalog.value,
+						[tab.value]: managed.value.filter((entry) => !entry.deleted),
+					}
+				: catalog.value,
+			wheel.value.changes ?? [],
+		),
 	)
 	const state = computed(() => {
 		const key = tab.value
-		if (key === 'points' || key === 'shared') return
+		if (managed || key === 'points' || key === 'shared') return
 		const active = status.value[key]
 		return active === 'ready' ? undefined : (active ?? 'loading')
 	})
+	const linksLoading = computed(() =>
+		sources.some((source) => status.value[source] === 'loading'),
+	)
 	const incomplete = computed(
 		() =>
 			tab.value !== 'games' &&
@@ -91,5 +108,13 @@ export function useCatalogData(tab: Ref<CatalogView | WheelKind>) {
 			for (const source of sources)
 				if (status.value[source] === 'error') void load(source)
 	}
-	return { catalog, index, state, incomplete, retry, wheelGroups: wheel }
+	return {
+		catalog,
+		index,
+		state,
+		linksLoading,
+		incomplete,
+		retry,
+		wheelGroups: wheel,
+	}
 }

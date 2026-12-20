@@ -78,7 +78,7 @@ const options = computed(() => {
 	}
 })
 
-const partyGroup = [{ options: [{ value: 'self', label: 'Вся пати' }] }]
+const partyGroup = [{ options: [{ value: 'self', label: 'Вся партия' }] }]
 
 const fixedPick = (row: FormRow) =>
 	!!row.kind &&

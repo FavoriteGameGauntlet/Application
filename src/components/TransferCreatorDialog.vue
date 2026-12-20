@@ -75,7 +75,7 @@ onMounted(() => {
 		open
 		:text="
 			member
-				? `${member.displayName ?? member.login} получит роль Создателя. Ты станешь админом.`
+				? `${member.displayName ?? member.login} получит роль создателя. Ты станешь админом.`
 				: 'После передачи ты станешь админом.'
 		"
 		ok-label="Передать роль"

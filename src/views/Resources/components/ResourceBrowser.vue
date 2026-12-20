@@ -10,7 +10,6 @@ import FilterPanel from '../../../components/FilterPanel.vue'
 import ResourceRow, {
 	type ResourceRowContent,
 } from '../../../components/ResourceRow.vue'
-import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiRowMenu, {
 	type RowMenuItems,
@@ -74,6 +73,15 @@ function changeSort(key: string) {
 			columns.find((c) => c.label === key)?.direction === 'descending',
 	}
 }
+const sort = computed(() => ({
+	key: sortKey.value,
+	descending: descending.value,
+	options: options.value,
+	select: changeSort,
+	toggleDirection() {
+		order.value = { key: sortKey.value, descending: !descending.value }
+	},
+}))
 const visible = computed(() => {
 	if (loading || failed) return []
 	const search = query.value.trim().toLowerCase()
@@ -119,6 +127,7 @@ watch(
 <template>
 	<FilterPanel
 		class="filters"
+		:sort
 		:class="{ 'filters--effects': kind === 'effects' }"
 		v-model:query="query"
 		:aria-label="resourceInterface[kind].children.filters.label"
@@ -135,22 +144,6 @@ watch(
 			:title="members.nameOf(user)"
 		/>
 		<slot name="state" />
-		<div class="sort">
-			<UiPicker
-				label="Сортировка"
-				:active="!!column"
-				:options
-				:model-value="sortKey"
-				:panel-width="220"
-				@update:model-value="changeSort"
-			/>
-			<UiIconButton
-				v-if="column"
-				:icon="descending ? 'chevron-down' : 'chevron-up'"
-				:label="descending ? 'По убыванию' : 'По возрастанию'"
-				@click="order = { key: sortKey, descending: !descending }"
-			/>
-		</div>
 	</FilterPanel>
 	<ChoiceList
 		:title="resourceInterface[kind].label"
@@ -205,15 +198,6 @@ watch(
 <style scoped>
 .filters {
 	flex: none;
-}
-.sort {
-	display: flex;
-	align-items: flex-end;
-	gap: 4px;
-	width: var(--filter-field-width, 210px);
-}
-.sort > .ui-picker-field {
-	flex: 1;
 }
 .resource-details {
 	display: flex;

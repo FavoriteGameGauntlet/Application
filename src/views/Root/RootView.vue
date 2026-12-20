@@ -39,9 +39,14 @@ import MiniTimer from './components/MiniTimer.vue'
 import PartyStartBanner from './components/PartyStartBanner.vue'
 
 const route = useRoute()
-const { player, admin, revision, viewport } = usePageNavigation()
+const { admin, revision, viewport } = usePageNavigation()
 const page = computed(
-	() => String(route.name) + ':' + (route.params.login ?? ''),
+	() =>
+		String(route.name) +
+		':' +
+		(route.name === RouteName.AdminWheel
+			? (route.query.tab ?? '')
+			: (route.params.login ?? '')),
 )
 const router = useRouter()
 const miniModeStore = useMiniModeStore()
@@ -318,10 +323,10 @@ onBeforeUnmount(() => {
 				'--resource-panel-width': panelMode ? resourcePanelWidth + 'px' : '0px',
 			}"
 		>
-			<AppSidebar :player :admin :compact="pinned && narrow" />
+			<AppSidebar v-if="!route.meta.admin" :admin :compact="pinned && narrow" />
 
 			<div class="main">
-				<AppTopbar in-party>
+				<AppTopbar in-party :admin="!!route.meta.admin">
 					<UiIconButton
 						ref="panelButton"
 						class="panel-button"
@@ -350,7 +355,7 @@ onBeforeUnmount(() => {
 								route.name === RouteName.Users,
 						}"
 					>
-						<div class="content">
+						<div class="content" :class="{ admin: route.meta.admin }">
 							<PartyStartBanner
 								v-if="session.season && session.isReadOnly"
 								:season="session.season"
@@ -442,5 +447,11 @@ onBeforeUnmount(() => {
 .scroll--contained > .content {
 	height: 100%;
 	min-height: 0;
+}
+
+.content.admin {
+	padding: 0 var(--space-5) var(--space-4);
+	gap: var(--space-2);
+	max-width: calc(var(--container-max) + 2 * var(--space-5));
 }
 </style>

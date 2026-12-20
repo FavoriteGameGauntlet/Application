@@ -120,7 +120,7 @@ test('Party parameters and membership actions have feedback locations', () => {
 	]) {
 		const actions = locationOptions(page).map(({ label }) => label)
 		assert.ok(actions.includes('Выход из партии'))
-		assert.ok(actions.includes('Передача роли Создателя'))
+		assert.ok(actions.includes('Передача роли создателя'))
 	}
 })
 
@@ -189,4 +189,20 @@ test('Wheel groups can be managed separately from entries', () => {
 		assert.equal(admin.filter((value) => value === label).length, 1, label)
 		assert.ok(!catalog.includes(label), label)
 	}
+})
+
+test('Tab dialogs belong to admin sections and keep separate editor locations', () => {
+	for (const [name, page] of Object.entries(interfacePages)) {
+		const labels = locationOptions(page).map(({ label }) => label)
+		for (const label of ['Открыть вкладку', 'Закрыть вкладку'])
+			assert.equal(labels.includes(label), name.startsWith('admin-'), name)
+	}
+	const conditions = locationOptions(interfacePages['admin-conditions']).map(
+		({ label }) => label,
+	)
+	const grants = locationOptions(
+		interfacePages['admin-conditional-grants'],
+	).map(({ label }) => label)
+	assert.ok(conditions.includes('Условие') && !conditions.includes('Выдача'))
+	assert.ok(grants.includes('Выдача') && !grants.includes('Условие'))
 })

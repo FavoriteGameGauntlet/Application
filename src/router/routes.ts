@@ -81,10 +81,9 @@ const definitions: RouteRecordRaw[] = [
 
 			{
 				path: 'admin',
-				// the admin panel has a sidebar of its own, only admins of the party get in
+				component: () => import('../views/Admin/AdminWorkspace.vue'),
 				meta: { admin: true },
 				children: [
-					// the panel opens on its sidebar alone, no section is picked yet
 					{
 						path: '',
 						component: { render: () => null },
@@ -93,7 +92,7 @@ const definitions: RouteRecordRaw[] = [
 					...Object.entries(catalogPageNames).map(([view, name]) => ({
 						path: 'catalog/' + view,
 						component: () =>
-							import('../views/Admin/components/AdminCatalogTable.vue'),
+							import('../views/Admin/components/AdminCatalog.vue'),
 						props: { view },
 						name,
 					})),

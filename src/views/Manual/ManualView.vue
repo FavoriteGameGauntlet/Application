@@ -100,7 +100,7 @@ const isItemRemoval = (row: Row) => row.type === 'item' && row.act === 'minus'
 const userItems = (row: Row) => resourcesStore.byUser[row.who]?.items ?? []
 
 /** the shared points belong to the party, so there is nobody to pick */
-const SHARED_WHO = [{ value: '', label: 'Вся пати' }]
+const SHARED_WHO = [{ value: '', label: 'Вся партия' }]
 
 const resourceOptions = (type: RowType) => {
 	if (type === 'points' || type === 'shared-points') {

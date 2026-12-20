@@ -64,7 +64,7 @@ onMounted(load)
 				</UiRowMenu>
 			</UiScrollArea>
 			<p v-else-if="state !== 'failed'" class="roster__message" role="status">
-				{{ state === 'loading' ? 'Загрузка…' : 'В пати пока нет игроков.' }}
+				{{ state === 'loading' ? 'Загрузка…' : 'В партии пока нет игроков.' }}
 			</p>
 			<div v-else class="roster__message">
 				<span role="status">{{ failure }}</span>

@@ -1,18 +1,26 @@
 <script setup lang="ts">
+import { onMounted, useTemplateRef } from 'vue'
+
 type Props = {
 	label?: string
 	controlLabel?: string
 	disabled?: boolean
+	autoFocus?: boolean
 }
 
-defineProps<Props>()
+const { autoFocus } = defineProps<Props>()
 
 const model = defineModel<boolean>({ default: false })
+const track = useTemplateRef('track')
+onMounted(() => {
+	if (autoFocus) track.value?.focus()
+})
 </script>
 
 <template>
 	<label class="ui-switch" :class="{ 'ui-switch--disabled': disabled }">
 		<button
+			ref="track"
 			class="ui-switch__track"
 			:class="{ 'ui-switch__track--on': model }"
 			type="button"

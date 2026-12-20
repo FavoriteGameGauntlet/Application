@@ -7,7 +7,10 @@ import UiScrollArea from './ui/UiScrollArea.vue'
 const props = defineProps<{
 	title: string
 	countLabel?: string
+	addable?: boolean
+	addDisabledReason?: string
 	listLabel?: string
+	listLocked?: boolean
 	rows: Row[]
 	current?: Row
 	total?: number
@@ -15,10 +18,10 @@ const props = defineProps<{
 	failed?: boolean
 	filters: string[]
 }>()
-defineEmits<{ retry: []; select: [row: Row] }>()
+defineEmits<{ add: []; retry: []; select: [row: Row] }>()
 const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
 watch(
-	[() => props.filters, () => props.current?.id, choices],
+	[() => JSON.stringify(props.filters), () => props.current?.id, choices],
 	([filters], [previous]) => {
 		const el = choices.value?.el
 		if (filters !== previous) el?.scrollTo(0, 0)
@@ -30,14 +33,20 @@ watch(
 )
 </script>
 <template>
-	<div class="layout" :class="{ 'with-actions': !!$slots.actions }">
-		<section class="card list">
+	<div
+		class="layout"
+		:class="{ 'with-add': addable, 'with-actions': !!$slots.actions }"
+	>
+		<section class="card list" :inert="listLocked || !!$slots.editor">
 			<UiTableHeader
 				class="list__header"
 				:title
 				:count="current ? rows.length : 0"
 				:total
 				:count-label
+				:add-label="addable ? 'Добавить' : undefined"
+				:add-disabled-reason
+				@add="$emit('add')"
 				live-count
 			>
 				<template v-if="$slots.actions" #actions
@@ -78,7 +87,8 @@ watch(
 				</template>
 			</UiScrollArea>
 		</section>
-		<slot v-if="current" name="details" :current />
+		<slot v-if="$slots.editor" name="editor" />
+		<slot v-else-if="current" name="details" :current />
 	</div>
 </template>
 <style scoped>
@@ -151,12 +161,6 @@ watch(
 .row:focus-visible {
 	outline-offset: -3px;
 }
-@container (max-width:940px) {
-	.layout {
-		grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
-		gap: 16px;
-	}
-}
 .empty {
 	display: flex;
 	flex: 1;
@@ -168,20 +172,32 @@ watch(
 	text-align: center;
 	color: var(--text-muted);
 }
+.with-add .empty,
 .with-actions .empty {
 	overflow: auto;
 	justify-content: safe center;
 }
-.with-actions .list__header :deep(.ui-button) {
-	padding-inline: 9px;
+.with-add .list__header {
+	--list-action-width: auto;
+	white-space: normal;
+	padding-inline: var(--space-3);
 	gap: 6px;
 }
+.with-add .list__header :deep(.table-header__actions) {
+	flex-shrink: 0;
+}
 @container (max-width:940px) {
+	.layout {
+		gap: var(--space-4);
+	}
+	.layout:not(.with-add) {
+		grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
+	}
 	.layout.with-actions {
 		grid-template-columns: minmax(310px, 35%) minmax(0, 1fr);
 	}
 	.with-actions .list__header {
-		padding-inline: 12px;
+		padding-inline: var(--space-3);
 		gap: 6px;
 	}
 }

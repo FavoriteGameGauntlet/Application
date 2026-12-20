@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { providePageTab, usePageState } from '../../composables/usePageState'
+import { useEditorTarget } from '../../composables/useEditorDraft'
+import { useRoute } from 'vue-router'
+import { wheelTab } from './sections'
 import { useResourceCard } from '../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -20,8 +22,7 @@ import {
 } from '../../utils/formRows'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
-import UiButton from '../../components/ui/UiButton.vue'
-import UiIconButton from '../../components/ui/UiIconButton.vue'
+import UiRowMenu from '../../components/ui/UiRowMenu.vue'
 import WheelGroups from './components/WheelGroups.vue'
 import CatalogBrowser from '../Catalog/CatalogBrowser.vue'
 import { wheelEntry } from '../../components/catalogTable'
@@ -37,7 +38,7 @@ import type {
 	FormValues,
 	FormRow,
 } from '../../components/formDialog'
-import UiTabs from '../../components/ui/UiTabs.vue'
+
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
 import { motifs } from './components/headers'
 
@@ -46,16 +47,12 @@ const store = useAdminWheelStore()
 const session = useSessionStore()
 const places = pages['admin-wheel'].children
 const catalog = ref<InstanceType<typeof CatalogBrowser>>()
-const tabs = (['changes', 'changeGroups', 'games', 'gameGroups'] as const).map(
-	(value) => ({ value, label: places[value].label }),
-)
-const tab = usePageState('tab', 'changes')
-providePageTab(() => tab.value)
+const tab = wheelTab(useRoute().query.tab)
 const showGroups = computed(
-	() => tab.value === 'changeGroups' || tab.value === 'gameGroups',
+	() => tab === 'changeGroups' || tab === 'gameGroups',
 )
 const kind = computed(() =>
-	tab.value === 'games' || tab.value === 'gameGroups' ? 'games' : 'changes',
+	tab === 'games' || tab === 'gameGroups' ? 'games' : 'changes',
 )
 const entries = computed(() => wheelEntries(store.groups))
 const index: Index = new Map()
@@ -65,7 +62,10 @@ watch([kind, () => session.season?.id], () => store.load(kind.value), {
 
 const changes = computed(() => store.kind === 'changes')
 const editable = computed(() => store.groups.filter((g) => !g.system))
-const dialog = ref<{ entry?: WheelCatalogEntry; target?: WheelCatalogGroup }>()
+const dialog = useEditorTarget<{
+	entry?: WheelCatalogEntry
+	target?: WheelCatalogGroup
+}>()
 
 const removal = ref<{ group: WheelCatalogGroup; entry: WheelCatalogEntry }>()
 const hasRows = ref(false)
@@ -162,13 +162,13 @@ async function save(v: FormValues) {
 	const old = new Set(group.entries.map((e) => e.id))
 	if (await store.saveEntry(group, entry, input)) {
 		dialog.value = undefined
-		if (!entry)
-			catalog.value?.focusEntry(
-				group.id,
+		catalog.value?.focusEntry(
+			group.id,
+			entry?.id ??
 				store.groups
 					.find((g) => g.id === group.id)
 					?.entries.find((e) => !old.has(e.id))?.id,
-			)
+		)
 	}
 }
 async function confirmRemoval() {
@@ -177,14 +177,13 @@ async function confirmRemoval() {
 	if (await store.removeEntry(group, entry)) removal.value = undefined
 }
 </script>
+
 <template>
 	<div class="choice-list">
-		<UiPageHeader :location="pages['admin-wheel']" :motif="motifs.wheel" />
-		<UiTabs
-			v-model="tab"
-			:items="tabs"
-			arrow-navigation
-			:aria-label="pages['admin-wheel'].label"
+		<UiPageHeader
+			v-if="!showGroups"
+			:location="places[tab]"
+			:motif="motifs.wheel"
 		/>
 		<WheelGroups v-if="showGroups" :key="kind" />
 		<CatalogBrowser
@@ -199,63 +198,71 @@ async function confirmRemoval() {
 			:state="store.state"
 			@retry="store.load()"
 			admin
+			:add-disabled-reason="
+				session.readOnlyReason ||
+				(!editable.length
+					? 'Сначала создайте группу'
+					: store.busy
+						? 'Выполняется запрос'
+						: undefined)
+			"
+			@add="addEntry"
 		>
-			<template #add="{ group: target }">
-				<UiButton
-					icon="plus"
-					:disabled="session.isReadOnly || store.busy || !editable.length"
-					:title="
-						session.readOnlyReason ||
-						(!editable.length ? 'Сначала создайте группу' : undefined)
-					"
-					@click="addEntry(target)"
-					>Добавить</UiButton
-				>
-			</template>
 			<template #actions="{ group, entry }">
-				<div class="tools">
-					<UiIconButton
-						icon="pencil"
-						:label="changes ? 'Изменить пункт' : 'Изменить игру'"
-						:disabled="session.isReadOnly || store.busy"
-						@click="selectEntry(group, entry.id)"
-					/>
-					<UiIconButton
-						icon="trash-2"
-						:label="changes ? 'Удалить пункт' : 'Удалить игру'"
-						:disabled="session.isReadOnly || store.busy"
-						@click="selectEntry(group, entry.id, true)"
-					/>
-				</div>
+				<UiRowMenu
+					v-if="group"
+					inline="icons"
+					:disabled-reason="
+						session.readOnlyReason ||
+						(store.busy ? 'Выполняется запрос' : undefined)
+					"
+					:items="[
+						{
+							icon: 'pencil',
+							label: changes ? 'Изменить пункт' : 'Изменить игру',
+							select: () => selectEntry(group, entry.id),
+						},
+						{
+							icon: 'trash-2',
+							label: changes ? 'Удалить пункт' : 'Удалить игру',
+							select: () => selectEntry(group, entry.id, true),
+						},
+					]"
+				/>
+			</template>
+			<template v-if="dialog" #editor>
+				<FormDialog
+					inline
+					:location="changes ? places.entry : places.game"
+					:open="!!dialog"
+					:title="
+						changes
+							? dialog?.entry
+								? 'Изменить пункт'
+								: 'Новый пункт'
+							: dialog?.entry
+								? 'Изменить игру'
+								: 'Добавить игру'
+					"
+					:submit-label="dialog?.entry ? 'Сохранить' : 'Добавить'"
+					:sections
+					:busy="store.busy"
+					:initial
+					@close="dialog = undefined"
+					@save="save"
+					@change="
+						hasRows = !!($event.entries as FormRow[] | undefined)?.length
+					"
+				>
+					<template v-if="dialog?.entry && dialog.target" #subtitle>
+						<span v-bind="trigger({ kind: 'group', group: dialog.target })"
+							>Группа «{{ dialog.target.name }}»</span
+						>
+					</template></FormDialog
+				>
 			</template>
 		</CatalogBrowser>
 	</div>
-	<FormDialog
-		:location="changes ? places.entry : places.game"
-		:open="!!dialog"
-		:title="
-			changes
-				? dialog?.entry
-					? 'Изменить пункт'
-					: 'Новый пункт'
-				: dialog?.entry
-					? 'Изменить игру'
-					: 'Добавить игру'
-		"
-		:submit-label="dialog?.entry ? 'Сохранить' : 'Добавить'"
-		:sections
-		:busy="store.busy"
-		:initial
-		@close="dialog = undefined"
-		@save="save"
-		@change="hasRows = !!($event.entries as FormRow[] | undefined)?.length"
-	>
-		<template v-if="dialog?.entry && dialog.target" #subtitle>
-			<span v-bind="trigger({ kind: 'group', group: dialog.target })"
-				>Группа «{{ dialog.target.name }}»</span
-			>
-		</template></FormDialog
-	>
 	<ConfirmDialog
 		:location="changes ? places.removeEntry : places.removeGame"
 		:open="!!removal"
@@ -278,10 +285,3 @@ async function confirmRemoval() {
 	/>
 </template>
 <style scoped src="../../styles/choiceList.css"></style>
-<style scoped>
-.tools {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-</style>

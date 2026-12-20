@@ -18,6 +18,10 @@ import {
 	watchPostEffect,
 } from 'vue'
 
+import {
+	vScrollPosition,
+	type ScrollPosition,
+} from '../../composables/useScrollPosition'
 import UiIconButton from './UiIconButton.vue'
 import {
 	locationTitle,
@@ -27,6 +31,8 @@ import {
 const { trigger } = useResourceCard()
 
 type Props = {
+	inline?: boolean
+	position?: ScrollPosition
 	location: InterfaceLocation
 	open?: boolean
 	title?: string
@@ -42,6 +48,7 @@ type Props = {
 }
 
 const {
+	inline,
 	open = true,
 	width = 480,
 	layout,
@@ -122,7 +129,7 @@ function onKeydown(event: KeyboardEvent) {
 watch(
 	() => open,
 	(isOpen) => {
-		if (isOpen) window.addEventListener('keydown', onKeydown)
+		if (isOpen && !inline) window.addEventListener('keydown', onKeydown)
 		else window.removeEventListener('keydown', onKeydown)
 	},
 	{ immediate: true },
@@ -132,22 +139,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-	<Teleport to="body">
+	<Teleport to="body" :disabled="inline">
 		<div
 			v-if="open"
-			class="ui-dialog-overlay"
-			:class="{ 'ui-dialog-overlay--split': layout === 'split' }"
+			:class="{
+				'inline-host': inline,
+				'ui-dialog-overlay': !inline,
+				'ui-dialog-overlay--split': layout === 'split',
+			}"
 		>
 			<component
 				:is="asForm ? 'form' : 'div'"
 				ref="dialog"
 				class="ui-dialog"
 				:class="{ 'ui-dialog--split': layout === 'split' }"
-				role="dialog"
-				aria-modal="true"
+				:role="inline ? undefined : 'dialog'"
+				:aria-modal="inline ? undefined : true"
 				:aria-label="location.label"
 				:tabindex="layout === 'split' ? -1 : undefined"
-				:style="{ width: `${width}px` }"
+				:style="inline ? undefined : { width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
 				<div class="ui-dialog__head">
@@ -176,6 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 						<slot name="title-after" />
 					</div>
 					<UiIconButton
+						v-if="!inline"
 						type="button"
 						icon="x"
 						label="Закрыть"
@@ -187,7 +198,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 				<div v-if="$slots.tabs" class="ui-dialog__tabs">
 					<slot name="tabs" />
 				</div>
-				<div class="ui-dialog__body">
+				<div class="ui-dialog__body" v-scroll-position="position">
 					<slot />
 				</div>
 				<!-- outside the scrolling body, so the actions stay in reach -->
@@ -328,5 +339,45 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	gap: 8px;
 	padding: 14px 20px 14px 28px;
 	border-top: 1px solid var(--border-subtle);
+}
+
+.inline-host {
+	display: contents;
+}
+.inline-host .ui-dialog {
+	min-height: 0;
+	min-width: 0;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-1);
+	container-type: inline-size;
+}
+.inline-host .ui-dialog::before {
+	display: none;
+}
+.inline-host .ui-dialog__head {
+	padding: var(--space-4) var(--space-5) 0;
+	max-height: 28%;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.inline-host .ui-dialog__tabs {
+	margin-top: var(--space-2);
+	padding-inline: var(--space-5);
+}
+.inline-host .ui-dialog__body {
+	flex: 1;
+	padding: var(--space-4) var(--space-5);
+}
+.inline-host .ui-dialog__foot {
+	padding: var(--space-2) var(--space-4);
+}
+@container (width < 490px) {
+	.inline-host .ui-dialog__foot {
+		flex-wrap: wrap;
+	}
+	.inline-host .ui-dialog__foot :deep(.ui-button) {
+		padding-inline: var(--space-2);
+		font-size: var(--fs-13);
+	}
 }
 </style>

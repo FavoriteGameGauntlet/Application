@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../composables/useEditorDraft'
 import { usePageState } from '../../composables/usePageState'
 import { triggerResource } from '../../components/catalogTable'
 import { useResourceCard } from '../../composables/useResourceCard'
@@ -22,8 +23,8 @@ import type {
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import UiChange from '../../components/ui/UiChange.vue'
-import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import ChangeList from '../../components/ChangeList.vue'
+import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { interfacePages } from '../../interface/application'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { duplicateRewardMessage } from '../../api-facade/errors'
@@ -64,9 +65,9 @@ const catalog = useAdminCatalogStore()
 const toast = useToastStore()
 const { status, isLoaded, isError } = makeLoadingState()
 const opening = ref(false)
-const editing = ref<{ rule?: RewardRule }>()
+const editing = useEditorTarget<{ rule?: RewardRule }>()
 const removing = ref<RewardRule>()
-const eventKind = ref('')
+const eventKind = usePageState('eventKind', '')
 let disposed = false
 
 onBeforeUnmount(() => {
@@ -82,11 +83,13 @@ const optionsOf = (targets: CatalogOption[], kind?: 'points' | 'item') =>
 
 const filters = computed(() => ({
 	'point-type': {
+		label: 'Тип очков',
 		any: 'Любые очки',
 		missing: 'Тип очков удалён',
 		options: optionsOf(catalog.targets.points, 'points'),
 	},
 	'end-state': {
+		label: 'Исход игры',
 		any: 'Любой исход',
 		missing: 'Исход недоступен',
 		options: Object.entries(gameEndStateLabels).map(([value, label]) => ({
@@ -95,22 +98,29 @@ const filters = computed(() => ({
 		})),
 	},
 	exchange: {
+		label: 'Обмен',
 		any: 'Любой обмен',
 		missing: 'Обмен удалён',
 		options: optionsOf(catalog.exchangeOptions),
 	},
 	item: {
+		label: 'Предмет',
 		any: 'Любой предмет',
 		missing: 'Предмет удалён',
 		options: optionsOf(catalog.targets.item, 'item'),
 	},
 }))
 
+const filterFor = (event: string) => {
+	const kind = triggerFilterOf(event)
+	return kind && filters.value[kind]
+}
+
 const filterLabel = (trigger: RewardTrigger) => {
-	const kind = triggerFilterOf(trigger.eventKind)
-	if (!kind) return ''
+	const filter = filterFor(trigger.eventKind)
+	if (!filter) return ''
 	const value = triggerFilterValue(trigger)
-	const { any, missing, options } = filters.value[kind]
+	const { any, missing, options } = filter
 	return value
 		? (options.find((option) => option.value === value)?.label ?? missing)
 		: any
@@ -161,8 +171,7 @@ const checks: FormCheck[] = [
 ]
 
 const sections = computed<FormSection[]>(() => {
-	const kind = triggerFilterOf(eventKind.value)
-	const filter = kind ? filters.value[kind] : undefined
+	const filter = filterFor(eventKind.value)
 	const savedEvent = editing.value?.rule?.trigger.eventKind
 	const groups =
 		savedEvent &&
@@ -192,7 +201,7 @@ const sections = computed<FormSection[]>(() => {
 				{
 					key: 'filter',
 					type: 'select',
-					label: 'Уточнение',
+					label: filter?.label ?? 'Уточнение',
 					disabled: !filter,
 					placeholder:
 						filter?.any ??
@@ -268,13 +277,14 @@ const save = async (values: FormValues) => {
 	const event = String(values.eventKind)
 	const filter = typeof values.filter === 'string' ? values.filter : ''
 	const trigger = { eventKind: event, ...triggerFilterFromForm(event, filter) }
-	if (
-		await rewards.save(editing.value?.rule?.id, {
-			trigger,
-			entries: entries.value,
-		})
-	)
+	const saved = await rewards.save(editing.value?.rule?.id, {
+		trigger,
+		entries: entries.value,
+	})
+	if (saved && typeof saved === 'object') {
+		savedId.value = saved.id
 		editing.value = undefined
+	}
 }
 
 const remove = async () => {
@@ -317,83 +327,74 @@ const rows = computed(() => {
 				].some((text) => normalizeChangeSearch(text).includes(q)),
 		)
 })
+const savedId = usePageState<number | string>('saved')
 </script>
 
 <template>
 	<AdminList
+		:identify="(r) => r.id"
+		:name="(r) => triggerEventLabel(r.trigger.eventKind)"
+		:summary="(r) => filterLabel(r.trigger)"
+		:menu="menuOf"
+		:disabled-reason="
+			sessionStore.readOnlyReason ??
+			(opening || rewards.busy ? 'Выполняется запрос' : undefined)
+		"
 		@clear="category = ''"
-		motif="resources"
+		motif="rewards"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location
-		:no-add="!isLoaded"
 		@add="openEditor()"
 		:columns="columns"
 		:filters="[category]"
-		title="Правила наград"
+		title="Награды"
 		empty="Правил наград пока нет."
 		:busy="!isLoaded"
 		:error="isError ? 'Не удалось загрузить правила наград.' : undefined"
 		@retry="load"
 	>
-		<template #fields
-			><UiPicker
+		<template #fields>
+			<UiPicker
 				v-model="category"
 				:active="!!category"
 				label="Событие"
-				:options="eventOptions" /></template
-		><template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				v-for="rule in sorted"
-				:key="rule.id"
-				class="row"
-				role="row"
-				label="Действия с правилом"
-				:items="menuOf(rule)"
-				:disabled-reason="
-					sessionStore.readOnlyReason ??
-					(opening || rewards.busy ? 'Выполняется запрос' : undefined)
-				"
-			>
-				<span class="primary" role="cell">{{
-					triggerEventLabel(rule.trigger.eventKind)
-				}}</span>
-				<span
-					class="filter"
-					role="cell"
-					v-bind="trigger(triggerResource(rule.trigger))"
-					>{{ filterLabel(rule.trigger) || '—' }}</span
-				>
-				<template v-if="rule.entries.length">
-					<div class="table-cell-list" role="cell">
-						<UiChange
-							v-for="(change, index) in changesOf(rule)"
-							:key="index"
-							:change="change"
-						/>
-					</div>
-				</template>
-				<span v-else class="filter" role="cell">Без изменений</span>
-			</UiRowMenu>
-		</template></AdminList
-	>
-	<FormDialog
-		:location="location.children.entry"
-		:open="!!editing"
-		:title="editing?.rule ? 'Изменить правило' : undefined"
-		:submit-label="editing?.rule ? 'Сохранить' : 'Создать'"
-		:width="600"
-		:sections
-		:checks
-		:initial
-		:busy="rewards.busy"
-		@change="eventKind = String($event.eventKind ?? '')"
-		@close="editing = undefined"
-		@save="save"
-	/>
+				:options="eventOptions"
+			/>
+		</template>
+		<template #default="{ row: rule }">
+			<template v-if="filterFor(rule.trigger.eventKind)">
+				<h3>{{ filterFor(rule.trigger.eventKind)?.label }}</h3>
+				<span v-bind="trigger(triggerResource(rule.trigger))">
+					{{ filterLabel(rule.trigger) }}
+				</span>
+			</template>
+			<h3>Изменения</h3>
+			<ChangeList
+				v-if="rule.entries.length"
+				class="changes"
+				:changes="changesOf(rule)"
+			/>
+			<span v-else>Без изменений</span>
+		</template>
+		<template #editor v-if="editing">
+			<FormDialog
+				inline
+				:location="location.children.entry"
+				:open="!!editing"
+				:title="editing?.rule ? 'Изменить правило' : undefined"
+				:submit-label="editing?.rule ? 'Сохранить' : 'Создать'"
+				:sections
+				:checks
+				:initial
+				:busy="rewards.busy"
+				@change="eventKind = String($event.eventKind ?? '')"
+				@close="editing = undefined"
+				@save="save"
+			/>
+		</template>
+	</AdminList>
 	<ConfirmDialog
 		:location="location.children.remove"
 		:open="!!removing"
@@ -403,23 +404,10 @@ const rows = computed(() => {
 		@confirm="remove"
 	/>
 </template>
-
 <style scoped>
-.entries {
-	--columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
-}
-
-.row.ui-row-menu--open {
-	background: var(--surface-sunken);
-}
-
-.event {
-	font-weight: 600;
-	color: var(--text-strong);
-}
-
-.filter {
-	font: var(--type-body-sm);
-	color: var(--text-muted);
+.changes {
+	flex-flow: column nowrap;
+	align-items: flex-start;
+	gap: var(--space-2);
 }
 </style>

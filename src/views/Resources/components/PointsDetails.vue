@@ -212,7 +212,7 @@ watch([selected, direction], () => {
 				</UiRowMenu>
 			</div>
 			<div v-if="!rows.length" class="empty" role="status">
-				В пати пока нет игроков
+				В партии пока нет игроков
 			</div>
 		</template>
 	</UiScrollArea>

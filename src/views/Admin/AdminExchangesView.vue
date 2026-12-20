@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../composables/useEditorDraft'
 import { usePageState } from '../../composables/usePageState'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
@@ -7,7 +8,7 @@ import UiPicker from '../../components/ui/UiPicker.vue'
 import AdminList from './components/AdminList.vue'
 import { useSessionStore } from '../../stores/sessionStore'
 import { interfacePages as pages } from '../../interface/application'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import type { AdminExchange, ApplyMode } from '../../api-facade/contracts'
 import {
 	nameField,
@@ -22,7 +23,6 @@ import {
 } from '../../components/formDialog'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
-import UiRowMenu from '../../components/ui/UiRowMenu.vue'
 import { useEntryStatus, entryMenu } from './components/useEntryStatus'
 import { useAdminCatalogStore } from '../../stores/adminCatalogStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -46,7 +46,7 @@ const store = useAdminCatalogStore()
 const resourcesStore = useResourcesStore()
 
 /** the exchange that the dialog edits; `{}` is a new one, undefined means the dialog is closed */
-const editing = ref<{ exchange?: AdminExchange }>()
+const editing = useEditorTarget<{ exchange?: AdminExchange }>()
 
 /** a side with no rows has nothing to pick from, so its segment is off */
 const hasSourceRows = ref(false)
@@ -118,8 +118,6 @@ const initial = computed<FormValues>(() => ({
 	targetApplies: editing.value?.exchange?.targetApplyMode ?? 'all',
 }))
 
-watch(initial, onChange)
-
 const side = (
 	refs: AdminExchange['sourceEntries'],
 	mode: ApplyMode,
@@ -129,9 +127,8 @@ const side = (
 	return {
 		changes,
 		labels: changes.map(changeText),
-		selection: refs.length
-			? applyModeFacts[mode] + (optional ? ' · Можно пропускать' : '')
-			: undefined,
+		optional,
+		selection: refs.length ? applyModeFacts[mode] : undefined,
 	}
 }
 
@@ -187,7 +184,9 @@ const menuOf = (exchange: AdminExchange) =>
 		(deleted) => store.setExchangeDeleted(exchange, deleted),
 	)
 
+const saving = usePageState('saving', false)
 const onSave = async (values: FormValues) => {
+	if (saving.value || sessionStore.isReadOnly || !editing.value) return
 	const name = String(values.name).trim()
 
 	const input = {
@@ -202,10 +201,17 @@ const onSave = async (values: FormValues) => {
 		targetApplyMode: values.targetApplies as ApplyMode,
 	}
 
-	if (await store.saveExchange(editing.value?.exchange?.id, input)) {
-		if (!editing.value?.exchange && status.value === 'deleted')
-			status.value = 'active'
-		editing.value = undefined
+	saving.value = true
+	try {
+		const saved = await store.saveExchange(editing.value?.exchange?.id, input)
+		if (saved) {
+			savedId.value = saved.id
+			if (!editing.value?.exchange && status.value === 'deleted')
+				status.value = 'active'
+			editing.value = undefined
+		}
+	} finally {
+		saving.value = false
 	}
 }
 
@@ -213,17 +219,22 @@ const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
 	store.loadExchanges(),
 )
 void loadRows()
+const savedId = usePageState<number | string>('saved')
 </script>
 
 <template>
 	<AdminList
+		:identify="(r) => r.exchange.id"
+		:name="(r) => r.exchange.name"
+		:menu="(r) => menuOf(r.exchange)"
+		:disabled-reason="sessionStore.readOnlyReason"
+		:summary="(r) => (r.deleted ? 'Удалено' : undefined)"
 		v-model:status="status"
 		:statuses
 		@clear="kind = ''"
 		:has-entries="!!store.exchanges.length"
 		motif="exchanges"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location="pages['admin-exchanges']"
@@ -236,103 +247,47 @@ void loadRows()
 		:error="failedRows ? 'Не удалось загрузить обмены.' : undefined"
 		@retry="loadRows"
 	>
-		<template #fields
-			><UiPicker
+		<template #fields>
+			<UiPicker
 				v-model="kind"
 				:active="!!kind"
 				label="Тип ресурса"
 				:options="resources"
 			/>
 		</template>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				:disabled-reason="sessionStore.readOnlyReason"
-				v-for="row in sorted"
-				:key="row.exchange.id"
-				class="row"
-				:class="{ 'row--dead': row.exchange.deleted }"
-				role="row"
-				label="Действия с обменом"
-				:items="menuOf(row.exchange)"
-			>
-				<div
-					class="cell name"
-					role="cell"
-					:title="row.exchange.description || undefined"
-					:aria-description="row.exchange.description || undefined"
-				>
-					<span class="primary">{{ row.exchange.name }}</span>
-					<UiBadge v-if="row.exchange.deleted" tone="danger">Удалено</UiBadge>
-					<UiBadge v-if="row.exchange.isManualChange">Ручное изменение</UiBadge>
+		<template #default="{ row }">
+			<UiBadge v-if="row.deleted" tone="danger">Удалено</UiBadge>
+			<UiBadge v-if="row.exchange.isManualChange">Ручное изменение</UiBadge>
+			<p v-if="row.exchange.description">{{ row.exchange.description }}</p>
+			<template v-for="key in ['first', 'second'] as const" :key="key">
+				<h3>{{ key === 'first' ? 'Стоимость' : 'Результат' }}</h3>
+				<p v-if="row[key].selection">{{ row[key].selection }}</p>
+				<UiBadge v-if="row[key].optional">Можно пропускать</UiBadge>
+				<div v-for="(change, i) in row[key].changes" :key="i">
+					<UiChange :change />
 				</div>
-
-				<div
-					v-for="key in ['first', 'second'] as const"
-					:key="key"
-					class="cell exchange-side"
-					role="cell"
-				>
-					<span v-if="row[key].selection" class="subtle">
-						{{ row[key].selection }}
-					</span>
-					<ul v-if="row[key].labels.length" class="table-cell-list" role="list">
-						<li v-for="(change, i) in row[key].changes" :key="i">
-							<UiChange :change="change" />
-						</li>
-					</ul>
-					<span v-else>—</span>
-				</div>
-			</UiRowMenu>
-		</template></AdminList
-	>
-	<FormDialog
-		:location="pages['admin-exchanges'].children.entry"
-		:open="!!editing"
-		:title="
-			editing?.exchange ? `Изменить «${editing.exchange.name}»` : undefined
-		"
-		:submit-label="editing?.exchange ? 'Сохранить' : 'Создать'"
-		:width="840"
-		:sections
-		:checks
-		:initial
-		@close="editing = undefined"
-		@change="onChange"
-		@save="onSave"
-	/>
+				<span v-if="!row[key].changes.length">{{
+					key === 'first' ? 'Бесплатно' : 'Нет действий'
+				}}</span>
+			</template>
+		</template>
+		<template #editor v-if="editing">
+			<FormDialog
+				inline
+				:busy="saving"
+				:location="pages['admin-exchanges'].children.entry"
+				:open="!!editing"
+				:title="
+					editing?.exchange ? `Изменить «${editing.exchange.name}»` : undefined
+				"
+				:submit-label="editing?.exchange ? 'Сохранить' : 'Создать'"
+				:sections
+				:checks
+				:initial
+				@close="editing = undefined"
+				@change="onChange"
+				@save="onSave"
+			/>
+		</template>
+	</AdminList>
 </template>
-
-<style scoped>
-.entries {
-	--columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
-}
-
-.row--dead .cell {
-	opacity: 0.8;
-}
-
-.cell {
-	min-width: 0;
-}
-
-.exchange-side {
-	align-self: start;
-	display: grid;
-	gap: 4px;
-}
-
-.exchange-side ul {
-	gap: 3px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.name {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex-wrap: wrap;
-}
-</style>

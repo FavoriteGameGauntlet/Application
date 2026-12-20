@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="rewards-header" viewBox="0 0 216 70" fill="none" stroke="var(--text-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g stroke="var(--text-muted)">
+<path d="M23 39h9m11-15h6m134 20h8m-23-23h9m-135 30h7m117 7h3"/>
+<path d="M34 14v8m-4-4h8m144 5v8m-4-4h8" stroke="var(--accent)"/>
+</g>
+<path d="M86 17H69q0 24 24 24m37-24h17q0 24-24 24M108 45v10"/>
+<path d="M85 11h46v10q-1 26-23 26T85 21Z" fill="var(--accent)"/>
+<rect x="90" y="7" width="36" height="6" rx="2" fill="var(--surface-card)"/>
+<path d="m108 18 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="var(--surface-card)"/>
+<path d="M99 55h18l5 7H94z" fill="var(--surface-sunken)"/>
+<path d="M55 14v8m-4-4h8m97 21v10m-5-5h10" stroke="var(--text-muted)"/>
+</svg>

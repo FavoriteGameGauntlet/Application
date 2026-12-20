@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../composables/useEditorDraft'
+import { usePageState } from '../../composables/usePageState'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -17,8 +19,7 @@ import type {
 	FormSection,
 	FormValues,
 } from '../../components/formDialog'
-import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
-import { RouteName } from '../../router/routeNames'
+import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import { useConditionalGrantsStore } from '../../stores/conditionalGrantsStore'
 import { useConditionsStore } from '../../stores/conditionsStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
@@ -31,22 +32,10 @@ const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
 const resources = useResourcesStore()
 const toast = useToastStore()
-const {
-	loading,
-	query,
-	scope,
-	filterId,
-	filterTag,
-	clearCondition,
-	clearFilters,
-	perks,
-	pointName,
-	perkName,
-	load,
-	readOptions,
-} = useConditionList(true)
+const { loading, query, scope, perks, pointName, perkName, load, readOptions } =
+	useConditionList('conditions')
 const opening = ref(false)
-const editing = ref<{ condition?: Condition }>()
+const editing = useEditorTarget<{ condition?: Condition }>()
 const removing = ref<Condition>()
 
 const pointOptions = computed(() => {
@@ -182,7 +171,6 @@ const rows = computed(() => {
 	return store.list.filter(
 		(c) =>
 			(!scope.value || String(c.pointTypeId) === scope.value) &&
-			(!filterId.value || c.id === filterId.value) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
 				linkedGrants(c.id).some((g) =>
@@ -208,15 +196,16 @@ const menuOf = (condition: Condition): RowMenuItems => [
 ]
 
 const onSave = async (values: FormValues) => {
-	if (
-		await store.save(editing.value?.condition?.id, {
-			name: String(values.name).trim(),
-			pointTypeId: Number(values.pointTypeId),
-			comparison: values.comparison as Condition['comparison'],
-			threshold: Number(String(values.threshold).trim().replace('−', '-')),
-		})
-	)
+	const saved = await store.save(editing.value?.condition?.id, {
+		name: String(values.name).trim(),
+		pointTypeId: Number(values.pointTypeId),
+		comparison: values.comparison as Condition['comparison'],
+		threshold: Number(String(values.threshold).trim().replace('−', '-')),
+	})
+	if (saved) {
+		savedId.value = saved.id
 		editing.value = undefined
+	}
 }
 
 const onRemove = async () => {
@@ -231,81 +220,66 @@ const removalText = computed(() => {
 		? `Удалить «${condition.name}» и связанные выдачи? Автоматически выданные перки будут отозваны, в том числе у вышедших участников. Перки, выданные вручную, останутся.`
 		: `Удалить «${condition.name}»? Условие не используется в выдачах.`
 })
+const savedId = usePageState<number | string>('saved')
 </script>
 
 <template>
 	<AdminList
-		@clear="clearFilters"
-		motif="history"
+		:menu="menuOf"
+		:identify="(r) => r.id"
+		:disabled-reason="
+			sessionStore.readOnlyReason ??
+			(store.busy || opening ? 'Выполняется запрос' : undefined)
+		"
+		:name="(r) => r.name"
+		:summary="pointName"
+		@clear="scope = ''"
+		motif="conditions"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location="pages['admin-conditions']"
 		@add="openEditor()"
-		:filters="[filterId, scope]"
-		:filter-tag
-		@remove-tag="clearCondition"
+		:filters="[scope]"
 		:columns="columns"
-		title="Проверки баланса"
+		title="Условия"
 		:busy="!loading.isLoaded.value"
 		:error="loading.isError.value ? 'Не удалось загрузить условия.' : undefined"
 		@retry="load"
-		:empty="filterId ? 'Условие не найдено.' : 'Условий пока нет.'"
+		empty="Условий пока нет."
 	>
-		<template #fields
-			><UiPicker
+		<template #fields>
+			<UiPicker
 				v-model="scope"
 				:active="!!scope"
 				label="Тип очков"
 				:options="filterOptions"
-		/></template>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				v-for="condition in sorted"
-				:key="condition.id"
-				class="row"
-				role="row"
-				label="Действия с условием"
-				:items="menuOf(condition)"
-				:disabled-reason="
-					sessionStore.readOnlyReason ??
-					(store.busy || opening ? 'Выполняется запрос' : undefined)
-				"
-			>
-				<span class="name" role="cell">{{ condition.name }}</span>
-				<ConditionCheck :condition />
-				<div class="links last-column" role="cell">
-					<RouterLink
-						v-for="grant in linkedGrants(condition.id)"
-						:key="grant.id"
-						class="link"
-						:to="{
-							name: RouteName.AdminConditionalGrants,
-							query: { condition: condition.id },
-						}"
-						>{{ perkName(grant.perkId) }}</RouterLink
-					>
-					<span v-if="!linkedGrants(condition.id).length" class="quiet"
-						>Не используется</span
-					>
-				</div>
-			</UiRowMenu>
-		</template></AdminList
-	>
-	<FormDialog
-		:location="pages['admin-conditions'].children.entry"
-		:open="!!editing"
-		:title="editing?.condition ? 'Изменить условие' : undefined"
-		:submit-label="editing?.condition ? 'Сохранить' : 'Создать'"
-		:width="560"
-		:sections
-		:checks
-		:initial
-		@close="!store.busy && (editing = undefined)"
-		@save="onSave"
-	/>
+			/>
+		</template>
+		<template #default="{ row: condition }">
+			<ConditionCheck :condition />
+			<h3>Выдачи</h3>
+			<div v-for="grant in linkedGrants(condition.id)" :key="grant.id">
+				{{ perkName(grant.perkId) }}
+			</div>
+			<span v-if="!linkedGrants(condition.id).length">Не используется</span>
+		</template>
+		<template #editor v-if="editing">
+			<FormDialog
+				inline
+				:location="pages['admin-conditions'].children.entry"
+				:open="!!editing"
+				:title="editing?.condition ? 'Изменить условие' : undefined"
+				:submit-label="editing?.condition ? 'Сохранить' : 'Создать'"
+				:sections
+				:checks
+				:initial
+				:busy="store.busy"
+				@close="editing = undefined"
+				@save="onSave"
+			/>
+		</template>
+	</AdminList>
 	<ConfirmDialog
 		:location="pages['admin-conditions'].children.remove"
 		:open="!!removing"
@@ -315,15 +289,3 @@ const removalText = computed(() => {
 		@confirm="onRemove"
 	/>
 </template>
-
-<style scoped src="./components/conditionList.css"></style>
-<style scoped>
-.entries {
-	--columns: minmax(160px, 1.3fr) minmax(126px, 1fr) 92px minmax(165px, 1.2fr);
-}
-
-.quiet {
-	font: var(--type-body-sm);
-	color: var(--text-muted);
-}
-</style>

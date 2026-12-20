@@ -7,10 +7,7 @@ import { RouteName } from '../../../router/routeNames'
 import { useManualStore } from '../../../stores/manualStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useSidebarStore } from '../../../stores/sidebarStore'
-import {
-	interfacePages as pages,
-	resourceInterface,
-} from '../../../interface/application'
+import { interfacePages as pages } from '../../../interface/application'
 import { locationTitle } from '../../../interface/locations'
 
 type NavItem = {
@@ -21,8 +18,7 @@ type NavItem = {
 
 const { compact } = defineProps<{
 	compact: boolean
-	player: RouteLocationRaw
-	admin: RouteName
+	admin: RouteLocationRaw
 }>()
 
 const route = useRoute()
@@ -51,33 +47,7 @@ const items: NavItem[] = [
 	{ icon: 'book-open', name: RouteName.Catalog },
 ]
 
-const adminCatalogs: NavItem[] = [
-	{ icon: resourceInterface.points.icon, name: RouteName.AdminCatalogPoints },
-	{ icon: resourceInterface.shared.icon, name: RouteName.AdminCatalogShared },
-	{ icon: resourceInterface.items.icon, name: RouteName.AdminCatalogItems },
-	{ icon: resourceInterface.perks.icon, name: RouteName.AdminCatalogPerks },
-	{ icon: resourceInterface.effects.icon, name: RouteName.AdminCatalogEffects },
-	{ icon: 'arrow-left-right', name: RouteName.AdminExchanges },
-	{ icon: 'refresh-cw', name: RouteName.AdminWheel },
-	{ icon: 'gift', name: RouteName.AdminRewards },
-	{
-		icon: 'sliders-horizontal',
-		name: RouteName.AdminConditions,
-	},
-	{ icon: 'gift', name: RouteName.AdminConditionalGrants },
-]
-
-const adminSystem: NavItem[] = [
-	{ icon: 'users', name: RouteName.AdminMembers },
-	{
-		icon: 'sliders-horizontal',
-		name: RouteName.AdminParameters,
-	},
-]
-
 const isManual = computed(() => route.name === RouteName.Manual)
-
-const isAdminArea = computed(() => route.matched.some((r) => r.meta.admin))
 
 const isActive = (item: NavItem) =>
 	route.name === item.name ||
@@ -88,78 +58,39 @@ const isActive = (item: NavItem) =>
 	<nav class="sidebar" :class="{ 'sidebar--collapsed': collapsed }">
 		<AppLogo class="sidebar__logo" :height="32" :symbol="collapsed" home-link />
 
-		<template v-if="isAdminArea">
-			<RouterLink
-				v-for="item in adminCatalogs"
-				:key="item.name"
-				class="nav-item"
-				:class="{ 'nav-item--active': isActive(item) }"
-				:to="{ name: item.name }"
-				:title="hint(labelOf(item))"
-			>
-				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ labelOf(item) }}</span>
-			</RouterLink>
+		<RouterLink
+			v-for="item in items"
+			:key="item.name"
+			class="nav-item"
+			:class="{ 'nav-item--active': isActive(item) }"
+			:to="{ name: item.name }"
+			:title="hint(labelOf(item))"
+		>
+			<UiIcon :name="item.icon" :size="18" />
+			<span class="label">{{ labelOf(item) }}</span>
+		</RouterLink>
 
+		<span v-if="manualStore.canAccess" class="divider"></span>
+
+		<button
+			v-if="manualStore.canAccess"
+			class="nav-item"
+			:class="{ 'nav-item--active': isManual }"
+			type="button"
+			:title="hint(pages.manual.label)"
+			@click="manualStore.startFree()"
+		>
+			<UiIcon name="pencil" :size="18" />
+			<span class="label">{{ pages.manual.label }}</span>
+		</button>
+
+		<template v-if="sessionStore.isAdmin">
 			<span class="divider"></span>
 
-			<RouterLink
-				v-for="item in adminSystem"
-				:key="item.name"
-				class="nav-item"
-				:class="{ 'nav-item--active': isActive(item) }"
-				:to="{ name: item.name }"
-				:title="hint(labelOf(item))"
-			>
-				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ labelOf(item) }}</span>
+			<RouterLink class="nav-item" :to="admin" :title="hint(pages.admin.label)">
+				<UiIcon name="shield" :size="18" />
+				<span class="label">{{ pages.admin.label }}</span>
 			</RouterLink>
-			<span class="divider"></span>
-			<RouterLink class="nav-item" :to="player" :title="hint('К игроку')">
-				<UiIcon name="arrow-left" :size="18" />
-				<span class="label">К игроку</span>
-			</RouterLink>
-		</template>
-
-		<template v-else>
-			<RouterLink
-				v-for="item in items"
-				:key="item.name"
-				class="nav-item"
-				:class="{ 'nav-item--active': isActive(item) }"
-				:to="{ name: item.name }"
-				:title="hint(labelOf(item))"
-			>
-				<UiIcon :name="item.icon" :size="18" />
-				<span class="label">{{ labelOf(item) }}</span>
-			</RouterLink>
-
-			<span v-if="manualStore.canAccess" class="divider"></span>
-
-			<button
-				v-if="manualStore.canAccess"
-				class="nav-item"
-				:class="{ 'nav-item--active': isManual }"
-				type="button"
-				:title="hint(pages.manual.label)"
-				@click="manualStore.startFree()"
-			>
-				<UiIcon name="pencil" :size="18" />
-				<span class="label">{{ pages.manual.label }}</span>
-			</button>
-
-			<template v-if="sessionStore.isAdmin">
-				<span class="divider"></span>
-
-				<RouterLink
-					class="nav-item"
-					:to="{ name: admin }"
-					:title="hint(pages.admin.label)"
-				>
-					<UiIcon name="shield" :size="18" />
-					<span class="label">{{ pages.admin.label }}</span>
-				</RouterLink>
-			</template>
 		</template>
 
 		<button

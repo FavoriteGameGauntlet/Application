@@ -23,7 +23,7 @@ export function entryMenu(
 	deletedReason: string | undefined,
 	edit: () => void,
 	setDeleted: (deleted: boolean) => void,
-): RowMenuItems {
+) {
 	return [
 		{
 			label: 'Изменить',
@@ -44,5 +44,5 @@ export function entryMenu(
 			disabledReason: deletedReason,
 			select: () => setDeleted(true),
 		},
-	]
+	] as const satisfies RowMenuItems
 }

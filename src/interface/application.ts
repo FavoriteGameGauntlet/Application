@@ -118,8 +118,8 @@ export const paymentInterface = { label: 'Чем заплатить' }
 export const spinCostInterface = { label: 'Цена прокрута' }
 const leaveParty = { label: 'Выход из партии', title: 'Выйти из партии?' }
 const transferCreator = {
-	label: 'Передача роли Создателя',
-	title: 'Передать роль Создателя?',
+	label: 'Передача роли создателя',
+	title: 'Передать роль создателя?',
 }
 
 export const catalogInterface = {
@@ -170,10 +170,21 @@ const partyPage = <T extends Record<string, InterfaceLocation>>(
 	children: T,
 ) => ({ label, children: { ...children, layout: partyInterface } })
 
+export const adminNavigation = {
+	openTab: { label: 'Открыть вкладку' },
+	closeTab: { label: 'Закрыть вкладку', title: 'Закрыть вкладку?' },
+}
+
 const adminPage = <T extends Record<string, InterfaceLocation>>(
 	title: string,
 	children: T,
-) => ({ ...partyPage(`Админка: ${title.toLowerCase()}`, children), title })
+) => ({
+	...partyPage(`Админка: ${title.toLowerCase()}`, {
+		...adminNavigation,
+		...children,
+	}),
+	title,
+})
 
 export const interfacePages = {
 	[RouteName.Home]: partyPage('Главная', {
@@ -294,12 +305,12 @@ export const interfacePages = {
 		entry: { label: 'Системный параметр', title: 'Параметр' },
 	}),
 	[RouteName.Parties]: accountPage('Партии', {
-		create: { label: 'Создание пати', title: 'Новая пати' },
-		edit: { label: 'Изменение пати' },
+		create: { label: 'Создание партии', title: 'Новая партия' },
+		edit: { label: 'Изменение партии' },
 		transferCreator,
 		leave: leaveParty,
-		clear: { label: 'Очистка пати' },
-		remove: { label: 'Удаление пати' },
+		clear: { label: 'Очистка партии' },
+		remove: { label: 'Удаление партии' },
 	}),
 	[RouteName.Feedback]: accountPage('Обратная связь', {
 		write: { label: 'Новое обращение' },

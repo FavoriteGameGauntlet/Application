@@ -62,7 +62,7 @@ export const useRewardsStore = defineStore(StoreName.Rewards, () => {
 			} else {
 				list.value = list.value.filter((entry) => entry.id !== id)
 			}
-			return true
+			return rule ?? true
 		} catch (e) {
 			if (scope !== partyScope) return false
 			toast.error(e)

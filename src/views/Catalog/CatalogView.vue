@@ -27,7 +27,7 @@ const kind = usePageState<WheelKind>('kind', 'changes')
 const wheel = computed(() => view.value === 'wheel')
 const key = computed(() => (view.value === 'wheel' ? kind.value : view.value))
 providePageTab(() => key.value)
-const { catalog, index, state, incomplete, retry, wheelGroups } =
+const { catalog, index, state, linksLoading, incomplete, retry, wheelGroups } =
 	useCatalogData(key)
 const groups = computed(() => wheelGroups.value[kind.value] ?? [])
 const entries = computed<Entry[]>(() =>
@@ -56,6 +56,7 @@ const entries = computed<Entry[]>(() =>
 			:index
 			:state
 			:incomplete
+			:links-loading
 			@retry="retry"
 		>
 			<template #filters

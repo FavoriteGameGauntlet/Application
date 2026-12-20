@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../../composables/useEditorDraft'
 import { usePageState } from '../../../composables/usePageState'
 import { changeText } from '../../../utils/formatResource'
 import UiChange from '../../../components/ui/UiChange.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useAdminWheelStore } from '../../../stores/adminWheelStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useSessionStore } from '../../../stores/sessionStore'
@@ -23,9 +24,7 @@ import type {
 } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import ConfirmDialog from '../../../components/ConfirmDialog.vue'
-import UiRowMenu, {
-	type RowMenuItems,
-} from '../../../components/ui/UiRowMenu.vue'
+import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
 import AdminList from './AdminList.vue'
 import { column } from './sort'
 
@@ -35,7 +34,7 @@ const resources = useResourcesStore()
 const places = interfacePages['admin-wheel'].children
 const changes = computed(() => store.kind === 'changes')
 const query = usePageState('query', '')
-const editing = ref<{ group?: WheelCatalogGroup }>()
+const editing = useEditorTarget<{ group?: WheelCatalogGroup }>()
 const removal = ref<WheelCatalogGroup>()
 
 const disabled = computed(
@@ -140,23 +139,23 @@ async function save(v: FormValues) {
 	}
 	if (!name.toLowerCase().includes(query.value.trim().toLowerCase()))
 		query.value = ''
+	savedId.value = result.group?.id
 	editing.value = undefined
 }
 async function remove() {
 	if (!removal.value || removal.value.system || disabled.value) return
 	if (await store.removeGroup(removal.value)) removal.value = undefined
 }
-watch(
-	() => session.isReadOnly,
-	() => {
-		editing.value = undefined
-		removal.value = undefined
-	},
-)
+const savedId = usePageState<number | string>('saved')
 </script>
+
 <template>
 	<AdminList
-		embedded
+		:identify="(g) => g.id"
+		:name="(g) => g.name"
+		:summary="(g) => (g.system ? 'Системная' : String(g.entries.length))"
+		:menu
+		:disabled-reason="disabled"
 		:location="changes ? places.changeGroups : places.gameGroups"
 		motif="wheel"
 		:title="changes ? places.changeGroups.label : places.gameGroups.label"
@@ -173,38 +172,37 @@ watch(
 		@retry="store.load()"
 		empty="Групп пока нет."
 	>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				v-for="group in sorted"
-				:key="group.id"
-				show-trigger
-				class="row"
-				role="row"
-				:label="'Действия с группой «' + group.name + '»'"
-				:items="menu(group)"
-				:disabled-reason="disabled"
-			>
-				<span role="cell" class="primary">{{ group.name }}</span>
-				<div v-if="changes" role="cell" class="table-cell-list">
-					<span v-if="!group.cost.length">Бесплатно</span>
-					<UiChange v-for="(cost, i) in costs(group)" :key="i" :change="cost" />
+		<template #default="{ row: group }">
+			<template v-if="changes">
+				<h3>Цена прокрута</h3>
+				<span v-if="!group.cost.length">Бесплатно</span>
+				<div v-for="(change, i) in costs(group)" :key="i">
+					<UiChange :change />
 				</div>
-				<span role="cell">{{ repeatLabel(group) }}</span>
-				<span class="num" role="cell">{{ entryCount(group) ?? '—' }}</span>
-			</UiRowMenu>
+			</template>
+			<h3>Повторы</h3>
+			{{ repeatLabel(group) }}
+			<h3>{{ changes ? 'Пункты' : 'Игры' }}</h3>
+			<span v-if="group.system">Список желаемого у каждого игрока свой</span>
+			<span v-else-if="!group.entries.length">Группа пуста</span>
+			<div v-for="entry in group.entries" :key="entry.id">
+				{{ entry.name }}
+			</div>
+		</template>
+		<template #editor v-if="editing">
+			<FormDialog
+				inline
+				:location="editing?.group ? places.editGroup : places.addGroup"
+				:open="!!editing"
+				:submit-label="editing?.group ? 'Сохранить' : 'Создать'"
+				:sections
+				:initial
+				:busy="store.busy"
+				@close="editing = undefined"
+				@save="save"
+			/>
 		</template>
 	</AdminList>
-	<FormDialog
-		:location="editing?.group ? places.editGroup : places.addGroup"
-		:open="!!editing"
-		:submit-label="editing?.group ? 'Сохранить' : 'Создать'"
-		:width="changes ? 620 : 560"
-		:sections
-		:initial
-		:busy="store.busy"
-		@close="editing = undefined"
-		@save="save"
-	/>
 	<ConfirmDialog
 		:location="places.removeGroup"
 		:title-resource="removal && { kind: 'group', group: removal }"
@@ -224,15 +222,3 @@ watch(
 		@confirm="remove"
 	/>
 </template>
-<style scoped>
-.groups {
-	--row-width: 670px;
-}
-
-.groups.changes {
-	--columns: minmax(180px, 1.35fr) minmax(160px, 1fr) minmax(130px, 0.62fr) 92px;
-}
-.groups.games {
-	--columns: minmax(180px, 2.35fr) minmax(130px, 0.62fr) 92px;
-}
-</style>

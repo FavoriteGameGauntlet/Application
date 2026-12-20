@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEditorTarget } from '../../composables/useEditorDraft'
 import { usePageState } from '../../composables/usePageState'
 import { useAdminRows } from './components/useAdminRows'
 import { choices } from '../../components/filterOptions'
@@ -16,7 +17,7 @@ import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import MemberIdentity from '../../components/MemberIdentity.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
-import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
+import type { RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { usePartiesStore } from '../../stores/partiesStore'
 import { useRouter } from 'vue-router'
@@ -43,18 +44,29 @@ const membersStore = useMembersStore()
 const router = useRouter()
 const toastStore = useToastStore()
 
-const editingLogin = ref<Login>()
+const editor = useEditorTarget<{ login?: Login }>()
+const editingLogin = computed({
+	get: () => editor.value?.login,
+	set: (login: Login | undefined) => {
+		editor.value = login ? { login } : undefined
+	},
+})
 const editing = computed(() =>
 	store.members.find((member) => member.login === editingLogin.value),
 )
 const avatarInput = useTemplateRef<HTMLInputElement>('avatar-input')
 const avatarError = ref<string>()
 const avatarUpload = shallowRef<Promise<void>>()
-const saving = ref(false)
+const saving = usePageState('saving', false)
 const removing = ref<PartyMember>()
 const leaving = computed(() => removing.value?.login === sessionStore.login)
 const transferring = ref<PartyMember>()
-const isAdding = ref(false)
+const isAdding = computed({
+	get: () => !!editor.value && !editor.value.login,
+	set: (adding: boolean) => {
+		editor.value = adding ? {} : undefined
+	},
+})
 /** the refusal of the last «Добавить», for the login that was typed */
 const addError = ref<string>()
 let refusedLogin = ''
@@ -72,7 +84,7 @@ const roles = choices(
 	['admin', 'Админ'],
 	['user', 'Игрок'],
 )
-const states = choices(['here', 'В пати'], ['left', 'Вышли'])
+const states = choices(['here', 'В партии'], ['left', 'Вышли'])
 const matchesRole = (m: PartyMember, r: string) =>
 	!r || (r === 'admins' ? hasPartyAdminRights(m.role) : m.role === r)
 const matchesState = (m: PartyMember, state: string) =>
@@ -107,7 +119,7 @@ const rows = computed(() => {
 function removeReason(member: PartyMember) {
 	if (member.login === sessionStore.login)
 		return leavePartyReason(sessionStore.season?.role ?? member.role)
-	if (member.leftDate) return 'Участник выбыл из пати'
+	if (member.leftDate) return 'Участник выбыл из партии'
 	if (member.role === 'creator') return 'Создателя нельзя исключить'
 	if (member.role === 'admin' && !sessionStore.isCreator)
 		return creatorOnlyReason
@@ -121,7 +133,7 @@ function menuOf(member: PartyMember): RowMenuItems {
 			label: 'Изменить',
 			icon: 'pencil',
 			disabledReason: member.leftDate
-				? 'Участник выбыл из пати'
+				? 'Участник выбыл из партии'
 				: sessionStore.readOnlyReason,
 			select: () => {
 				avatarError.value = undefined
@@ -129,13 +141,15 @@ function menuOf(member: PartyMember): RowMenuItems {
 			},
 		},
 		{
-			label: 'Вернуть в пати',
+			label: 'Вернуть в партию',
 			icon: 'rotate-ccw',
-			disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
+			disabledReason: member.leftDate
+				? store.addReason
+				: 'Участник уже в партии',
 			select: () => store.restoreMember(member),
 		},
 		{
-			label: 'Передать роль Создателя',
+			label: 'Передать роль создателя',
 			icon: 'arrow-left-right',
 			disabledReason: sessionStore.isCreator
 				? creatorRecipientReason(member)
@@ -145,7 +159,7 @@ function menuOf(member: PartyMember): RowMenuItems {
 			},
 		},
 		{
-			label: ownRow ? 'Выйти из партии' : 'Удалить из пати',
+			label: ownRow ? 'Выйти из партии' : 'Удалить из партии',
 			icon: ownRow ? 'log-out' : 'trash-2',
 			danger: true,
 			disabledReason: removeReason(member),
@@ -170,7 +184,7 @@ const displayNameField = {
 
 const adminField: FormField = {
 	key: 'isAdmin',
-	label: 'Админ пати',
+	label: 'Админ партии',
 	type: 'check',
 }
 
@@ -228,22 +242,29 @@ const onAddChange = (values: FormValues) => {
 }
 
 const onAdd = async (values: FormValues) => {
-	const login = String(values.login).trim()
-	const result = await store.addMember(
-		login,
-		String(values.color),
-		sessionStore.isCreator && values.isAdmin === true,
-	)
+	if (saving.value || sessionStore.isReadOnly) return
+	saving.value = true
+	try {
+		const login = String(values.login).trim()
+		const result = await store.addMember(
+			login,
+			String(values.color),
+			sessionStore.isCreator && values.isAdmin === true,
+		)
 
-	refusedLogin = login
+		refusedLogin = login
 
-	if (result === 'added') {
-		isAdding.value = false
-	} else if (result === 'not-found') {
-		addError.value = `Игрока ${login} нет. Проверь логин: он должен быть зарегистрирован.`
-	} else if (result === 'already-member') {
-		// the backend refuses a member who left as well
-		addError.value = `${login} уже есть в списке. Если он вышел из пати, верни его в таблице.`
+		if (result === 'added') {
+			savedId.value = login
+			isAdding.value = false
+		} else if (result === 'not-found') {
+			addError.value = `Игрока ${login} нет. Проверь логин: он должен быть зарегистрирован.`
+		} else if (result === 'already-member') {
+			// the backend refuses a member who left as well
+			addError.value = `${login} уже есть в списке. Если он вышел из партии, верни его в списке.`
+		}
+	} finally {
+		saving.value = false
 	}
 }
 
@@ -265,8 +286,10 @@ const onSave = async (values: FormValues) => {
 			color: String(values.color),
 		})
 
-		if (ok && editingLogin.value === member.login)
+		if (ok && editingLogin.value === member.login) {
+			savedId.value = member.login
 			editingLogin.value = undefined
+		}
 	} finally {
 		saving.value = false
 	}
@@ -331,21 +354,26 @@ const { loadingRows, failedRows, loadRows } = useAdminRows(() =>
 	store.loadMembers(),
 )
 watch(() => sessionStore.season?.role, loadRows, { immediate: true })
+const savedId = usePageState<number | string>('saved')
 </script>
 
 <template>
 	<AdminList
+		:identify="(m) => m.login"
+		:name="(m) => m.displayName || m.login"
+		:summary="(m) => (m.leftDate ? 'Вышел' : partyRoleLabel[m.role])"
+		:menu="menuOf"
+		:disabled-reason="partiesStore.busy ? 'Выполняется запрос' : undefined"
 		@clear="clearFilters"
 		motif="members"
 		:rows="rows"
-		class="entries"
 		v-model:query="query"
 		:add-disabled-reason="store.addReason"
 		:location="pages['admin-members']"
 		@add="openAdd"
 		:filters="[role, membership]"
 		:columns="columns"
-		title="Участники пати"
+		title="Участники"
 		empty="Таких участников нет."
 		:busy="loadingRows"
 		:error="failedRows ? 'Не удалось загрузить участников.' : undefined"
@@ -360,111 +388,96 @@ watch(() => sessionStore.season?.role, loadRows, { immediate: true })
 				:options="states"
 			/>
 		</template>
-		<template #default="{ sorted }">
-			<UiRowMenu
-				show-trigger
-				:disabled-reason="partiesStore.busy ? 'Выполняется запрос' : undefined"
-				v-for="member in sorted"
-				:key="member.login"
-				class="row"
-				:class="{
-					'row--dead': member.leftDate,
-					chosen: member.login === sessionStore.login,
-				}"
-				role="row"
-				label="Действия с участником"
-				:items="menuOf(member)"
-			>
-				<div
-					class="cell"
-					role="cell"
-					:title="member.displayName ?? member.login"
-				>
-					<MemberIdentity
-						:member="{ user: member, displayName: member.displayName }"
-					/>
-				</div>
-				<div role="cell">
-					<UiBadge
-						:tone="
-							member.role === 'creator'
-								? 'navy'
-								: member.role === 'admin'
-									? 'info'
-									: 'neutral'
-						"
-						>{{ partyRoleLabel[member.role] }}</UiBadge
-					>
-				</div>
-				<div role="cell">
-					<UiBadge dot :tone="member.leftDate ? 'neutral' : 'success'">{{
-						member.leftDate ? 'Вышел' : 'В пати'
-					}}</UiBadge>
-				</div>
-				<span role="cell" class="num">{{ formatDate(member.joinedDate) }}</span>
-				<span role="cell" class="num" :class="{ absent: !member.leftDate }">{{
-					member.leftDate ? formatDate(member.leftDate) : '—'
-				}}</span>
-			</UiRowMenu>
-		</template></AdminList
-	>
-	<FormDialog
-		:location="pages['admin-members'].children.add"
-		:open="isAdding"
-		:sections="[{ fields: addFields }]"
-		:initial="addInitial"
-		submit-label="Добавить"
-		@close="isAdding = false"
-		@change="onAddChange"
-		@save="onAdd"
-	/>
-
-	<FormDialog
-		:location="pages['admin-members'].children.edit"
-		:open="!!editing"
-		:title="editing?.login ?? ''"
-		plain-title
-		:sections="[{ fields }]"
-		:initial
-		@close="editingLogin = undefined"
-		@save="onSave"
-	>
-		<template v-if="editing" #lead>
-			<button
-				type="button"
-				class="avatar-upload"
-				:disabled="!!avatarUpload || saving"
-				:aria-busy="!!avatarUpload"
-				:aria-label="editing.avatarUrl ? 'Заменить аватар' : 'Загрузить аватар'"
-				:aria-describedby="avatarError ? 'avatar-upload-error' : undefined"
-				@click="avatarInput?.click()"
-			>
-				<UiUserAvatar
-					:name="membersStore.nameOf(editing.login)"
-					:color="editing.color"
-					:src="editing.avatarUrl"
-					:size="36"
-				/>
-				<span class="avatar-upload__overlay" aria-hidden="true">
-					<span v-if="avatarUpload" class="avatar-upload__spinner"></span>
-					<UiIcon v-else name="upload" :size="16" />
-				</span>
-			</button>
-			<input
-				ref="avatar-input"
-				type="file"
-				:accept="AVATAR_ACCEPT"
-				hidden
-				@change="onAvatarFile"
+		<template #heading="{ row: member }">
+			<MemberIdentity
+				:member="{ user: member, displayName: member.displayName }"
 			/>
 		</template>
-		<template v-if="avatarError" #title-after>
-			<span id="avatar-upload-error" class="avatar-upload__error" role="alert">
-				{{ avatarError }}
-			</span>
+		<template #default="{ row: member }">
+			<h3>Роль</h3>
+			<UiBadge>{{ partyRoleLabel[member.role] }}</UiBadge>
+			<h3>Участие</h3>
+			<UiBadge dot :tone="member.leftDate ? 'neutral' : 'success'">{{
+				member.leftDate ? 'Вышел' : 'В партии'
+			}}</UiBadge>
+			<h3>Вступил</h3>
+			{{ formatDate(member.joinedDate) }}
+			<template v-if="member.leftDate">
+				<h3>Вышел</h3>
+				{{ formatDate(member.leftDate) }}</template
+			>
 		</template>
-	</FormDialog>
+		<template #editor v-if="editing || isAdding">
+			<FormDialog
+				inline
+				:busy="saving"
+				:location="pages['admin-members'].children.add"
+				v-if="isAdding"
+				:open="isAdding"
+				:sections="[{ fields: addFields }]"
+				:initial="addInitial"
+				submit-label="Добавить"
+				@close="isAdding = false"
+				@change="onAddChange"
+				@save="onAdd"
+			/>
 
+			<FormDialog
+				inline
+				:busy="saving"
+				:location="pages['admin-members'].children.edit"
+				v-if="editing"
+				:open="!!editing"
+				:title="editing?.login ?? ''"
+				plain-title
+				:sections="[{ fields }]"
+				:initial
+				@close="editingLogin = undefined"
+				@save="onSave"
+			>
+				<template v-if="editing" #lead>
+					<button
+						type="button"
+						class="avatar-upload"
+						:disabled="!!avatarUpload || saving"
+						:aria-busy="!!avatarUpload"
+						:aria-label="
+							editing.avatarUrl ? 'Заменить аватар' : 'Загрузить аватар'
+						"
+						:aria-describedby="avatarError ? 'avatar-upload-error' : undefined"
+						@click="avatarInput?.click()"
+					>
+						<UiUserAvatar
+							:name="membersStore.nameOf(editing.login)"
+							:color="editing.color"
+							:src="editing.avatarUrl"
+							:size="36"
+						/>
+						<span class="avatar-upload__overlay" aria-hidden="true">
+							<span v-if="avatarUpload" class="avatar-upload__spinner"></span>
+							<UiIcon v-else name="upload" :size="16" />
+						</span>
+					</button>
+					<input
+						ref="avatar-input"
+						type="file"
+						:accept="AVATAR_ACCEPT"
+						hidden
+						@change="onAvatarFile"
+					/>
+				</template>
+				<template v-if="avatarError" #title-after>
+					<span
+						id="avatar-upload-error"
+						class="avatar-upload__error"
+						role="alert"
+					>
+						{{ avatarError }}
+					</span>
+				</template>
+			</FormDialog>
+		</template>
+	</AdminList>
 	<ConfirmDialog
 		:location="
 			leaving
@@ -474,13 +487,13 @@ watch(() => sessionStore.season?.role, loadRows, { immediate: true })
 		:open="!!removing"
 		:title="
 			removing && !leaving
-				? `Удалить ${membersStore.nameOf(removing.login)} из пати?`
+				? `Удалить ${membersStore.nameOf(removing.login)} из партии?`
 				: undefined
 		"
 		:text="
 			leaving
 				? `Ты выйдешь из партии «${sessionStore.season?.name ?? ''}».`
-				: 'Участник выйдет из пати. Его записи в журнале останутся.'
+				: 'Участник выйдет из партии. Его записи в журнале останутся.'
 		"
 		:ok-label="leaving ? 'Выйти' : undefined"
 		cancel-label="Оставить"
@@ -500,11 +513,6 @@ watch(() => sessionStore.season?.role, loadRows, { immediate: true })
 </template>
 
 <style scoped>
-.entries {
-	--columns: minmax(170px, 1fr) 125px 108px 104px 104px;
-	--row-width: 740px;
-}
-
 .avatar-upload {
 	position: relative;
 	display: inline-flex;
@@ -564,12 +572,5 @@ watch(() => sessionStore.season?.role, loadRows, { immediate: true })
 .avatar-upload__error {
 	color: var(--danger);
 	font: var(--type-body-sm);
-}
-
-.row--dead .cell {
-	opacity: 0.7;
-}
-.row .absent.num {
-	color: var(--text-muted);
 }
 </style>
