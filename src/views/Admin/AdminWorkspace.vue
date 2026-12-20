@@ -265,19 +265,21 @@ function scroll(event: WheelEvent) {
 			@close="picking = false"
 		>
 			<div class="picker">
-				<RouterLink
-					v-for="section in sections"
-					:key="section.id"
-					:to="section.to"
-					@click="picking = false"
-				>
-					<UiIcon :name="section.icon" :size="18" />{{ section.label
-					}}<UiIcon
-						v-if="tabs.some((t) => t.id === section.id)"
-						name="check"
-						:size="16"
-					/>
-				</RouterLink>
+				<div v-for="tile in tiles" :key="tile.target.id" class="picker__group">
+					<RouterLink
+						v-for="section in tile.links"
+						:key="section.id"
+						:to="section.to"
+						@click="picking = false"
+					>
+						<UiIcon :name="section.icon" :size="18" />{{ section.label
+						}}<UiIcon
+							v-if="tabs.some((t) => t.id === section.id)"
+							name="check"
+							:size="16"
+						/>
+					</RouterLink>
+				</div>
 			</div>
 		</UiDialog>
 		<ConfirmDialog
@@ -511,9 +513,14 @@ nav > button,
 	background: var(--accent);
 }
 .picker {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 6px;
+	column-count: 2;
+	column-gap: var(--space-5);
+}
+.picker__group {
+	break-inside: avoid;
+}
+.picker a {
+	margin-bottom: var(--space-1);
 }
 @container admin (height < 630px) {
 	.workspace :deep(.page-header) {
