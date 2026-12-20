@@ -10,6 +10,7 @@ const props = defineProps<{
 	addable?: boolean
 	addDisabledReason?: string
 	listLabel?: string
+	listLocked?: boolean
 	rows: Row[]
 	current?: Row
 	total?: number
@@ -36,7 +37,7 @@ watch(
 		class="layout"
 		:class="{ 'with-add': addable, 'with-actions': !!$slots.actions }"
 	>
-		<section class="card list" :inert="!!$slots.editor">
+		<section class="card list" :inert="listLocked || !!$slots.editor">
 			<UiTableHeader
 				class="list__header"
 				:title

@@ -119,9 +119,6 @@ function submit(p: SystemParameter) {
 		)
 }
 
-const current = computed(() =>
-	store.parameters.find((p) => p.code === editing.value),
-)
 const { loadingRows, failedRows, loadRows } = useAdminRows(store.load)
 void loadRows()
 </script>
@@ -134,6 +131,7 @@ void loadRows()
 		v-model:query="query"
 		:rows
 		:identify="(p) => p.code"
+		:inline-edit-id="editing"
 		:name="(p) => p.name"
 		:group="groupOf"
 		:summary="(p) => show(p, p.value)"
@@ -162,8 +160,13 @@ void loadRows()
 				]"
 			/>
 		</template>
+		<template #heading="{ row: p }">
+			<div class="parameter-heading">
+				<span class="parameter-group">{{ p.group }}</span>
+				<h2>{{ p.name }}</h2>
+			</div>
+		</template>
 		<template #default="{ row: p }">
-			<p>{{ p.group }}</p>
 			<p>{{ p.description }}</p>
 			<h3>Значение</h3>
 			<UiSwitch
@@ -175,26 +178,21 @@ void loadRows()
 				:disabled="busy"
 				@update:model-value="(v) => change(p, String(v))"
 			/>
+			<UiInlineEdit
+				v-else-if="editing === p.code"
+				v-model="draft"
+				:label="p.name"
+				:placeholder="p.allowsNull ? 'Без ограничения' : undefined"
+				numeric
+				:invalid="!!problem"
+				:problem
+				:busy
+				@save="submit(p)"
+				@cancel="editing = undefined"
+			/>
 			<template v-else>{{ show(p, p.value) }}</template>
 			<h3>По умолчанию</h3>
 			{{ show(p, p.defaultValue) }}
-		</template>
-		<template v-if="current" #editor>
-			<section class="card edit">
-				<h2>{{ current.name }}</h2>
-				<p>{{ current.description }}</p>
-				<UiInlineEdit
-					v-model="draft"
-					:label="current.name"
-					:placeholder="current.allowsNull ? 'Без ограничения' : undefined"
-					numeric
-					:invalid="!!problem"
-					:problem
-					:busy
-					@save="submit(current)"
-					@cancel="editing = undefined"
-				/>
-			</section>
 		</template>
 	</AdminList>
 </template>
@@ -203,12 +201,17 @@ void loadRows()
 	font: inherit;
 	align-items: center;
 }
-.edit {
-	min-height: 0;
+.parameter-heading {
+	flex: 1 1 160px;
 	min-width: 0;
-	overflow: auto;
-	padding: var(--space-5);
-	overflow-wrap: anywhere;
+}
+.parameter-group {
+	display: block;
+	margin-bottom: var(--space-1);
+	font: var(--type-label);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	color: var(--text-muted);
 }
 h2 {
 	font: var(--type-h3);

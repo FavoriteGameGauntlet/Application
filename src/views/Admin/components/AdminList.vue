@@ -21,6 +21,7 @@ const props = defineProps<{
 	columns: Column<Row>[]
 	rows: Row[]
 	identify: (row: Row) => number | string
+	inlineEditId?: number | string
 	name: (row: Row) => string
 	summary?: (row: Row) => string | undefined
 	summaryBelow?: boolean
@@ -95,12 +96,18 @@ const choices = computed(() =>
 const current = computed(
 	() => choices.value.find((c) => c.id === chosen.value) ?? choices.value[0],
 )
+const editingInline = computed(
+	() =>
+		props.inlineEditId !== undefined &&
+		current.value?.id === props.inlineEditId,
+)
 watch(
-	[saved, choices],
-	([id]) => {
+	[saved, choices, () => props.inlineEditId],
+	([savedId, rows, editingId]) => {
+		const id = savedId ?? editingId
 		if (id === undefined || props.busy || props.error) return
 		chosen.value = id
-		if (!choices.value.some((c) => c.id === id)) {
+		if (!rows.some((c) => c.id === id)) {
 			query.value = ''
 			clear()
 		}
@@ -128,7 +135,7 @@ const empty = computed(
 	<section class="choice-list admin-list">
 		<UiPageHeader :location :motif="motifs[motif]" />
 		<FilterPanel
-			:inert="!!$slots.editor"
+			:inert="editingInline || !!$slots.editor"
 			v-model:query="query"
 			:sort
 			:filters-active="filtered || !!selected"
@@ -153,6 +160,7 @@ const empty = computed(
 		</FilterPanel>
 		<ChoiceList
 			:title
+			:list-locked="editingInline"
 			:rows="choices"
 			:current
 			:filters
@@ -204,7 +212,10 @@ const empty = computed(
 							v-if="choice.menu"
 							inline="labeled"
 							:items="choice.menu"
-							:disabled-reason
+							:disabled-reason="
+								disabledReason ??
+								(editingInline ? 'Заверши редактирование значения' : undefined)
+							"
 						/>
 					</div>
 					<slot :row="choice.row" />
