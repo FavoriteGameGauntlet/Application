@@ -26,7 +26,7 @@ A check only the user can perform does not delay opening the PR. Record what you
 
 ## Git and release
 
-- Changes reach `master` through a PR (merge commit `Merge pull request #N …`).
+- Merge PRs into `master` only with explicit user approval. Use Squash and merge (`gh pr merge <N> --squash`) so each PR becomes one commit. Set the squash title and body explicitly to follow the commit rules below.
 - Commit messages: English, imperative mood (`Add the free manual change to the admin sidebar`), no full stop in the title. A commit is a title and at most two lines of body; the diff already shows what changed.
 - End every new commit message you create, including merge and squash-merge commits, with exactly one Codex trailer in the form `Co-Authored-By: Codex MODEL <noreply@openai.com>`. Before creating the commit, check the active Codex chat's metadata for its exact model identifier. Use that identifier verbatim for `MODEL`. If the identifier cannot be confirmed after checking the metadata, use `Co-Authored-By: Codex <noreply@openai.com>`. Leave a blank line before the trailer block. Preserve other trailers and use the repository's normal author and committer settings.
 - The version lives in three places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (+ `Cargo.lock`). Change it only with `npm version <x>`: the `scripts/bump-version.mjs` script syncs the others and runs `cargo update -p fgg`. Don't edit the version by hand.
