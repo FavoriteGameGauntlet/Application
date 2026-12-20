@@ -36,7 +36,7 @@ const last = computed(() => find(workspace.last))
 const tabs = computed(() =>
 	workspace.tabs.map((tab) => ({ ...tab, section: find(tab.id)! })),
 )
-const active = ref<HTMLElement>()
+const tabStrip = ref<HTMLElement>()
 const picking = ref(false)
 const closing = ref<Tab>()
 if (!session.isAdmin) void router.replace({ name: RouteName.Home })
@@ -53,7 +53,7 @@ else if (current) {
 	)
 }
 onMounted(() =>
-	active.value
+	tabStrip.value
 		?.querySelector('.selected')
 		?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
 )
@@ -75,21 +75,70 @@ async function remove(tab: Tab) {
 	workspace.tabs.splice(index, 1)
 	closing.value = undefined
 }
-let dragged = ''
-function drag(event: DragEvent, id: string) {
-	dragged = id
+const drag = ref<{
+	from: number
+	to?: number
+	start: number
+	boxes: DOMRect[]
+}>()
+function startDrag(event: DragEvent, from: number) {
+	const strip = tabStrip.value
+	if (!strip) return
+	// Keep the hit thresholds independent of the moving tabs.
+	drag.value = {
+		from,
+		start: event.clientX + strip.scrollLeft,
+		boxes: Array.from(strip.children, (el) => el.getBoundingClientRect()),
+	}
 	if (event.dataTransfer) {
 		event.dataTransfer.effectAllowed = 'move'
-		event.dataTransfer.setData('text/plain', id)
+		event.dataTransfer.setData(
+			'application/x-fgg-admin-tab',
+			tabs.value[from].id,
+		)
 	}
 }
-function move(id: string) {
-	const list = workspace.tabs
-	const from = list.findIndex((t) => t.id === dragged)
-	const to = list.findIndex((t) => t.id === id)
-	if (from >= 0 && to >= 0 && from !== to)
+function preview(event: DragEvent) {
+	if (!drag.value || !tabStrip.value) return
+	event.preventDefault()
+	const { from, start, boxes } = drag.value
+	const dx = event.clientX + tabStrip.value.scrollLeft - start
+	const edge = (dx < 0 ? boxes[from].left : boxes[from].right) + dx
+	drag.value.to = boxes.filter(
+		(box, i) => i !== from && box.left + box.width / 2 < edge,
+	).length
+}
+function leave(event: DragEvent) {
+	if (
+		!drag.value ||
+		(event.relatedTarget instanceof Node &&
+			tabStrip.value?.contains(event.relatedTarget))
+	)
+		return
+	drag.value.to = undefined
+}
+function tabTransform(index: number) {
+	if (!drag.value) return
+	const { from, to, boxes } = drag.value
+	if (to === undefined || from === to) return
+	const gap = boxes[1].left - boxes[0].right
+	const step = boxes[from].width + gap
+	if (index === from) {
+		const edge = to < from ? 'left' : 'right'
+		return `translateX(${boxes[to][edge] - boxes[from][edge]}px)`
+	}
+	if (from < index && index <= to) return `translateX(${-step}px)`
+	if (to <= index && index < from) return `translateX(${step}px)`
+}
+function drop(event: DragEvent) {
+	if (!drag.value) return
+	event.preventDefault()
+	const { from, to } = drag.value
+	if (to !== undefined && from !== to) {
+		const list = workspace.tabs
 		list.splice(to, 0, list.splice(from, 1)[0])
-	dragged = ''
+	}
+	drag.value = undefined
 }
 function scroll(event: WheelEvent) {
 	const strip = event.currentTarget as HTMLElement
@@ -153,17 +202,27 @@ function scroll(event: WheelEvent) {
 					/>
 				</svg>
 			</RouterLink>
-			<div class="strip" ref="active" @wheel.prevent="scroll">
+			<div
+				class="strip"
+				ref="tabStrip"
+				@wheel.prevent="scroll"
+				:class="{ moving: drag?.to !== undefined }"
+				@dragover="preview"
+				@dragleave="leave"
+				@drop="drop"
+				@dragend="drag = undefined"
+			>
 				<div
-					v-for="tab in tabs"
+					v-for="(tab, index) in tabs"
 					:key="tab.id"
 					class="tab"
-					:class="{ selected: current.id === tab.id }"
+					:class="{
+						selected: current.id === tab.id,
+						dragged: drag?.from === index,
+					}"
+					:style="{ transform: tabTransform(index) }"
 					draggable="true"
-					@dragstart="drag($event, tab.id)"
-					@dragend="dragged = ''"
-					@dragover.prevent
-					@drop.prevent="move(tab.id)"
+					@dragstart="startDrag($event, index)"
 					@auxclick.middle.prevent="close(tab)"
 				>
 					<RouterLink
@@ -424,6 +483,16 @@ nav > button,
 .tab.selected {
 	background: var(--surface-card);
 	box-shadow: inset 0 -3px var(--accent);
+}
+.moving .dragged {
+	background: var(--accent-soft);
+	outline: 1px dashed var(--accent);
+	outline-offset: -1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.moving .tab:not(.dragged) {
+		transition: transform var(--dur-fast) var(--ease-out);
+	}
 }
 .selected a,
 .tab:hover a {
