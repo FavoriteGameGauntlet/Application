@@ -168,13 +168,14 @@ void loadRows()
 			<h3>Значение</h3>
 			<UiSwitch
 				v-if="p.type === 'bool'"
+				class="parameter-switch"
 				:model-value="p.value === 'true'"
 				:label="show(p, p.value)"
 				:control-label="p.name"
 				:disabled="busy"
 				@update:model-value="(v) => change(p, String(v))"
 			/>
-			<strong v-else>{{ show(p, p.value) }}</strong>
+			<template v-else>{{ show(p, p.value) }}</template>
 			<h3>По умолчанию</h3>
 			{{ show(p, p.defaultValue) }}
 		</template>
@@ -198,6 +199,10 @@ void loadRows()
 	</AdminList>
 </template>
 <style scoped>
+.parameter-switch {
+	font: inherit;
+	align-items: center;
+}
 .edit {
 	min-height: 0;
 	min-width: 0;
