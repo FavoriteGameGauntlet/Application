@@ -10,7 +10,7 @@ Ask the user for the version before starting. A new feature means a minor bump (
 2. `npm version <x> --no-git-tag-version`. The `--no-git-tag-version` flag matters: the tag goes on `master` after the merge, not on the branch. The script syncs `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`. Never edit the version by hand.
 3. Run `bash harness/scripts/init.sh` and `cargo check` in `src-tauri/`.
 4. Commit (`Bump the version to <x>`), push, open the PR following [Pull requests](GITHUB.md#pull-requests).
-5. Merge only on the user's word: `gh pr merge <N> --merge`, so the history keeps a merge commit. Then `git checkout master && git pull`.
+5. With explicit user approval, squash the release PR into `master` using `gh pr merge <N> --squash`. Follow [Git and release](GITHUB.md#git-and-release) for the squash title and body. Run `git switch master && git pull --ff-only` and verify that `HEAD` matches the squash commit before tagging.
 6. Tag `v<x>` on that `master` and push it: `git tag v<x> && git push origin v<x>`. Create tags only when the user asked for a release.
 7. `.github/workflows/release.yml` builds Windows (NSIS) and Linux (AppImage) on the tag. Find the run with `gh run list --workflow=release.yml --limit 1` and wait for it with `gh run watch <id> --exit-status`.
 8. The workflow creates the release as a prerelease with one sentence about installing. When the build succeeds, replace the description and clear the flag: `gh release edit v<x> --prerelease=false --latest --notes-file <file>`. Leave `--prerelease=false` out if the user wants a prerelease.
@@ -18,7 +18,7 @@ Ask the user for the version before starting. A new feature means a minor bump (
 
 ### Release description
 
-Write it in Russian for players and administrators, who have not seen the mockups or the code. Name what changes for them (screens, buttons, rules), not components, props or API fields. Take the content from the merged PRs since the previous tag (`git log <previous tag>..master`) and add nothing that did not ship.
+Write it in Russian for players and administrators, who have not seen the mockups or the code. Name what changes for them (screens, buttons, rules), not components, props or API fields. Use the PRs merged into `master` since the previous tag through the release PR. Read their descriptions on GitHub and add nothing that did not ship.
 
 Structure, as in popular repositories:
 
