@@ -32,11 +32,13 @@ watch(
 )
 </script>
 <template>
-	<div class="layout" :class="{ 'with-actions': addable || !!$slots.actions }">
+	<div
+		class="layout"
+		:class="{ 'with-add': addable, 'with-actions': !!$slots.actions }"
+	>
 		<section class="card list" :inert="!!$slots.editor">
 			<UiTableHeader
 				class="list__header"
-				:class="{ 'list__header--add': addable }"
 				:title
 				:count="current ? rows.length : 0"
 				:total
@@ -158,12 +160,6 @@ watch(
 .row:focus-visible {
 	outline-offset: -3px;
 }
-@container (max-width:940px) {
-	.layout {
-		grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
-		gap: 16px;
-	}
-}
 .empty {
 	display: flex;
 	flex: 1;
@@ -175,23 +171,27 @@ watch(
 	text-align: center;
 	color: var(--text-muted);
 }
+.with-add .empty,
 .with-actions .empty {
 	overflow: auto;
 	justify-content: safe center;
 }
-.list__header--add {
+.with-add .list__header {
 	--list-action-width: auto;
 	white-space: normal;
 	padding-inline: var(--space-3);
 	gap: 6px;
 }
-.list__header--add :deep(.table-header__actions) {
+.with-add .list__header :deep(.table-header__actions) {
 	flex-shrink: 0;
 }
-.list__header--add :deep(.table-header__line) {
-	font-size: var(--fs-16);
-}
 @container (max-width:940px) {
+	.layout {
+		gap: var(--space-4);
+	}
+	.layout:not(.with-add) {
+		grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
+	}
 	.layout.with-actions {
 		grid-template-columns: minmax(310px, 35%) minmax(0, 1fr);
 	}

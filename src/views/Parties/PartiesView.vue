@@ -111,7 +111,7 @@ async function confirmReset(party: Party) {
 function menuOf(party: Party): RowMenuItems {
 	const adminReason = hasPartyAdminRights(party.role)
 		? undefined
-		: 'Только для администратора пати'
+		: 'Только для администратора партии'
 	const creatorReason = party.role === 'creator' ? undefined : creatorOnlyReason
 	return [
 		{
@@ -145,7 +145,7 @@ function menuOf(party: Party): RowMenuItems {
 			},
 		},
 		{
-			label: 'Очистить пати',
+			label: 'Очистить партию',
 			icon: 'rotate-ccw',
 			danger: true,
 			separatorBefore: true,
@@ -153,7 +153,7 @@ function menuOf(party: Party): RowMenuItems {
 			select: () => confirmReset(party),
 		},
 		{
-			label: 'Удалить пати',
+			label: 'Удалить партию',
 			icon: 'trash-2',
 			danger: true,
 			disabledReason: creatorReason,
@@ -232,9 +232,9 @@ onMounted(load)
 							aria-label="Действия"
 						></span>
 					</div>
-					<div v-if="loading" class="empty" role="status">Загрузка пати…</div>
+					<div v-if="loading" class="empty" role="status">Загрузка партий…</div>
 					<div v-else-if="failed" class="empty" role="status">
-						<span>Не удалось загрузить пати</span>
+						<span>Не удалось загрузить партии</span>
 						<UiButton variant="outline" size="sm" @click="load"
 							>Повторить загрузку</UiButton
 						>
@@ -246,7 +246,7 @@ onMounted(load)
 							class="row row--body"
 							role="row"
 							:items="item.menu"
-							:label="`Действия с пати «${item.party.name}»`"
+							:label="`Действия с партией «${item.party.name}»`"
 							:disabled-reason="blocked ? 'Выполняется запрос' : undefined"
 							show-trigger
 							@click="onOpen(item.party)"
@@ -284,7 +284,7 @@ onMounted(load)
 							</span>
 						</UiRowMenu>
 						<div v-if="!items.length" class="empty" role="status">
-							У вас пока нет пати
+							У вас пока нет партий
 						</div>
 					</template>
 				</div>
@@ -311,8 +311,8 @@ onMounted(load)
 		<ConfirmDialog
 			:location="pages.parties.children.remove"
 			:open="!!removing"
-			:title="`Удалить пати «${removing?.name ?? ''}»?`"
-			text="Пати будет удалена вместе со всеми каталогами, участниками, ресурсами, играми и историей. Восстановить её нельзя."
+			:title="`Удалить партию «${removing?.name ?? ''}»?`"
+			text="Партия будет удалена вместе со всеми каталогами, участниками, ресурсами, играми и историей. Восстановить её нельзя."
 			:busy="partiesStore.busy"
 			hold
 			@close="removing = undefined"
@@ -322,9 +322,9 @@ onMounted(load)
 		<ConfirmDialog
 			:location="pages.parties.children.clear"
 			:open="!!clearing"
-			:title="`Очистить пати «${clearing?.name ?? ''}»?`"
+			:title="`Очистить партию «${clearing?.name ?? ''}»?`"
 			text="У всех участников исчезнут ресурсы, игры, списки желаемого, таймеры, оценки, отзывы, статистика и история. Очки вернутся к стартовым значениям. Участники, настройки, каталоги и пункты колеса сохранятся. Отменить очистку нельзя."
-			ok-label="Очистить пати"
+			ok-label="Очистить партию"
 			:busy="partiesStore.busy"
 			hold
 			@close="clearing = undefined"

@@ -305,12 +305,12 @@ export const interfacePages = {
 		entry: { label: 'Системный параметр', title: 'Параметр' },
 	}),
 	[RouteName.Parties]: accountPage('Партии', {
-		create: { label: 'Создание пати', title: 'Новая пати' },
-		edit: { label: 'Изменение пати' },
+		create: { label: 'Создание партии', title: 'Новая партия' },
+		edit: { label: 'Изменение партии' },
 		transferCreator,
 		leave: leaveParty,
-		clear: { label: 'Очистка пати' },
-		remove: { label: 'Удаление пати' },
+		clear: { label: 'Очистка партии' },
+		remove: { label: 'Удаление партии' },
 	}),
 	[RouteName.Feedback]: accountPage('Обратная связь', {
 		write: { label: 'Новое обращение' },

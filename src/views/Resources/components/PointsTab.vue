@@ -79,7 +79,9 @@ const columns: Column<Balance>[] = [
 		:show-all="route.query.all === '1'"
 		:loading
 		:failed
-		:empty="shared ? 'В пати нет общих очков' : 'В пати пока нет типов очков'"
+		:empty="
+			shared ? 'В партии нет общих очков' : 'В партии пока нет типов очков'
+		"
 		@retry="retry++"
 		@reset="reset()"
 	>

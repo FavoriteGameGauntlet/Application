@@ -84,7 +84,7 @@ const roles = choices(
 	['admin', 'Админ'],
 	['user', 'Игрок'],
 )
-const states = choices(['here', 'В пати'], ['left', 'Вышли'])
+const states = choices(['here', 'В партии'], ['left', 'Вышли'])
 const matchesRole = (m: PartyMember, r: string) =>
 	!r || (r === 'admins' ? hasPartyAdminRights(m.role) : m.role === r)
 const matchesState = (m: PartyMember, state: string) =>
@@ -119,7 +119,7 @@ const rows = computed(() => {
 function removeReason(member: PartyMember) {
 	if (member.login === sessionStore.login)
 		return leavePartyReason(sessionStore.season?.role ?? member.role)
-	if (member.leftDate) return 'Участник выбыл из пати'
+	if (member.leftDate) return 'Участник выбыл из партии'
 	if (member.role === 'creator') return 'Создателя нельзя исключить'
 	if (member.role === 'admin' && !sessionStore.isCreator)
 		return creatorOnlyReason
@@ -133,7 +133,7 @@ function menuOf(member: PartyMember): RowMenuItems {
 			label: 'Изменить',
 			icon: 'pencil',
 			disabledReason: member.leftDate
-				? 'Участник выбыл из пати'
+				? 'Участник выбыл из партии'
 				: sessionStore.readOnlyReason,
 			select: () => {
 				avatarError.value = undefined
@@ -141,9 +141,11 @@ function menuOf(member: PartyMember): RowMenuItems {
 			},
 		},
 		{
-			label: 'Вернуть в пати',
+			label: 'Вернуть в партию',
 			icon: 'rotate-ccw',
-			disabledReason: member.leftDate ? store.addReason : 'Участник уже в пати',
+			disabledReason: member.leftDate
+				? store.addReason
+				: 'Участник уже в партии',
 			select: () => store.restoreMember(member),
 		},
 		{
@@ -157,7 +159,7 @@ function menuOf(member: PartyMember): RowMenuItems {
 			},
 		},
 		{
-			label: ownRow ? 'Выйти из партии' : 'Удалить из пати',
+			label: ownRow ? 'Выйти из партии' : 'Удалить из партии',
 			icon: ownRow ? 'log-out' : 'trash-2',
 			danger: true,
 			disabledReason: removeReason(member),
@@ -182,7 +184,7 @@ const displayNameField = {
 
 const adminField: FormField = {
 	key: 'isAdmin',
-	label: 'Админ пати',
+	label: 'Админ партии',
 	type: 'check',
 }
 
@@ -259,7 +261,7 @@ const onAdd = async (values: FormValues) => {
 			addError.value = `Игрока ${login} нет. Проверь логин: он должен быть зарегистрирован.`
 		} else if (result === 'already-member') {
 			// the backend refuses a member who left as well
-			addError.value = `${login} уже есть в списке. Если он вышел из пати, верни его в списке.`
+			addError.value = `${login} уже есть в списке. Если он вышел из партии, верни его в списке.`
 		}
 	} finally {
 		saving.value = false
@@ -371,7 +373,7 @@ const savedId = usePageState<number | string>('saved')
 		@add="openAdd"
 		:filters="[role, membership]"
 		:columns="columns"
-		title="Участники пати"
+		title="Участники партии"
 		empty="Таких участников нет."
 		:busy="loadingRows"
 		:error="failedRows ? 'Не удалось загрузить участников.' : undefined"
@@ -396,7 +398,7 @@ const savedId = usePageState<number | string>('saved')
 			<UiBadge>{{ partyRoleLabel[member.role] }}</UiBadge>
 			<h3>Участие</h3>
 			<UiBadge dot :tone="member.leftDate ? 'neutral' : 'success'">{{
-				member.leftDate ? 'Вышел' : 'В пати'
+				member.leftDate ? 'Вышел' : 'В партии'
 			}}</UiBadge>
 			<h3>Вступил</h3>
 			{{ formatDate(member.joinedDate) }}
@@ -485,13 +487,13 @@ const savedId = usePageState<number | string>('saved')
 		:open="!!removing"
 		:title="
 			removing && !leaving
-				? `Удалить ${membersStore.nameOf(removing.login)} из пати?`
+				? `Удалить ${membersStore.nameOf(removing.login)} из партии?`
 				: undefined
 		"
 		:text="
 			leaving
 				? `Ты выйдешь из партии «${sessionStore.season?.name ?? ''}».`
-				: 'Участник выйдет из пати. Его записи в журнале останутся.'
+				: 'Участник выйдет из партии. Его записи в журнале останутся.'
 		"
 		:ok-label="leaving ? 'Выйти' : undefined"
 		cancel-label="Оставить"

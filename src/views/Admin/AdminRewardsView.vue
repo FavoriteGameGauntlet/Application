@@ -338,7 +338,6 @@ const savedId = usePageState<number | string>('saved')
 		v-model:query="query"
 		:add-disabled-reason="sessionStore.readOnlyReason"
 		:location
-		:no-add="!isLoaded"
 		@add="openEditor()"
 		:columns="columns"
 		:filters="[category]"

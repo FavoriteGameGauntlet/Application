@@ -18,12 +18,18 @@ const sessionStore = useSessionStore()
 
 <template>
 	<header class="topbar">
-		<AppLogo v-if="!inParty || admin" :height="32" home-link />
+		<div
+			v-if="!inParty || admin"
+			class="topbar__brand"
+			:class="{ 'topbar__brand--admin': admin }"
+		>
+			<AppLogo :height="32" home-link />
+		</div>
 		<button
 			v-if="inParty"
 			class="season"
 			type="button"
-			title="Сменить пати"
+			title="Сменить партию"
 			@click="router.push({ name: RouteName.Parties })"
 		>
 			<span>{{ sessionStore.season?.name }}</span>
@@ -54,11 +60,20 @@ const sessionStore = useSessionStore()
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 12px;
+	gap: var(--space-3);
 	height: var(--topbar-h);
 	padding: 0 24px;
 	background: var(--surface-card);
 	border-bottom: 1px solid var(--border-subtle);
+}
+
+.topbar__brand {
+	display: flex;
+	flex: none;
+}
+
+.topbar__brand--admin {
+	width: calc(var(--sidebar-w) - var(--space-3));
 }
 
 .topbar__spacer {

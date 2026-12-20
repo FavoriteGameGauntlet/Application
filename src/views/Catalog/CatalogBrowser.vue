@@ -282,8 +282,8 @@ const listFilters = computed(() => [
 		:filters="listFilters"
 		:empty
 		:failed="state === 'error'"
-		:addable="admin && !state && !pickedGroup?.system"
-		:add-disabled-reason
+		:addable="admin && !pickedGroup?.system"
+		:add-disabled-reason="state ? empty : addDisabledReason"
 		@add="emit('add', pickedGroup)"
 		@retry="$emit('retry')"
 	>
