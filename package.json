@@ -9,6 +9,8 @@
 	},
 	"scripts": {
 		"dev": "vite",
+		"websocket": "node scripts/websocket.mjs",
+		"websocket:check": "node scripts/websocket.mjs --check",
 		"quantities": "go -C scripts/quantities run . && prettier -w src/utils/quantityForms.ts",
 		"build": "vue-tsc --noEmit && vite build",
 		"preview": "vite preview",
