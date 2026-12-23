@@ -25,6 +25,10 @@ export const choiceRule = ({ min, max }: Pick<ChoiceGroup, 'min' | 'max'>) => {
 	return `Выбери от ${min} до ${max}`
 }
 
+export const groupTitle = (groups: { name: string }[], index: number) =>
+	groups[index].name.trim() ||
+	(groups.length > 1 ? 'Группа ' + (index + 1) : '')
+
 export const hasGroups = (entries?: ResourceActionRow[]) =>
 	!!entries?.some((e) => e.choice)
 
@@ -39,7 +43,7 @@ export function groupActions(
 			always: [],
 			groups: [
 				{
-					name: 'Что применить',
+					name: '',
 					min: optional ? 0 : 1,
 					max: mode === 'one' ? 1 : entries.length,
 					options: entries.map((row) => ({ name: '', rows: [row] })),
@@ -55,7 +59,7 @@ export function groupActions(
 			continue
 		}
 		const group = (result.groups[c.group - 1] ??= {
-			name: c.groupName,
+			name: c.groupName.trim(),
 			min: c.min,
 			max: c.max,
 			options: [],
@@ -78,8 +82,18 @@ export function resolveActions(list: ActionGroups, picks: Picks) {
 		const options = group.options.filter((_, k) =>
 			picks[i]?.includes(String(k)),
 		)
-		if (!problem && (options.length < group.min || options.length > group.max))
-			problem = 'Выбор в группе «' + (group.name || String(i + 1)) + '»'
+		if (
+			!problem &&
+			(options.length < group.min || options.length > group.max)
+		) {
+			if (group.name) problem = 'Выбор в группе «' + group.name + '»'
+			else if (list.groups.length > 1)
+				problem = 'Сделай выбор в группе ' + (i + 1)
+			else if (options.length > group.max) problem = choiceRule(group)
+			else
+				problem =
+					'Осталось выбрать ' + quantity(group.min - options.length, 'вариант')
+		}
 		for (const option of options) {
 			for (const row of option.rows) {
 				selected.push(row)

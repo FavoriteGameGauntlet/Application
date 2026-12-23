@@ -9,7 +9,7 @@ import {
 	type GroupDraft,
 } from '../utils/actionDraft'
 import { parseActions, parsedRows } from '../utils/formRows'
-import { choiceRule } from '../utils/applyMode'
+import { choiceRule, groupTitle } from '../utils/applyMode'
 import { entryChange, withPointUnit } from '../utils/formatResource'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import { useResourcesStore } from '../stores/resourcesStore'
@@ -45,6 +45,7 @@ const resources = useResourcesStore()
 const fixed = ref(!draft.value.always.length)
 const open = ref('')
 const config = ref('')
+const showName = ref(false)
 const preview = ref(false)
 const drop = ref<{ id: string; desc: string; note?: string }>()
 const prefix = useId()
@@ -91,6 +92,7 @@ function show(id: string, focus = false) {
 function configure(g: GroupDraft, focus = false) {
 	const id = keyOf(g)
 	config.value = config.value === id ? '' : id
+	showName.value = !!g.name.trim()
 	if (config.value) void locate(id, focus)
 }
 function addGroup() {
@@ -114,8 +116,7 @@ function addOption(g: GroupDraft) {
 			},
 		],
 	})
-	if (g.name.trim() && +g.max <= g.options.length && +g.min <= +g.max)
-		config.value = ''
+	if (+g.max <= g.options.length && +g.min <= +g.max) config.value = ''
 	show(keyOf(g.options[g.options.length - 1]), true)
 }
 function remove() {
@@ -176,8 +177,10 @@ function remove() {
 					:aria-expanded="config === keyOf(g)"
 					@click="configure(g)"
 				>
-					<span class="kicker">Группа выбора {{ i + 1 }}</span>
-					<strong>{{ g.name || 'Новая группа' }}</strong>
+					<span v-if="g.name.trim()" class="kicker"
+						>Группа выбора {{ i + 1 }}</span
+					>
+					<strong>{{ groupTitle(draft.groups, i) || 'Группа выбора' }}</strong>
 				</button>
 				<div class="actions">
 					<button
@@ -185,7 +188,7 @@ function remove() {
 						v-if="config !== keyOf(g)"
 						class="edit-rule"
 						@click="configure(g)"
-						:aria-label="'Изменить правило группы ' + g.name"
+						:aria-label="'Изменить правило группы ' + (g.name.trim() || i + 1)"
 					>
 						<UiBadge
 							:tone="
@@ -198,7 +201,7 @@ function remove() {
 					</button>
 					<UiIconButton
 						type="button"
-						:label="'Настроить группу ' + g.name"
+						:label="'Настроить группу ' + (g.name.trim() || i + 1)"
 						size="sm"
 						:icon="config === keyOf(g) ? 'chevron-up' : 'settings'"
 						@click="configure(g, true)"
@@ -207,11 +210,13 @@ function remove() {
 						type="button"
 						size="sm"
 						icon="trash-2"
-						:label="'Удалить группу ' + g.name"
+						:label="'Удалить группу ' + (g.name.trim() || i + 1)"
 						@click="
 							drop = {
 								id: keyOf(g),
-								desc: 'группу «' + (g.name || 'Новая группа') + '»',
+								desc: g.name.trim()
+									? 'группу «' + g.name.trim() + '»'
+									: 'группу ' + (i + 1),
 								note: 'Вместе с ней удалятся все варианты этой группы.',
 							}
 						"
@@ -219,13 +224,17 @@ function remove() {
 				</div>
 			</div>
 			<div v-if="config === keyOf(g)" class="group-setup">
+				<UiAddLink v-if="!showName" class="add-name" @click="showName = true"
+					>Название группы</UiAddLink
+				>
 				<UiInput
+					v-else
 					v-model="g.name"
+					:auto-focus="!g.name.trim()"
 					sub
 					label="Название группы"
 					:max-length="128"
 					placeholder="Например, Снаряжение"
-					:invalid="!g.name.trim()"
 				/>
 				<UiInput
 					v-model="g.min"
@@ -466,6 +475,10 @@ button:not(.ui-button, .ui-icon-button, .ui-add-link) {
 }
 .actions .ui-badge {
 	margin-right: 5px;
+}
+.add-name {
+	align-self: center;
+	justify-self: start;
 }
 .group-setup {
 	display: grid;

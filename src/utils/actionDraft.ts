@@ -54,7 +54,6 @@ export function actionProblem(draft: ActionDraft): FormProblem | undefined {
 	if (required) return required
 	for (const [i, g] of draft.groups.entries()) {
 		const error = (text: string) => ({ text, group: i })
-		if (!g.name.trim()) return error('Введи название группы')
 		if (!/^\d+$/.test(g.min))
 			return error('Минимум должен быть целым числом от нуля')
 		if (!/^\d+$/.test(g.max) || +g.max < 1)
@@ -104,7 +103,7 @@ export function actionInput({
 		flatMode !== 'all' &&
 		!always.length &&
 		groups.length === 1 &&
-		first.name === 'Что применить' &&
+		!first.name.trim() &&
 		first.options.every((o) => o.rows.length === 1 && !o.name.trim()) &&
 		+first.min <= 1 &&
 		(+first.max === 1 || +first.max === first.options.length)

@@ -1,4 +1,9 @@
-import { groupActions, hasGroups, type ActionGroups } from '../utils/applyMode'
+import {
+	choiceRule,
+	groupActions,
+	hasGroups,
+	type ActionGroups,
+} from '../utils/applyMode'
 import { isPickedResource, isTransfer, resourceNoun } from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import type {
@@ -144,9 +149,9 @@ function wheelSections(entry: CatalogEntry): Section[] {
 
 export function actionSummary(source: Actions) {
 	if (source.entries && hasGroups(source.entries)) {
-		const { always, groups } = groupActions(source.entries)
-		if (!always.length && groups.length === 1)
-			return { text: groups[0].name || 'Группа выбора' }
+		const { groups } = groupActions(source.entries)
+		if (groups.length === 1)
+			return { text: groups[0].name || choiceRule(groups[0]) }
 		return { text: quantity(groups.length, 'группа') + ' выбора' }
 	}
 	if (source.applyMode === 'one') return { text: 'Одно действие на выбор' }

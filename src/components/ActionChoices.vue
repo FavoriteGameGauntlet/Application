@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	choiceRule,
+	groupTitle,
 	type ActionGroups,
 	type Picks,
 	type ActionOption,
@@ -17,6 +18,7 @@ const { list, blocked } = defineProps<{
 	list: ActionGroups
 	blocked?: (option: ActionOption) => boolean
 }>()
+const title = (i: number) => groupTitle(list.groups, i)
 function options(i: number) {
 	const group = list.groups[i]
 	const result = group.options.map((o, k) => ({
@@ -50,25 +52,27 @@ function select(i: number, values: string[]) {
 			v-for="(g, i) in list.groups"
 			:key="i"
 			class="group"
-			:title="g.name || 'Группа выбора ' + (i + 1)"
+			:title="title(i) || choiceRule(g)"
 		>
-			<template #aside>
+			<template v-if="picks || title(i)" #aside>
 				<UiCounter
 					v-if="picks"
 					:value="picks[i]?.filter((v) => v !== 'none').length ?? 0"
 					:max="g.max"
 					show-meter
-					:label="'Выбрано в группе ' + g.name"
+					:label="
+						title(i) ? title(i) + ', выбрано вариантов' : 'Выбрано вариантов'
+					"
 				/>
 				<UiBadge v-else tone="accent">{{ choiceRule(g) }}</UiBadge>
 			</template>
 			<template v-if="picks">
-				<div class="rule">{{ choiceRule(g) }}</div>
+				<div v-if="title(i)" class="rule">{{ choiceRule(g) }}</div>
 				<UiPickList
 					:model-value="picks[i] ?? []"
 					@update:model-value="select(i, $event)"
 					:options="options(i)"
-					:label="g.name"
+					:label="title(i) || choiceRule(g)"
 					:limit="g.max"
 					arrow-navigation
 				>
