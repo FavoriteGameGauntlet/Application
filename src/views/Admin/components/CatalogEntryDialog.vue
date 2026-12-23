@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { pointVisibility } from '../../../components/catalogTable'
 import { nameMaxLength } from '../../../constants/nameLimits'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type {
 	CatalogEntry,
 	CatalogEntryInput,
@@ -19,38 +19,32 @@ import {
 	type FormValues,
 	type TriggerFormRow,
 } from '../../../components/formDialog'
-import {
-	actionSkipsField,
-	manualChangeField,
-} from '../../../components/formDialog'
+import { manualChangeField } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { grantModifierConflict } from '../../../utils/condition'
 import { useConditionsStore } from '../../../stores/conditionsStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { catalogEditors } from '../../../interface/application'
-import { applyModeOptions } from '../../../utils/applyMode'
+import {
+	actionDraft,
+	actionsField,
+	formActions,
+} from '../../../utils/actionDraft'
 import { formatSpanExact, parseSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
 	effectTriggersToForm,
-	actionsToForm,
 	modifiersToForm,
 	parsedRows,
 	parseEffectTriggers,
-	parseActions,
 	parseModifiers,
 	parseTriggers,
 	problemOf,
 	triggersToForm,
 } from '../../../utils/formRows'
-import type {
-	ApplyMode,
-	ItemCondition,
-	ResourceActionRow,
-	PerkAbility,
-} from '../../../api-facade/contracts'
+import type { ItemCondition, PerkAbility } from '../../../api-facade/contracts'
 
 type Props = {
 	busy: boolean
@@ -117,20 +111,8 @@ const durationPresets = [
 	{ value: 'custom', label: 'Своё' },
 ]
 
-const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`
-
-/** without rows there is nothing to pick from, so the change applies in full: a pick mode would refuse every use */
-const hasEntries = ref(false)
-const hasEndEntries = ref(false)
-const hasAbilityEntries = ref(false)
-
-const applies = (key: string, hasRows: boolean): FormField => ({
-	key,
-	type: 'segment',
-	label: 'Что применяется',
-	options: applyModeOptions,
-	...(!hasRows && { forced: 'all' }),
-})
+// Leave room for the longest unit label and a full 255/255 counter.
+const pointColumns = 'repeat(auto-fit, minmax(min(154px, 100%), 1fr))'
 
 const itemRequirements = Object.entries(itemConditionLabels).map(
 	([value, text]) => ({ value, ...text }),
@@ -145,7 +127,7 @@ const sections = computed<FormSection[]>(() => {
 				{ fields: common },
 				{
 					title: 'Формы единиц',
-					columns: columns(3),
+					columns: pointColumns,
 					fields: [
 						{
 							key: 'unit1',
@@ -169,7 +151,7 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					title: 'Правила',
-					columns: columns(2),
+					columns: 'repeat(2, minmax(0, 1fr))',
 					fields: [
 						{
 							key: 'visibility',
@@ -182,7 +164,7 @@ const sections = computed<FormSection[]>(() => {
 					],
 				},
 				{
-					columns: columns(3),
+					columns: pointColumns,
 					fields: [
 						wholeField(
 							{
@@ -207,20 +189,6 @@ const sections = computed<FormSection[]>(() => {
 				{
 					fields: [
 						...common,
-						{
-							key: 'entries',
-							label: 'При использовании',
-							type: 'rows',
-							variant: 'action',
-							empty:
-								'Что произойдёт, когда игрок применит предмет. Например: владелец получает 10 золота.',
-							addLabel: 'Действие',
-							aside: applies('applies', hasEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'entries'))),
-						},
-						actionSkipsField('allowActionSkips'),
-						manualChangeField('isManualChange'),
 						wholeField(
 							{
 								key: 'usesMax',
@@ -248,6 +216,18 @@ const sections = computed<FormSection[]>(() => {
 									: undefined
 							},
 						},
+					],
+				},
+				{
+					tab: 'actions',
+					fields: [
+						{
+							...actionsField('entries'),
+							actionPreview: (values) => ({
+								conditions: values.conditions as ItemCondition[],
+							}),
+						},
+						manualChangeField('isManualChange'),
 					],
 				},
 			]
@@ -287,21 +267,12 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
-						{
-							key: 'endCountOn',
-							type: 'check',
-							label: 'Завершается по счётчику событий',
-						},
-						{
-							key: 'endChangeOn',
-							type: 'check',
-							label: 'Изменения при завершении',
-						},
 					],
 				},
 				{
 					tab: 'counter',
 					fields: [
+						{ key: 'endCountOn', type: 'check', label: 'Счётчик событий' },
 						wholeField(
 							{
 								key: 'endEventCount',
@@ -326,16 +297,11 @@ const sections = computed<FormSection[]>(() => {
 					tab: 'end',
 					fields: [
 						{
-							key: 'endEntries',
-							label: 'Изменения',
-							type: 'rows',
-							variant: 'action',
-							addLabel: 'Изменение',
-							aside: applies('endApplies', hasEndEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'endEntries'))),
+							key: 'endChangeOn',
+							type: 'check',
+							label: 'Изменения при завершении',
 						},
-						actionSkipsField('endAllowActionSkips'),
+						actionsField('endEntries'),
 						manualChangeField('endIsManualChange'),
 					],
 				},
@@ -346,49 +312,51 @@ const sections = computed<FormSection[]>(() => {
 				label: 'Пока перк у игрока',
 				type: 'rows',
 				variant: 'modifier',
-				empty: 'Очки, которые перк меняет сам. Можно оставить пустым.',
+				detail: 'modifiers',
 				addLabel: 'Изменение очков',
 				check: (values) =>
 					problemOf(parseModifiers(rowsOf(values, 'modifiers'))),
 			}
 
-			const perkFields = [...common, modifiers]
+			const perkFields = [
+				{
+					...nameField,
+					placeholder: 'Название перка',
+				},
+				{ ...descriptionField, optional: false, placeholder: 'Необязательно' },
+				modifiers,
+			]
 
 			const limited = { key: 'abilityLimit', is: 'limited' }
 
 			return [
 				{
 					tab: 'perk',
+					fields: [...perkFields],
+				},
+				{
+					tab: 'ability',
 					fields: [
-						...perkFields,
 						{
 							key: 'abilityOn',
 							type: 'check',
 							label: 'Активируемая способность',
 						},
-					],
-				},
-				{
-					tab: 'ability',
-					fields: [
 						{
-							key: 'abilityEntries',
-							label: 'Когда игрок применяет',
-							type: 'rows',
-							variant: 'action',
-							addLabel: 'Действие',
-							aside: applies('abilityApplies', hasAbilityEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'abilityEntries'))),
+							...actionsField('abilityEntries'),
+							previewWhenEmpty: true,
+							actionPreview: (values) => ({
+								description: textOf(values, 'description'),
+								modifiers: rowsOf(values, 'modifiers'),
+								manual: values.abilityIsManualChange === true,
+							}),
 						},
-						actionSkipsField('abilityAllowActionSkips'),
 						manualChangeField('abilityIsManualChange'),
 					],
 				},
 				{
 					tab: 'ability',
-					title: 'Сколько раз',
-					columns: '96px 156px minmax(0, 1fr)',
+					page: 'limit',
 					aside: {
 						key: 'abilityLimit',
 						type: 'segment',
@@ -420,10 +388,17 @@ const sections = computed<FormSection[]>(() => {
 							0,
 						),
 						{
-							key: 'abilityRenewal',
-							label: 'Полное восстановление раз в',
-							type: 'span',
+							key: 'abilityRenews',
+							label: 'Полное восстановление',
+							type: 'check',
 							when: limited,
+						},
+						{
+							key: 'abilityRenewal',
+							label: 'Период',
+							type: 'span',
+							required: 'период восстановления',
+							when: { key: 'abilityRenews', is: true },
 							check: (values) => {
 								const seconds = numberOf(values, 'abilityRenewal')
 
@@ -439,13 +414,12 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'ability',
-					title: 'Заряды',
-					columns: '200px',
+					page: 'charges',
 					fields: [
 						wholeField(
 							{
 								key: 'abilityCharges',
-								label: 'На одно использование',
+								label: 'Зарядов на одно использование',
 								when: limited,
 							},
 							'Заряды должны быть целым числом от 0',
@@ -455,9 +429,12 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'ability',
+					page: 'charges',
+					title: 'Триггеры',
 					fields: [
 						{
 							key: 'abilityTriggers',
+							detail: 'triggers',
 							label: 'Триггеры',
 							type: 'triggers',
 							addLabel: 'Триггер',
@@ -470,32 +447,88 @@ const sections = computed<FormSection[]>(() => {
 	}
 })
 
+function counterValues(condition?: CatalogEntry['endCondition']): FormValues {
+	return {
+		endCountOn: condition != null,
+		endEventCount: condition ? String(condition.eventCount) : '',
+		endTriggers: effectTriggersToForm(condition?.triggers ?? []),
+	}
+}
+
+function completionValues(change?: CatalogEntry['endChange']): FormValues {
+	return {
+		endChangeOn: change != null,
+		endEntries: actionDraft(change),
+		endIsManualChange: change?.isManualChange ?? false,
+	}
+}
+
+function abilityValues(ability?: PerkAbility | null): FormValues {
+	return {
+		abilityEntries: actionDraft(ability ?? undefined),
+		abilityIsManualChange: ability?.isManualChange ?? false,
+		abilityUsesMax: ability?.uses ? String(ability.uses.max) : '3',
+		abilityUsesStart: ability?.uses ? String(ability.uses.start) : '1',
+		abilityCharges: String(ability?.chargesMax ?? 0),
+		abilityTriggers: triggersToForm(ability?.triggers ?? []),
+		abilityRenews: !!ability?.renewalPeriod,
+		abilityRenewal: ability?.renewalPeriod ? String(ability.renewalPeriod) : '',
+		abilityOn: !!ability,
+		abilityLimit: ability?.uses ? 'limited' : 'unlimited',
+	}
+}
+
 const tabs = computed<FormTab[] | undefined>(() => {
+	if (kind === 'items')
+		return [
+			{ key: 'item', label: catalogEditors.items.children.basic.label },
+			{ key: 'actions', label: catalogEditors.items.children.actions.label },
+		]
 	if (kind === 'effects')
 		return [
-			{ key: 'effect', label: catalogEditors.effects.label },
+			{ key: 'effect', label: catalogEditors.effects.children.basic.label },
 			{
 				key: 'counter',
 				label: catalogEditors.effects.children.counter.label,
-				when: { key: 'endCountOn', is: true },
+				optional: {
+					key: 'endCountOn',
+					addLabel: 'Добавить счётчик событий',
+					removeLabel: 'Удалить счётчик',
+					removeText: 'Количество событий и триггеры счётчика будут удалены.',
+					defaults: counterValues(),
+				},
 			},
 			{
 				key: 'end',
 				label: catalogEditors.effects.children.end.label,
-				when: { key: 'endChangeOn', is: true },
+				optional: {
+					key: 'endChangeOn',
+					addLabel: 'Добавить изменения при завершении',
+					removeLabel: 'Удалить изменения при завершении',
+					removeText:
+						'Все действия, группы выбора и настройка ручного изменения будут удалены.',
+					defaults: completionValues(),
+				},
 			},
 		]
 
 	if (kind !== 'perks') return undefined
 
-	const perk = { key: 'perk', label: catalogEditors.perks.label }
-
+	const { basic, ability } = catalogEditors.perks.children
 	return [
-		perk,
+		{ key: 'perk', label: basic.label },
 		{
 			key: 'ability',
-			label: catalogEditors.perks.children.ability.label,
-			when: { key: 'abilityOn', is: true },
+			label: ability.label,
+			initial: !!entry,
+			optional: {
+				key: 'abilityOn',
+				addLabel: 'Добавить способность',
+				removeLabel: 'Удалить способность',
+				removeText:
+					'Все действия, группы выбора и настройки использования этой способности будут удалены.',
+				defaults: abilityValues(),
+			},
 		},
 	]
 })
@@ -515,39 +548,15 @@ const initial = computed<FormValues>(() => ({
 	unit1: entry?.unitForms?.one ?? '',
 	unit2: entry?.unitForms?.several ?? '',
 	unit5: entry?.unitForms?.many ?? '',
-	entries: actionsToForm(entry?.entries ?? []),
-	applies: entry?.applyMode ?? 'all',
-	allowActionSkips: entry?.allowActionSkips ?? false,
+	entries: actionDraft(entry),
 	isManualChange: entry?.isManualChange ?? false,
 	conditions: entry?.conditions ?? [],
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
-	endEntries: actionsToForm(entry?.endChange?.entries ?? []),
-	endApplies: entry?.endChange?.applyMode ?? 'all',
-	endAllowActionSkips: entry?.endChange?.allowActionSkips ?? false,
-	endIsManualChange: entry?.endChange?.isManualChange ?? false,
-	abilityEntries: actionsToForm(entry?.ability?.entries ?? []),
-	abilityApplies: entry?.ability?.applyMode ?? 'all',
-	abilityAllowActionSkips: entry?.ability?.allowActionSkips ?? false,
-	abilityIsManualChange: entry?.ability?.isManualChange ?? false,
-	abilityUsesMax: entry?.ability?.uses ? String(entry.ability.uses.max) : '',
-	abilityUsesStart: entry?.ability?.uses
-		? String(entry.ability.uses.start)
-		: '',
-	abilityCharges: entry?.ability ? String(entry.ability.chargesMax) : '',
-	abilityTriggers: triggersToForm(entry?.ability?.triggers ?? []),
-	abilityRenewal: entry?.ability?.renewalPeriod
-		? String(entry.ability.renewalPeriod)
-		: '',
-	abilityOn: entry ? !!entry.ability : false,
-	abilityLimit: entry?.ability?.uses ? 'limited' : 'unlimited',
+	...counterValues(entry?.endCondition),
+	...completionValues(entry?.endChange),
+	...abilityValues(entry?.ability),
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
-	endCountOn: entry?.endCondition != null,
-	endChangeOn: entry?.endChange != null,
-	endEventCount: entry?.endCondition
-		? String(entry.endCondition.eventCount)
-		: '',
-	endTriggers: effectTriggersToForm(entry?.endCondition?.triggers ?? []),
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -596,7 +605,7 @@ const checks = computed<FormCheck[]>(() => {
 					check: (values) =>
 						(values.conditions as ItemCondition[]).some((c) =>
 							c.startsWith('target_'),
-						) && !rowsOf(values, 'entries').some(actsOnChosen)
+						) && !formActions(values, 'entries').entries.some(actsOnChosen)
 							? 'Для условий про цели должна быть строка с выбранным игроком'
 							: undefined,
 				},
@@ -612,6 +621,14 @@ const checks = computed<FormCheck[]>(() => {
 									conditions.list,
 									resources.pointTypes,
 								)
+							: undefined,
+				},
+				{
+					fields: ['abilityUsesStart'],
+					check: (values) =>
+						Number(values.abilityUsesStart) > Number(values.abilityUsesMax) &&
+						textOf(values, 'abilityUsesMax')
+							? 'Начальное количество не может быть больше максимума'
 							: undefined,
 				},
 				{
@@ -643,7 +660,7 @@ const checks = computed<FormCheck[]>(() => {
 					fields: ['endEntries', 'endIsManualChange'],
 					check: (values) =>
 						values.endChangeOn === true &&
-						rowsOf(values, 'endEntries').length === 0 &&
+						formActions(values, 'endEntries').entries.length === 0 &&
 						values.endIsManualChange !== true
 							? 'При завершении должно быть изменение или ручное изменение'
 							: undefined,
@@ -664,13 +681,11 @@ const endTriggersOf = (values: FormValues) =>
 const abilityOf = (values: FormValues): PerkAbility | null => {
 	if (values.abilityOn !== true) return null
 
-	const applyMode = textOf(values, 'abilityApplies') as ApplyMode
-	const allowActionSkips = values.abilityAllowActionSkips === true
-	const isManualChange = values.abilityIsManualChange === true
-	const entries: ResourceActionRow[] = parsedRows(
-		parseActions(rowsOf(values, 'abilityEntries')),
+	const { applyMode, allowActionSkips, entries } = formActions(
+		values,
+		'abilityEntries',
 	)
-
+	const isManualChange = values.abilityIsManualChange === true
 	// without a limit there are no charges and no renewal
 	if (textOf(values, 'abilityLimit') !== 'limited') {
 		return {
@@ -683,7 +698,9 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 		}
 	}
 
-	const renewalPeriod = numberOf(values, 'abilityRenewal')
+	const renewalPeriod = values.abilityRenews
+		? numberOf(values, 'abilityRenewal')
+		: undefined
 
 	return {
 		applyMode,
@@ -698,12 +715,6 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 		...(renewalPeriod !== undefined && { renewalPeriod }),
 		triggers: parseTriggers(triggersOf(values)),
 	}
-}
-
-const onChange = (values: FormValues) => {
-	hasEntries.value = rowsOf(values, 'entries').length > 0
-	hasEndEntries.value = rowsOf(values, 'endEntries').length > 0
-	hasAbilityEntries.value = rowsOf(values, 'abilityEntries').length > 0
 }
 
 const onSave = (values: FormValues) => {
@@ -727,12 +738,10 @@ const onSave = (values: FormValues) => {
 	}
 
 	if (kind === 'items') {
-		input.entries = parsedRows(parseActions(rowsOf(values, 'entries')))
-		input.applyMode = textOf(values, 'applies') as ApplyMode
+		Object.assign(input, formActions(values, 'entries'))
 		input.isManualChange = values.isManualChange === true
 		input.usesMax = Number(textOf(values, 'usesMax'))
 		input.conditions = values.conditions as ItemCondition[]
-		input.allowActionSkips = values.allowActionSkips === true
 	}
 
 	if (kind === 'effects' || kind === 'perks') {
@@ -741,14 +750,10 @@ const onSave = (values: FormValues) => {
 
 	if (kind === 'effects') {
 		const preset = textOf(values, 'durationPreset')
-		const entries = parsedRows(parseActions(rowsOf(values, 'endEntries')))
-		const isManualChange = values.endIsManualChange === true
 		if (values.endChangeOn === true)
 			input.endChange = {
-				allowActionSkips: values.endAllowActionSkips === true,
-				applyMode: textOf(values, 'endApplies') as ApplyMode,
-				entries,
-				isManualChange,
+				...formActions(values, 'endEntries'),
+				isManualChange: values.endIsManualChange === true,
 			}
 
 		input.duration =
@@ -787,6 +792,7 @@ const onSave = (values: FormValues) => {
 	<FormDialog
 		inline
 		:location="catalogEditors[kind]"
+		:defer-missing="!entry"
 		:title-resource="
 			entry && {
 				kind: 'catalog',
@@ -808,7 +814,6 @@ const onSave = (values: FormValues) => {
 		:initial
 		:submit-label
 		@close="emit('close')"
-		@change="onChange"
 		@save="onSave"
 	/>
 </template>

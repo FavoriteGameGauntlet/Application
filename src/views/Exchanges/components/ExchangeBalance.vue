@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import UiCounter from '../../../components/ui/UiCounter.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
 import type { ExchangeRow } from '../exchange'
 
-const { row, inList } = defineProps<{
+const { row } = defineProps<{
 	row: ExchangeRow
-	inList?: boolean
 }>()
 const hint = computed(() =>
 	row.minimum
@@ -24,16 +23,6 @@ const anchor = useTemplateRef<HTMLElement>('anchor')
 const open = ref(false)
 const show = () => (open.value = true)
 const hide = () => (open.value = false)
-let target: HTMLElement | null
-onMounted(() => {
-	target = inList ? (anchor.value?.closest('button') ?? null) : anchor.value
-	target?.addEventListener('focus', show)
-	target?.addEventListener('blur', hide)
-})
-onBeforeUnmount(() => {
-	target?.removeEventListener('focus', show)
-	target?.removeEventListener('blur', hide)
-})
 </script>
 <template>
 	<span
@@ -46,8 +35,10 @@ onBeforeUnmount(() => {
 		v-else
 		ref="anchor"
 		class="stock"
-		:class="{ 'stock--short': row.missing, 'stock--hint': hint && !inList }"
-		:tabindex="hint && !inList ? 0 : undefined"
+		:class="{ 'stock--short': row.missing, 'stock--hint': hint }"
+		:tabindex="hint ? 0 : undefined"
+		@focus="show"
+		@blur="hide"
 		@mouseenter="show"
 		@mouseleave="hide"
 	>

@@ -1,43 +1,106 @@
-import type { ApplyMode } from '../api-facade/contracts'
+import type { ApplyMode, ResourceActionRow } from '../api-facade/contracts'
+import { quantity } from './quantity'
 
-/** the names of the modes, as the segment of a section header and the facts of a row show them */
-export const applyModeLabels: Record<ApplyMode, string> = {
-	all: 'Все',
-	any: 'Несколько',
-	one: 'Одно',
+export type ActionOption = { name: string; rows: ResourceActionRow[] }
+export type ChoiceGroup = {
+	name: string
+	min: number
+	max: number
+	options: ActionOption[]
+}
+export type ActionGroups = {
+	always: ResourceActionRow[]
+	groups: ChoiceGroup[]
+}
+export type Picks = Record<number, string[]>
+
+export const choiceRule = ({ min, max }: Pick<ChoiceGroup, 'min' | 'max'>) => {
+	if (!max || min > max) return 'Проверь границы'
+	if (!min)
+		return max === 1 ? 'Можно пропустить' : `До ${max}, можно пропустить`
+	if (min === max)
+		return min === 1
+			? 'Выбери один вариант'
+			: 'Выбери ровно ' + quantity(min, 'вариант')
+	return `Выбери от ${min} до ${max}`
 }
 
-/** the options of the segment that sets the mode in an admin form */
-export const applyModeOptions = (
-	Object.keys(applyModeLabels) as ApplyMode[]
-).map((value) => ({ value, label: applyModeLabels[value] }))
+export const groupTitle = (groups: { name: string }[], index: number) =>
+	groups[index].name.trim() ||
+	(groups.length > 1 ? 'Группа ' + (index + 1) : '')
 
-/** the user picks the entries to apply, not all of them are applied */
-export const picksEntries = (mode: ApplyMode | undefined) =>
-	mode !== undefined && mode !== 'all'
+export const hasGroups = (entries?: ResourceActionRow[]) =>
+	!!entries?.some((e) => e.choice)
 
-/** how many entries the user may pick: one, or any number from one up */
-export const pickLimit = (mode: ApplyMode | undefined) =>
-	mode === 'one' ? 1 : undefined
-
-export const noActionChoice = { value: 'none', label: 'Без действий' }
-
-export const pickedEntryIds = (values: string[]) =>
-	values.filter((id) => id !== noActionChoice.value).map(Number)
-
-/** the picked entries are enough for a use in this mode */
-export const isPickComplete = (
-	mode: ApplyMode | undefined,
-	picked: number[],
+export function groupActions(
+	entries: ResourceActionRow[],
+	mode: ApplyMode = 'all',
 	optional = false,
-) =>
-	(optional && picked.length === 0) ||
-	!picksEntries(mode) ||
-	(mode === 'one' ? picked.length === 1 : picked.length > 0)
+): ActionGroups {
+	if (!hasGroups(entries)) {
+		if (mode === 'all') return { always: entries, groups: [] }
+		return {
+			always: [],
+			groups: [
+				{
+					name: '',
+					min: optional ? 0 : 1,
+					max: mode === 'one' ? 1 : entries.length,
+					options: entries.map((row) => ({ name: '', rows: [row] })),
+				},
+			],
+		}
+	}
+	const result: ActionGroups = { always: [], groups: [] }
+	for (const row of entries) {
+		const c = row.choice
+		if (!c) {
+			result.always.push(row)
+			continue
+		}
+		const group = (result.groups[c.group - 1] ??= {
+			name: c.groupName.trim(),
+			min: c.min,
+			max: c.max,
+			options: [],
+		})
+		const option = (group.options[c.option - 1] ??= {
+			name: c.optionName,
+			rows: [],
+		})
+		option.rows.push(row)
+	}
+	return result
+}
 
-/** how a side of an exchange applies its listed resources */
-export const applyModeFacts: Record<ApplyMode, string> = {
-	all: 'Все перечисленные ресурсы',
-	any: 'Один или несколько вариантов',
-	one: 'Один вариант на выбор',
+// One control selects a whole option. The API takes every selected action ID in catalogue order.
+export function resolveActions(list: ActionGroups, picks: Picks) {
+	const selected = [...list.always]
+	const ids: number[] = []
+	let problem = ''
+	for (const [i, group] of list.groups.entries()) {
+		const options = group.options.filter((_, k) =>
+			picks[i]?.includes(String(k)),
+		)
+		if (
+			!problem &&
+			(options.length < group.min || options.length > group.max)
+		) {
+			if (group.name) problem = 'Выбор в группе «' + group.name + '»'
+			else if (list.groups.length > 1)
+				problem = 'Сделай выбор в группе ' + (i + 1)
+			else if (options.length > group.max) problem = choiceRule(group)
+			else
+				problem =
+					'Осталось выбрать ' + quantity(group.min - options.length, 'вариант')
+		}
+		for (const option of options) {
+			for (const row of option.rows) {
+				selected.push(row)
+				if (row.entryId != null) ids.push(row.entryId)
+				else problem = 'Обнови список действий'
+			}
+		}
+	}
+	return { selected, ids, problem }
 }

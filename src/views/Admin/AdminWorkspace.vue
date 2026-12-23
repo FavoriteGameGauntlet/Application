@@ -286,11 +286,9 @@ function scroll(event: WheelEvent) {
 			:open="!!closing"
 			:location="navigation.closeTab"
 			:text="
-				'Несохранённые изменения в разделе «' +
-				find(closing?.id)?.label +
-				'» будут потеряны.'
+				'Изменения в разделе «' + find(closing?.id)?.label + '» будут потеряны.'
 			"
-			ok-label="Закрыть без сохранения"
+			ok-label="Закрыть"
 			cancel-label="Остаться"
 			@close="closing = undefined"
 			@confirm="closing && remove(closing)"

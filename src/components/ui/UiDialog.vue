@@ -32,10 +32,13 @@ const { trigger } = useResourceCard()
 
 type Props = {
 	inline?: boolean
+	focusDialog?: boolean
+	responsive?: boolean
 	position?: ScrollPosition
 	location: InterfaceLocation
 	open?: boolean
 	title?: string
+	closeLabel?: string
 	titleResource?: CardSource
 	/** one line under the title; facts of different kinds go in an array, a line each */
 	subtitle?: string | string[]
@@ -45,13 +48,17 @@ type Props = {
 	layout?: 'split'
 	/** the dialog is a form: the footer buttons submit it, and so does Enter */
 	asForm?: boolean
+	/** A confirmation or preview has focus. */
+	suspended?: boolean
 }
 
 const {
 	inline,
+	focusDialog,
 	open = true,
 	width = 480,
 	layout,
+	suspended,
 	asForm,
 	subtitle,
 } = defineProps<Props>()
@@ -67,9 +74,14 @@ const subtitleLines = computed(() =>
 const emit = defineEmits<{ close: []; submit: [] }>()
 
 const dialog = useTemplateRef<HTMLElement>('dialog')
+defineExpose({
+	scrollToStart: () =>
+		dialog.value?.querySelector('.ui-dialog__body')?.scrollTo(0, 0),
+})
 
 watchPostEffect(() => {
-	if (layout === 'split') dialog.value?.focus()
+	if (layout === 'split' || focusDialog)
+		dialog.value?.focus({ preventScroll: true })
 })
 
 function keepFocus(event: KeyboardEvent) {
@@ -109,9 +121,10 @@ function keepsEnter(target: EventTarget | null) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+	if (suspended || event.defaultPrevented) return
 	if (event.key === 'Escape') {
 		emit('close')
-	} else if (event.key === 'Tab' && layout === 'split') {
+	} else if (event.key === 'Tab' && (layout === 'split' || focusDialog)) {
 		keepFocus(event)
 	} else if (
 		event.key === 'Enter' &&
@@ -144,6 +157,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 			v-if="open"
 			:class="{
 				'inline-host': inline,
+				'ui-dialog-overlay--responsive': responsive && !inline,
 				'ui-dialog-overlay': !inline,
 				'ui-dialog-overlay--split': layout === 'split',
 			}"
@@ -152,44 +166,57 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 				:is="asForm ? 'form' : 'div'"
 				ref="dialog"
 				class="ui-dialog"
-				:class="{ 'ui-dialog--split': layout === 'split' }"
+				:class="{
+					'ui-dialog--split': layout === 'split',
+					'ui-dialog--focused': focusDialog,
+					'ui-dialog--responsive': responsive,
+				}"
 				:role="inline ? undefined : 'dialog'"
 				:aria-modal="inline ? undefined : true"
+				:inert="suspended"
 				:aria-label="location.label"
-				:tabindex="layout === 'split' ? -1 : undefined"
+				:tabindex="layout === 'split' || focusDialog ? -1 : undefined"
 				:style="inline ? undefined : { width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
-				<div class="ui-dialog__head">
-					<slot name="lead" />
-					<div
-						class="ui-dialog__titles"
-						:class="{ 'ui-dialog__titles--lead': $slots.lead }"
-					>
+				<div
+					class="ui-dialog__head"
+					:class="{ 'ui-dialog__head--page': $slots.header }"
+				>
+					<slot name="header">
+						<slot name="lead" />
 						<div
-							class="ui-dialog__title"
-							v-bind="trigger(titleResource)"
-							:class="{ 'ui-dialog__title--plain': plainTitle }"
+							class="ui-dialog__titles"
+							:class="{ 'ui-dialog__titles--lead': $slots.lead }"
 						>
-							{{ title ?? locationTitle(location) }}
+							<div class="ui-dialog__title-row">
+								<div
+									class="ui-dialog__title"
+									v-bind="trigger(titleResource)"
+									:class="{ 'ui-dialog__title--plain': plainTitle }"
+								>
+									{{ title ?? locationTitle(location) }}
+								</div>
+								<slot name="actions" />
+							</div>
+							<div
+								v-for="(line, i) in subtitleLines"
+								:key="i"
+								class="ui-dialog__subtitle"
+							>
+								{{ line }}
+							</div>
+							<div v-if="$slots.subtitle" class="ui-dialog__subtitle">
+								<slot name="subtitle" />
+							</div>
+							<slot name="title-after" />
 						</div>
-						<div
-							v-for="(line, i) in subtitleLines"
-							:key="i"
-							class="ui-dialog__subtitle"
-						>
-							{{ line }}
-						</div>
-						<div v-if="$slots.subtitle" class="ui-dialog__subtitle">
-							<slot name="subtitle" />
-						</div>
-						<slot name="title-after" />
-					</div>
+					</slot>
 					<UiIconButton
 						v-if="!inline"
 						type="button"
 						icon="x"
-						label="Закрыть"
+						:label="closeLabel ?? 'Закрыть'"
 						size="sm"
 						@click="emit('close')"
 					/>
@@ -273,7 +300,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	padding-top: 3px;
 }
 
+.ui-dialog__title-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
 .ui-dialog__title {
+	flex: 1;
+	min-width: 0;
 	font: 800 var(--fs-20) / var(--lh-snug) var(--font-display);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
@@ -317,6 +352,40 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	color: var(--text-body);
 }
 
+.ui-dialog__body:empty {
+	padding-block: 0 var(--space-5);
+}
+
+.ui-dialog--focused:focus-visible {
+	outline: none;
+	box-shadow: var(--shadow-3);
+}
+.ui-dialog--responsive .ui-dialog__head {
+	max-height: 28vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.ui-dialog--responsive .ui-dialog__foot {
+	flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+	.ui-dialog-overlay--responsive {
+		padding: 10px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__body {
+		padding: 16px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__head {
+		padding: 20px 14px 0;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__foot {
+		padding: 10px 12px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__foot :deep(.ui-button) {
+		padding-inline: 10px;
+		font-size: var(--fs-13);
+	}
+}
 .ui-dialog--split .ui-dialog__head {
 	align-items: center;
 	min-height: 72px;
@@ -360,8 +429,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	overflow: auto;
 	overflow-wrap: anywhere;
 }
+.inline-host .ui-dialog__head--page {
+	max-height: none;
+	overflow: visible;
+}
+.inline-host .ui-dialog__head:has(+ .ui-dialog__tabs) {
+	padding-bottom: var(--space-1);
+}
 .inline-host .ui-dialog__tabs {
-	margin-top: var(--space-2);
+	margin-top: var(--space-1);
 	padding-inline: var(--space-5);
 }
 .inline-host .ui-dialog__body {

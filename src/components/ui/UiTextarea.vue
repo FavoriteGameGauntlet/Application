@@ -52,11 +52,9 @@ function updateCursor(event: PointerEvent) {
 			:aria-invalid="invalid || undefined"
 			rows="3"
 		></textarea>
-		<UiCharacterCount
-			v-if="maxLength !== undefined"
-			:text="model"
-			:limit="maxLength"
-		/>
+		<template v-if="maxLength !== undefined" #counter>
+			<UiCharacterCount :text="model" :limit="maxLength" />
+		</template>
 	</UiField>
 </template>
 

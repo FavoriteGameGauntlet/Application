@@ -25,6 +25,7 @@ type Props = {
 	invalid?: boolean
 	/** the trigger has no action: it only counts the event (the end condition of an effect) */
 	hideAction?: boolean
+	single?: boolean
 }
 
 const { addLabel = 'Строка', hideAction } = defineProps<Props>()
@@ -129,7 +130,28 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 </script>
 
 <template>
-	<UiFormSection :title="label" :add-label :invalid @add="addRow">
+	<div v-if="single" class="trigger-detail">
+		<template v-for="(row, i) in rows" :key="i">
+			<UiPicker
+				label="Когда"
+				class="event-field"
+				:invalid="invalid"
+				:groups="eventGroups"
+				placeholder="Выбери событие"
+				:model-value="row.eventKind"
+				@update:model-value="setEvent(row, $event)"
+			/>
+			<UiPicker
+				v-if="filterOf(row.eventKind)"
+				label="Уточнение"
+				:groups="filterGroups(row.eventKind)"
+				:model-value="row.filter || ANY"
+				@update:model-value="row.filter = $event === ANY ? '' : $event"
+			/>
+			<UiPicker label="Действие" :groups="actionGroups" v-model="row.action" />
+		</template>
+	</div>
+	<UiFormSection v-else :title="label" :add-label :invalid @add="addRow">
 		<div
 			v-if="rows.length"
 			class="triggers"
@@ -182,6 +204,11 @@ const setEvent = (row: TriggerFormRow, eventKind: string) => {
 </template>
 
 <style scoped>
+.trigger-detail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+}
 .triggers {
 	display: grid;
 	grid-template-columns: 172px minmax(0, 1.25fr) minmax(0, 1fr) 32px;

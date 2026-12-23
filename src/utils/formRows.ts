@@ -78,6 +78,60 @@ function amountError(row: FormRow, variant: Variant) {
 	if (fixedAmount(row, variant) && n !== 1) return 'должно быть равно 1'
 }
 
+function parseRow(
+	row: FormRow,
+	variant: Variant,
+	index?: number,
+): ResourceActionRow | FormProblem {
+	const pick = row.targetId === 'pick'
+	const id = Number(row.targetId)
+	if (!row.kind || (!pick && (!Number.isInteger(id) || id <= 0)))
+		return {
+			text:
+				index != null
+					? `Ресурс в строке ${index + 1} должен быть выбран`
+					: variant === 'modifier'
+						? 'Выбери очки'
+						: row.kind
+							? 'Выбери ресурс'
+							: 'Выбери тип ресурса',
+			cell: 'target',
+			missing: index == null,
+		}
+	const problem = amountError(row, variant)
+	if (problem)
+		return {
+			text:
+				index == null
+					? `Количество ${problem}`
+					: `Количество в строке ${index + 1} ${problem}`,
+			cell: 'amount',
+		}
+	return {
+		action: row.action,
+		resourceType: row.kind === 'shared-points' ? 'points' : row.kind,
+		selection: pick ? 'pick' : 'catalog',
+		...(!pick && { resourceId: id }),
+		...(!isTransfer(row) && { target: row.target }),
+		amount: Number(row.amount),
+	}
+}
+
+export function rowProblems(
+	rows: FormRow[],
+	variant: 'action' | 'modifier',
+): FormProblem[] {
+	return rows.flatMap((r, row) => {
+		const result = parseRow(r, variant)
+		return 'action' in result ? [] : [{ ...result, row }]
+	})
+}
+
+export function modifierEntry(row: FormRow) {
+	const result = parseRow(row, 'modifier')
+	return 'action' in result ? result : undefined
+}
+
 const parseRows = <T>(
 	rows: FormRow[],
 	variant: Variant,
@@ -85,35 +139,9 @@ const parseRows = <T>(
 ): Parsed<T> => {
 	const value: T[] = []
 	for (const [i, row] of rows.entries()) {
-		const pick = row.targetId === 'pick'
-		const id = Number(row.targetId)
-		if (!row.kind || (!pick && (!Number.isInteger(id) || id <= 0)))
-			return {
-				problem: {
-					text: `Ресурс в строке ${i + 1} должен быть выбран`,
-					row: i,
-					cell: 'target',
-				},
-			}
-		const problem = amountError(row, variant)
-		if (problem)
-			return {
-				problem: {
-					text: `Количество в строке ${i + 1} ${problem}`,
-					row: i,
-					cell: 'amount',
-				},
-			}
-		value.push(
-			build({
-				action: row.action,
-				resourceType: row.kind === 'shared-points' ? 'points' : row.kind,
-				selection: pick ? 'pick' : 'catalog',
-				...(!pick && { resourceId: id }),
-				...(!isTransfer(row) && { target: row.target }),
-				amount: Number(row.amount),
-			}),
-		)
+		const result = parseRow(row, variant, i)
+		if (!('action' in result)) return { problem: { ...result, row: i } }
+		value.push(build(result))
 	}
 	return { value }
 }

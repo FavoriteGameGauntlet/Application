@@ -140,20 +140,63 @@ export const catalogInterface = {
 	},
 }
 
+export const actionPages = {
+	add: { label: 'Что добавить?' },
+	action: { label: 'Обязательное действие' },
+	group: { label: 'Группа', children: { option: { label: 'Вариант' } } },
+	removeChoice: { label: 'Подтверждение удаления' },
+}
+export const perkPages = {
+	modifiers: {
+		label: 'Пока перк у игрока',
+		children: { modifier: { label: 'Изменение очков' } },
+	},
+	limit: {
+		label: 'Сколько раз',
+		children: {
+			charges: { label: 'Заряды', children: { trigger: { label: 'Триггер' } } },
+		},
+	},
+}
+export const actionWindows = {
+	...actionPages,
+	preview: { label: 'Как у игрока' },
+}
+
+const basic = { label: 'Основное' }
+
 export const catalogEditors = {
 	'point-types': { label: 'Тип очков', title: 'Новый тип очков' },
-	items: { label: 'Предмет', title: 'Новый предмет' },
+	items: {
+		label: 'Предмет',
+		title: 'Новый предмет',
+		children: {
+			basic,
+			actions: { label: 'Действия', children: actionWindows },
+		},
+	},
 	perks: {
 		label: 'Перк',
 		title: 'Новый перк',
-		children: { ability: { label: 'Способность' } },
+		children: {
+			basic,
+			modifiers: perkPages.modifiers,
+			ability: {
+				label: 'Способность',
+				children: { ...actionWindows, limit: perkPages.limit },
+			},
+		},
 	},
 	effects: {
 		label: 'Эффект',
 		title: 'Новый эффект',
 		children: {
-			counter: { label: 'Счётчик' },
-			end: { label: 'Завершение' },
+			basic,
+			counter: {
+				label: 'Счётчик',
+				children: { removeChoice: actionPages.removeChoice },
+			},
+			end: { label: 'Завершение', children: actionWindows },
 		},
 	},
 }
@@ -170,9 +213,16 @@ const partyPage = <T extends Record<string, InterfaceLocation>>(
 	children: T,
 ) => ({ label, children: { ...children, layout: partyInterface } })
 
+const discardTitle = 'Закрыть без сохранения?'
+
 export const adminNavigation = {
 	openTab: { label: 'Открыть вкладку' },
-	closeTab: { label: 'Закрыть вкладку', title: 'Закрыть вкладку?' },
+	closeTab: { label: 'Закрыть вкладку', title: discardTitle },
+}
+
+export const discardEditor = {
+	label: 'Отмена изменений',
+	title: discardTitle,
 }
 
 const adminPage = <T extends Record<string, InterfaceLocation>>(
@@ -185,6 +235,11 @@ const adminPage = <T extends Record<string, InterfaceLocation>>(
 	}),
 	title,
 })
+
+const adminEditorPage = <T extends Record<string, InterfaceLocation>>(
+	title: string,
+	children: T,
+) => adminPage(title, { discardEditor, ...children })
 
 export const interfacePages = {
 	[RouteName.Home]: partyPage('Главная', {
@@ -242,30 +297,45 @@ export const interfacePages = {
 		changes: { label: 'Изменения' },
 	}),
 	[RouteName.Admin]: partyPage('Панель админа', {}),
-	[RouteName.AdminCatalogPoints]: adminPage('Очки', {
+	[RouteName.AdminCatalogPoints]: adminEditorPage('Очки', {
 		entry: catalogEditors['point-types'],
 		card: catalogCardInterface,
 	}),
-	[RouteName.AdminCatalogShared]: adminPage('Общие очки', {
+	[RouteName.AdminCatalogShared]: adminEditorPage('Общие очки', {
 		entry: catalogEditors['point-types'],
 		card: catalogCardInterface,
 	}),
-	[RouteName.AdminCatalogItems]: adminPage('Предметы', {
+	[RouteName.AdminCatalogItems]: adminEditorPage('Предметы', {
 		entry: catalogEditors.items,
 		card: catalogCardInterface,
 	}),
-	[RouteName.AdminCatalogPerks]: adminPage('Перки', {
+	[RouteName.AdminCatalogPerks]: adminEditorPage('Перки', {
 		entry: catalogEditors.perks,
 		card: catalogCardInterface,
 	}),
-	[RouteName.AdminCatalogEffects]: adminPage('Эффекты', {
+	[RouteName.AdminCatalogEffects]: adminEditorPage('Эффекты', {
 		entry: catalogEditors.effects,
 		card: catalogCardInterface,
 	}),
-	[RouteName.AdminExchanges]: adminPage('Обмены', {
-		entry: { label: 'Обмен', title: 'Новый обмен' },
+	[RouteName.AdminExchanges]: adminEditorPage('Обмены', {
+		entry: {
+			label: 'Обмен',
+			title: 'Новый обмен',
+			children: {
+				basic,
+				source: {
+					label: 'Стоимость',
+					children: actionPages,
+				},
+				target: {
+					label: 'Результат',
+					children: actionPages,
+				},
+				preview: actionWindows.preview,
+			},
+		},
 	}),
-	[RouteName.AdminWheel]: adminPage('Колесо', {
+	[RouteName.AdminWheel]: adminEditorPage('Колесо', {
 		changes: catalogInterface.wheel.children.changes,
 		games: catalogInterface.wheel.children.games,
 		changeGroups: { label: 'Группы пунктов' },
@@ -274,25 +344,32 @@ export const interfacePages = {
 		editGroup: { label: 'Настройки группы', title: 'Изменить группу' },
 		filters: catalogInterface.filters,
 		card: catalogInterface.card,
-		entry: { label: 'Пункт колеса', title: 'Новый пункт' },
+		entry: {
+			label: 'Пункт колеса',
+			title: 'Новый пункт',
+			children: {
+				basic,
+				result: { label: 'Результат', children: actionWindows },
+			},
+		},
 		game: { label: 'Игра колеса' },
 		removeGroup: { label: 'Удаление группы' },
 		removeEntry: { label: 'Удаление пункта', title: 'Удалить пункт?' },
 		removeGame: { label: 'Удаление игры', title: 'Убрать игру из списка?' },
 	}),
-	[RouteName.AdminRewards]: adminPage('Награды', {
+	[RouteName.AdminRewards]: adminEditorPage('Награды', {
 		entry: { label: 'Правило награды', title: 'Новое правило' },
 		remove: { label: 'Удаление правила награды', title: 'Удалить правило?' },
 	}),
-	[RouteName.AdminConditions]: adminPage('Условия', {
+	[RouteName.AdminConditions]: adminEditorPage('Условия', {
 		entry: { label: 'Условие', title: 'Новое условие' },
 		remove: { label: 'Удаление условия', title: 'Удалить условие?' },
 	}),
-	[RouteName.AdminConditionalGrants]: adminPage('Выдачи', {
+	[RouteName.AdminConditionalGrants]: adminEditorPage('Выдачи', {
 		entry: { label: 'Выдача', title: 'Новая выдача' },
 		remove: { label: 'Удаление выдачи', title: 'Удалить выдачу?' },
 	}),
-	[RouteName.AdminMembers]: adminPage('Участники и права', {
+	[RouteName.AdminMembers]: adminEditorPage('Участники и права', {
 		add: { label: 'Добавление участника', title: 'Добавить участника' },
 		edit: { label: 'Изменение участника' },
 		transferCreator,

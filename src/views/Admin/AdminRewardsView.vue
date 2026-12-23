@@ -332,6 +332,7 @@ const savedId = usePageState<number | string>('saved')
 
 <template>
 	<AdminList
+		:editor-id="editing?.rule?.id"
 		:identify="(r) => r.id"
 		:name="(r) => triggerEventLabel(r.trigger.eventKind)"
 		:summary="(r) => filterLabel(r.trigger)"

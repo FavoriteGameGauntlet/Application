@@ -16,7 +16,7 @@ defineProps<{ text: string; limit: number }>()
 
 <style scoped>
 .ui-character-count {
-	align-self: flex-end;
-	--counter-font: var(--type-caption);
+	margin-left: auto;
+	--counter-font: var(--fw-medium) var(--fs-12) / 1 var(--font-body);
 }
 </style>

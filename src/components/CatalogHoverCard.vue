@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionChoices from './ActionChoices.vue'
 import UiChange from './ui/UiChange.vue'
 import type { CostRef } from '../api-facade/contracts'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
@@ -145,8 +146,11 @@ const limits = computed(() =>
 					</div>
 				</div>
 				<template v-for="section of sections" :key="section.title">
-					<section v-if="section.lines.length || section.note">
+					<section
+						v-if="section.lines.length || section.note || section.selection"
+					>
 						<h4>{{ section.title }}</h4>
+						<ActionChoices v-if="section.selection" :list="section.selection" />
 						<p v-if="section.note" class="note">{{ section.note }}</p>
 						<div
 							v-for="(line, j) in section.lines"

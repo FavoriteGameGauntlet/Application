@@ -20,3 +20,22 @@ The user explicitly authorizes creating, updating and publishing private mockups
 8. Before pushing a visual revision, check the rendered layout with its parent containers, adjacent controls and the reported data state. Compare the edges and spacing with the user's screenshot. A standalone Chrome render cannot verify a Tauri layout that differs in the user's window. Report that discrepancy and what remains unverified. Follow [Verification](VERIFICATION.md) for isolated checks.
 9. When unifying indicators across the app, look for local styles and CSS pseudo-elements as well as shared component callers. Check what each indicator means before changing its appearance.
 10. Before sharing a table or card, compare the rendered controls with the closest existing screen in the default state, with search alone, with a selected filter, and with no matches. Check whether each action is needed, where it appears and what it clears. Keep the filter reset independent of the search field. Do not add a separate reset for search alone. Check short values for wrapping at narrow and typical window widths.
+
+## Complex forms
+
+Start with the simplest task a first-time user can complete. Show the result in the user's terms and keep advanced settings out of that path until they apply.
+
+- Before adding or removing a navigation level, walk through each mode, including the settings that appear only after a choice. Keep a simple edit inline. Give a separate pane to a task with its own dependent settings or list. A usage limit can start with one switch and expand to include renewal, charges and triggers.
+- For repeated or nested items, start with a short, editable summary. Keep choices distinct even when they have no names or contain several actions. Show the controls for one level at a time. If several add buttons would compete, offer one add action for the current list and ask what to add only when there is a choice.
+- Keep the main tabs visible and in a stable position when an optional section is empty. Offer an explicit add action inside its tab. Opening a tab only navigates. Let users remove the section explicitly and confirm removal of configured data.
+- Open the selected item in the same pane. Give it a clear heading and a path back to each parent. Restore scroll position and focus on return.
+- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work.
+
+### One draft per form
+
+When nested editors describe one record, keep their changes in a single draft. Save or discard the record at the top level. Omit local Done and Cancel buttons on nested screens.
+
+- Breadcrumbs can skip levels. Escape dismisses an active confirmation or inline rename first. Otherwise it goes up one level. Both ways of navigating preserve unfinished edits.
+- Drop an untouched, empty new item on exit. Keep an existing item or one the user started editing until they explicitly remove it. An explicitly added ability can exist without actions.
+- Mark unfinished items in their lists and on the corresponding tabs. Block final submission while the draft is invalid. Let users follow the message on the main form to the exact field, opening any intermediate screens.
+- Test leaving a partial edit, fixing it from the overview, deleting an item and cancelling the entire draft. Verify that only the final save persists changes.

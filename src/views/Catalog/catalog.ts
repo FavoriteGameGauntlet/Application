@@ -1,3 +1,4 @@
+import { hasGroups } from '../../utils/applyMode'
 import { actionDelta, isTransfer } from '../../utils/actionKind'
 import { withAll } from '../../components/filterOptions'
 import type {
@@ -109,6 +110,7 @@ export function indexCatalog(
 			if ('cost' in source) from = { kind: 'group', group: source }
 			iconLabel = catalogInterface.wheel.label
 		}
+		const grouped = hasGroups(rows)
 		for (const row of rows ?? []) {
 			if (row.resourceId === undefined) continue
 			const target = targets[row.resourceType].get(row.resourceId)
@@ -135,8 +137,9 @@ export function indexCatalog(
 								: undefined,
 					},
 				],
-				note:
-					mode === 'one'
+				note: grouped
+					? row.choice?.groupName || (row.choice ? 'На выбор' : undefined)
+					: mode === 'one'
 						? 'На выбор'
 						: mode === 'any'
 							? 'По выбору'
@@ -276,6 +279,9 @@ export function searchTerms(
 		entry.name,
 		entry.description,
 		...catalogChanges(entry).map(changeText),
+		...changes(entry).flatMap((r) =>
+			r.choice ? [r.choice.groupName, r.choice.optionName] : [],
+		),
 		...changes(entry).map((row) =>
 			row.resourceType === 'points'
 				? types.find((p) => p.id === row.resourceId)?.name

@@ -359,6 +359,7 @@ const savedId = usePageState<number | string>('saved')
 
 <template>
 	<AdminList
+		:editor-id="editingLogin"
 		:identify="(m) => m.login"
 		:name="(m) => m.displayName || m.login"
 		:summary="(m) => (m.leftDate ? 'Вышел' : partyRoleLabel[m.role])"

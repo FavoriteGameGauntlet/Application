@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { groupActions, hasGroups } from '../../../utils/applyMode'
+import ActionChoices from '../../../components/ActionChoices.vue'
 import { computed, ref } from 'vue'
 import UiIconButton from '../../../components/ui/UiIconButton.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
@@ -108,16 +110,21 @@ const store = useResourcesStore()
 			<strong>{{ row.name }}</strong>
 			<span v-if="row.description">{{ row.description }}</span>
 			<template v-if="row.kind === 'pending'">
-				<div
-					class="fact"
-					v-bind="trigger(line.resource)"
-					v-for="(line, i) in row.lines"
-					:key="i"
-				>
-					<span>{{ line.recipient }}</span>
-					<UiChange preview="passive" :change="line" />
-				</div>
-				<span v-if="row.change.isManualChange">Ручное изменение</span>
+				<ActionChoices
+					v-if="hasGroups(row.change.entries)"
+					:list="groupActions(row.change.entries)"
+				/>
+				<template v-else>
+					<div
+						class="fact"
+						v-bind="trigger(line.resource)"
+						v-for="(line, i) in row.lines"
+						:key="i"
+					>
+						<span>{{ line.recipient }}</span>
+						<UiChange preview="passive" :change="line" />
+					</div> </template
+				><span v-if="row.change.isManualChange">Ручное изменение</span>
 				<div class="fact">
 					<span>Завершён</span
 					><b>{{ formatMoment(row.change.completedDate) }}</b>

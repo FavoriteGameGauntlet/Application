@@ -59,6 +59,7 @@ const {
 	incomplete?: boolean
 	linksLoading?: boolean
 	admin?: boolean
+	editingEntry?: Entry
 	addDisabledReason?: string
 	sort?: SortControl
 	extraFilters?: string[]
@@ -278,6 +279,7 @@ const listFilters = computed(() => [
 		:title
 		:rows
 		:current
+		:editor-id="editingEntry && entryKey(editingEntry)"
 		:total="admin ? undefined : filtered.length"
 		:filters="listFilters"
 		:empty

@@ -27,6 +27,7 @@ export type PickOption = {
 	disabled?: boolean
 	/** Keep the reason for an unavailable option reachable with Tab. */
 	focusableWhenDisabled?: boolean
+	issue?: string
 }
 
 type Props = {
@@ -138,12 +139,14 @@ function onKeydown(event: KeyboardEvent) {
 				class="ui-pick-list__label"
 				:data-card-label="!o.change || undefined"
 			>
-				<UiChange
-					v-if="o.change"
-					:preview="o.resource ? 'passive' : 'control'"
-					:change="o.change"
-				/>
-				<template v-else>{{ o.label }}</template>
+				<slot name="choice" :index :option="o"
+					><UiChange
+						v-if="o.change"
+						:preview="o.resource ? 'passive' : 'control'"
+						:change="o.change"
+					/>
+					<template v-else>{{ o.label }}</template></slot
+				>
 			</span>
 			<slot name="meta" :index>
 				<UiCounter

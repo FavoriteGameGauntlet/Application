@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionChoices from './ActionChoices.vue'
 import UiChange from './ui/UiChange.vue'
 import { computed, useTemplateRef, watch } from 'vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -114,10 +115,11 @@ const sections = computed(() => {
 				: undefined
 		const message =
 			note ??
-			(admin && kind === 'actions' && lines.length
+			(admin && !section.selection && kind === 'actions' && lines.length
 				? 'Все действия применяются сразу'
 				: undefined)
-		if (!(recoveryLines ?? lines).length && !message) return []
+		if (!(recoveryLines ?? lines).length && !message && !section.selection)
+			return []
 		const groups: LineGroup[] = []
 		for (const line of recoveryLines ? [] : lines) {
 			const { row } = line
@@ -146,6 +148,7 @@ const sections = computed(() => {
 							? 'Пока перк у игрока'
 							: section.title,
 				groups,
+				selection: section.selection,
 				recovery: recoveryLines,
 				note: message,
 				conditions: kind === 'conditions',
@@ -227,7 +230,12 @@ const sections = computed(() => {
 				<h3>Условия применения</h3>
 				<strong>Без условий</strong>
 			</section>
-			<section v-for="s of sections" :key="s.title" class="section">
+			<section
+				v-for="s of sections"
+				:key="s.title"
+				class="section"
+				:class="{ 'section--choices': s.selection }"
+			>
 				<h3>{{ s.title }}</h3>
 				<dl v-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
@@ -242,6 +250,7 @@ const sections = computed(() => {
 					</div>
 				</dl>
 				<div v-else class="groups">
+					<ActionChoices v-if="s.selection" :list="s.selection" />
 					<p v-if="s.note" class="quiet">{{ s.note }}</p>
 					<div v-for="(group, i) in s.groups" :key="i" class="changes">
 						<span v-if="group.label" class="quiet">{{ group.label }}</span>
@@ -426,6 +435,10 @@ dt,
 	gap: 8px var(--section-gap);
 	align-items: baseline;
 }
+.section--choices {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
 .facts + .section {
 	border-top: none;
 }
@@ -465,6 +478,7 @@ dt,
 	grid-template-columns: fit-content(42%) minmax(0, 1fr);
 	column-gap: var(--space-3);
 }
+.groups > .choices,
 .groups > p,
 .changes {
 	grid-column: 1/-1;

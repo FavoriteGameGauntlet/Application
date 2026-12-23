@@ -1,3 +1,9 @@
+import {
+	choiceRule,
+	groupActions,
+	hasGroups,
+	type ActionGroups,
+} from '../utils/applyMode'
 import { isPickedResource, isTransfer, resourceNoun } from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import type {
@@ -41,6 +47,7 @@ export type Line = {
 	icon?: 'flag' | 'clock'
 }
 type Section = {
+	selection?: ActionGroups
 	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions' | 'expiry'
 	title: string
 	note?: string
@@ -52,6 +59,13 @@ type Actions = Pick<
 >
 
 function actions(title: string, source: Actions): Section {
+	if (source.entries && hasGroups(source.entries))
+		return {
+			kind: 'actions',
+			title,
+			selection: groupActions(source.entries),
+			lines: source.isManualChange ? [{ text: 'Ручное изменение' }] : [],
+		}
 	const lines: Line[] = (source.entries ?? []).map((row) => {
 		const change = entryChange(row, false)
 		if (change.amount == null) return change
@@ -111,9 +125,17 @@ function wheelSections(entry: CatalogEntry): Section[] {
 						? 'Ты'
 						: undefined
 		}
-		if (!entry.allowActionSkips && entry.applyMode === 'one')
+		if (
+			!result.selection &&
+			!entry.allowActionSkips &&
+			entry.applyMode === 'one'
+		)
 			result.note = 'Одно действие на выбор'
-		if (!entry.allowActionSkips && entry.applyMode === 'any')
+		if (
+			!result.selection &&
+			!entry.allowActionSkips &&
+			entry.applyMode === 'any'
+		)
 			result.note = 'Одно или несколько действий на выбор'
 		sections.push(result)
 	}
@@ -126,6 +148,12 @@ function wheelSections(entry: CatalogEntry): Section[] {
 }
 
 export function actionSummary(source: Actions) {
+	if (source.entries && hasGroups(source.entries)) {
+		const { groups } = groupActions(source.entries)
+		if (groups.length === 1)
+			return { text: groups[0].name || choiceRule(groups[0]) }
+		return { text: quantity(groups.length, 'группа') + ' выбора' }
+	}
 	if (source.applyMode === 'one') return { text: 'Одно действие на выбор' }
 	if (source.applyMode === 'any') return { text: 'Действия на выбор' }
 	const row = source.entries?.[0]

@@ -22,7 +22,7 @@ export type UserStatus = 'playing' | 'paused' | 'offline'
 export type TimerState = 'created' | 'running' | 'paused'
 
 /**
- * Which entries of a change one use applies: `all` every entry, `any` the
+ * For lists without explicit choices: `all` every entry, `any` the
  * entries the user picks, `one` a single entry. Skippable lists allow an empty selection.
  */
 export type ApplyMode = 'all' | 'any' | 'one'
@@ -465,8 +465,18 @@ export type ChangeRow = {
 export type HeldResource = 'item' | 'perk' | 'effect'
 export type ResourceAction = 'add' | 'remove' | 'copy' | 'give' | 'take'
 
+export type ActionChoice = {
+	group: number
+	groupName: string
+	min: number
+	max: number
+	option: number
+	optionName: string
+}
+
 /** One shared template action. Transfers define both participants by direction. */
 export type ResourceActionRow = {
+	choice?: ActionChoice
 	readonly entryId?: number
 	readonly resourceName?: string
 	action: ResourceAction

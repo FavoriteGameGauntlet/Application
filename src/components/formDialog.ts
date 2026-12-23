@@ -1,11 +1,22 @@
+import type { ActionDraft } from '../utils/actionDraft'
 import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
+	CostRef,
+	ItemCondition,
 	HistoryEventKind,
 	ResourceActionRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
 import type { PickOption } from './ui/UiPickList.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
+
+export type ActionPreview = {
+	conditions?: ItemCondition[]
+	wheelCost?: CostRef[]
+	description?: string
+	modifiers?: FormRow[]
+	manual?: boolean
+}
 
 export type FormField = {
 	key: string
@@ -27,6 +38,7 @@ export type FormField = {
 		| 'tags'
 		| 'check'
 		| 'select'
+		| 'actions'
 		| 'rows'
 		| 'color'
 		| 'chips'
@@ -66,6 +78,10 @@ export type FormField = {
 	/** for `rows`: which resources a row names and what its amount means */
 	variant?: RowsVariant
 	defaultAction?: 'add' | 'remove'
+	detail?: 'modifiers' | 'triggers'
+	actionPreview?: (values: FormValues) => ActionPreview
+	/** Passive perks can show their description and modifiers without actions. */
+	previewWhenEmpty?: boolean
 	/** for `rows`: what the rows are for, shown while there are none */
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
@@ -105,7 +121,11 @@ export type FormField = {
  * field `row` (from 0) and `cell` say where, and only that cell turns red.
  */
 export type FormProblem = {
+	missing?: boolean
 	text: string
+	group?: number
+	option?: number
+	bound?: 'min' | 'max'
 	row?: number
 	cell?: 'target' | 'amount'
 }
@@ -126,6 +146,7 @@ export type FormCheck = {
  * With `FormDialog.tabs` the section belongs to the tab `tab`, the first by default.
  */
 export type FormSection = {
+	page?: 'limit' | 'charges'
 	titleChange?: PickOption['change']
 	title?: string
 	columns?: string
@@ -134,15 +155,19 @@ export type FormSection = {
 	fields: FormField[]
 }
 
-/**
- * A tab of a form. The tab is shown while its `when` holds; the bar is shown
- * while there is more than one tab. A red dot on the tab means that a shown
- * field of it with `required` is empty or a shown field of it has a problem.
- */
+/** Tabs stay visible even when their optional settings have not been added. */
 export type FormTab = {
 	key: string
 	label: string
-	when?: { key: string; is: string | boolean }
+	initial?: boolean
+	optional?: {
+		/** A flag in this tab's fields. Its label heads the configured section. */
+		key: string
+		addLabel: string
+		removeLabel: string
+		removeText: string
+		defaults: FormValues
+	}
 }
 
 /**
@@ -169,18 +194,12 @@ export type TriggerFormRow = {
 	filter: string
 }
 
-/** `line`, `area`, `select`, `choice`, `segment`, `span`, `dates`, `color` and `rating` give a string, `tags`, `chips` and `pick` a list, `check` a flag, `rows` a list of rows, `triggers` a list of trigger rows */
+/** `line`, `area`, `select`, `choice`, `segment`, `span`, `dates`, `color` and `rating` give a string, `tags`, `chips` and `pick` a list, `check` a flag, `rows` a list of rows, `actions` a draft of required actions and groups, `triggers` a list of trigger rows */
 export type FormValues = Record<
 	string,
-	string | string[] | boolean | FormRow[] | TriggerFormRow[]
+	string | string[] | boolean | ActionDraft | FormRow[] | TriggerFormRow[]
 >
 
-export const actionSkipsField = (key = 'allowActionSkips'): FormField => ({
-	key,
-	label: 'Разрешить пропуск действий',
-	type: 'check',
-	hint: 'В режимах «Одно» и «Несколько» можно ничего не выбрать. Если указанного перка или эффекта нет, его удаление пропускается. Оплата обязательна.',
-})
 export const manualChangeField = (key = 'isManualChange'): FormField => ({
 	key,
 	label: 'Потом ручное изменение',

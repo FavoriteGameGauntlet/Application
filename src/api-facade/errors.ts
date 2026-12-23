@@ -168,6 +168,7 @@ const messages: Record<string, Explanation> = {
 	CHANGE_ENTRY_TRANSFER_AMOUNT:
 		'Для передачи нужен хотя бы один экземпляр предмета.',
 	CHANGE_ENTRY_WITHOUT_TARGET: 'Проверь, какой ресурс выбран для изменения.',
+	INVALID_CHOICE_GROUP: 'Проверь порядок вариантов и границы выбора в группах.',
 	INVALID_PAYMENT:
 		'Выбранные ресурсы не покрывают стоимость. Проверь состав оплаты.',
 	MANUAL_GRANT_ENTRY_INVALID:

@@ -9,6 +9,7 @@ import { useParametersStore } from '../stores/parametersStore'
 import { computed, ref, watch } from 'vue'
 import type {
 	ApplyMode,
+	CostRef,
 	ItemCondition,
 	ResourceActionRow,
 	ItemUse,
@@ -20,16 +21,19 @@ import { useMembersStore } from '../stores/membersStore'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { useSessionStore } from '../stores/sessionStore'
 import {
-	picksEntries,
-	pickLimit,
-	noActionChoice,
-	pickedEntryIds,
+	groupActions,
+	resolveActions,
+	type Picks,
+	type ActionOption,
+	hasGroups,
 } from '../utils/applyMode'
-import { entryChange, changeText, usesCounter } from '../utils/formatResource'
+import { actionBalances } from '../utils/actionBalances'
+import ActionChoices from './ActionChoices.vue'
+import UiFormSection from './ui/UiFormSection.vue'
+import { costChange, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
-	appliedEntries,
 	actsOnChosen,
 	type UseSlot,
 	needsTargets,
@@ -46,6 +50,7 @@ export type UseSubject = {
 	entries: ResourceActionRow[]
 	applyMode: ApplyMode
 	allowActionSkips?: boolean
+	wheelCost?: CostRef[]
 	conditions: ItemCondition[]
 	/** whom `self` entries act on; the current user by default */
 	holder?: Login
@@ -56,10 +61,13 @@ export type UseSubject = {
 type Props = {
 	location: InterfaceLocation
 	subject?: UseSubject
+	preview?: boolean
+	width?: number
+	previewStatus?: string
 	submitDisabled?: boolean
 }
 
-const { subject } = defineProps<Props>()
+const { subject, preview } = defineProps<Props>()
 
 export type SelectionSummary = {
 	entryId?: number
@@ -85,20 +93,59 @@ const current = ref<FormValues>({})
 const listOf = (values: FormValues, key: string) =>
 	(values[key] as string[] | undefined) ?? []
 
-const entryIdsOf = (values: FormValues) =>
-	pickedEntryIds(listOf(values, 'entries'))
-
 const targets = computed(() => listOf(current.value, 'targets'))
-const allowActionSkips = computed(() => subject?.allowActionSkips ?? false)
-
-const choosesEntries = computed(() => picksEntries(subject?.applyMode))
-
-/** targets and copies concern the applied entries only */
-const entries = computed(() =>
-	appliedEntries(
+const picks = ref<Picks>({})
+const list = computed(() =>
+	groupActions(
 		subject?.entries ?? [],
-		subject?.applyMode ?? 'all',
-		entryIdsOf(current.value),
+		subject?.applyMode,
+		subject?.allowActionSkips,
+	),
+)
+const choosesEntries = computed(() => list.value.groups.length > 0)
+const showSummary = computed(() => choosesEntries.value || !!preview)
+const selection = computed(() => resolveActions(list.value, picks.value))
+const entries = computed(() => selection.value.selected)
+function project(rows: ResourceActionRow[]) {
+	return actionBalances(
+		resourcesStore,
+		rows,
+		holder.value,
+		targets.value,
+		subject?.wheelCost,
+		!!subject?.allowActionSkips && !hasGroups(subject.entries),
+		subject?.excludeCopyId,
+	)
+}
+const totals = computed(() => project(entries.value))
+const requiredProblem = computed(() => project(list.value.always).problem)
+function reason(option: ActionOption) {
+	if (requiredProblem.value || entries.value.includes(option.rows[0])) return ''
+	const i = list.value.groups.findIndex((g) => g.options.includes(option))
+	const group = list.value.groups[i]
+	const k = group.options.indexOf(option)
+	const next = {
+		...picks.value,
+		[i]: [...(group.max === 1 ? [] : (picks.value[i] ?? [])), String(k)],
+	}
+	return project(resolveActions(list.value, next).selected).problem
+}
+const costs = computed(() =>
+	(subject?.wheelCost ?? []).map((c) =>
+		costChange(c, resourcesStore.pointTypes),
+	),
+)
+const summary = computed(() =>
+	actionTags(
+		entries.value.filter(
+			(r) =>
+				r.selection === 'pick' ||
+				isTransfer(r) ||
+				r.resourceId == null ||
+				!totals.value.balances.some(
+					(b) => b.kind === r.resourceType && b.id === r.resourceId,
+				),
+		),
 	),
 )
 const transferProblem = () => {
@@ -199,7 +246,7 @@ const holdsUsedCopy = (login: Login, itemId?: number) =>
 const slotKey = (index: number, slot: UseSlot, owner?: Login) =>
 	`slot-${slot.kind}-${index}-${JSON.stringify([slot.entryId, owner, slot.receiver, slot.copyTo])}`
 
-const fromKey = (index: number) => `from-${index}`
+const fromKey = (index: number) => `from-${index}-${slots.value[index].entryId}`
 
 const takesFromTargets = computed(() =>
 	entries.value.filter(
@@ -294,35 +341,6 @@ function heading(owner: Login, slot: UseSlot) {
 
 const sections = computed<FormSection[]>(() => {
 	const result: FormSection[] = []
-
-	if (choosesEntries.value) {
-		result.push({
-			title: 'Что применить',
-			fields: [
-				{
-					key: 'entries',
-					label: 'Что применить',
-					type: 'pick',
-					limit: pickLimit(subject?.applyMode),
-					required: allowActionSkips.value ? undefined : 'пункт',
-					options: [
-						...(subject?.entries ?? []).map((e) => {
-							const change = entryChange(e)
-							return {
-								value: String(e.entryId),
-								label: changeText(change),
-								resource: change.resource,
-								change,
-							}
-						}),
-						...(allowActionSkips.value && subject?.applyMode === 'one'
-							? [noActionChoice]
-							: []),
-					],
-				},
-			],
-		})
-	}
 
 	if (withTargets.value) {
 		const label = onlyReceive.value ? 'Кому передать' : 'На кого'
@@ -435,8 +453,11 @@ const onChange = (values: FormValues) => {
 }
 
 const onSave = (values: FormValues) => {
+	if (preview) return
+	if (showSummary.value && (selection.value.problem || totals.value.problem))
+		return
 	const use: ItemUse = {
-		...(choosesEntries.value && { entryIds: entryIdsOf(values) }),
+		...(choosesEntries.value && { entryIds: selection.value.ids }),
 		...(withTargets.value && { targetLogins: listOf(values, 'targets') }),
 	}
 	const keys = {
@@ -467,6 +488,7 @@ watch(
 	() => subject,
 	() => {
 		current.value = {}
+		picks.value = {}
 		refreshed.clear()
 	},
 )
@@ -474,6 +496,7 @@ watch(
 /** whose inventory the form reads: the owners of the slots, everyone to copy from, the players to take from */
 const inventoriesNeeded = computed(() => [
 	...new Set([
+		...(subject && showSummary.value ? [holder.value, ...targets.value] : []),
 		...slots.value.flatMap((s) => (s.receiver ? [s.receiver] : [])),
 		...slots.value.flatMap((s) =>
 			!s.owner ? membersStore.list.map((m) => m.user.login) : [s.owner],
@@ -510,10 +533,20 @@ watch(
 		:sections
 		:initial
 		:submit-label="subject?.action ?? 'Использовать'"
-		:width="480"
+		:close-only="preview"
+		:responsive="showSummary"
+		:width="width ?? (list.groups.length > 1 ? 560 : 480)"
 		@close="emit('close')"
 		@save="onSave"
-		:submit-disabled
+		:submit-disabled="
+			submitDisabled || !!(showSummary && (selection.problem || totals.problem))
+		"
+		:status="
+			showSummary
+				? totals.problem || selection.problem || previewStatus
+				: undefined
+		"
+		:invalid-status="showSummary && !!totals.problem"
 		@change="onChange"
 	>
 		<template
@@ -526,5 +559,58 @@ watch(
 			><ChangeList :changes="actionTags(subject.entries)"
 		/></template>
 		<slot />
+		<slot v-if="showSummary" name="choices">
+			<UiFormSection v-if="costs.length" title="Стоимость прокрута"
+				><ChangeList :changes="costs"
+			/></UiFormSection>
+			<ActionChoices :list v-model="picks" :reason />
+		</slot>
+		<template #after>
+			<slot name="summary">
+				<UiFormSection
+					v-if="showSummary && (summary.length || totals.balances.length)"
+					:title="totals.problem ? 'Сейчас в наличии' : 'Итог'"
+					class="total"
+					aria-live="polite"
+				>
+					<ChangeList
+						v-if="summary.length && !totals.problem"
+						:changes="summary"
+					/>
+					<div v-for="b in totals.balances" :key="b.key" class="balance">
+						<span
+							>{{ b.name
+							}}<span v-if="b.owner && b.owner !== holder">
+								{{ membersStore.nameOf(b.owner) }}</span
+							></span
+						>
+						<b
+							>{{ b.before
+							}}<template v-if="!totals.problem"> → {{ b.after }}</template></b
+						>
+					</div>
+				</UiFormSection>
+			</slot>
+		</template>
 	</FormDialog>
 </template>
+<style scoped>
+.balance {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+	font: var(--type-body-sm);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+.balance b {
+	font: var(--type-mono);
+	color: var(--text-strong);
+}
+.total {
+	border-top: 1px solid var(--border-subtle);
+	padding-top: var(--space-4);
+}
+</style>

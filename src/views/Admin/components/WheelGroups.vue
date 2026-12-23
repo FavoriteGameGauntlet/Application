@@ -151,6 +151,7 @@ const savedId = usePageState<number | string>('saved')
 
 <template>
 	<AdminList
+		:editor-id="editing?.group?.id"
 		:identify="(g) => g.id"
 		:name="(g) => g.name"
 		:summary="(g) => (g.system ? 'Системная' : String(g.entries.length))"
