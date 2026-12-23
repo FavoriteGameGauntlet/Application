@@ -38,6 +38,7 @@ type Props = {
 	location: InterfaceLocation
 	open?: boolean
 	title?: string
+	closeLabel?: string
 	titleResource?: CardSource
 	/** one line under the title; facts of different kinds go in an array, a line each */
 	subtitle?: string | string[]
@@ -213,7 +214,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 						v-if="!inline"
 						type="button"
 						icon="x"
-						label="Закрыть"
+						:label="closeLabel ?? 'Закрыть'"
 						size="sm"
 						@click="emit('close')"
 					/>
@@ -339,6 +340,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	padding: 18px 28px 26px;
 	font: var(--type-body);
 	color: var(--text-body);
+}
+
+.ui-dialog__body:empty {
+	padding-block: 0 var(--space-5);
 }
 
 .ui-dialog--focused:focus-visible {

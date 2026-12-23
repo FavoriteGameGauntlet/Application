@@ -75,6 +75,8 @@ const ActionPreviewDialog = defineAsyncComponent(
 )
 type Props = {
 	closeOnly?: boolean
+	/** Keep required fields enforced, but wait for an edit or navigation to flag omissions. */
+	deferMissing?: boolean
 	responsive?: boolean
 	inline?: boolean
 	location: InterfaceLocation
@@ -105,6 +107,7 @@ type Props = {
 
 const {
 	closeOnly,
+	deferMissing = false,
 	responsive,
 	inline,
 	open,
@@ -136,6 +139,7 @@ const { fields, restoring } = useEditorFields(!!inline, {
 	triggerLists: {} as Record<string, TriggerFormRow[]>,
 	unfolded: {} as Record<string, boolean>,
 	original: '',
+	showMissing: true,
 	chosenTab: '',
 	pages: [] as Page[],
 	position: { top: 0, left: 0 },
@@ -330,6 +334,7 @@ watch(
 			lastTold = ''
 		}
 		if (!restoring || key !== previousKey) {
+			fields.showMissing = !deferMissing
 			chosenTab.value = tabs.find((t) => t.initial)?.key ?? ''
 			fields.pages = []
 		}
@@ -423,6 +428,9 @@ const {
 	currentTab,
 	(key) => allFields.value.find((f) => f.key === key)?.defaultAction,
 )
+watch([page, currentTab], () => {
+	fields.showMissing = true
+})
 const pageField = computed(() =>
 	allFields.value.find((f) => f.key === page.value?.field),
 )
@@ -643,7 +651,7 @@ const tabItems = computed(() =>
 			value: t.key,
 			label: t.label,
 			mark:
-				missingIn(inTab).length > 0 ||
+				(fields.showMissing && missingIn(inTab).length > 0) ||
 				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key))
 					? 'Нужно заполнить'
 					: undefined,
@@ -675,7 +683,8 @@ const issues = computed(() => {
 				? list
 				: first
 					? [first]
-					: f.required &&
+					: fields.showMissing &&
+						  f.required &&
 						  !isFilled(f) &&
 						  !(f.requiredUnless && holds(f.requiredUnless))
 						? [{ missing: true, text: 'Заполни ' + f.required }]
@@ -749,7 +758,7 @@ function focus(el: HTMLElement) {
 const why = computed(() =>
 	firstProblem.value
 		? firstProblem.value.text
-		: missing.value.length
+		: fields.showMissing && missing.value.length
 			? `Заполните ${joinNouns(missing.value)}`
 			: '',
 )
@@ -837,6 +846,7 @@ watch(
 	(json) => {
 		if (!open || json === lastTold) return
 
+		fields.showMissing = true
 		lastTold = json
 		emit('change', valuesNow())
 	},
@@ -1308,8 +1318,12 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		open
 		focus-dialog
 		:location="discardEditor"
-		text="Все несохранённые изменения в этой форме будут потеряны."
-		ok-label="Закрыть без сохранения"
+		:text="
+			visibleTabs.length > 1
+				? 'Все изменения на вкладках этой формы будут потеряны.'
+				: undefined
+		"
+		ok-label="Закрыть"
 		cancel-label="Остаться"
 		:busy
 		@close="keepEditing"

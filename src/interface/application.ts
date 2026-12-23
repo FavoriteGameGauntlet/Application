@@ -174,6 +174,7 @@ export const catalogEditors = {
 		label: 'Перк',
 		title: 'Новый перк',
 		children: {
+			basic: { label: 'Основное' },
 			modifiers: perkPages.modifiers,
 			ability: {
 				label: 'Способность',
@@ -203,14 +204,16 @@ const partyPage = <T extends Record<string, InterfaceLocation>>(
 	children: T,
 ) => ({ label, children: { ...children, layout: partyInterface } })
 
+const discardTitle = 'Закрыть без сохранения?'
+
 export const adminNavigation = {
 	openTab: { label: 'Открыть вкладку' },
-	closeTab: { label: 'Закрыть вкладку', title: 'Закрыть вкладку?' },
+	closeTab: { label: 'Закрыть вкладку', title: discardTitle },
 }
 
 export const discardEditor = {
 	label: 'Отмена изменений',
-	title: 'Закрыть без сохранения?',
+	title: discardTitle,
 }
 
 const adminPage = <T extends Record<string, InterfaceLocation>>(

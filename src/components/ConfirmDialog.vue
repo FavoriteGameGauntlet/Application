@@ -14,7 +14,7 @@ type Props = {
 	location: InterfaceLocation
 	open: boolean
 	title?: string
-	text:
+	text?:
 		| string
 		| { before?: string; name: string; after: string; resource?: CardSource }
 	okLabel?: string
@@ -38,9 +38,10 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 		:title
 		:width="440"
 		:focus-dialog
+		:close-label="cancelLabel"
 		@close="!busy && emit('close')"
 	>
-		<span class="confirm__text">
+		<span v-if="text" class="confirm__text">
 			<template v-if="typeof text === 'string'">{{ text }}</template>
 			<template v-else
 				>{{ text.before }}«<span v-bind="trigger(text.resource)">{{

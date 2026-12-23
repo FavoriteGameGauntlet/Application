@@ -488,14 +488,13 @@ const tabs = computed<FormTab[] | undefined>(() => {
 
 	if (kind !== 'perks') return undefined
 
-	const perk = { key: 'perk', label: catalogEditors.perks.label }
-
+	const { basic, ability } = catalogEditors.perks.children
 	return [
-		perk,
+		{ key: 'perk', label: basic.label },
 		{
 			key: 'ability',
-			label: catalogEditors.perks.children.ability.label,
-			initial: true,
+			label: ability.label,
+			initial: !!entry,
 			enableKey: 'abilityOn',
 			defaults: abilityValues(),
 		},
@@ -767,6 +766,7 @@ const onSave = (values: FormValues) => {
 	<FormDialog
 		inline
 		:location="catalogEditors[kind]"
+		:defer-missing="kind === 'perks' && !entry"
 		:title-resource="
 			entry && {
 				kind: 'catalog',
