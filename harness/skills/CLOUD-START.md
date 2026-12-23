@@ -24,5 +24,5 @@ The cloud Install script should prepare Node.js and Rust in
 `/workspace/fgg-tools` and then run
 `bash /workspace/Application/harness/scripts/setup-tauri.sh`.
 
-For project checks, run `bash harness/scripts/init.sh` from the application
-root. Leave the desktop application stopped unless explicitly requested.
+For project checks, follow `harness/VERIFICATION.md` in the checkout.
+Leave the desktop application stopped unless explicitly requested.
