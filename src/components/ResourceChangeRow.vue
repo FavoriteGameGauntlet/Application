@@ -176,7 +176,6 @@ function normalizeAmount(event: Event) {
 	grid-template-columns: 128px minmax(0, 1fr) 90px;
 }
 
-.change--action,
 .change--manual {
 	grid-template-columns: minmax(0, 1fr) 44px;
 }
@@ -194,51 +193,27 @@ function normalizeAmount(event: Event) {
 }
 
 /* The fields determine the height. Validation messages occupy a separate row. */
-:is(.change--manual, .change--action) .change__remove {
+.change--manual .change__remove {
 	min-width: 100%;
 	min-height: 100%;
 	margin-bottom: 0;
 }
 
-@container (width >= 675px) {
-	.change--action .change__fields {
-		grid-template-columns:
-			minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr)
-			minmax(0, 1.4fr) 90px;
-	}
-}
-@container (535px <= width < 675px) {
+@container (width >= 535px) {
 	.change--action .change__fields > :nth-child(4) {
 		grid-column: span 2;
 	}
 }
-@container (width < 535px) {
+@container (425px <= width < 535px) {
+	.change--action .change__fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 	.change--action .change__fields > :nth-child(4) {
 		grid-column: 1/-1;
 		grid-row: 3;
 	}
-	.change--action .change__fields > :nth-child(5) {
-		grid-column: 2;
-		grid-row: 2;
-	}
 }
-@container (width < 330px) {
-	.change.change--action {
-		grid-template-columns: minmax(0, 1fr);
-		position: relative;
-	}
-	.change.change--action .change__remove {
-		position: absolute;
-		bottom: 4px;
-		right: 0;
-		min-height: 32px;
-		min-width: 32px;
-	}
-	.change--action:has(.change__remove) .change__fields > :nth-child(4) {
-		margin-right: 40px;
-	}
-}
-.change--action:not(:has(.change__remove)) {
+:is(.change--action, .change--modifier):not(:has(.change__remove)) {
 	grid-template-columns: minmax(0, 1fr);
 }
 
@@ -256,10 +231,7 @@ function normalizeAmount(event: Event) {
 }
 
 @container (width < 535px) {
-	.change--action {
-		grid-template-columns: minmax(0, 1fr) 38px;
-	}
-	.change:not(.change--cost, .change--manual) .change__fields {
+	.change:not(.change--cost, .change--manual, .change--action) .change__fields {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	:is(.change--change, .change--reward, .change--modifier) .change__remove {
@@ -281,6 +253,11 @@ function normalizeAmount(event: Event) {
 
 @container (width < 414px) {
 	.change--manual .change__fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container (width < 425px) {
+	.change--action .change__fields {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }

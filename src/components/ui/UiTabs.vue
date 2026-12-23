@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import UiProblemDot from './UiProblemDot.vue'
 import UiIcon from './UiIcon.vue'
 
 type Item =
@@ -100,12 +101,7 @@ function onKeydown(event: KeyboardEvent) {
 			<span v-if="item.count != null" class="ui-tabs__count">{{
 				item.count
 			}}</span>
-			<span
-				v-if="item.mark"
-				class="attention-dot"
-				role="img"
-				:aria-label="item.mark"
-			></span>
+			<UiProblemDot v-if="item.mark" :label="item.mark" />
 		</button>
 	</div>
 </template>

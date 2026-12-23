@@ -315,39 +315,50 @@ const sections = computed<FormSection[]>(() => {
 				label: 'Пока перк у игрока',
 				type: 'rows',
 				variant: 'modifier',
-				empty: 'Очки, которые перк меняет сам. Можно оставить пустым.',
+				detail: 'modifiers',
 				addLabel: 'Изменение очков',
 				check: (values) =>
 					problemOf(parseModifiers(rowsOf(values, 'modifiers'))),
 			}
 
-			const perkFields = [...common, modifiers]
+			const perkFields = [
+				{
+					...nameField,
+					placeholder: 'Название перка',
+				},
+				{ ...descriptionField, optional: false, placeholder: 'Необязательно' },
+				modifiers,
+			]
 
 			const limited = { key: 'abilityLimit', is: 'limited' }
 
 			return [
 				{
 					tab: 'perk',
+					fields: [...perkFields],
+				},
+				{
+					tab: 'ability',
 					fields: [
-						...perkFields,
 						{
 							key: 'abilityOn',
 							type: 'check',
 							label: 'Активируемая способность',
 						},
-					],
-				},
-				{
-					tab: 'ability',
-					fields: [
-						actionsField('abilityEntries'),
+						{
+							...actionsField('abilityEntries'),
+							actionPreview: (values) => ({
+								description: textOf(values, 'description'),
+								modifiers: rowsOf(values, 'modifiers'),
+								manual: values.abilityIsManualChange === true,
+							}),
+						},
 						manualChangeField('abilityIsManualChange'),
 					],
 				},
 				{
 					tab: 'ability',
-					title: 'Сколько раз',
-					columns: '96px 156px minmax(0, 1fr)',
+					page: 'limit',
 					aside: {
 						key: 'abilityLimit',
 						type: 'segment',
@@ -379,10 +390,17 @@ const sections = computed<FormSection[]>(() => {
 							0,
 						),
 						{
-							key: 'abilityRenewal',
-							label: 'Полное восстановление раз в',
-							type: 'span',
+							key: 'abilityRenews',
+							label: 'Полное восстановление',
+							type: 'check',
 							when: limited,
+						},
+						{
+							key: 'abilityRenewal',
+							label: 'Период',
+							type: 'span',
+							required: 'период восстановления',
+							when: { key: 'abilityRenews', is: true },
 							check: (values) => {
 								const seconds = numberOf(values, 'abilityRenewal')
 
@@ -398,13 +416,12 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'ability',
-					title: 'Заряды',
-					columns: '200px',
+					page: 'charges',
 					fields: [
 						wholeField(
 							{
 								key: 'abilityCharges',
-								label: 'На одно использование',
+								label: 'Зарядов на одно использование',
 								when: limited,
 							},
 							'Заряды должны быть целым числом от 0',
@@ -414,9 +431,12 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'ability',
+					page: 'charges',
+					title: 'Триггеры',
 					fields: [
 						{
 							key: 'abilityTriggers',
+							detail: 'triggers',
 							label: 'Триггеры',
 							type: 'triggers',
 							addLabel: 'Триггер',
@@ -428,6 +448,21 @@ const sections = computed<FormSection[]>(() => {
 		}
 	}
 })
+
+function abilityValues(ability?: PerkAbility | null): FormValues {
+	return {
+		abilityEntries: actionDraft(ability ?? undefined),
+		abilityIsManualChange: ability?.isManualChange ?? false,
+		abilityUsesMax: ability?.uses ? String(ability.uses.max) : '3',
+		abilityUsesStart: ability?.uses ? String(ability.uses.start) : '1',
+		abilityCharges: String(ability?.chargesMax ?? 0),
+		abilityTriggers: triggersToForm(ability?.triggers ?? []),
+		abilityRenews: !!ability?.renewalPeriod,
+		abilityRenewal: ability?.renewalPeriod ? String(ability.renewalPeriod) : '',
+		abilityOn: !!ability,
+		abilityLimit: ability?.uses ? 'limited' : 'unlimited',
+	}
+}
 
 const tabs = computed<FormTab[] | undefined>(() => {
 	if (kind === 'items')
@@ -459,7 +494,9 @@ const tabs = computed<FormTab[] | undefined>(() => {
 		{
 			key: 'ability',
 			label: catalogEditors.perks.children.ability.label,
-			when: { key: 'abilityOn', is: true },
+			initial: true,
+			enableKey: 'abilityOn',
+			defaults: abilityValues(),
 		},
 	]
 })
@@ -485,19 +522,7 @@ const initial = computed<FormValues>(() => ({
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
 	endEntries: actionDraft(entry?.endChange),
 	endIsManualChange: entry?.endChange?.isManualChange ?? false,
-	abilityEntries: actionDraft(entry?.ability),
-	abilityIsManualChange: entry?.ability?.isManualChange ?? false,
-	abilityUsesMax: entry?.ability?.uses ? String(entry.ability.uses.max) : '',
-	abilityUsesStart: entry?.ability?.uses
-		? String(entry.ability.uses.start)
-		: '',
-	abilityCharges: entry?.ability ? String(entry.ability.chargesMax) : '',
-	abilityTriggers: triggersToForm(entry?.ability?.triggers ?? []),
-	abilityRenewal: entry?.ability?.renewalPeriod
-		? String(entry.ability.renewalPeriod)
-		: '',
-	abilityOn: entry ? !!entry.ability : false,
-	abilityLimit: entry?.ability?.uses ? 'limited' : 'unlimited',
+	...abilityValues(entry?.ability),
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
 	endCountOn: entry?.endCondition != null,
@@ -573,6 +598,14 @@ const checks = computed<FormCheck[]>(() => {
 							: undefined,
 				},
 				{
+					fields: ['abilityUsesStart'],
+					check: (values) =>
+						Number(values.abilityUsesStart) > Number(values.abilityUsesMax) &&
+						textOf(values, 'abilityUsesMax')
+							? 'Начальное количество не может быть больше максимума'
+							: undefined,
+				},
+				{
 					fields: ['abilityCharges', 'abilityTriggers'],
 					check: (values) =>
 						!numberOf(values, 'abilityCharges') && triggersOf(values).length > 0
@@ -639,7 +672,9 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 		}
 	}
 
-	const renewalPeriod = numberOf(values, 'abilityRenewal')
+	const renewalPeriod = values.abilityRenews
+		? numberOf(values, 'abilityRenewal')
+		: undefined
 
 	return {
 		applyMode,

@@ -9,7 +9,12 @@ import type {
 	FormRow,
 	FormValues,
 } from '../components/formDialog'
-import { actionsToForm, parsedRows, parseActions, problemOf } from './formRows'
+import {
+	actionsToForm,
+	parsedRows,
+	parseActions,
+	rowProblems,
+} from './formRows'
 import { groupActions, hasGroups } from './applyMode'
 
 export type OptionDraft = { name: string; rows: FormRow[] }
@@ -18,10 +23,6 @@ export type GroupDraft = {
 	min: string
 	max: string
 	options: OptionDraft[]
-	// Keep the last editable bounds when changing tabs or switching to a single choice.
-	multiple: boolean
-	previousMin?: string
-	previousMax?: string
 }
 export type ActionDraft = {
 	always: FormRow[]
@@ -44,7 +45,6 @@ export const actionDraft = ({
 			name: g.name,
 			min: String(g.min),
 			max: String(g.max),
-			multiple: g.max > 1,
 			options: g.options.map((o) => ({
 				name: o.name,
 				rows: actionsToForm(o.rows),
@@ -54,36 +54,47 @@ export const actionDraft = ({
 }
 export const draftOf = (values: FormValues, key: string) =>
 	values[key] as ActionDraft
-function rowsProblem(rows: FormRow[]): FormProblem | undefined {
-	const problem = problemOf(parseActions(rows))
-	if (problem?.cell !== 'target' || problem.row == null) return problem
-	const row = rows[problem.row]
-	return {
-		...problem,
-		missing: true,
-		text: row.kind ? 'Выбери ресурс' : 'Выбери тип ресурса',
-	}
+export function actionRow(action: 'add' | 'remove' = 'add'): FormRow {
+	return { kind: 'item', targetId: '', action, amount: '1', target: 'self' }
 }
-export function actionProblem(draft: ActionDraft): FormProblem | undefined {
-	const required = rowsProblem(draft.always)
-	if (required) return required
-	for (const [i, g] of draft.groups.entries()) {
-		const error = (text: string) => ({ text, group: i })
+
+export function actionProblems(draft: ActionDraft): FormProblem[] {
+	const found = rowProblems(draft.always, 'action')
+	for (const [group, g] of draft.groups.entries()) {
 		if (!/^\d+$/.test(g.min))
-			return error('Минимум должен быть целым числом от нуля')
-		if (!/^\d+$/.test(g.max) || +g.max < 1)
-			return error('Максимум должен быть целым числом от одного')
-		if (+g.min > +g.max) return error('Минимум не может быть больше максимума')
-		if (!g.options.length) return error('Добавь хотя бы один вариант')
-		if (+g.max > g.options.length)
-			return error('Максимум превышает число вариантов')
-		for (const [k, o] of g.options.entries()) {
-			const problem = !o.rows.length
-				? { text: 'Добавь действие в вариант' }
-				: rowsProblem(o.rows)
-			if (problem) return { ...problem, group: i, option: k }
+			found.push({
+				group,
+				bound: 'min',
+				text: 'Минимум должен быть целым числом от нуля',
+			})
+		else if (!/^\d+$/.test(g.max) || +g.max < 1)
+			found.push({
+				group,
+				bound: 'max',
+				text: 'Максимум должен быть целым числом от одного',
+			})
+		else if (+g.min > +g.max)
+			found.push({
+				group,
+				bound: 'min',
+				text: 'Минимум не может быть больше максимума',
+			})
+		else if (!g.options.length)
+			found.push({ group, missing: true, text: 'Добавь хотя бы один вариант' })
+		else if (+g.max > g.options.length)
+			found.push({
+				group,
+				bound: 'max',
+				text: 'Максимум превышает число вариантов',
+			})
+		for (const [option, o] of g.options.entries()) {
+			if (!o.rows.length)
+				found.push({ group, option, text: 'Добавь действие в вариант' })
+			for (const problem of rowProblems(o.rows, 'action'))
+				found.push({ ...problem, group, option })
 		}
 	}
+	return found
 }
 
 export function actionsField(
@@ -95,7 +106,6 @@ export function actionsField(
 		label: '',
 		type: 'actions',
 		defaultAction,
-		check: (values) => actionProblem(draftOf(values, key)),
 	}
 }
 

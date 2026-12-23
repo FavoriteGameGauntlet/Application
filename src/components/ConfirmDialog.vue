@@ -22,6 +22,7 @@ type Props = {
 	busy?: boolean
 	confirmDisabled?: boolean
 	hold?: boolean
+	focusDialog?: boolean
 }
 
 const { okLabel = 'Удалить', cancelLabel = 'Отмена' } = defineProps<Props>()
@@ -36,6 +37,7 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
 		:open
 		:title
 		:width="440"
+		:focus-dialog
 		@close="!busy && emit('close')"
 	>
 		<span class="confirm__text">

@@ -47,6 +47,8 @@ type Props = {
 	layout?: 'split'
 	/** the dialog is a form: the footer buttons submit it, and so does Enter */
 	asForm?: boolean
+	/** A confirmation or preview has focus. */
+	suspended?: boolean
 }
 
 const {
@@ -55,6 +57,7 @@ const {
 	open = true,
 	width = 480,
 	layout,
+	suspended,
 	asForm,
 	subtitle,
 } = defineProps<Props>()
@@ -117,7 +120,7 @@ function keepsEnter(target: EventTarget | null) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-	if (event.defaultPrevented) return
+	if (suspended || event.defaultPrevented) return
 	if (event.key === 'Escape') {
 		emit('close')
 	} else if (event.key === 'Tab' && (layout === 'split' || focusDialog)) {
@@ -169,36 +172,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 				}"
 				:role="inline ? undefined : 'dialog'"
 				:aria-modal="inline ? undefined : true"
+				:inert="suspended"
 				:aria-label="location.label"
 				:tabindex="layout === 'split' || focusDialog ? -1 : undefined"
 				:style="inline ? undefined : { width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
-				<div class="ui-dialog__head">
-					<slot name="lead" />
-					<div
-						class="ui-dialog__titles"
-						:class="{ 'ui-dialog__titles--lead': $slots.lead }"
-					>
+				<div
+					class="ui-dialog__head"
+					:class="{ 'ui-dialog__head--page': $slots.header }"
+				>
+					<slot name="header">
+						<slot name="lead" />
 						<div
-							class="ui-dialog__title"
-							v-bind="trigger(titleResource)"
-							:class="{ 'ui-dialog__title--plain': plainTitle }"
+							class="ui-dialog__titles"
+							:class="{ 'ui-dialog__titles--lead': $slots.lead }"
 						>
-							{{ title ?? locationTitle(location) }}
+							<div
+								class="ui-dialog__title"
+								v-bind="trigger(titleResource)"
+								:class="{ 'ui-dialog__title--plain': plainTitle }"
+							>
+								{{ title ?? locationTitle(location) }}
+							</div>
+							<div
+								v-for="(line, i) in subtitleLines"
+								:key="i"
+								class="ui-dialog__subtitle"
+							>
+								{{ line }}
+							</div>
+							<div v-if="$slots.subtitle" class="ui-dialog__subtitle">
+								<slot name="subtitle" />
+							</div>
+							<slot name="title-after" />
 						</div>
-						<div
-							v-for="(line, i) in subtitleLines"
-							:key="i"
-							class="ui-dialog__subtitle"
-						>
-							{{ line }}
-						</div>
-						<div v-if="$slots.subtitle" class="ui-dialog__subtitle">
-							<slot name="subtitle" />
-						</div>
-						<slot name="title-after" />
-					</div>
+					</slot>
 					<slot name="actions" />
 					<UiIconButton
 						v-if="!inline"
@@ -404,6 +413,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	max-height: 28%;
 	overflow: auto;
 	overflow-wrap: anywhere;
+}
+.inline-host .ui-dialog__head--page {
+	max-height: none;
+	overflow: visible;
 }
 .inline-host .ui-dialog__tabs {
 	margin-top: var(--space-2);

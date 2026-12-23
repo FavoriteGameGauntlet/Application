@@ -2,6 +2,8 @@
 import { useEditorFields } from '../composables/useEditorDraft'
 import type { CardSource } from '../composables/useResourceCard'
 import {
+	onMounted,
+	onBeforeUnmount,
 	computed,
 	defineAsyncComponent,
 	nextTick,
@@ -12,8 +14,24 @@ import {
 } from 'vue'
 import ColorPicker from './ColorPicker.vue'
 import { actionWindows } from '../interface/application'
+import {
+	useFormPages,
+	step,
+	route,
+	type Page,
+	type FormIssue,
+} from '../composables/useFormPages'
+import { rowProblems } from '../utils/formRows'
+import FormPageHeader from './FormPageHeader.vue'
+import FormPageLink from './FormPageLink.vue'
+import PerkRows from './PerkRows.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import ActionEditor from './ActionEditor.vue'
-import { actionDraft, type ActionDraft } from '../utils/actionDraft'
+import {
+	actionDraft,
+	actionProblems,
+	type ActionDraft,
+} from '../utils/actionDraft'
 import RowsEditor from './RowsEditor.vue'
 import TriggersEditor from './TriggersEditor.vue'
 import UiAddLink from './ui/UiAddLink.vue'
@@ -118,6 +136,7 @@ const { fields, restoring } = useEditorFields(!!inline, {
 	triggerLists: {} as Record<string, TriggerFormRow[]>,
 	unfolded: {} as Record<string, boolean>,
 	chosenTab: '',
+	pages: [] as Page[],
 	position: { top: 0, left: 0 },
 })
 const {
@@ -154,8 +173,8 @@ const dialogWidth = computed(
 const isListType = (field: FormField) =>
 	field.type === 'tags' || field.type === 'chips' || field.type === 'pick'
 
-const initField = (field: FormField) => {
-	const value = initial[field.key]
+const initField = (field: FormField, source = initial) => {
+	const value = source[field.key]
 
 	if (isListType(field)) {
 		lists[field.key] = Array.isArray(value) ? [...(value as string[])] : []
@@ -221,7 +240,18 @@ const chosenTab = toRef(fields, 'chosenTab')
 const preview = ref(false)
 const dialog = useTemplateRef<InstanceType<typeof UiDialog>>('dialog')
 const eye = useTemplateRef<InstanceType<typeof UiIconButton>>('eye')
-const editors = useTemplateRef<InstanceType<typeof ActionEditor>[]>('editors')
+const root = useTemplateRef<HTMLElement>('root')
+const heading = useTemplateRef<InstanceType<typeof FormPageHeader>>('heading')
+const deleting = ref(false)
+const actionForm = computed(() =>
+	allFields.value.some((f) => f.type === 'actions'),
+)
+const activeTab = computed(() =>
+	visibleTabs.value.find((t) => t.key === currentTab.value),
+)
+const enabledKey = computed(() => activeTab.value?.enableKey)
+const optional = computed(() => tabs.find((t) => t.enableKey))
+
 const editorFields = computed(() =>
 	sections
 		.filter(inShownTab)
@@ -231,15 +261,16 @@ const editorFields = computed(() =>
 const canPreview = computed(
 	() =>
 		!isBlocked.value &&
-		editorFields.value.some((f) => {
-			const draft = actionLists[f.key]
-			return draft && (draft.groups.length || draft.always.length)
-		}),
+		(!!optional.value ||
+			editorFields.value.some((f) => {
+				const draft = actionLists[f.key]
+				return draft && (draft.groups.length || draft.always.length)
+			})),
 )
 async function closePreview() {
 	preview.value = false
 	await nextTick()
-	eye.value?.$el.focus()
+	eye.value?.$el.focus({ preventScroll: true })
 }
 
 let lastTold = ''
@@ -266,7 +297,11 @@ watch(
 			}
 			lastTold = ''
 		}
-		if (!restoring) chosenTab.value = ''
+		if (!restoring || key !== previousKey) {
+			chosenTab.value = tabs.find((t) => t.initial)?.key ?? ''
+			fields.pages = []
+		}
+		deleting.value = false
 		hasReadTargets = false
 
 		for (const field of allFields.value)
@@ -306,7 +341,17 @@ const addTag = (key: string) => {
 const holds = (when: NonNullable<FormField['when']>) =>
 	(when.key in flags ? flags[when.key] : texts[when.key]) === when.is
 
-const isShown = (field: FormField) => !field.when || holds(field.when)
+const isShown = (field: FormField) => {
+	if (field.key === 'abilityRenewal' && texts.abilityLimit !== 'limited')
+		return false
+	if (
+		field.detail === 'triggers' &&
+		!Number(texts.abilityCharges) &&
+		!triggerLists[field.key]?.length
+	)
+		return false
+	return !field.when || holds(field.when)
+}
 
 const visibleTabs = computed(() => tabs.filter((t) => !t.when || holds(t.when)))
 
@@ -330,7 +375,116 @@ const tabOf = (section: FormSection) => section.tab ?? tabs[0]?.key
 const inShownTab = (section: FormSection) =>
 	!tabs.length || visibleTabs.value.some((t) => t.key === tabOf(section))
 
+const {
+	page,
+	editable,
+	title: pageTitle,
+	enter: openPage,
+	leave,
+	shared,
+	follow,
+} = useFormPages(
+	fields,
+	root,
+	currentTab,
+	(key) => allFields.value.find((f) => f.key === key)?.defaultAction,
+)
+const pageField = computed(() =>
+	allFields.value.find((f) => f.key === page.value?.field),
+)
+const trail = computed(() => [
+	activeTab.value?.label ?? '',
+	...fields.pages.slice(0, -1).map(pageTitle),
+])
+function enter(...args: Parameters<typeof openPage>) {
+	heading.value?.finish(true, false)
+	openPage(...args)
+}
+function back(depth: number) {
+	heading.value?.finish(true, false)
+	leave(depth)
+}
+onMounted(() => {
+	if (inline && actionForm.value) window.addEventListener('keydown', onEscape)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
+function onEscape(event: KeyboardEvent) {
+	if (
+		event.key !== 'Escape' ||
+		!open ||
+		document.querySelector('[aria-modal=true]')
+	)
+		return
+	if (
+		!page.value ||
+		deleting.value ||
+		preview.value ||
+		event.defaultPrevented ||
+		event.isComposing
+	)
+		return
+	event.preventDefault()
+	if (heading.value?.editing) heading.value.finish(false)
+	else back(fields.pages.length - 1)
+}
+function dismissDelete() {
+	deleting.value = false
+	void nextTick(() =>
+		root.value
+			?.closest('form')
+			?.querySelector<HTMLElement>(
+				'.page-head__top .ui-icon-button,.form__ability button',
+			)
+			?.focus({ preventScroll: true }),
+	)
+}
+const removal = computed(
+	() =>
+		(
+			({
+				group: [
+					'Удалить группу?',
+					'Вместе с группой удалятся все её варианты и действия.',
+				],
+				option: ['Удалить вариант?', 'Все действия варианта будут удалены.'],
+				action: [
+					'Удалить действие?',
+					'Действие будет удалено из списка обязательных.',
+				],
+				modifier: [
+					'Удалить изменение очков?',
+					'Перк больше не будет применять это изменение.',
+				],
+				trigger: [
+					'Удалить триггер?',
+					'Триггер будет удалён из настроек зарядов.',
+				],
+			}) as Record<string, string[]>
+		)[page.value?.kind ?? ''] ?? [
+			'Удалить способность?',
+			'Все действия, группы выбора и настройки использования этой способности будут удалены.',
+		],
+)
+function deleteCurrent() {
+	deleting.value = false
+	if (page.value) {
+		leave(fields.pages.length - 1, true)
+		return
+	}
+	const defaults = activeTab.value?.defaults
+	if (!defaults) return
+	for (const field of allFields.value)
+		if (field.key in defaults) initField(field, defaults)
+	void nextTick(() => root.value?.querySelector('button')?.focus())
+}
+const available = (section: FormSection) =>
+	inShownTab(section) &&
+	(!optional.value?.enableKey ||
+		tabOf(section) !== optional.value.key ||
+		flags[optional.value.enableKey])
 const isSectionShown = (section: FormSection) =>
+	section.page === page.value?.kind &&
+	available(section) &&
 	(!tabs.length || tabOf(section) === currentTab.value) &&
 	(!!section.aside || section.fields.some(isShown))
 
@@ -356,7 +510,7 @@ const joinNouns = (nouns: string[]) =>
 const missingIn = (inSections: FormSection[]) => [
 	...new Set(
 		inSections
-			.filter(inShownTab)
+			.filter(available)
 			.flatMap(fieldsOf)
 			.filter(
 				(f) =>
@@ -390,17 +544,35 @@ const ownProblem = (
 	return field.check?.(values)
 }
 
+const details = computed(() => {
+	const map = new Map<string, FormProblem[]>()
+	for (const f of allFields.value) {
+		if (f.type === 'actions' && actionLists[f.key])
+			map.set(f.key, actionProblems(actionLists[f.key]))
+		if (f.detail === 'modifiers')
+			map.set(f.key, rowProblems(rowLists[f.key] ?? [], 'modifier'))
+		if (f.detail === 'triggers')
+			map.set(
+				f.key,
+				(triggerLists[f.key] ?? []).flatMap((t, row) =>
+					t.eventKind ? [] : [{ row, text: 'Выбери событие', missing: true }],
+				),
+			)
+	}
+	return map
+})
 /** the problems of the shown fields by key, in the order of the fields; a field has one */
 const problems = computed(() => {
 	const values = valuesNow()
 	const shown = sections
-		.filter(inShownTab)
+		.filter(available)
 		.flatMap(fieldsOf)
 		.filter((f) => isShown(f) && isStarted(f))
 	const found = new Map<string, FormProblem>()
 
 	for (const field of shown) {
-		const problem = ownProblem(field, values)
+		const problem =
+			details.value.get(field.key)?.[0] ?? ownProblem(field, values)
 
 		if (problem) found.set(field.key, problem)
 	}
@@ -438,62 +610,107 @@ const tabItems = computed(() =>
 			label: t.label,
 			mark:
 				missingIn(inTab).length > 0 ||
-				inTab
-					.flatMap(fieldsOf)
-					.some(
-						(f) =>
-							problems.value.has(f.key) && !problems.value.get(f.key)?.missing,
-					)
+				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key))
 					? 'Нужно заполнить'
 					: undefined,
 		}
 	}),
 )
 
-/** a wrong value comes before an empty field, and only it is red */
+/** A simple form reports one wrong value before any empty fields. */
 const firstProblem = computed(() => problems.value.values().next().value)
 
-/** only the fields of the problem the footer names turn red */
+/** Only highlight the problems listed in the footer. */
 const problemOf = (field: FormField) => {
 	const problem = problems.value.get(field.key)
 
-	return problem && problem === firstProblem.value ? problem : undefined
+	return actionForm.value || problem === firstProblem.value
+		? problem
+		: undefined
 }
 
-const issueSection = computed(() => {
-	const key = problems.value.keys().next().value
-	if (!editorFields.value.length) return
-	return sections.find(
-		(s) =>
-			inShownTab(s) &&
-			(key ? fieldsOf(s).some((f) => f.key === key) : missingIn([s]).length),
-	)
-})
-const issueKey = computed(
-	() =>
-		fieldsOf(issueSection.value ?? { fields: [] }).find(
-			(f) =>
-				isShown(f) &&
-				(firstProblem.value
-					? problemOf(f)
+const issues = computed(() => {
+	const result: FormIssue[] = []
+	if (!actionForm.value) return result
+	const seen = new Set<FormProblem>()
+	for (const section of sections.filter(available)) {
+		for (const f of fieldsOf(section).filter(isShown)) {
+			const first = problems.value.get(f.key)
+			const list = details.value.get(f.key)
+			const errors: FormProblem[] = list?.length
+				? list
+				: first
+					? [first]
 					: f.required &&
-						!isFilled(f) &&
-						!(f.requiredUnless && holds(f.requiredUnless))),
-		)?.key,
-)
-async function focusIssue() {
-	const section = issueSection.value
-	if (!section) return
-	chosenTab.value = tabOf(section) ?? ''
-	await nextTick()
-	if (editorFields.value.some((f) => f.key === issueKey.value)) {
-		await editors.value?.[0]?.focusProblem()
-		return
+						  !isFilled(f) &&
+						  !(f.requiredUnless && holds(f.requiredUnless))
+						? [{ missing: true, text: 'Заполни ' + f.required }]
+						: []
+			for (const error of errors) {
+				if (seen.has(error)) continue
+				seen.add(error)
+				result.push({
+					...error,
+					key: f.key,
+					tab: tabOf(section),
+					steps: route(section, f, error),
+				})
+			}
+		}
 	}
-	if (issueKey.value)
-		fieldEls[issueKey.value]
-			?.querySelector<HTMLElement>('input,textarea,button:not(:disabled)')
-			?.focus()
+	return result.sort((a, b) => shared(b) - shared(a))
+})
+const issueList = useTemplateRef<HTMLElement>('issueList')
+watch(
+	[page, currentTab],
+	() => {
+		if (issueList.value) issueList.value.scrollTop = 0
+	},
+	{ flush: 'post' },
+)
+const pageIssues = (key: string) => issues.value.filter((p) => p.key === key)
+const pageMarked = (kind: 'limit' | 'charges') =>
+	issues.value.some((p) => p.steps.some((s) => s.kind === kind))
+async function focusIssue(issue: FormIssue) {
+	heading.value?.finish(true, false)
+	await follow(issue)
+	const container = page.value?.field ? root.value : fieldEls[issue.key]
+	if (!container) return
+	let selector = 'input,textarea,button:not(:disabled)'
+	if (issue.bound) selector = '[data-bound="' + issue.bound + '"]'
+	else if (issue.cell) {
+		const index =
+			page.value?.kind === 'modifier' || page.value?.kind === 'action'
+				? 0
+				: (issue.row ?? 0)
+		const entry = container.querySelectorAll('.entry')[index]
+		const target = entry?.querySelector<HTMLElement>(
+			issue.cell === 'amount' ? 'input' : '.resource-field:not(:disabled)',
+		)
+		if (target) {
+			focus(target)
+			return
+		}
+		const type = entry?.querySelector<HTMLElement>('.type-field')
+		if (type) {
+			focus(type)
+			return
+		}
+	} else if (page.value?.kind === 'trigger') selector = '.event-field'
+	else if (
+		issue.group != null ||
+		triggerLists[issue.key] ||
+		actionLists[issue.key]
+	)
+		selector = '.ui-add-link'
+	const target =
+		container.querySelector<HTMLElement>(selector) ??
+		container.querySelector<HTMLElement>('button:not(:disabled),input')
+	if (target) focus(target)
+}
+function focus(el: HTMLElement) {
+	el.focus({ preventScroll: true })
+	el.scrollIntoView({ block: 'center', inline: 'nearest' })
 }
 const why = computed(() =>
 	firstProblem.value
@@ -530,16 +747,29 @@ const valuesNow = () => {
 	return values
 }
 
-const issueText = computed(() => {
-	const problem = firstProblem.value
-	if (!issueSection.value || !problem) return why.value
-	const key = tabOf(issueSection.value)
+function issueText(problem: FormIssue) {
 	const tab = visibleTabs.value.find(
-		(t) => t.key === key && key !== currentTab.value,
+		(t) => t.key === problem.tab && t.key !== currentTab.value,
 	)
 	const parts = [tab?.label]
 	if (problem.group != null) parts.push('Группа ' + (problem.group + 1))
 	if (problem.option != null) parts.push('вариант ' + (problem.option + 1))
+	const onlyAction =
+		problem.group != null &&
+		problem.option != null &&
+		actionLists[problem.key].groups[problem.group].options[problem.option].rows
+			.length === 1
+	if (problem.row != null && !onlyAction)
+		parts.push(
+			(problem.key === 'modifiers'
+				? 'Изменение очков '
+				: problem.key === 'abilityTriggers'
+					? 'Триггер '
+					: problem.group == null
+						? 'Действие '
+						: 'действие ') +
+				(problem.row + 1),
+		)
 	const prefix = parts.filter(Boolean).join(', ')
 	return prefix
 		? prefix +
@@ -547,9 +777,9 @@ const issueText = computed(() => {
 				problem.text.charAt(0).toLowerCase() +
 				problem.text.slice(1)
 		: problem.text
-})
+}
 const onSubmit = () => {
-	if (closeOnly || preview.value) return
+	if (closeOnly || preview.value || page.value || deleting.value) return
 	// Enter submits the dialog as well, whatever the state of the button
 	if (isBlocked.value) return
 
@@ -599,6 +829,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	<UiDialog
 		ref="dialog"
 		:focus-dialog="closeOnly"
+		:suspended="deleting || preview"
 		:responsive="responsive || !!editorFields.length"
 		:inline
 		:position="inline ? fields.position : undefined"
@@ -613,7 +844,19 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		@close="!busy && emit('close')"
 		@submit="onSubmit"
 	>
-		<template v-if="editorFields.length" #actions>
+		<template v-if="page" #header>
+			<FormPageHeader
+				ref="heading"
+				:trail
+				:title="pageTitle(page)"
+				:named="editable"
+				:removable="page.index != null"
+				@back="back"
+				@remove="deleting = true"
+				@rename="editable && (editable.name = $event)"
+			/>
+		</template>
+		<template v-if="!page && editorFields.length" #actions>
 			<UiIconButton
 				type="button"
 				ref="eye"
@@ -634,7 +877,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<slot name="title-after" />
 		</template>
 
-		<template v-if="visibleTabs.length > 1" #tabs>
+		<template v-if="!page && visibleTabs.length > 1" #tabs>
 			<UiTabs
 				:model-value="currentTab"
 				:items="tabItems"
@@ -645,12 +888,37 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		</template>
 
 		<fieldset
+			ref="root"
+			tabindex="-1"
 			class="form__sections"
 			:class="{ 'form__sections--responsive': responsive }"
 			:disabled="busy"
 			:aria-busy="busy"
 		>
 			<slot />
+			<ActionEditor
+				v-if="page && pageField?.type === 'actions'"
+				:page
+				:field="page.field"
+				v-model="actionLists[page.field]"
+				:default-action="pageField.defaultAction"
+				:problems="pageIssues(page.field)"
+				@enter="enter"
+			/>
+			<PerkRows
+				v-else-if="page && pageField?.detail"
+				:page
+				:field="page.field"
+				:rows="rowLists[page.field]"
+				:triggers="triggerLists[page.field]"
+				:problems="pageIssues(page.field)"
+				@enter="enter"
+			/>
+			<UiAddLink
+				v-else-if="enabledKey && !flags[enabledKey]"
+				@click="flags[enabledKey] = true"
+				>Добавить способность</UiAddLink
+			>
 			<template v-for="(section, i) in sections" :key="i">
 				<UiFormSection
 					v-if="isSectionShown(section)"
@@ -678,7 +946,10 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 					<div
 						class="form__fields"
-						:class="{ 'form__fields--columns': section.columns }"
+						:class="{
+							'form__fields--columns': section.columns,
+							'form__fields--limit': section.page === 'limit',
+						}"
 						:style="{ gridTemplateColumns: section.columns }"
 					>
 						<template v-for="field in section.fields" :key="field.key">
@@ -689,8 +960,27 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								:class="{ 'form__cell--placed': field.column }"
 								:style="{ gridColumn: field.column }"
 							>
+								<div v-if="field.key === enabledKey" class="form__ability">
+									{{ field.label
+									}}<UiIconButton
+										type="button"
+										size="sm"
+										label="Удалить способность"
+										icon="trash-2"
+										@click="deleting = true"
+									/>
+								</div>
+								<PerkRows
+									v-else-if="field.detail"
+									:field="field.key"
+									:page
+									:rows="rowLists[field.key]"
+									:triggers="triggerLists[field.key]"
+									:problems="pageIssues(field.key)"
+									@enter="enter"
+								/>
 								<div
-									v-if="field.type === 'check'"
+									v-else-if="field.type === 'check'"
 									class="form__check"
 									:style="{ width: field.width && `${field.width}px` }"
 									:title="field.disabledReason"
@@ -730,13 +1020,26 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									:invalid="!!problemOf(field)"
 								/>
 
-								<ActionEditor
-									v-else-if="field.type === 'actions'"
-									ref="editors"
-									v-model="actionLists[field.key]"
-									:default-action="field.defaultAction"
-									:problem="problemOf(field)"
-								/>
+								<template v-else-if="field.type === 'actions'">
+									<ActionEditor
+										v-model="actionLists[field.key]"
+										:field="field.key"
+										:default-action="field.defaultAction"
+										:problems="pageIssues(field.key)"
+										@enter="enter"
+									/>
+									<FormPageLink
+										v-if="enabledKey"
+										class="form__limit"
+										:invalid="pageMarked('limit')"
+										@click="enter(step('limit'))"
+										>Сколько раз<template #value>{{
+											texts.abilityLimit === 'limited'
+												? 'До ' + (texts.abilityUsesMax || '…')
+												: 'Сколько угодно'
+										}}</template></FormPageLink
+									>
+								</template>
 								<RowsEditor
 									v-else-if="field.type === 'rows'"
 									v-model="rowLists[field.key]"
@@ -909,23 +1212,45 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 					</div>
 				</UiFormSection>
 			</template>
+			<FormPageLink
+				v-if="page?.kind === 'limit' && texts.abilityLimit === 'limited'"
+				class="form__limit"
+				:invalid="pageMarked('charges')"
+				@click="enter(step('charges'))"
+				>Заряды<template #value>{{
+					Number(texts.abilityCharges)
+						? texts.abilityCharges + ' на применение'
+						: 'Нет'
+				}}</template></FormPageLink
+			>
 			<slot name="after" />
 		</fieldset>
 
-		<template #footer>
-			<button
-				type="button"
-				v-if="issueKey && why && !status"
-				class="form__why"
-				:class="{
-					'form__why--responsive': responsive || editorFields.length,
-					'form__why--error': firstProblem && !firstProblem.missing,
-				}"
-				title="Перейти к полю"
-				@click="focusIssue"
+		<template v-if="!page || issues.length" #footer>
+			<div
+				v-if="issues.length && !status"
+				class="form__issues"
+				ref="issueList"
+				aria-label="Что нужно исправить"
+				role="region"
+				aria-live="polite"
 			>
-				{{ issueText }}
-			</button>
+				<button
+					v-for="issue in issues"
+					type="button"
+					:key="
+						[issue.key, issue.group, issue.option, issue.row, issue.bound].join(
+							'-',
+						)
+					"
+					class="form__why"
+					:class="{ 'form__why--error': !issue.missing }"
+					title="Перейти к полю"
+					@click="focusIssue(issue)"
+				>
+					{{ issueText(issue) }}
+				</button>
+			</div>
 			<span
 				v-else
 				class="form__why"
@@ -935,18 +1260,30 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				}"
 				>{{ status || why }}</span
 			>
-			<UiButton
-				type="button"
-				variant="ghost"
-				:disabled="busy"
-				@click="emit('close')"
-				>{{ closeOnly ? 'Закрыть' : 'Отмена' }}</UiButton
-			>
-			<UiButton v-if="!closeOnly" type="submit" :disabled="isBlocked">{{
-				submitLabel
-			}}</UiButton>
+			<template v-if="!page">
+				<UiButton
+					type="button"
+					variant="ghost"
+					:disabled="busy"
+					@click="emit('close')"
+					>{{ closeOnly ? 'Закрыть' : 'Отмена' }}</UiButton
+				>
+				<UiButton v-if="!closeOnly" type="submit" :disabled="isBlocked">{{
+					submitLabel
+				}}</UiButton>
+			</template>
 		</template>
 	</UiDialog>
+	<ConfirmDialog
+		v-if="deleting"
+		focus-dialog
+		open
+		:location="actionWindows.removeChoice"
+		:title="removal[0]"
+		:text="removal[1]"
+		@close="dismissDelete"
+		@confirm="deleteCurrent"
+	/>
 	<slot
 		v-if="open && preview && editorFields.length"
 		name="preview"
@@ -978,6 +1315,23 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	gap: 22px;
 }
 
+.form__fields--limit {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-4);
+}
+.form__fields--limit :deep(.ui-field__label) {
+	line-height: 1.3;
+}
+.form__fields--limit .form__cell:nth-child(n + 3) {
+	display: block;
+	grid-column: 1/-1;
+}
+@container (width<440px) {
+	.form__fields--limit {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
 .form__fields--columns {
 	display: grid;
 	align-items: start;
@@ -1026,6 +1380,39 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	.form__why--responsive:not(:empty) {
 		flex-basis: 100%;
 	}
+}
+.form__ability {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font: var(--type-label);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	color: var(--text-strong);
+}
+.form__limit {
+	border-top: 1px solid var(--border-subtle);
+}
+.form__sections:focus {
+	outline: none;
+	box-shadow: none;
+}
+.form__issues {
+	flex: 1 1 0;
+	min-width: 0;
+	max-height: min(100px, 20vh);
+	overflow-y: auto;
+	scrollbar-width: thin;
+	overscroll-behavior: contain;
+}
+.form__issues .form__why {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+	padding: var(--space-1);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	outline-offset: -2px;
 }
 button.form__why {
 	cursor: pointer;

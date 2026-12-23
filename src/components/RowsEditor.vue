@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionRow } from '../utils/actionDraft'
 import { isTransfer } from '../utils/actionKind'
 import { fixedAmount } from '../utils/formRows'
 import { computed, nextTick, useTemplateRef } from 'vue'
@@ -9,6 +10,7 @@ import ResourceChangeRow, {
 } from './ResourceChangeRow.vue'
 import { useAdminCatalogStore } from '../stores/adminCatalogStore'
 import type { FormProblem, FormRow, RowsVariant } from './formDialog'
+import UiIconButton from './ui/UiIconButton.vue'
 import UiFormSection from './ui/UiFormSection.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 import UiPicker from './ui/UiPicker.vue'
@@ -24,7 +26,9 @@ type Props = {
 	addLabel?: string
 	/** what is wrong: the cell it names turns red, or the title when it names none */
 	problem?: FormProblem
-	keepLast?: boolean
+	/** A compound option can have several invalid actions. */
+	problems?: FormProblem[]
+	single?: boolean
 }
 
 const {
@@ -32,10 +36,12 @@ const {
 	defaultAction = 'add',
 	addLabel = 'Строка',
 	problem,
+	problems,
 } = defineProps<Props>()
 
 const isWrong = (i: number, cell: FormProblem['cell']) =>
-	problem?.row === i && problem.cell === cell
+	problems?.some((p) => p.row === i && p.cell === cell) ??
+	(problem?.row === i && problem.cell === cell)
 
 const rows = defineModel<FormRow[]>({ required: true })
 
@@ -104,16 +110,18 @@ function optionsFor(row: FormRow): OptionGroup['options'] {
 const collection = useTemplateRef<HTMLDivElement>('collection')
 async function addRow() {
 	const kind = variant === 'cost' ? 'item' : 'points'
-	rows.value.push({
-		action: defaultAction,
-		kind,
-		targetId:
-			variant === 'action' || variant === 'reward'
-				? ''
-				: (options.value[kind][0]?.value ?? ''),
-		amount: '1',
-		target: 'self',
-	})
+	rows.value.push(
+		variant === 'action'
+			? actionRow(defaultAction)
+			: {
+					action: defaultAction,
+					kind,
+					targetId:
+						variant === 'reward' ? '' : (options.value[kind][0]?.value ?? ''),
+					amount: '1',
+					target: 'self',
+				},
+	)
 	if (variant === 'action') {
 		await nextTick()
 		collection.value
@@ -158,7 +166,7 @@ function setAction(row: FormRow, action: ResourceAction) {
 		:title="label"
 		:empty
 		:is-empty="!rows.length"
-		:add-label
+		:add-label="single ? undefined : addLabel"
 		:hint
 		:invalid="!!problem && problem.row === undefined"
 		@add="addRow"
@@ -167,43 +175,52 @@ function setAction(row: FormRow, action: ResourceAction) {
 			<slot name="aside" />
 		</template>
 		<div v-if="rows.length" class="collection" ref="collection">
-			<ResourceChangeRow
-				v-for="(row, i) in rows"
-				:key="i"
-				class="entry"
-				v-model:rows="rows"
-				:index="i"
-				:variant
-				:type="typeOf(row)"
-				:resources="optionsFor(row)"
-				:resource="row.targetId"
-				:keep="keepLast && rows.length === 1"
-				:fixed-resource="fixedPick(row)"
-				:fixed="fixedAmount(row, variant)"
-				:action="variant === 'cost' ? undefined : row.action"
-				:amount="row.amount"
-				:invalid-amount="isWrong(i, 'amount')"
-				:invalid-resource="isWrong(i, 'target')"
-				@kind="setType(row, $event)"
-				@target="setTarget(row, $event)"
-				@act="setAction(row, $event)"
-				@quantity="row.amount = $event"
-			>
-				<template v-if="variant === 'action'" #who>
-					<UiPicker
-						:label="
-							row.action === 'remove' || row.action === 'take'
-								? 'У кого'
-								: 'Кому'
-						"
-						sub
-						:groups="typeOf(row) === 'shared-points' ? partyGroup : whoGroups"
-						:disabled="isTransfer(row) || typeOf(row) === 'shared-points'"
-						:model-value="isTransfer(row) ? 'chosen' : row.target"
-						@update:model-value="row.target = $event as FormRow['target']"
+			<div v-for="(row, i) in rows" :key="i" class="entry">
+				<div v-if="variant === 'action' && rows.length > 1" class="entry__head">
+					Действие {{ i + 1 }}
+					<UiIconButton
+						type="button"
+						size="sm"
+						icon="x"
+						:label="'Убрать действие ' + (i + 1)"
+						@click="rows.splice(i, 1)"
 					/>
-				</template>
-			</ResourceChangeRow>
+				</div>
+				<ResourceChangeRow
+					v-model:rows="rows"
+					:index="i"
+					:variant
+					:type="typeOf(row)"
+					:resources="optionsFor(row)"
+					:resource="row.targetId"
+					:keep="single || variant === 'action'"
+					:fixed-resource="fixedPick(row)"
+					:fixed="fixedAmount(row, variant)"
+					:action="variant === 'cost' ? undefined : row.action"
+					:amount="row.amount"
+					:invalid-amount="isWrong(i, 'amount')"
+					:invalid-resource="isWrong(i, 'target')"
+					@kind="setType(row, $event)"
+					@target="setTarget(row, $event)"
+					@act="setAction(row, $event)"
+					@quantity="row.amount = $event"
+				>
+					<template v-if="variant === 'action'" #who>
+						<UiPicker
+							:label="
+								row.action === 'remove' || row.action === 'take'
+									? 'У кого'
+									: 'Кому'
+							"
+							sub
+							:groups="typeOf(row) === 'shared-points' ? partyGroup : whoGroups"
+							:disabled="isTransfer(row) || typeOf(row) === 'shared-points'"
+							:model-value="isTransfer(row) ? 'chosen' : row.target"
+							@update:model-value="row.target = $event as FormRow['target']"
+						/>
+					</template>
+				</ResourceChangeRow>
+			</div>
 		</div>
 	</UiFormSection>
 </template>
@@ -213,6 +230,16 @@ function setAction(row: FormRow, action: ResourceAction) {
 	container-type: inline-size;
 }
 
+.entry__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font: var(--type-label);
+	text-transform: uppercase;
+	letter-spacing: var(--tracking-label);
+	color: var(--text-muted);
+	margin-bottom: var(--space-2);
+}
 .entry + .entry {
 	padding-top: var(--space-3);
 	margin-top: var(--space-3);

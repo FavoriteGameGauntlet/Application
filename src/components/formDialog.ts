@@ -13,6 +13,9 @@ import type { OptionGroup } from './ui/UiOptionList.vue'
 export type ActionPreview = {
 	conditions?: ItemCondition[]
 	wheelCost?: CostRef[]
+	description?: string
+	modifiers?: FormRow[]
+	manual?: boolean
 }
 
 export type FormField = {
@@ -75,6 +78,7 @@ export type FormField = {
 	/** for `rows`: which resources a row names and what its amount means */
 	variant?: RowsVariant
 	defaultAction?: 'add' | 'remove'
+	detail?: 'modifiers' | 'triggers'
 	actionPreview?: (values: FormValues) => ActionPreview
 	/** for `rows`: what the rows are for, shown while there are none */
 	empty?: string
@@ -119,6 +123,7 @@ export type FormProblem = {
 	text: string
 	group?: number
 	option?: number
+	bound?: 'min' | 'max'
 	row?: number
 	cell?: 'target' | 'amount'
 }
@@ -139,6 +144,7 @@ export type FormCheck = {
  * With `FormDialog.tabs` the section belongs to the tab `tab`, the first by default.
  */
 export type FormSection = {
+	page?: 'limit' | 'charges'
 	titleChange?: PickOption['change']
 	title?: string
 	columns?: string
@@ -153,6 +159,10 @@ export type FormSection = {
  * field of it with `required` is empty or a shown field of it has a problem.
  */
 export type FormTab = {
+	initial?: boolean
+	enableKey?: string
+	/** Restore these values when the optional part is removed. */
+	defaults?: FormValues
 	key: string
 	label: string
 	when?: { key: string; is: string | boolean }

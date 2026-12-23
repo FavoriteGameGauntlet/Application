@@ -140,9 +140,27 @@ export const catalogInterface = {
 	},
 }
 
+export const actionPages = {
+	add: { label: 'Что добавить?' },
+	action: { label: 'Обязательное действие' },
+	group: { label: 'Группа', children: { option: { label: 'Вариант' } } },
+	removeChoice: { label: 'Подтверждение удаления' },
+}
+export const perkPages = {
+	modifiers: {
+		label: 'Пока перк у игрока',
+		children: { modifier: { label: 'Изменение очков' } },
+	},
+	limit: {
+		label: 'Сколько раз',
+		children: {
+			charges: { label: 'Заряды', children: { trigger: { label: 'Триггер' } } },
+		},
+	},
+}
 export const actionWindows = {
+	...actionPages,
 	preview: { label: 'Как у игрока' },
-	removeChoice: { label: 'Удаление группы или варианта' },
 }
 
 export const catalogEditors = {
@@ -155,7 +173,13 @@ export const catalogEditors = {
 	perks: {
 		label: 'Перк',
 		title: 'Новый перк',
-		children: { ability: { label: 'Способность', children: actionWindows } },
+		children: {
+			modifiers: perkPages.modifiers,
+			ability: {
+				label: 'Способность',
+				children: { ...actionWindows, limit: perkPages.limit },
+			},
+		},
 	},
 	effects: {
 		label: 'Эффект',
@@ -278,11 +302,11 @@ export const interfacePages = {
 			children: {
 				source: {
 					label: 'Стоимость',
-					children: { removeChoice: actionWindows.removeChoice },
+					children: actionPages,
 				},
 				target: {
 					label: 'Результат',
-					children: { removeChoice: actionWindows.removeChoice },
+					children: actionPages,
 				},
 				preview: actionWindows.preview,
 			},
