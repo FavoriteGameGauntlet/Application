@@ -25,7 +25,8 @@ The user explicitly authorizes creating, updating and publishing private mockups
 
 Start with the simplest task a first-time user can complete. Show the result in the user's terms and keep advanced settings out of that path until they apply.
 
+- Before adding or removing a navigation level, walk through each mode, including the settings that appear only after a choice. Keep a simple edit inline. Give a separate pane to a task with its own dependent settings or list. A usage limit can start with one switch and expand to include renewal, charges and triggers.
 - For repeated or nested items, start with a short, editable summary. Keep choices distinct even when they have no names or contain several actions. Show the controls for one level at a time. If several add buttons would compete, offer one add action for the current list and ask what to add only when there is a choice.
 - Open the selected item in the same pane with a clear heading and a way back. Preserve the parent draft, scroll position and focus. Make it clear which changes a local cancel discards and which action saves the whole form.
 - Validate the current item before returning to the list. If the overview reports a problem, take the user to the exact field, including inside a nested item.
-- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work. Keep simple edits inline when another step would add no clarity.
+- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work. On deeper paths, show where the user is and let them return directly to an earlier level without losing their draft.
