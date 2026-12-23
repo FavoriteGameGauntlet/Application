@@ -27,6 +27,15 @@ Start with the simplest task a first-time user can complete. Show the result in 
 
 - Before adding or removing a navigation level, walk through each mode, including the settings that appear only after a choice. Keep a simple edit inline. Give a separate pane to a task with its own dependent settings or list. A usage limit can start with one switch and expand to include renewal, charges and triggers.
 - For repeated or nested items, start with a short, editable summary. Keep choices distinct even when they have no names or contain several actions. Show the controls for one level at a time. If several add buttons would compete, offer one add action for the current list and ask what to add only when there is a choice.
-- Open the selected item in the same pane with a clear heading and a way back. Preserve the parent draft, scroll position and focus. Make it clear which changes a local cancel discards and which action saves the whole form.
-- Validate the current item before returning to the list. If the overview reports a problem, take the user to the exact field, including inside a nested item.
-- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work. On deeper paths, show where the user is and let them return directly to an earlier level without losing their draft.
+- Keep the main tabs visible and in a stable position when an optional section is empty. Offer an explicit add action inside its tab. Opening a tab only navigates. Let users remove the section explicitly and confirm removal of configured data.
+- Open the selected item in the same pane. Give it a clear heading and a path back to each parent. Restore scroll position and focus on return.
+- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work.
+
+### One draft per form
+
+When nested editors describe one record, keep their changes in a single draft. Save or discard the record at the top level. Omit local Done and Cancel buttons on nested screens.
+
+- Breadcrumbs can skip levels. Escape dismisses an active confirmation or inline rename first. Otherwise it goes up one level. Both ways of navigating preserve unfinished edits.
+- Drop an untouched, empty new item on exit. Keep an existing item or one the user started editing until they explicitly remove it. An explicitly added ability can exist without actions.
+- Mark unfinished items in their lists and on the corresponding tabs. Block final submission while the draft is invalid. Let users follow the message on the main form to the exact field, opening any intermediate screens.
+- Test leaving a partial edit, fixing it from the overview, deleting an item and cancelling the entire draft. Verify that only the final save persists changes.
