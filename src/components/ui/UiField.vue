@@ -16,16 +16,19 @@ defineProps<Props>()
 
 <template>
 	<component :is="group ? 'div' : 'label'" class="ui-field">
-		<span
-			v-if="label"
-			class="ui-field__label"
-			:class="{
-				'ui-field__label--sub': sub,
-				'ui-field__label--invalid': invalid,
-			}"
-			>{{ label }}</span
-		>
+		<span v-if="label" class="ui-field__heading">
+			<span
+				class="ui-field__label"
+				:class="{
+					'ui-field__label--sub': sub,
+					'ui-field__label--invalid': invalid,
+				}"
+				>{{ label }}</span
+			>
+			<slot name="counter" />
+		</span>
 		<slot />
+		<slot v-if="!label" name="counter" />
 		<span
 			v-if="error || hint"
 			class="ui-field__note"
@@ -43,6 +46,13 @@ defineProps<Props>()
 	gap: var(--form-label-gap);
 	min-width: 0;
 	font: var(--type-body-sm);
+}
+
+.ui-field__heading {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: var(--space-1);
 }
 
 .ui-field__label {

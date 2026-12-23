@@ -111,7 +111,8 @@ const durationPresets = [
 	{ value: 'custom', label: 'Своё' },
 ]
 
-const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`
+// Leave room for the longest unit label and a full 255/255 counter.
+const pointColumns = 'repeat(auto-fit, minmax(min(154px, 100%), 1fr))'
 
 const itemRequirements = Object.entries(itemConditionLabels).map(
 	([value, text]) => ({ value, ...text }),
@@ -126,7 +127,7 @@ const sections = computed<FormSection[]>(() => {
 				{ fields: common },
 				{
 					title: 'Формы единиц',
-					columns: columns(3),
+					columns: pointColumns,
 					fields: [
 						{
 							key: 'unit1',
@@ -150,7 +151,7 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					title: 'Правила',
-					columns: columns(2),
+					columns: 'repeat(2, minmax(0, 1fr))',
 					fields: [
 						{
 							key: 'visibility',
@@ -163,7 +164,7 @@ const sections = computed<FormSection[]>(() => {
 					],
 				},
 				{
-					columns: columns(3),
+					columns: pointColumns,
 					fields: [
 						wholeField(
 							{

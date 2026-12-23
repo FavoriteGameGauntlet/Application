@@ -620,7 +620,7 @@ const tabItems = computed(() =>
 /** A simple form reports one wrong value before any empty fields. */
 const firstProblem = computed(() => problems.value.values().next().value)
 
-/** Only highlight the problems listed in the footer. */
+/** Nested forms mark all unfinished fields even though the footer links to just one. */
 const problemOf = (field: FormField) => {
 	const problem = problems.value.get(field.key)
 
@@ -658,15 +658,15 @@ const issues = computed(() => {
 			}
 		}
 	}
-	return result.sort((a, b) => shared(b) - shared(a))
+	return result
 })
-const issueList = useTemplateRef<HTMLElement>('issueList')
-watch(
-	[page, currentTab],
-	() => {
-		if (issueList.value) issueList.value.scrollTop = 0
-	},
-	{ flush: 'post' },
+// Prefer the current page, then its nearest ancestor. Keep field order on ties.
+const currentIssue = computed(() =>
+	issues.value.reduce<FormIssue | undefined>(
+		(closest, issue) =>
+			!closest || shared(issue) > shared(closest) ? issue : closest,
+		undefined,
+	),
 )
 const pageIssues = (key: string) => issues.value.filter((p) => p.key === key)
 const pageMarked = (kind: 'limit' | 'charges') =>
@@ -1226,31 +1226,18 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<slot name="after" />
 		</fieldset>
 
-		<template v-if="!page || issues.length" #footer>
-			<div
-				v-if="issues.length && !status"
-				class="form__issues"
-				ref="issueList"
-				aria-label="Что нужно исправить"
-				role="region"
+		<template v-if="!page || currentIssue" #footer>
+			<button
+				v-if="currentIssue && !status"
+				type="button"
+				class="form__why"
+				:class="{ 'form__why--error': !currentIssue.missing }"
 				aria-live="polite"
+				title="Перейти к полю"
+				@click="focusIssue(currentIssue)"
 			>
-				<button
-					v-for="issue in issues"
-					type="button"
-					:key="
-						[issue.key, issue.group, issue.option, issue.row, issue.bound].join(
-							'-',
-						)
-					"
-					class="form__why"
-					:class="{ 'form__why--error': !issue.missing }"
-					title="Перейти к полю"
-					@click="focusIssue(issue)"
-				>
-					{{ issueText(issue) }}
-				</button>
-			</div>
+				{{ issueText(currentIssue) }}
+			</button>
 			<span
 				v-else
 				class="form__why"
@@ -1397,29 +1384,10 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	outline: none;
 	box-shadow: none;
 }
-.form__issues {
-	flex: 1 1 0;
-	min-width: 0;
-	max-height: min(100px, 20vh);
-	overflow-y: auto;
-	scrollbar-width: thin;
-	overscroll-behavior: contain;
-}
-.form__issues .form__why {
-	display: block;
-	width: fit-content;
-	max-width: 100%;
-	padding: var(--space-1);
-	text-decoration: underline;
-	text-underline-offset: 3px;
-	outline-offset: -2px;
-}
 button.form__why {
 	cursor: pointer;
 	text-align: left;
-	overflow-wrap: anywhere;
-}
-button.form__why:hover {
+	padding: var(--space-1);
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
