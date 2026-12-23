@@ -20,3 +20,12 @@ The user explicitly authorizes creating, updating and publishing private mockups
 8. Before pushing a visual revision, check the rendered layout with its parent containers, adjacent controls and the reported data state. Compare the edges and spacing with the user's screenshot. A standalone Chrome render cannot verify a Tauri layout that differs in the user's window. Report that discrepancy and what remains unverified. Follow [Verification](VERIFICATION.md) for isolated checks.
 9. When unifying indicators across the app, look for local styles and CSS pseudo-elements as well as shared component callers. Check what each indicator means before changing its appearance.
 10. Before sharing a table or card, compare the rendered controls with the closest existing screen in the default state, with search alone, with a selected filter, and with no matches. Check whether each action is needed, where it appears and what it clears. Keep the filter reset independent of the search field. Do not add a separate reset for search alone. Check short values for wrapping at narrow and typical window widths.
+
+## Complex forms
+
+Start with the simplest task a first-time user can complete. Show the result in the user's terms and keep advanced settings out of that path until they apply.
+
+- For repeated or nested items, start with a short, editable summary. Keep choices distinct even when they have no names or contain several actions. Show the controls for one level at a time. If several add buttons would compete, offer one add action for the current list and ask what to add only when there is a choice.
+- Open the selected item in the same pane with a clear heading and a way back. Preserve the parent draft, scroll position and focus. Make it clear which changes a local cancel discards and which action saves the whole form.
+- Validate the current item before returning to the list. If the overview reports a problem, take the user to the exact field, including inside a nested item.
+- Walk through an empty form and a realistic full one. Check that a new user can tell what will happen, what they can add here and how to return without losing work. Keep simple edits inline when another step would add no clarity.

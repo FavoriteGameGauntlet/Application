@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import type { FormProblem, FormRow } from './formDialog'
 import type { ActionDraft, GroupDraft, OptionDraft } from '../utils/actionDraft'
 import { parseActions, parsedRows } from '../utils/formRows'
+import { nameMaxLength } from '../constants/nameLimits'
 import { groupTitle } from '../utils/applyMode'
 import { entryChange } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
@@ -208,7 +209,7 @@ function remove() {
 					sub
 					label="Название группы"
 					placeholder="Необязательно"
-					:max-length="128"
+					:max-length="nameMaxLength"
 				/>
 				<div class="settings">
 					<UiSegmented
@@ -300,7 +301,7 @@ function remove() {
 							sub
 							label="Название варианта"
 							placeholder="Необязательно"
-							:max-length="128"
+							:max-length="nameMaxLength"
 						/>
 						<RowsEditor
 							v-model="o.rows"
