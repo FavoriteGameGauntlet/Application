@@ -1,6 +1,6 @@
-# Favorite Game Gauntlet (fgg-application)
+# Favorite Game Gauntlet (Application)
 
-Before any work, including questions and reviews, read `AGENTS.md` from the approved `master` of private `FavoriteGameGauntlet/Harness`. Try `../fgg-harness/AGENTS.md` relative to this file, then beside the main checkout in a linked worktree. If neither copy is suitable, read it through GitHub. If access fails, stop and report it.
+Before any work, including questions and reviews, read `AGENTS.md` from the approved `master` of private `FavoriteGameGauntlet/Harness`. Try `../Harness/AGENTS.md` relative to this file, then beside the main checkout in a linked worktree. If neither copy is suitable, read it through GitHub. If access fails, stop and report it.
 
 ## Guides by task
 
