@@ -35,16 +35,16 @@ const labelOf = (item: NavItem) => locationTitle(pages[item.name])
 
 const items: NavItem[] = [
 	{ icon: 'gamepad-2', name: RouteName.Games },
-	{ icon: 'refresh-cw', name: RouteName.Wheel },
+	{ icon: 'wheel', name: RouteName.Wheel },
 	{
 		icon: 'users',
 		name: RouteName.Users,
 		alsoActiveOn: [RouteName.UserDetail],
 	},
-	{ icon: 'coins', name: RouteName.Resources },
+	{ icon: 'resources-chest', name: RouteName.Resources },
 	{ icon: 'clock', name: RouteName.History },
-	{ icon: 'arrow-left-right', name: RouteName.Exchanges },
-	{ icon: 'book-open', name: RouteName.Catalog },
+	{ icon: 'exchange', name: RouteName.Exchanges },
+	{ icon: 'catalog', name: RouteName.Catalog },
 ]
 
 const isManual = computed(() => route.name === RouteName.Manual)

@@ -37,7 +37,7 @@ export function effectContent(
 	if (threshold)
 		facts.push({
 			text: threshold,
-			icon: 'flag',
+			icon: 'condition',
 			label: 'Условие завершения: ' + threshold,
 		})
 

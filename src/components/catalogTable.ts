@@ -18,7 +18,7 @@ export type CatalogCardEntry = CatalogEntry & { group?: WheelCatalogGroup }
 export type WheelEntry = CatalogEntry & { group: WheelCatalogGroup }
 
 export const catalogIcon = (view: CatalogCardView) =>
-	view === 'wheel' ? 'refresh-cw' : resourceInterface[view].icon
+	view === 'wheel' ? 'wheel' : resourceInterface[view].icon
 
 export const entryKey = (entry: CatalogCardEntry) =>
 	entry.group ? entry.group.id + '-' + entry.id : String(entry.id)

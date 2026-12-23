@@ -247,7 +247,9 @@ const sections = computed(() => {
 						<span v-if="group.label" class="quiet">{{ group.label }}</span>
 						<div class="values" :class="{ stack: s.note || s.conditions }">
 							<template v-for="(line, j) in group.lines" :key="j">
-								<span v-if="s.alternative && line.icon === 'flag'" class="quiet"
+								<span
+									v-if="s.alternative && line.icon === 'condition'"
+									class="quiet"
 									>или</span
 								>
 								<UiChange v-if="line.amount != null" :change="line" /><strong

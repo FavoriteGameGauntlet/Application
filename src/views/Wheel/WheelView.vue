@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
 				:class="{ 'spin__button--hidden': wheelStore.canSkipAnimation }"
 				type="button"
 				size="lg"
-				icon="refresh-cw"
+				icon="wheel"
 				variant="primary"
 				:disabled="
 					sessionStore.isReadOnly ||

@@ -159,7 +159,7 @@ const onCancel = () => {
 						:title="rerollReason"
 						@click="onReroll"
 					>
-						<div class="menu__title">Перекрутить</div>
+						<div class="menu__title">Перекрутить <UiIcon name="reroll" /></div>
 						<div class="menu__hint">
 							{{ rerollReason ?? 'новая случайная игра' }}
 						</div>
@@ -180,7 +180,7 @@ const onCancel = () => {
 				v-else
 				class="current-game__wheel"
 				variant="outline"
-				icon="refresh-cw"
+				icon="wheel"
 				:disabled="sessionStore.isReadOnly"
 				@click="goToWheelGames"
 			>
@@ -394,6 +394,9 @@ const onCancel = () => {
 }
 
 .menu__title {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
 	font: 600 14px / 1.45 var(--font-body);
 	color: var(--text-strong);
 }

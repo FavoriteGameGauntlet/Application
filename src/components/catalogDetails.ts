@@ -38,7 +38,7 @@ export type Line = {
 	hint?: string
 	text: string
 	amount?: number
-	icon?: 'flag' | 'clock'
+	icon?: 'condition' | 'clock'
 }
 type Section = {
 	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions' | 'expiry'
@@ -216,7 +216,7 @@ function expiry({ duration, endCondition }: CatalogEntry): Section {
 			title: 'Срок действия',
 			lines: duration ? lines : [{ text: 'Пока не снимут' }],
 		}
-	lines.push({ icon: 'flag', text: effectThreshold(endCondition) })
+	lines.push({ icon: 'condition', text: effectThreshold(endCondition) })
 	for (const trigger of effectTriggerDetails(endCondition))
 		lines.push({
 			text: triggerEventText(trigger),

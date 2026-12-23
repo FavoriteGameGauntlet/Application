@@ -165,7 +165,7 @@ function menuOf(member: Member): RowMenuItems {
 	return [
 		{
 			label: 'Открыть профиль',
-			icon: 'user',
+			icon: 'player',
 			select: () => router.push(profileLink(member, true)),
 		},
 	]
