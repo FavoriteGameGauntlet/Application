@@ -163,18 +163,23 @@ export const actionWindows = {
 	preview: { label: 'Как у игрока' },
 }
 
+const basic = { label: 'Основное' }
+
 export const catalogEditors = {
 	'point-types': { label: 'Тип очков', title: 'Новый тип очков' },
 	items: {
 		label: 'Предмет',
 		title: 'Новый предмет',
-		children: { actions: { label: 'Действия', children: actionWindows } },
+		children: {
+			basic,
+			actions: { label: 'Действия', children: actionWindows },
+		},
 	},
 	perks: {
 		label: 'Перк',
 		title: 'Новый перк',
 		children: {
-			basic: { label: 'Основное' },
+			basic,
 			modifiers: perkPages.modifiers,
 			ability: {
 				label: 'Способность',
@@ -186,6 +191,7 @@ export const catalogEditors = {
 		label: 'Эффект',
 		title: 'Новый эффект',
 		children: {
+			basic,
 			counter: {
 				label: 'Счётчик',
 				children: { removeChoice: actionPages.removeChoice },
@@ -316,6 +322,7 @@ export const interfacePages = {
 			label: 'Обмен',
 			title: 'Новый обмен',
 			children: {
+				basic,
 				source: {
 					label: 'Стоимость',
 					children: actionPages,
@@ -340,7 +347,10 @@ export const interfacePages = {
 		entry: {
 			label: 'Пункт колеса',
 			title: 'Новый пункт',
-			children: { result: { label: 'Результат', children: actionWindows } },
+			children: {
+				basic,
+				result: { label: 'Результат', children: actionWindows },
+			},
 		},
 		game: { label: 'Игра колеса' },
 		removeGroup: { label: 'Удаление группы' },

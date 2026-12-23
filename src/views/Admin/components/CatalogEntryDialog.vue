@@ -481,12 +481,12 @@ function abilityValues(ability?: PerkAbility | null): FormValues {
 const tabs = computed<FormTab[] | undefined>(() => {
 	if (kind === 'items')
 		return [
-			{ key: 'item', label: catalogEditors.items.label },
+			{ key: 'item', label: catalogEditors.items.children.basic.label },
 			{ key: 'actions', label: catalogEditors.items.children.actions.label },
 		]
 	if (kind === 'effects')
 		return [
-			{ key: 'effect', label: catalogEditors.effects.label },
+			{ key: 'effect', label: catalogEditors.effects.children.basic.label },
 			{
 				key: 'counter',
 				label: catalogEditors.effects.children.counter.label,

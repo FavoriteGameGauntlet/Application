@@ -232,7 +232,7 @@ async function confirmRemoval() {
 					:tabs="
 						changes
 							? [
-									{ key: 'entry', label: places.entry.label },
+									{ key: 'entry', label: places.entry.children.basic.label },
 									{ key: 'result', label: places.entry.children.result.label },
 								]
 							: undefined

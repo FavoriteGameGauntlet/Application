@@ -57,7 +57,7 @@ const checks: FormCheck[] = [
 
 const editor = pages['admin-exchanges'].children.entry
 const tabs = [
-	{ key: 'exchange', label: editor.label },
+	{ key: 'exchange', label: editor.children.basic.label },
 	{ key: 'source', label: editor.children.source.label },
 	{ key: 'target', label: editor.children.target.label },
 ]
