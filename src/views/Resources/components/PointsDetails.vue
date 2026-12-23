@@ -169,7 +169,7 @@ watch([selected, direction], () => {
 					:items="[
 						{
 							label: 'Открыть профиль',
-							icon: 'user',
+							icon: 'player',
 							select: () => router.push(profileLink(row.login)),
 						},
 					]"

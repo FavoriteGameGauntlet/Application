@@ -124,7 +124,7 @@ const expandable = computed(() => content.expanded !== undefined)
 			v-for="(fact, index) in content.facts"
 			:key="index"
 			class="fact"
-			:class="{ condition: fact.icon === 'flag' }"
+			:class="{ condition: fact.icon === 'condition' }"
 			:aria-label="fact.label"
 		>
 			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />

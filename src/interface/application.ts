@@ -53,7 +53,7 @@ const inventoryBlocks = {
 export const resourceInterface = {
 	points: {
 		label: 'Очки',
-		icon: 'coins',
+		icon: 'points-stack',
 		children: {
 			filters: { label: 'Фильтры личных очков' },
 			card: { label: 'Карточка личных очков' },
@@ -62,7 +62,7 @@ export const resourceInterface = {
 	},
 	shared: {
 		label: 'Общие очки',
-		icon: 'users',
+		icon: 'shared-points',
 		children: {
 			filters: { label: 'Фильтры общих очков' },
 			card: { label: 'Карточка общих очков' },
@@ -70,7 +70,7 @@ export const resourceInterface = {
 	},
 	items: {
 		label: 'Предметы',
-		icon: 'hexagon',
+		icon: 'item-potion',
 		children: {
 			...inventoryBlocks,
 			use: { label: 'Использование предмета' },
@@ -79,12 +79,12 @@ export const resourceInterface = {
 	},
 	perks: {
 		label: 'Перки',
-		icon: 'star',
+		icon: 'perk-wing',
 		children: { ...inventoryBlocks, use: { label: 'Применение перка' } },
 	},
 	effects: {
 		label: 'Эффекты',
-		icon: 'sparkles',
+		icon: 'effect-hourglass',
 		children: {
 			...inventoryBlocks,
 			active: { label: 'Активные эффекты' },

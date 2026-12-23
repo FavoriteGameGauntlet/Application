@@ -28,7 +28,7 @@ const resources = (
 const wheelSections = wheel.map((key, i) =>
 	section(
 		RouteName.AdminWheel,
-		['refresh-cw', 'book-open', 'gamepad-2', 'map'][i],
+		['wheel', 'catalog', 'gamepad-2', 'map'][i],
 		key,
 	),
 )
@@ -54,9 +54,9 @@ export const tiles = [
 		target: wheelSections[0],
 		links: wheelSections,
 	},
-	tile(RouteName.AdminExchanges, 'arrow-left-right', 'exchanges'),
-	tile(RouteName.AdminRewards, 'star', 'rewards'),
-	tile(RouteName.AdminConditions, 'flag', 'conditions'),
+	tile(RouteName.AdminExchanges, 'exchange', 'exchanges'),
+	tile(RouteName.AdminRewards, 'rewards-cup', 'rewards'),
+	tile(RouteName.AdminConditions, 'condition', 'conditions'),
 	tile(RouteName.AdminConditionalGrants, 'gift', 'grants'),
 	tile(RouteName.AdminMembers, 'users', 'members'),
 	tile(RouteName.AdminParameters, 'settings', 'params'),

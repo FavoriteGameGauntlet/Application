@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import bellUrl from './bell.svg?url'
-import boltUrl from './bolt.svg?url'
 import pinUrl from './pin.svg?no-inline'
 
 type Props = {
@@ -12,25 +11,34 @@ type Props = {
 
 const { name, size = 20, color = 'currentColor' } = defineProps<Props>()
 
-const iconUrls = import.meta.glob<string>('../../assets/icons/*.svg', {
+const iconUrls = import.meta.glob<string>('../../assets/icons/**/*.svg', {
 	eager: true,
 	query: '?url',
 	import: 'default',
 })
 
+const gameIconUrl = computed(
+	() => iconUrls[`../../assets/icons/game/${name}.svg`],
+)
+
 const iconUrl = computed(() => {
 	if (name === 'bell') return bellUrl
-	if (name === 'bolt') return boltUrl
 	if (name === 'pin') return pinUrl
-	return iconUrls[`../../assets/icons/${name}.svg`]
+	return gameIconUrl.value ?? iconUrls[`../../assets/icons/${name}.svg`]
 })
 
-const iconStyle = computed(() => ({
-	width: `${size}px`,
-	height: `${size}px`,
-	background: color,
-	'--ui-icon-url': `url("${iconUrl.value}")`,
-}))
+const iconStyle = computed(() => {
+	// Give game artwork one extra pixel on each side without moving the label.
+	const enlarge = size === 18 && gameIconUrl.value
+	const drawnSize = enlarge ? '20px' : `${size}px`
+	return {
+		width: drawnSize,
+		height: drawnSize,
+		margin: enlarge ? '-1px' : undefined,
+		background: color,
+		'--ui-icon-url': `url("${iconUrl.value}")`,
+	}
+})
 </script>
 
 <template>

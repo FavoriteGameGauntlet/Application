@@ -128,7 +128,7 @@ function rowContent(entry: Entry): ResourceRowContent {
 	if (entry.group) facts.push({ text: entry.group.name })
 	if (entry.duration) facts.push({ text: period(entry), icon: 'clock' })
 	if (entry.endCondition)
-		facts.push({ text: effectThreshold(entry.endCondition), icon: 'flag' })
+		facts.push({ text: effectThreshold(entry.endCondition), icon: 'condition' })
 	if (view === 'effects' && !entry.duration && !entry.endCondition)
 		facts.push({ text: 'Пока не снимут' })
 	return {
