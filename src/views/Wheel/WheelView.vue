@@ -9,6 +9,8 @@ import {
 	watch,
 } from 'vue'
 import type { WheelGroup } from '../../api-facade/contracts'
+import { groupActions, hasGroups } from '../../utils/applyMode'
+import ActionChoices from '../../components/ActionChoices.vue'
 import ChangeList from '../../components/ChangeList.vue'
 import RewardPopover from '../../components/RewardPopover.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
@@ -538,8 +540,12 @@ onBeforeUnmount(() => {
 					<div v-if="wheelStore.result.result.description" class="result__desc">
 						{{ wheelStore.result.result.description }}
 					</div>
+					<ActionChoices
+						v-if="hasGroups(wheelStore.resultEntry?.entries)"
+						:list="groupActions(wheelStore.resultEntry?.entries ?? [])"
+					/>
 					<ChangeList
-						v-if="resultChanges.length"
+						v-else-if="resultChanges.length"
 						class="result__changes"
 						:changes="resultChanges"
 					/>

@@ -19,7 +19,7 @@ import { changeText, exchangeChange } from '../../../utils/formatResource'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
-import UiPickList from '../../../components/ui/UiPickList.vue'
+import ActionChoices from '../../../components/ActionChoices.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import { interfacePages } from '../../../interface/application'
 import { useExchangesStore } from '../../../stores/exchangesStore'
@@ -57,7 +57,10 @@ const summaries = ref<SelectionSummary[]>([])
 function begin() {
 	actions.value = {}
 	summaries.value = []
-	const entries = selected.value.filter((e) => !isPayment(e))
+	// Both sides were selected above. The next dialog collects only targets and copies.
+	const entries = selected.value
+		.filter((e) => !isPayment(e))
+		.map((e) => ({ ...e, choice: undefined }))
 	if (needsUseForm(entries, session.login, 'all')) {
 		subject.value = {
 			entries,
@@ -225,20 +228,29 @@ async function pay(picked: Record<number, number[]>) {
 									? 'Ручное изменение'
 									: 'Без действий'
 						}}</span>
-						<UiPickList
+						<ActionChoices
 							v-else-if="side.chooses"
+							:list="side.list"
 							v-model="side.picked.value"
-							:label="side.label"
-							:options="side.choices.value"
-							:limit="side.limit"
+							:blocked="side.blocked"
 						>
-							<template #meta="{ index }"
-								><ExchangeBalance
-									v-if="side.options.value[index]"
-									:row="side.options.value[index]"
-									in-list
-							/></template>
-						</UiPickList>
+							<template #rows="{ rows: actionsInOption, control }">
+								<span
+									v-for="e in actionsInOption"
+									:key="e.entryId"
+									class="item"
+								>
+									<UiChange
+										:change="side.optionFor(e).change"
+										:preview="control ? 'control' : 'standalone'"
+									/>
+									<ExchangeBalance
+										:row="side.optionFor(e)"
+										:in-list="control"
+									/>
+								</span>
+							</template>
+						</ActionChoices>
 						<template v-else>
 							<div
 								v-for="(row, index) in side.options.value"

@@ -1,11 +1,19 @@
+import type { ActionDraft } from '../utils/actionDraft'
 import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
+	CostRef,
+	ItemCondition,
 	HistoryEventKind,
 	ResourceActionRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
 import type { PickOption } from './ui/UiPickList.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
+
+export type ActionPreview = {
+	conditions?: ItemCondition[]
+	wheelCost?: CostRef[]
+}
 
 export type FormField = {
 	key: string
@@ -27,6 +35,7 @@ export type FormField = {
 		| 'tags'
 		| 'check'
 		| 'select'
+		| 'actions'
 		| 'rows'
 		| 'color'
 		| 'chips'
@@ -66,6 +75,7 @@ export type FormField = {
 	/** for `rows`: which resources a row names and what its amount means */
 	variant?: RowsVariant
 	defaultAction?: 'add' | 'remove'
+	actionPreview?: (values: FormValues) => ActionPreview
 	/** for `rows`: what the rows are for, shown while there are none */
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
@@ -106,6 +116,8 @@ export type FormField = {
  */
 export type FormProblem = {
 	text: string
+	group?: number
+	option?: number
 	row?: number
 	cell?: 'target' | 'amount'
 }
@@ -169,18 +181,12 @@ export type TriggerFormRow = {
 	filter: string
 }
 
-/** `line`, `area`, `select`, `choice`, `segment`, `span`, `dates`, `color` and `rating` give a string, `tags`, `chips` and `pick` a list, `check` a flag, `rows` a list of rows, `triggers` a list of trigger rows */
+/** `line`, `area`, `select`, `choice`, `segment`, `span`, `dates`, `color` and `rating` give a string, `tags`, `chips` and `pick` a list, `check` a flag, `rows` a list of rows, `actions` a draft of required actions and groups, `triggers` a list of trigger rows */
 export type FormValues = Record<
 	string,
-	string | string[] | boolean | FormRow[] | TriggerFormRow[]
+	string | string[] | boolean | ActionDraft | FormRow[] | TriggerFormRow[]
 >
 
-export const actionSkipsField = (key = 'allowActionSkips'): FormField => ({
-	key,
-	label: 'Разрешить пропуск действий',
-	type: 'check',
-	hint: 'В режимах «Одно» и «Несколько» можно ничего не выбрать. Если указанного перка или эффекта нет, его удаление пропускается. Оплата обязательна.',
-})
 export const manualChangeField = (key = 'isManualChange'): FormField => ({
 	key,
 	label: 'Потом ручное изменение',

@@ -1,5 +1,5 @@
 import { isTransfer, isPickedResource } from './actionKind'
-import { picksEntries } from './applyMode'
+import { hasGroups } from './applyMode'
 import type {
 	ApplyMode,
 	HeldResource,
@@ -78,21 +78,10 @@ export const needsUseForm = (
 	applyMode: ApplyMode,
 ) =>
 	!!entries &&
-	(picksEntries(applyMode) ||
+	(applyMode !== 'all' ||
+		hasGroups(entries) ||
 		needsTargets(entries) ||
 		useSlots(entries, holder, []).length > 0)
-
-/** the entries a use applies: all of them, or the ones the user picked by `entryId` */
-export const appliedEntries = (
-	entries: ResourceActionRow[],
-	applyMode: ApplyMode,
-	pickedIds: number[],
-) =>
-	!picksEntries(applyMode)
-		? entries
-		: entries.filter(
-				(e) => e.entryId !== undefined && pickedIds.includes(e.entryId),
-			)
 
 /** whom the holder may name, by the conditions of the item; a transfer never names the holder */
 export const allowedTargets = (

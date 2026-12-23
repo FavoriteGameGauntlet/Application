@@ -3,6 +3,8 @@ import { useEditorFields } from '../composables/useEditorDraft'
 import type { CardSource } from '../composables/useResourceCard'
 import { computed, nextTick, toRef, watch } from 'vue'
 import ColorPicker from './ColorPicker.vue'
+import ActionEditor from './ActionEditor.vue'
+import { actionDraft, type ActionDraft } from '../utils/actionDraft'
 import RowsEditor from './RowsEditor.vue'
 import TriggersEditor from './TriggersEditor.vue'
 import UiAddLink from './ui/UiAddLink.vue'
@@ -65,6 +67,8 @@ type Props = {
 	width?: number
 	busy?: boolean
 	submitDisabled?: boolean
+	status?: string
+	invalidStatus?: boolean
 }
 
 const {
@@ -93,13 +97,23 @@ const { fields, restoring } = useEditorFields(!!inline, {
 	lists: {} as Record<string, string[]>,
 	flags: {} as Record<string, boolean>,
 	drafts: {} as Record<string, string>,
+	actionLists: {} as Record<string, ActionDraft>,
 	rowLists: {} as Record<string, FormRow[]>,
 	triggerLists: {} as Record<string, TriggerFormRow[]>,
 	unfolded: {} as Record<string, boolean>,
 	chosenTab: '',
 	position: { top: 0, left: 0 },
 })
-const { texts, lists, flags, drafts, rowLists, triggerLists, unfolded } = fields
+const {
+	texts,
+	lists,
+	flags,
+	drafts,
+	actionLists,
+	rowLists,
+	triggerLists,
+	unfolded,
+} = fields
 /** the elements of the unfolded fields, to put the focus into the one just asked for */
 const fieldEls: Record<string, HTMLElement | null> = {}
 
@@ -115,7 +129,7 @@ const allFields = computed(() => sections.flatMap(fieldsOf))
 const dialogWidth = computed(
 	() =>
 		fixedWidth ??
-		(allFields.value.some((f) => f.type === 'rows') ||
+		(allFields.value.some((f) => f.type === 'actions' || f.type === 'rows') ||
 		sections.some((s) => s.columns)
 			? 620
 			: 440),
@@ -132,6 +146,10 @@ const initField = (field: FormField) => {
 		drafts[field.key] = ''
 	} else if (field.type === 'check') {
 		flags[field.key] = value === true
+	} else if (field.type === 'actions') {
+		actionLists[field.key] = value
+			? JSON.parse(JSON.stringify(value))
+			: actionDraft()
 	} else if (field.type === 'rows') {
 		rowLists[field.key] = Array.isArray(value)
 			? (value as FormRow[]).map((row) => ({ ...row }))
@@ -151,11 +169,13 @@ const isStarted = (field: FormField) =>
 		? field.key in lists
 		: field.type === 'check'
 			? field.key in flags
-			: field.type === 'rows'
-				? field.key in rowLists
-				: field.type === 'triggers'
-					? field.key in triggerLists
-					: field.key in texts
+			: field.type === 'actions'
+				? field.key in actionLists
+				: field.type === 'rows'
+					? field.key in rowLists
+					: field.type === 'triggers'
+						? field.key in triggerLists
+						: field.key in texts
 
 /** what of a `pick` list the user can still see: a pick of an option that is gone does not count */
 const pickedOf = (field: FormField) =>
@@ -169,7 +189,9 @@ let hasReadTargets = false
 const readTargetsIfNeeded = () => {
 	if (
 		hasReadTargets ||
-		!allFields.value.some((f) => f.type === 'rows' || f.type === 'triggers')
+		!allFields.value.some(
+			(f) => f.type === 'actions' || f.type === 'rows' || f.type === 'triggers',
+		)
 	)
 		return
 
@@ -194,6 +216,7 @@ watch(
 				lists,
 				flags,
 				drafts,
+				actionLists,
 				rowLists,
 				triggerLists,
 				unfolded,
@@ -405,6 +428,8 @@ const valuesNow = () => {
 			values[field.key] = [...lists[field.key]]
 		} else if (field.type === 'check') {
 			values[field.key] = flags[field.key]
+		} else if (field.type === 'actions') {
+			values[field.key] = actionLists[field.key]
 		} else if (field.type === 'rows') {
 			values[field.key] = rowLists[field.key].map((row) => ({ ...row }))
 		} else if (field.type === 'triggers') {
@@ -578,6 +603,15 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 									:invalid="!!problemOf(field)"
 								/>
 
+								<ActionEditor
+									v-else-if="field.type === 'actions'"
+									v-model="actionLists[field.key]"
+									:label="field.label"
+									:default-action="field.defaultAction"
+									:problem="problemOf(field)"
+									:title="texts.name"
+									:settings="field.actionPreview?.(valuesNow())"
+								/>
 								<RowsEditor
 									v-else-if="field.type === 'rows'"
 									v-model="rowLists[field.key]"
@@ -753,12 +787,15 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 					</div>
 				</UiFormSection>
 			</template>
+			<slot name="after" />
 		</fieldset>
 
 		<template #footer>
-			<span class="form__why" :class="{ 'form__why--error': firstProblem }">{{
-				why
-			}}</span>
+			<span
+				class="form__why"
+				:class="{ 'form__why--error': firstProblem || invalidStatus }"
+				>{{ status || why }}</span
+			>
 			<UiButton
 				type="button"
 				variant="ghost"

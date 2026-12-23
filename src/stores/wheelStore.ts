@@ -411,6 +411,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			needsUseForm(entry.entries, login, entry.applyMode ?? 'all')
 		) {
 			pendingUse.value = {
+				wheelCost: resultGroup.value?.cost ?? [],
 				resource: {
 					kind: 'wheel-ref',
 					category: 'changes',

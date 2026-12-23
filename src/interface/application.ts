@@ -140,20 +140,25 @@ export const catalogInterface = {
 	},
 }
 
+export const actionWindows = {
+	preview: { label: 'Как у игрока' },
+	removeChoice: { label: 'Удаление группы или варианта' },
+}
+
 export const catalogEditors = {
 	'point-types': { label: 'Тип очков', title: 'Новый тип очков' },
-	items: { label: 'Предмет', title: 'Новый предмет' },
+	items: { label: 'Предмет', title: 'Новый предмет', children: actionWindows },
 	perks: {
 		label: 'Перк',
 		title: 'Новый перк',
-		children: { ability: { label: 'Способность' } },
+		children: { ability: { label: 'Способность', children: actionWindows } },
 	},
 	effects: {
 		label: 'Эффект',
 		title: 'Новый эффект',
 		children: {
 			counter: { label: 'Счётчик' },
-			end: { label: 'Завершение' },
+			end: { label: 'Завершение', children: actionWindows },
 		},
 	},
 }
@@ -263,7 +268,7 @@ export const interfacePages = {
 		card: catalogCardInterface,
 	}),
 	[RouteName.AdminExchanges]: adminPage('Обмены', {
-		entry: { label: 'Обмен', title: 'Новый обмен' },
+		entry: { label: 'Обмен', title: 'Новый обмен', children: actionWindows },
 	}),
 	[RouteName.AdminWheel]: adminPage('Колесо', {
 		changes: catalogInterface.wheel.children.changes,
@@ -274,7 +279,11 @@ export const interfacePages = {
 		editGroup: { label: 'Настройки группы', title: 'Изменить группу' },
 		filters: catalogInterface.filters,
 		card: catalogInterface.card,
-		entry: { label: 'Пункт колеса', title: 'Новый пункт' },
+		entry: {
+			label: 'Пункт колеса',
+			title: 'Новый пункт',
+			children: actionWindows,
+		},
 		game: { label: 'Игра колеса' },
 		removeGroup: { label: 'Удаление группы' },
 		removeEntry: { label: 'Удаление пункта', title: 'Удалить пункт?' },

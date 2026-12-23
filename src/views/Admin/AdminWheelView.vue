@@ -10,16 +10,9 @@ import { interfacePages as pages } from '../../interface/application'
 import {
 	nameField,
 	descriptionField,
-	actionSkipsField,
 	manualChangeField,
 } from '../../components/formDialog'
-import { applyModeOptions } from '../../utils/applyMode'
-import {
-	actionsToForm,
-	parseActions,
-	parsedRows,
-	problemOf,
-} from '../../utils/formRows'
+import { actionDraft, actionsField, formActions } from '../../utils/actionDraft'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormDialog from '../../components/FormDialog.vue'
 import UiRowMenu from '../../components/ui/UiRowMenu.vue'
@@ -30,13 +23,11 @@ import { wheelEntries, type Index } from '../Catalog/catalog'
 import type {
 	WheelCatalogGroup,
 	WheelCatalogEntry,
-	ApplyMode,
 } from '../../api-facade/contracts'
 import type {
 	FormField,
 	FormSection,
 	FormValues,
-	FormRow,
 } from '../../components/formDialog'
 
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
@@ -68,14 +59,12 @@ const dialog = useEditorTarget<{
 }>()
 
 const removal = ref<{ group: WheelCatalogGroup; entry: WheelCatalogEntry }>()
-const hasRows = ref(false)
 function addEntry(target?: WheelCatalogGroup) {
 	if (!editable.value.length) return
 	dialog.value = {
 		target:
 			target ?? (editable.value.length === 1 ? editable.value[0] : undefined),
 	}
-	hasRows.value = false
 }
 function selectEntry(group: WheelCatalogGroup, id: number, remove = false) {
 	const entry = group.entries.find((e) => e.id === id)
@@ -83,7 +72,6 @@ function selectEntry(group: WheelCatalogGroup, id: number, remove = false) {
 	if (remove) removal.value = { group, entry }
 	else {
 		dialog.value = { entry, target: group }
-		hasRows.value = !!entry.entries.length
 	}
 }
 const initial = computed(() => {
@@ -92,10 +80,8 @@ const initial = computed(() => {
 		name: e?.name ?? '',
 		group: String(dialog.value?.target?.id ?? ''),
 		description: e?.description ?? '',
-		entries: e ? actionsToForm(e.entries) : [],
-		allowActionSkips: e?.allowActionSkips ?? false,
+		entries: actionDraft(e),
 		isManualChange: e?.isManualChange ?? false,
-		applies: e?.applyMode ?? 'all',
 	}
 })
 const sections = computed<FormSection[]>(() => {
@@ -120,23 +106,17 @@ const sections = computed<FormSection[]>(() => {
 		{ fields: [...fields, descriptionField] },
 		{
 			title: 'Когда выпал',
-			aside: {
-				key: 'applies',
-				type: 'segment',
-				label: 'Что применяется',
-				options: applyModeOptions,
-				disabled: !hasRows.value,
-			},
 			fields: [
 				{
-					key: 'entries',
-					label: '',
-					type: 'rows',
-					variant: 'action',
-					addLabel: 'Действие',
-					check: (v) => problemOf(parseActions(v.entries as FormRow[])),
+					...actionsField('entries'),
+					actionPreview: (values) => ({
+						wheelCost:
+							(
+								dialog.value?.target ??
+								editable.value.find((g) => String(g.id) === values.group)
+							)?.cost ?? [],
+					}),
 				},
-				actionSkipsField(),
 				manualChangeField(),
 			],
 		},
@@ -152,12 +132,10 @@ async function save(v: FormValues) {
 	const input = {
 		name: String(v.name).trim(),
 		description: String(v.description ?? '').trim(),
-		entries: changes.value
-			? parsedRows(parseActions(v.entries as FormRow[]))
-			: [],
-		allowActionSkips: changes.value && !!v.allowActionSkips,
+		...(changes.value
+			? formActions(v, 'entries')
+			: { entries: [], applyMode: 'all' as const, allowActionSkips: false }),
 		isManualChange: changes.value && !!v.isManualChange,
-		applyMode: (v.applies ?? 'all') as ApplyMode,
 	}
 	const old = new Set(group.entries.map((e) => e.id))
 	if (await store.saveEntry(group, entry, input)) {
@@ -250,9 +228,6 @@ async function confirmRemoval() {
 					:initial
 					@close="dialog = undefined"
 					@save="save"
-					@change="
-						hasRows = !!($event.entries as FormRow[] | undefined)?.length
-					"
 				>
 					<template v-if="dialog?.entry && dialog.target" #subtitle>
 						<span v-bind="trigger({ kind: 'group', group: dialog.target })"

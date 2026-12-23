@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasGroups } from '../../../utils/applyMode'
 import { useEditorTarget } from '../../../composables/useEditorDraft'
 import { usePageState } from '../../../composables/usePageState'
 import { type Change, changeText } from '../../../utils/formatResource'
@@ -75,7 +76,10 @@ const { index, linksLoading, incomplete, retry } = useCatalogData(
 	computed(() => view),
 	entries,
 )
+const applicationMode = (e: CatalogEntry) =>
+	hasGroups(e.entries) ? 'groups' : (e.applyMode ?? 'all')
 const applicationModes = {
+	groups: 'Группы выбора',
 	all: 'Все сразу',
 	any: 'Несколько на выбор',
 	one: 'Одно на выбор',
@@ -92,7 +96,7 @@ const selector = isPoints.value
 		? {
 				label: 'Режим действий',
 				options: choices(...Object.entries(applicationModes)),
-				get: (e: CatalogEntry) => e.applyMode ?? 'all',
+				get: applicationMode,
 			}
 		: undefined
 const matching = computed(() =>
@@ -124,7 +128,7 @@ const heads = (() => {
 		return [
 			name,
 			col('Изменения', (e) => firstChange(actionTags(e.entries))),
-			col('Применение', (e) => applicationModes[e.applyMode ?? 'all']),
+			col('Применение', (e) => applicationModes[applicationMode(e)]),
 			col('Лимит', (e) => e.usesMax ?? 1, true),
 			col('У игроков', total, true),
 		]

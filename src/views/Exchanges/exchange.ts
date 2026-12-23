@@ -10,11 +10,10 @@ import type {
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import {
-	isPickComplete,
-	pickLimit,
-	picksEntries,
-	noActionChoice,
-	pickedEntryIds,
+	groupActions,
+	resolveActions,
+	type Picks,
+	type ActionOption,
 } from '../../utils/applyMode'
 import { exchangeChange, changeText } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
@@ -72,28 +71,23 @@ function selection(
 	mode: ApplyMode,
 	optional: boolean,
 ) {
-	const picked = ref<string[]>([])
-	const chooses = picksEntries(mode)
-	const selected = computed(() =>
-		chooses
-			? entries.filter(
-					(e) => e.entryId != null && picked.value.includes(String(e.entryId)),
-				)
-			: entries,
-	)
-	const ids = computed(() => pickedEntryIds(picked.value))
-	return { entries, mode, picked, chooses, selected, optional, ids }
+	const picked = ref<Picks>({})
+	const list = groupActions(entries, mode, optional)
+	const chooses = list.groups.length > 0
+	const result = computed(() => resolveActions(list, picked.value))
+	const selected = computed(() => result.value.selected)
+	const ids = computed(() => result.value.ids)
+	return { entries, list, picked, chooses, selected, ids, result }
 }
 
 function useExchangeSide(
 	{
 		entries,
-		mode,
+		list,
 		picked,
 		chooses,
 		selected,
-		optional,
-		ids,
+		result,
 	}: ReturnType<typeof selection>,
 	label: string,
 	available: boolean,
@@ -110,10 +104,11 @@ function useExchangeSide(
 			return undefined
 		const id = entry.resourceId
 		const mine = resources.byUser[session.login]
+		if (!mine && !type?.isShared) return undefined
 		switch (entry.resourceType) {
 			case 'points': {
 				if (!type) return undefined
-				return type.isShared ? resources.sharedPoints[id] : mine.points[id]
+				return type.isShared ? resources.sharedPoints[id] : mine?.points[id]
 			}
 			case 'item':
 				return countItems(mine.items, id)
@@ -168,20 +163,28 @@ function useExchangeSide(
 						  before >= maximum
 						? 'Максимум'
 						: ''
-			// Several chosen rows may draw on the same stock. A radio replaces the previous choice.
-			const others = giving
-				? allSelected()
-						.filter(
-							(r) =>
-								r !== entry &&
-								isPayment(r) &&
-								r.resourceType === entry.resourceType &&
-								r.resourceId === id &&
-								(mode !== 'one' || !entries.includes(r)),
-						)
-						.reduce((sum, r) => sum + r.amount, 0)
-				: 0
-			const needed = amount + others
+			// Price the complete option, replacing the current radio choice in this group only.
+			const group = list.groups.find((g) =>
+				g.options.some((o) => o.rows.includes(entry)),
+			)
+			const bundle = group?.options.find((o) => o.rows.includes(entry))
+			const other = allSelected().filter(
+				(r) =>
+					r !== entry &&
+					!bundle?.rows.includes(r) &&
+					!(group?.max === 1 && group.options.some((o) => o.rows.includes(r))),
+			)
+			const needed = giving
+				? [...other, ...(bundle?.rows ?? [entry])].reduce(
+						(total, r) =>
+							isPayment(r) &&
+							r.resourceType === entry.resourceType &&
+							r.resourceId === id
+								? total + r.amount
+								: total,
+						0,
+					)
+				: amount
 			const spendable =
 				before === undefined || minimum == null
 					? before
@@ -190,7 +193,6 @@ function useExchangeSide(
 				giving && minimum != null && spendable !== undefined
 					? Math.max(0, needed - spendable)
 					: 0
-			const value = String(entry.entryId)
 			const unavailable = !!(reason || missing)
 			const change = exchangeChange(entry, resources.pointTypes)
 			const was =
@@ -203,7 +205,6 @@ function useExchangeSide(
 				resource: hasBalance ? undefined : change.resource,
 				dynamic,
 				giving,
-				value,
 				label: changeText(change),
 				change,
 				amount,
@@ -219,37 +220,34 @@ function useExchangeSide(
 				before,
 				missing,
 				unavailable,
-				disabled: !available || (unavailable && !picked.value.includes(value)),
-				focusableWhenDisabled: !!missing,
 				reason,
 			}
 		}),
 	)
 
 	const applied = computed(() =>
-		options.value.filter((o) => !chooses || picked.value.includes(o.value)),
+		options.value.filter((o) => selected.value.includes(o.entry)),
 	)
 	const ready = computed(
-		() =>
-			isPickComplete(mode, ids.value, optional) &&
-			applied.value.every((o) => !o.unavailable) &&
-			(!chooses || applied.value.length === ids.value.length),
+		() => !result.value.problem && applied.value.every((o) => !o.unavailable),
 	)
-
+	const optionFor = (row: ResourceActionRow) =>
+		options.value[entries.indexOf(row)]
+	const blocked = (option: ActionOption) =>
+		!available ||
+		(!selected.value.includes(option.rows[0]) &&
+			option.rows.some((e) => optionFor(e).unavailable))
 	return {
 		label,
 		chooses,
-		limit: pickLimit(mode),
-		choices: computed(() =>
-			optional && mode === 'one'
-				? [...options.value, noActionChoice]
-				: options.value,
-		),
+		list,
 		options,
 		picked,
 		selected,
 		applied,
 		ready,
+		blocked,
+		optionFor,
 	}
 }
 

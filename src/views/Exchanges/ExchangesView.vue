@@ -42,6 +42,9 @@ const offers = computed(() => {
 		return [
 			offer.name,
 			offer.description,
+			...[...offer.sourceEntries, ...offer.targetEntries].flatMap((r) =>
+				r.choice ? [r.choice.groupName, r.choice.optionName] : [],
+			),
 			...offer.sourceEntries.map((e) =>
 				changeText(exchangeChange(e, resources.pointTypes)),
 			),

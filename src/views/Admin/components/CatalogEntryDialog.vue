@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { pointVisibility } from '../../../components/catalogTable'
 import { nameMaxLength } from '../../../constants/nameLimits'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type {
 	CatalogEntry,
 	CatalogEntryInput,
@@ -19,38 +19,32 @@ import {
 	type FormValues,
 	type TriggerFormRow,
 } from '../../../components/formDialog'
-import {
-	actionSkipsField,
-	manualChangeField,
-} from '../../../components/formDialog'
+import { manualChangeField } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
 import { grantModifierConflict } from '../../../utils/condition'
 import { useConditionsStore } from '../../../stores/conditionsStore'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useConditionalGrantsStore } from '../../../stores/conditionalGrantsStore'
 import { catalogEditors } from '../../../interface/application'
-import { applyModeOptions } from '../../../utils/applyMode'
+import {
+	actionDraft,
+	actionsField,
+	formActions,
+} from '../../../utils/actionDraft'
 import { formatSpanExact, parseSpan } from '../../../utils/format'
 import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
 	effectTriggersToForm,
-	actionsToForm,
 	modifiersToForm,
 	parsedRows,
 	parseEffectTriggers,
-	parseActions,
 	parseModifiers,
 	parseTriggers,
 	problemOf,
 	triggersToForm,
 } from '../../../utils/formRows'
-import type {
-	ApplyMode,
-	ItemCondition,
-	ResourceActionRow,
-	PerkAbility,
-} from '../../../api-facade/contracts'
+import type { ItemCondition, PerkAbility } from '../../../api-facade/contracts'
 
 type Props = {
 	busy: boolean
@@ -118,19 +112,6 @@ const durationPresets = [
 ]
 
 const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`
-
-/** without rows there is nothing to pick from, so the change applies in full: a pick mode would refuse every use */
-const hasEntries = ref(false)
-const hasEndEntries = ref(false)
-const hasAbilityEntries = ref(false)
-
-const applies = (key: string, hasRows: boolean): FormField => ({
-	key,
-	type: 'segment',
-	label: 'Что применяется',
-	options: applyModeOptions,
-	...(!hasRows && { forced: 'all' }),
-})
 
 const itemRequirements = Object.entries(itemConditionLabels).map(
 	([value, text]) => ({ value, ...text }),
@@ -208,18 +189,11 @@ const sections = computed<FormSection[]>(() => {
 					fields: [
 						...common,
 						{
-							key: 'entries',
-							label: 'При использовании',
-							type: 'rows',
-							variant: 'action',
-							empty:
-								'Что произойдёт, когда игрок применит предмет. Например: владелец получает 10 золота.',
-							addLabel: 'Действие',
-							aside: applies('applies', hasEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'entries'))),
+							...actionsField('entries'),
+							actionPreview: (values) => ({
+								conditions: values.conditions as ItemCondition[],
+							}),
 						},
-						actionSkipsField('allowActionSkips'),
 						manualChangeField('isManualChange'),
 						wholeField(
 							{
@@ -325,17 +299,7 @@ const sections = computed<FormSection[]>(() => {
 				{
 					tab: 'end',
 					fields: [
-						{
-							key: 'endEntries',
-							label: 'Изменения',
-							type: 'rows',
-							variant: 'action',
-							addLabel: 'Изменение',
-							aside: applies('endApplies', hasEndEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'endEntries'))),
-						},
-						actionSkipsField('endAllowActionSkips'),
+						actionsField('endEntries'),
 						manualChangeField('endIsManualChange'),
 					],
 				},
@@ -371,17 +335,7 @@ const sections = computed<FormSection[]>(() => {
 				{
 					tab: 'ability',
 					fields: [
-						{
-							key: 'abilityEntries',
-							label: 'Когда игрок применяет',
-							type: 'rows',
-							variant: 'action',
-							addLabel: 'Действие',
-							aside: applies('abilityApplies', hasAbilityEntries.value),
-							check: (values) =>
-								problemOf(parseActions(rowsOf(values, 'abilityEntries'))),
-						},
-						actionSkipsField('abilityAllowActionSkips'),
+						actionsField('abilityEntries'),
 						manualChangeField('abilityIsManualChange'),
 					],
 				},
@@ -515,19 +469,13 @@ const initial = computed<FormValues>(() => ({
 	unit1: entry?.unitForms?.one ?? '',
 	unit2: entry?.unitForms?.several ?? '',
 	unit5: entry?.unitForms?.many ?? '',
-	entries: actionsToForm(entry?.entries ?? []),
-	applies: entry?.applyMode ?? 'all',
-	allowActionSkips: entry?.allowActionSkips ?? false,
+	entries: actionDraft(entry),
 	isManualChange: entry?.isManualChange ?? false,
 	conditions: entry?.conditions ?? [],
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
-	endEntries: actionsToForm(entry?.endChange?.entries ?? []),
-	endApplies: entry?.endChange?.applyMode ?? 'all',
-	endAllowActionSkips: entry?.endChange?.allowActionSkips ?? false,
+	endEntries: actionDraft(entry?.endChange),
 	endIsManualChange: entry?.endChange?.isManualChange ?? false,
-	abilityEntries: actionsToForm(entry?.ability?.entries ?? []),
-	abilityApplies: entry?.ability?.applyMode ?? 'all',
-	abilityAllowActionSkips: entry?.ability?.allowActionSkips ?? false,
+	abilityEntries: actionDraft(entry?.ability),
 	abilityIsManualChange: entry?.ability?.isManualChange ?? false,
 	abilityUsesMax: entry?.ability?.uses ? String(entry.ability.uses.max) : '',
 	abilityUsesStart: entry?.ability?.uses
@@ -596,7 +544,7 @@ const checks = computed<FormCheck[]>(() => {
 					check: (values) =>
 						(values.conditions as ItemCondition[]).some((c) =>
 							c.startsWith('target_'),
-						) && !rowsOf(values, 'entries').some(actsOnChosen)
+						) && !formActions(values, 'entries').entries.some(actsOnChosen)
 							? 'Для условий про цели должна быть строка с выбранным игроком'
 							: undefined,
 				},
@@ -643,7 +591,7 @@ const checks = computed<FormCheck[]>(() => {
 					fields: ['endEntries', 'endIsManualChange'],
 					check: (values) =>
 						values.endChangeOn === true &&
-						rowsOf(values, 'endEntries').length === 0 &&
+						formActions(values, 'endEntries').entries.length === 0 &&
 						values.endIsManualChange !== true
 							? 'При завершении должно быть изменение или ручное изменение'
 							: undefined,
@@ -664,13 +612,11 @@ const endTriggersOf = (values: FormValues) =>
 const abilityOf = (values: FormValues): PerkAbility | null => {
 	if (values.abilityOn !== true) return null
 
-	const applyMode = textOf(values, 'abilityApplies') as ApplyMode
-	const allowActionSkips = values.abilityAllowActionSkips === true
-	const isManualChange = values.abilityIsManualChange === true
-	const entries: ResourceActionRow[] = parsedRows(
-		parseActions(rowsOf(values, 'abilityEntries')),
+	const { applyMode, allowActionSkips, entries } = formActions(
+		values,
+		'abilityEntries',
 	)
-
+	const isManualChange = values.abilityIsManualChange === true
 	// without a limit there are no charges and no renewal
 	if (textOf(values, 'abilityLimit') !== 'limited') {
 		return {
@@ -700,12 +646,6 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 	}
 }
 
-const onChange = (values: FormValues) => {
-	hasEntries.value = rowsOf(values, 'entries').length > 0
-	hasEndEntries.value = rowsOf(values, 'endEntries').length > 0
-	hasAbilityEntries.value = rowsOf(values, 'abilityEntries').length > 0
-}
-
 const onSave = (values: FormValues) => {
 	const input: CatalogEntryInput = {
 		name: textOf(values, 'name'),
@@ -727,12 +667,10 @@ const onSave = (values: FormValues) => {
 	}
 
 	if (kind === 'items') {
-		input.entries = parsedRows(parseActions(rowsOf(values, 'entries')))
-		input.applyMode = textOf(values, 'applies') as ApplyMode
+		Object.assign(input, formActions(values, 'entries'))
 		input.isManualChange = values.isManualChange === true
 		input.usesMax = Number(textOf(values, 'usesMax'))
 		input.conditions = values.conditions as ItemCondition[]
-		input.allowActionSkips = values.allowActionSkips === true
 	}
 
 	if (kind === 'effects' || kind === 'perks') {
@@ -741,14 +679,10 @@ const onSave = (values: FormValues) => {
 
 	if (kind === 'effects') {
 		const preset = textOf(values, 'durationPreset')
-		const entries = parsedRows(parseActions(rowsOf(values, 'endEntries')))
-		const isManualChange = values.endIsManualChange === true
 		if (values.endChangeOn === true)
 			input.endChange = {
-				allowActionSkips: values.endAllowActionSkips === true,
-				applyMode: textOf(values, 'endApplies') as ApplyMode,
-				entries,
-				isManualChange,
+				...formActions(values, 'endEntries'),
+				isManualChange: values.endIsManualChange === true,
 			}
 
 		input.duration =
@@ -808,7 +742,6 @@ const onSave = (values: FormValues) => {
 		:initial
 		:submit-label
 		@close="emit('close')"
-		@change="onChange"
 		@save="onSave"
 	/>
 </template>
