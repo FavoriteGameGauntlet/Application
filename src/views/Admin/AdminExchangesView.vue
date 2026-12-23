@@ -262,6 +262,7 @@ const savedId = usePageState<number | string>('saved')
 		<template #editor v-if="editing">
 			<FormDialog
 				inline
+				:defer-missing="!editing.exchange"
 				:busy="saving"
 				:location="editor"
 				:tabs

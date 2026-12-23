@@ -216,6 +216,7 @@ async function confirmRemoval() {
 			<template v-if="dialog" #editor>
 				<FormDialog
 					inline
+					:defer-missing="!dialog.entry"
 					:location="changes ? places.entry : places.game"
 					:open="!!dialog"
 					:title="

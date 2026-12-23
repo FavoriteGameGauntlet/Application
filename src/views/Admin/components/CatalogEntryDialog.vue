@@ -267,21 +267,12 @@ const sections = computed<FormSection[]>(() => {
 										}
 									: undefined,
 						},
-						{
-							key: 'endCountOn',
-							type: 'check',
-							label: 'Завершается по счётчику событий',
-						},
-						{
-							key: 'endChangeOn',
-							type: 'check',
-							label: 'Изменения при завершении',
-						},
 					],
 				},
 				{
 					tab: 'counter',
 					fields: [
+						{ key: 'endCountOn', type: 'check', label: 'Счётчик событий' },
 						wholeField(
 							{
 								key: 'endEventCount',
@@ -305,6 +296,11 @@ const sections = computed<FormSection[]>(() => {
 				{
 					tab: 'end',
 					fields: [
+						{
+							key: 'endChangeOn',
+							type: 'check',
+							label: 'Изменения при завершении',
+						},
 						actionsField('endEntries'),
 						manualChangeField('endIsManualChange'),
 					],
@@ -348,6 +344,7 @@ const sections = computed<FormSection[]>(() => {
 						},
 						{
 							...actionsField('abilityEntries'),
+							previewWhenEmpty: true,
 							actionPreview: (values) => ({
 								description: textOf(values, 'description'),
 								modifiers: rowsOf(values, 'modifiers'),
@@ -450,6 +447,22 @@ const sections = computed<FormSection[]>(() => {
 	}
 })
 
+function counterValues(condition?: CatalogEntry['endCondition']): FormValues {
+	return {
+		endCountOn: condition != null,
+		endEventCount: condition ? String(condition.eventCount) : '',
+		endTriggers: effectTriggersToForm(condition?.triggers ?? []),
+	}
+}
+
+function completionValues(change?: CatalogEntry['endChange']): FormValues {
+	return {
+		endChangeOn: change != null,
+		endEntries: actionDraft(change),
+		endIsManualChange: change?.isManualChange ?? false,
+	}
+}
+
 function abilityValues(ability?: PerkAbility | null): FormValues {
 	return {
 		abilityEntries: actionDraft(ability ?? undefined),
@@ -477,12 +490,25 @@ const tabs = computed<FormTab[] | undefined>(() => {
 			{
 				key: 'counter',
 				label: catalogEditors.effects.children.counter.label,
-				when: { key: 'endCountOn', is: true },
+				optional: {
+					key: 'endCountOn',
+					addLabel: 'Добавить счётчик событий',
+					removeLabel: 'Удалить счётчик',
+					removeText: 'Количество событий и триггеры счётчика будут удалены.',
+					defaults: counterValues(),
+				},
 			},
 			{
 				key: 'end',
 				label: catalogEditors.effects.children.end.label,
-				when: { key: 'endChangeOn', is: true },
+				optional: {
+					key: 'endChangeOn',
+					addLabel: 'Добавить изменения при завершении',
+					removeLabel: 'Удалить изменения при завершении',
+					removeText:
+						'Все действия, группы выбора и настройка ручного изменения будут удалены.',
+					defaults: completionValues(),
+				},
 			},
 		]
 
@@ -495,8 +521,14 @@ const tabs = computed<FormTab[] | undefined>(() => {
 			key: 'ability',
 			label: ability.label,
 			initial: !!entry,
-			enableKey: 'abilityOn',
-			defaults: abilityValues(),
+			optional: {
+				key: 'abilityOn',
+				addLabel: 'Добавить способность',
+				removeLabel: 'Удалить способность',
+				removeText:
+					'Все действия, группы выбора и настройки использования этой способности будут удалены.',
+				defaults: abilityValues(),
+			},
 		},
 	]
 })
@@ -520,17 +552,11 @@ const initial = computed<FormValues>(() => ({
 	isManualChange: entry?.isManualChange ?? false,
 	conditions: entry?.conditions ?? [],
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
-	endEntries: actionDraft(entry?.endChange),
-	endIsManualChange: entry?.endChange?.isManualChange ?? false,
+	...counterValues(entry?.endCondition),
+	...completionValues(entry?.endChange),
 	...abilityValues(entry?.ability),
 	durationPreset: durationPresetOf(entry?.duration),
 	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
-	endCountOn: entry?.endCondition != null,
-	endChangeOn: entry?.endChange != null,
-	endEventCount: entry?.endCondition
-		? String(entry.endCondition.eventCount)
-		: '',
-	endTriggers: effectTriggersToForm(entry?.endCondition?.triggers ?? []),
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -766,7 +792,7 @@ const onSave = (values: FormValues) => {
 	<FormDialog
 		inline
 		:location="catalogEditors[kind]"
-		:defer-missing="kind === 'perks' && !entry"
+		:defer-missing="!entry"
 		:title-resource="
 			entry && {
 				kind: 'catalog',

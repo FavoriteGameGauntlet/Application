@@ -186,7 +186,10 @@ export const catalogEditors = {
 		label: 'Эффект',
 		title: 'Новый эффект',
 		children: {
-			counter: { label: 'Счётчик' },
+			counter: {
+				label: 'Счётчик',
+				children: { removeChoice: actionPages.removeChoice },
+			},
 			end: { label: 'Завершение', children: actionWindows },
 		},
 	},

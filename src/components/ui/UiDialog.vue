@@ -189,12 +189,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 							class="ui-dialog__titles"
 							:class="{ 'ui-dialog__titles--lead': $slots.lead }"
 						>
-							<div
-								class="ui-dialog__title"
-								v-bind="trigger(titleResource)"
-								:class="{ 'ui-dialog__title--plain': plainTitle }"
-							>
-								{{ title ?? locationTitle(location) }}
+							<div class="ui-dialog__title-row">
+								<div
+									class="ui-dialog__title"
+									v-bind="trigger(titleResource)"
+									:class="{ 'ui-dialog__title--plain': plainTitle }"
+								>
+									{{ title ?? locationTitle(location) }}
+								</div>
+								<slot name="actions" />
 							</div>
 							<div
 								v-for="(line, i) in subtitleLines"
@@ -209,7 +212,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 							<slot name="title-after" />
 						</div>
 					</slot>
-					<slot name="actions" />
 					<UiIconButton
 						v-if="!inline"
 						type="button"
@@ -298,7 +300,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	padding-top: 3px;
 }
 
+.ui-dialog__title-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
 .ui-dialog__title {
+	flex: 1;
+	min-width: 0;
 	font: 800 var(--fs-20) / var(--lh-snug) var(--font-display);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
@@ -423,8 +433,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	max-height: none;
 	overflow: visible;
 }
+.inline-host .ui-dialog__head:has(+ .ui-dialog__tabs) {
+	padding-bottom: var(--space-1);
+}
 .inline-host .ui-dialog__tabs {
-	margin-top: var(--space-2);
+	margin-top: var(--space-1);
 	padding-inline: var(--space-5);
 }
 .inline-host .ui-dialog__body {

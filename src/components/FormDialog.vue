@@ -278,29 +278,19 @@ async function keepEditing() {
 	cancelButton.value?.$el.focus({ preventScroll: true })
 }
 
-const actionForm = computed(() =>
-	allFields.value.some((f) => f.type === 'actions'),
-)
-const activeTab = computed(() =>
-	visibleTabs.value.find((t) => t.key === currentTab.value),
-)
-const enabledKey = computed(() => activeTab.value?.enableKey)
-const optional = computed(() => tabs.find((t) => t.enableKey))
-
 const editorFields = computed(() =>
-	sections
-		.filter(inShownTab)
-		.flatMap(fieldsOf)
-		.filter((f) => f.type === 'actions' && isShown(f)),
+	allFields.value.filter((f) => f.type === 'actions' && isShown(f)),
 )
 const canPreview = computed(
 	() =>
 		!isBlocked.value &&
-		(!!optional.value ||
-			editorFields.value.some((f) => {
-				const draft = actionLists[f.key]
-				return draft && (draft.groups.length || draft.always.length)
-			})),
+		editorFields.value.some((f) => {
+			const draft = actionLists[f.key]
+			return (
+				f.previewWhenEmpty ||
+				(draft && (draft.groups.length || draft.always.length))
+			)
+		}),
 )
 async function closePreview() {
 	preview.value = false
@@ -392,14 +382,11 @@ const isShown = (field: FormField) => {
 	return !field.when || holds(field.when)
 }
 
-const visibleTabs = computed(() => tabs.filter((t) => !t.when || holds(t.when)))
-
-/** the tab that is open; the first one when the chosen one is gone */
-const currentTab = computed(() =>
-	visibleTabs.value.some((t) => t.key === chosenTab.value)
-		? chosenTab.value
-		: visibleTabs.value[0]?.key,
+const activeTab = computed(
+	() => tabs.find((t) => t.key === chosenTab.value) ?? tabs[0],
 )
+const currentTab = computed(() => activeTab.value?.key)
+const optional = computed(() => activeTab.value?.optional)
 
 watch(
 	currentTab,
@@ -410,9 +397,12 @@ watch(
 )
 const tabOf = (section: FormSection) => section.tab ?? tabs[0]?.key
 
-/** the sections of a tab that is not shown count as absent */
-const inShownTab = (section: FormSection) =>
-	!tabs.length || visibleTabs.value.some((t) => t.key === tabOf(section))
+// Validate every configured tab, including those outside the current view.
+const available = (section: FormSection) => {
+	if (!tabs.length) return true
+	const tab = tabs.find((t) => t.key === tabOf(section))
+	return !!tab && (!tab.optional || flags[tab.optional.key])
+}
 
 const {
 	page,
@@ -447,7 +437,8 @@ function back(depth: number) {
 	leave(depth)
 }
 onMounted(() => {
-	if (inline && actionForm.value) window.addEventListener('keydown', onEscape)
+	if (inline && editorFields.value.length)
+		window.addEventListener('keydown', onEscape)
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
 function onEscape(event: KeyboardEvent) {
@@ -475,7 +466,7 @@ function dismissDelete() {
 		root.value
 			?.closest('form')
 			?.querySelector<HTMLElement>(
-				'.page-head__top .ui-icon-button,.form__ability button',
+				'.page-head__top .ui-icon-button,.form__optional button',
 			)
 			?.focus({ preventScroll: true }),
 	)
@@ -502,10 +493,11 @@ const removal = computed(
 					'Триггер будет удалён из настроек зарядов.',
 				],
 			}) as Record<string, string[]>
-		)[page.value?.kind ?? ''] ?? [
-			'Удалить способность?',
-			'Все действия, группы выбора и настройки использования этой способности будут удалены.',
-		],
+		)[page.value?.kind ?? ''] ??
+		(optional.value && [
+			optional.value.removeLabel + '?',
+			optional.value.removeText,
+		]),
 )
 function deleteCurrent() {
 	deleting.value = false
@@ -513,17 +505,12 @@ function deleteCurrent() {
 		leave(fields.pages.length - 1, true)
 		return
 	}
-	const defaults = activeTab.value?.defaults
+	const defaults = optional.value?.defaults
 	if (!defaults) return
 	for (const field of allFields.value)
 		if (field.key in defaults) initField(field, defaults)
 	void nextTick(() => root.value?.querySelector('button')?.focus())
 }
-const available = (section: FormSection) =>
-	inShownTab(section) &&
-	(!optional.value?.enableKey ||
-		tabOf(section) !== optional.value.key ||
-		flags[optional.value.enableKey])
 const isSectionShown = (section: FormSection) =>
 	section.page === page.value?.kind &&
 	available(section) &&
@@ -644,7 +631,7 @@ const isBlocked = computed(
 
 /** the tabs with something still to fill or to fix, as the bar shows them */
 const tabItems = computed(() =>
-	visibleTabs.value.map((t) => {
+	tabs.map((t) => {
 		const inTab = sections.filter((s) => tabOf(s) === t.key)
 
 		return {
@@ -666,14 +653,14 @@ const firstProblem = computed(() => problems.value.values().next().value)
 const problemOf = (field: FormField) => {
 	const problem = problems.value.get(field.key)
 
-	return actionForm.value || problem === firstProblem.value
+	return editorFields.value.length || problem === firstProblem.value
 		? problem
 		: undefined
 }
 
 const issues = computed(() => {
 	const result: FormIssue[] = []
-	if (!actionForm.value) return result
+	if (!editorFields.value.length) return result
 	const seen = new Set<FormProblem>()
 	for (const section of sections.filter(available)) {
 		for (const f of fieldsOf(section).filter(isShown)) {
@@ -791,7 +778,7 @@ const valuesNow = () => {
 }
 
 function issueText(problem: FormIssue) {
-	const tab = visibleTabs.value.find(
+	const tab = tabs.find(
 		(t) => t.key === problem.tab && t.key !== currentTab.value,
 	)
 	const parts = [tab?.label]
@@ -911,6 +898,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<UiIconButton
 				type="button"
 				ref="eye"
+				class="form__preview"
+				size="sm"
 				icon="eye"
 				:label="actionWindows.preview.label"
 				:disabled="!canPreview"
@@ -928,7 +917,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<slot name="title-after" />
 		</template>
 
-		<template v-if="!page && visibleTabs.length > 1" #tabs>
+		<template v-if="!page && tabs.length > 1" #tabs>
 			<UiTabs
 				:model-value="currentTab"
 				:items="tabItems"
@@ -966,9 +955,9 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				@enter="enter"
 			/>
 			<UiAddLink
-				v-else-if="enabledKey && !flags[enabledKey]"
-				@click="flags[enabledKey] = true"
-				>Добавить способность</UiAddLink
+				v-else-if="optional && !flags[optional.key]"
+				@click="flags[optional.key] = true"
+				>{{ optional.addLabel }}</UiAddLink
 			>
 			<template v-for="(section, i) in sections" :key="i">
 				<UiFormSection
@@ -1011,12 +1000,15 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								:class="{ 'form__cell--placed': field.column }"
 								:style="{ gridColumn: field.column }"
 							>
-								<div v-if="field.key === enabledKey" class="form__ability">
+								<div
+									v-if="optional && field.key === optional.key"
+									class="form__optional"
+								>
 									{{ field.label
 									}}<UiIconButton
 										type="button"
 										size="sm"
-										label="Удалить способность"
+										:label="optional.removeLabel"
 										icon="trash-2"
 										@click="deleting = true"
 									/>
@@ -1080,7 +1072,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										@enter="enter"
 									/>
 									<FormPageLink
-										v-if="enabledKey"
+										v-if="field.key === 'abilityEntries'"
 										class="form__limit"
 										:invalid="pageMarked('limit')"
 										@click="enter(step('limit'))"
@@ -1319,7 +1311,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		focus-dialog
 		:location="discardEditor"
 		:text="
-			visibleTabs.length > 1
+			tabs.length > 1
 				? 'Все изменения на вкладках этой формы будут потеряны.'
 				: undefined
 		"
@@ -1330,7 +1322,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		@confirm="emit('close')"
 	/>
 	<ConfirmDialog
-		v-if="deleting"
+		v-if="deleting && removal"
 		focus-dialog
 		open
 		:location="actionWindows.removeChoice"
@@ -1436,7 +1428,15 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		flex-basis: 100%;
 	}
 }
-.form__ability {
+/* Keep preview reachable while a long title scrolls. A single line stays 24px tall. */
+.form__preview {
+	flex: none;
+	position: sticky;
+	inset-block: 0;
+	margin-block: calc(-1 * var(--space-1));
+}
+
+.form__optional {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;

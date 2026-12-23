@@ -80,6 +80,8 @@ export type FormField = {
 	defaultAction?: 'add' | 'remove'
 	detail?: 'modifiers' | 'triggers'
 	actionPreview?: (values: FormValues) => ActionPreview
+	/** Passive perks can show their description and modifiers without actions. */
+	previewWhenEmpty?: boolean
 	/** for `rows`: what the rows are for, shown while there are none */
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
@@ -153,19 +155,19 @@ export type FormSection = {
 	fields: FormField[]
 }
 
-/**
- * A tab of a form. The tab is shown while its `when` holds; the bar is shown
- * while there is more than one tab. A red dot on the tab means that a shown
- * field of it with `required` is empty or a shown field of it has a problem.
- */
+/** Tabs stay visible even when their optional settings have not been added. */
 export type FormTab = {
-	initial?: boolean
-	enableKey?: string
-	/** Restore these values when the optional part is removed. */
-	defaults?: FormValues
 	key: string
 	label: string
-	when?: { key: string; is: string | boolean }
+	initial?: boolean
+	optional?: {
+		/** A flag in this tab's fields. Its label heads the configured section. */
+		key: string
+		addLabel: string
+		removeLabel: string
+		removeText: string
+		defaults: FormValues
+	}
 }
 
 /**
