@@ -27,6 +27,7 @@ export type PickOption = {
 	disabled?: boolean
 	/** Keep the reason for an unavailable option reachable with Tab. */
 	focusableWhenDisabled?: boolean
+	issue?: string
 }
 
 type Props = {

@@ -188,13 +188,6 @@ const sections = computed<FormSection[]>(() => {
 				{
 					fields: [
 						...common,
-						{
-							...actionsField('entries'),
-							actionPreview: (values) => ({
-								conditions: values.conditions as ItemCondition[],
-							}),
-						},
-						manualChangeField('isManualChange'),
 						wholeField(
 							{
 								key: 'usesMax',
@@ -222,6 +215,18 @@ const sections = computed<FormSection[]>(() => {
 									: undefined
 							},
 						},
+					],
+				},
+				{
+					tab: 'actions',
+					fields: [
+						{
+							...actionsField('entries'),
+							actionPreview: (values) => ({
+								conditions: values.conditions as ItemCondition[],
+							}),
+						},
+						manualChangeField('isManualChange'),
 					],
 				},
 			]
@@ -425,6 +430,11 @@ const sections = computed<FormSection[]>(() => {
 })
 
 const tabs = computed<FormTab[] | undefined>(() => {
+	if (kind === 'items')
+		return [
+			{ key: 'item', label: catalogEditors.items.label },
+			{ key: 'actions', label: catalogEditors.items.children.actions.label },
+		]
 	if (kind === 'effects')
 		return [
 			{ key: 'effect', label: catalogEditors.effects.label },

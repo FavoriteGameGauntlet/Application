@@ -32,6 +32,8 @@ const { trigger } = useResourceCard()
 
 type Props = {
 	inline?: boolean
+	focusDialog?: boolean
+	responsive?: boolean
 	position?: ScrollPosition
 	location: InterfaceLocation
 	open?: boolean
@@ -49,6 +51,7 @@ type Props = {
 
 const {
 	inline,
+	focusDialog,
 	open = true,
 	width = 480,
 	layout,
@@ -67,9 +70,14 @@ const subtitleLines = computed(() =>
 const emit = defineEmits<{ close: []; submit: [] }>()
 
 const dialog = useTemplateRef<HTMLElement>('dialog')
+defineExpose({
+	scrollToStart: () =>
+		dialog.value?.querySelector('.ui-dialog__body')?.scrollTo(0, 0),
+})
 
 watchPostEffect(() => {
-	if (layout === 'split') dialog.value?.focus()
+	if (layout === 'split' || focusDialog)
+		dialog.value?.focus({ preventScroll: true })
 })
 
 function keepFocus(event: KeyboardEvent) {
@@ -109,9 +117,10 @@ function keepsEnter(target: EventTarget | null) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+	if (event.defaultPrevented) return
 	if (event.key === 'Escape') {
 		emit('close')
-	} else if (event.key === 'Tab' && layout === 'split') {
+	} else if (event.key === 'Tab' && (layout === 'split' || focusDialog)) {
 		keepFocus(event)
 	} else if (
 		event.key === 'Enter' &&
@@ -144,6 +153,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 			v-if="open"
 			:class="{
 				'inline-host': inline,
+				'ui-dialog-overlay--responsive': responsive && !inline,
 				'ui-dialog-overlay': !inline,
 				'ui-dialog-overlay--split': layout === 'split',
 			}"
@@ -152,11 +162,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 				:is="asForm ? 'form' : 'div'"
 				ref="dialog"
 				class="ui-dialog"
-				:class="{ 'ui-dialog--split': layout === 'split' }"
+				:class="{
+					'ui-dialog--split': layout === 'split',
+					'ui-dialog--focused': focusDialog,
+					'ui-dialog--responsive': responsive,
+				}"
 				:role="inline ? undefined : 'dialog'"
 				:aria-modal="inline ? undefined : true"
 				:aria-label="location.label"
-				:tabindex="layout === 'split' ? -1 : undefined"
+				:tabindex="layout === 'split' || focusDialog ? -1 : undefined"
 				:style="inline ? undefined : { width: `${width}px` }"
 				@submit.prevent="emit('submit')"
 			>
@@ -185,6 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 						</div>
 						<slot name="title-after" />
 					</div>
+					<slot name="actions" />
 					<UiIconButton
 						v-if="!inline"
 						type="button"
@@ -317,6 +332,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 	color: var(--text-body);
 }
 
+.ui-dialog--focused:focus-visible {
+	outline: none;
+	box-shadow: var(--shadow-3);
+}
+.ui-dialog--responsive .ui-dialog__head {
+	max-height: 28vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.ui-dialog--responsive .ui-dialog__foot {
+	flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+	.ui-dialog-overlay--responsive {
+		padding: 10px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__body {
+		padding: 16px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__head {
+		padding: 20px 14px 0;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__foot {
+		padding: 10px 12px;
+	}
+	.ui-dialog-overlay--responsive .ui-dialog__foot :deep(.ui-button) {
+		padding-inline: 10px;
+		font-size: var(--fs-13);
+	}
+}
 .ui-dialog--split .ui-dialog__head {
 	align-items: center;
 	min-height: 72px;

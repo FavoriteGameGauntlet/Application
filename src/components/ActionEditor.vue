@@ -1,53 +1,39 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, useId } from 'vue'
-import type { ActionPreview, FormProblem, FormRow } from './formDialog'
-import type { ResourceActionRow } from '../api-facade/contracts'
-import {
-	actionInput,
-	actionProblem,
-	type ActionDraft,
-	type GroupDraft,
-} from '../utils/actionDraft'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import type { FormProblem, FormRow } from './formDialog'
+import type { ActionDraft, GroupDraft, OptionDraft } from '../utils/actionDraft'
 import { parseActions, parsedRows } from '../utils/formRows'
-import { choiceRule, groupTitle } from '../utils/applyMode'
-import { entryChange, withPointUnit } from '../utils/formatResource'
-import { useAdminCatalogStore } from '../stores/adminCatalogStore'
-import { useResourcesStore } from '../stores/resourcesStore'
+import { groupTitle } from '../utils/applyMode'
+import { entryChange } from '../utils/formatResource'
+import { quantity } from '../utils/quantity'
+import { useActionLabels } from '../composables/useActionLabels'
 import { actionWindows } from '../interface/application'
 import RowsEditor from './RowsEditor.vue'
-import ChangeList from './ChangeList.vue'
+import ActionOptionLine from './ActionOptionLine.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import UiIcon from './ui/UiIcon.vue'
 import UiIconButton from './ui/UiIconButton.vue'
-import UiButton from './ui/UiButton.vue'
 import UiInput from './ui/UiInput.vue'
 import UiSwitch from './ui/UiSwitch.vue'
-import UiBadge from './ui/UiBadge.vue'
+import UiSegmented from './ui/UiSegmented.vue'
 import UiAddLink from './ui/UiAddLink.vue'
+import UiFormSection from './ui/UiFormSection.vue'
 
-const UseDialog = defineAsyncComponent(() => import('./UseDialog.vue'))
 const draft = defineModel<ActionDraft>({ required: true })
-const {
-	label,
-	defaultAction = 'add',
-	title,
-	settings,
-	problem,
-} = defineProps<{
-	label: string
+const { defaultAction = 'add', problem } = defineProps<{
 	defaultAction?: 'add' | 'remove'
-	title?: string
-	settings?: ActionPreview
 	problem?: FormProblem
 }>()
-const store = useAdminCatalogStore()
-const resources = useResourcesStore()
-const fixed = ref(!draft.value.always.length)
+const warning = computed(() => (problem?.missing ? undefined : problem))
+const named = useActionLabels()
+const changes = (rows: FormRow[]) =>
+	rows.map((r) => {
+		const action = parsedRows(parseActions([r]))[0]
+		return action ? entryChange(named(action)) : { text: 'Заполни действие' }
+	})
+const root = useTemplateRef<HTMLElement>('root')
 const open = ref('')
 const config = ref('')
-const showName = ref(false)
-const preview = ref(false)
-const drop = ref<{ id: string; desc: string; note?: string }>()
 const prefix = useId()
 const keys = new WeakMap<object, string>()
 let serial = 0
@@ -55,261 +41,257 @@ function keyOf(row: object) {
 	if (!keys.has(row)) keys.set(row, prefix + '-' + ++serial)
 	return keys.get(row)!
 }
-function named(row: ResourceActionRow) {
-	const resourceName = store.targets[row.resourceType].find(
-		(t) => t.id === row.resourceId,
-	)?.name
-	return withPointUnit({ ...row, resourceName }, resources.pointTypes)
-}
-const changes = (rows: FormRow[]) =>
-	rows.map((r) => {
-		const action = parsedRows(parseActions([r]))[0]
-		return action ? entryChange(named(action)) : { text: 'Заполни действие' }
-	})
-const subject = computed(() => {
-	const input = actionInput(draft.value)
-	return {
-		...input,
-		entries: input.entries.map((row, i) => ({ ...named(row), entryId: i + 1 })),
-		title: title || label || 'Как у игрока',
-		text: label,
-		action: 'Готово',
-		conditions: settings?.conditions ?? [],
-		wheelCost: settings?.wheelCost,
+const modes = [
+	{ value: 'one', label: 'Один' },
+	{ value: 'multi', label: 'Несколько' },
+]
+function setMode(g: GroupDraft, multi: boolean) {
+	if (g.multiple === multi) return
+	if (!multi) {
+		if (+g.min > 0) g.previousMin = g.min
+		if (+g.max > 1) g.previousMax = g.max
 	}
-})
-const rule = (g: GroupDraft) => choiceRule({ min: +g.min, max: +g.max })
-async function locate(id: string, focus = false) {
+	g.multiple = multi
+	if (g.min !== '0') g.min = multi ? (g.previousMin ?? '1') : '1'
+	g.max = multi ? (g.previousMax ?? String(Math.max(2, g.options.length))) : '1'
+}
+function skip(g: GroupDraft, value: boolean) {
+	if (value && g.multiple && +g.min > 0) g.previousMin = g.min
+	g.min = value ? '0' : g.multiple ? (g.previousMin ?? '1') : '1'
+}
+function rule(g: GroupDraft) {
+	if (!g.options.length) return 'Нет вариантов'
+	if (!g.min || !+g.max || +g.min > +g.max || +g.max > g.options.length)
+		return 'Проверь границы'
+	if (!+g.min) return +g.max === 1 ? 'Один или ни одного' : 'До ' + g.max
+	if (g.min === g.max)
+		return +g.max === 1
+			? 'Один вариант'
+			: 'Ровно ' + quantity(+g.max, 'вариант')
+	return 'От ' + g.min + ' до ' + g.max
+}
+async function locate(id: string, selector?: string) {
 	await nextTick()
-	const el = document.getElementById(id)
-	el?.scrollIntoView({ block: 'nearest' })
-	if (focus) el?.querySelector('input')?.focus({ preventScroll: true })
+	const section = id ? document.getElementById(id) : root.value
+	section?.scrollIntoView({ block: 'nearest' })
+	if (selector) section?.querySelector<HTMLElement>(selector)?.focus()
 }
-function show(id: string, focus = false) {
-	open.value = open.value === id ? '' : id
-	if (open.value) void locate(id, focus)
+function toggle(o: OptionDraft) {
+	open.value = open.value === keyOf(o) ? '' : keyOf(o)
+	if (open.value) void locate(open.value)
 }
-function configure(g: GroupDraft, focus = false) {
-	const id = keyOf(g)
-	config.value = config.value === id ? '' : id
-	showName.value = !!g.name.trim()
-	if (config.value) void locate(id, focus)
-}
-function addGroup() {
-	const groups = draft.value.groups
-	groups.push({ name: '', min: '1', max: '1', options: [] })
-	open.value = ''
-	configure(groups[groups.length - 1], true)
+function configure(g: GroupDraft) {
+	config.value = config.value === keyOf(g) ? '' : keyOf(g)
+	if (config.value) void locate('rules-' + config.value)
 }
 function addOption(g: GroupDraft) {
-	const item = store.targets.item[0]
-	const target = item ?? store.targets.points.find((p) => !p.isShared)
 	g.options.push({
 		name: '',
 		rows: [
 			{
-				kind: item ? 'item' : 'points',
-				targetId: String(target?.id ?? ''),
+				kind: 'item',
+				targetId: '',
 				action: defaultAction,
 				amount: '1',
 				target: 'self',
 			},
 		],
 	})
+	open.value = keyOf(g.options[g.options.length - 1])
 	if (+g.max <= g.options.length && +g.min <= +g.max) config.value = ''
-	show(keyOf(g.options[g.options.length - 1]), true)
+	void locate(open.value, '.resource-field')
+}
+function addGroup() {
+	const groups = draft.value.groups
+	groups.push({ name: '', min: '1', max: '1', multiple: false, options: [] })
+	addOption(groups[groups.length - 1])
+}
+function focusProblem() {
+	const g =
+		problem?.group != null ? draft.value.groups[problem.group] : undefined
+	const option =
+		g && problem?.option != null ? g.options[problem.option] : undefined
+	if (g && !option) {
+		if (!g.options.length) return locate(keyOf(g), '.add-option')
+		config.value = keyOf(g)
+		return locate('rules-' + config.value, '.range .ui-input--error input')
+	}
+	if (option) open.value = keyOf(option)
+	const rows = option?.rows ?? draft.value.always
+	const i = problem?.row
+	const field =
+		i == null
+			? '.ui-add-link'
+			: '.entry:nth-child(' +
+				(i + 1) +
+				') ' +
+				(problem?.cell === 'amount'
+					? 'input'
+					: rows[i]?.kind
+						? '.resource-field'
+						: '.type-field')
+	return locate(option ? keyOf(option) : prefix + '-always', field)
+}
+defineExpose({ focusProblem })
+const drop = ref<{ group: GroupDraft; option?: OptionDraft; desc: string }>()
+function confirm(group: GroupDraft, i: number, option?: OptionDraft) {
+	const name = (option ?? group).name.trim()
+	drop.value = {
+		group,
+		option,
+		desc:
+			(option ? 'вариант' : 'группу') +
+			(name ? ' «' + name + '»' : ' ' + (i + 1)),
+	}
 }
 function remove() {
-	const groups = draft.value.groups
-	for (const list of [groups, ...groups.map((g) => g.options)]) {
-		const index = list.findIndex((row) => keyOf(row) === drop.value?.id)
-		if (index !== -1) {
-			list.splice(index, 1)
-			break
-		}
-	}
+	if (!drop.value) return
+	const { group, option } = drop.value
+	const list = option ? group.options : draft.value.groups
+	const index = list.findIndex((v) => v === (option ?? group))
 	drop.value = undefined
+	if (index < 0) return
+	list.splice(index, 1)
+	const next = list[index] ?? list[index - 1]
+	if (next) void locate(keyOf(next), option ? '.option-toggle' : '.configure')
+	else
+		void locate(
+			option ? keyOf(group) : '',
+			option ? '.add-option' : '.add-list',
+		)
 }
 </script>
 <template>
-	<div class="editor-parts">
-		<h3 v-if="label" class="kicker">{{ label }}</h3>
-
-		<div class="always">
-			<button
-				class="fixed-line"
-				type="button"
-				aria-label="Изменить обязательные действия"
-				:aria-expanded="fixed"
-				@click="fixed = !fixed"
-			>
-				<UiIcon :name="fixed ? 'chevron-down' : 'chevron-right'" :size="17" />
-				<span class="kicker">Выполняется всегда</span>
-				<ChangeList
-					control
-					v-if="!fixed && draft.always.length"
-					:changes="changes(draft.always)"
-				/>
-				<span v-else-if="!fixed" class="meta">Нет действий</span>
-				<UiIcon v-if="!fixed" class="edit-fixed" name="pencil" :size="16" />
-			</button>
+	<div class="editor" ref="root">
+		<div :id="prefix + '-always'">
 			<RowsEditor
-				v-if="fixed"
 				v-model="draft.always"
 				variant="action"
 				:default-action
-				label=""
+				label="Всегда"
 				add-label="Действие"
-				:problem="problem?.group == null ? problem : undefined"
+				:problem="warning?.group == null ? warning : undefined"
 			/>
 		</div>
-		<section
+		<UiFormSection
 			v-for="(g, i) in draft.groups"
 			:key="keyOf(g)"
 			:id="keyOf(g)"
 			class="group"
-			:class="{ warn: problem?.group === i && problem.option == null }"
+			:title="groupTitle(draft.groups, i) || 'Группа выбора'"
+			:invalid="warning?.group === i"
 		>
-			<div class="group-title">
-				<button
-					type="button"
-					class="group-label"
-					:aria-expanded="config === keyOf(g)"
-					@click="configure(g)"
-				>
-					<span v-if="g.name.trim()" class="kicker"
-						>Группа выбора {{ i + 1 }}</span
-					>
-					<strong>{{ groupTitle(draft.groups, i) || 'Группа выбора' }}</strong>
-				</button>
-				<div class="actions">
-					<button
-						type="button"
-						v-if="config !== keyOf(g)"
-						class="edit-rule"
-						@click="configure(g)"
-						:aria-label="'Изменить правило группы ' + (g.name.trim() || i + 1)"
-					>
-						<UiBadge
-							:tone="
-								problem?.group === i && problem.option == null
-									? 'danger'
-									: 'accent'
-							"
-							>{{ rule(g) }}</UiBadge
-						>
-					</button>
+			<template #aside>
+				<div class="rule-actions">
+					<span v-if="config !== keyOf(g)">{{ rule(g) }}</span>
 					<UiIconButton
 						type="button"
+						class="configure"
+						:aria-expanded="config === keyOf(g)"
 						:label="'Настроить группу ' + (g.name.trim() || i + 1)"
 						size="sm"
-						:icon="config === keyOf(g) ? 'chevron-up' : 'settings'"
-						@click="configure(g, true)"
+						:icon="config === keyOf(g) ? 'chevron-up' : 'sliders-horizontal'"
+						@click="configure(g)"
 					/>
 					<UiIconButton
 						type="button"
 						size="sm"
 						icon="trash-2"
 						:label="'Удалить группу ' + (g.name.trim() || i + 1)"
-						@click="
-							drop = {
-								id: keyOf(g),
-								desc: g.name.trim()
-									? 'группу «' + g.name.trim() + '»'
-									: 'группу ' + (i + 1),
-								note: 'Вместе с ней удалятся все варианты этой группы.',
-							}
+						@click="confirm(g, i)"
+					/>
+				</div>
+			</template>
+			<div v-if="config === keyOf(g)" class="setup" :id="'rules-' + keyOf(g)">
+				<UiInput
+					v-model="g.name"
+					sub
+					label="Название группы"
+					placeholder="Необязательно"
+					:max-length="128"
+				/>
+				<div class="settings">
+					<UiSegmented
+						label="Сколько вариантов выбрать"
+						:options="modes"
+						:model-value="g.multiple ? 'multi' : 'one'"
+						@update:model-value="setMode(g, $event === 'multi')"
+					/>
+					<UiSwitch
+						:model-value="g.min === '0'"
+						@update:model-value="skip(g, $event)"
+						label="Можно пропустить"
+						control-label="Можно пропустить"
+					/>
+				</div>
+				<div v-if="g.multiple" class="range">
+					<UiInput
+						v-if="g.min !== '0'"
+						:model-value="g.min"
+						@update:model-value="
+							g.min = $event.replace(/\D/g, '').replace(/^0+/, '')
 						"
+						numeric
+						sub
+						label="Минимум"
+						:invalid="!+g.min || (+g.max > 0 && +g.min > +g.max)"
+					/>
+					<UiInput
+						:model-value="g.max"
+						@update:model-value="
+							g.max = $event.replace(/\D/g, '').replace(/^0+(?=\d)/, '')
+						"
+						numeric
+						sub
+						label="Максимум"
+						:invalid="!+g.max || +g.max > g.options.length"
 					/>
 				</div>
 			</div>
-			<div v-if="config === keyOf(g)" class="group-setup">
-				<UiAddLink v-if="!showName" class="add-name" @click="showName = true"
-					>Название группы</UiAddLink
-				>
-				<UiInput
-					v-else
-					v-model="g.name"
-					:auto-focus="!g.name.trim()"
-					sub
-					label="Название группы"
-					:max-length="128"
-					placeholder="Например, Снаряжение"
-				/>
-				<UiInput
-					v-model="g.min"
-					sub
-					numeric
-					label="Мин."
-					:max-length="10"
-					:invalid="!/^\d+$/.test(g.min) || +g.min > +g.max"
-				/>
-				<UiInput
-					v-model="g.max"
-					sub
-					numeric
-					label="Макс."
-					:max-length="10"
-					:invalid="
-						!/^\d+$/.test(g.max) || +g.max < 1 || +g.max > g.options.length
-					"
-				/>
-				<div class="span statusline">
-					<UiSwitch
-						:model-value="g.min !== '' && +g.min === 0"
-						@update:model-value="g.min = $event ? '0' : '1'"
-						>Можно пропустить</UiSwitch
-					>
-					<span>{{ rule(g) }}</span>
-				</div>
-			</div>
-			<div class="option-box">
+			<div>
 				<section
 					v-for="(o, k) in g.options"
 					:key="keyOf(o)"
-					class="option"
-					:class="{
-						expanded: open === keyOf(o),
-						warn: problem?.group === i && problem.option === k,
-					}"
 					:id="keyOf(o)"
+					class="option"
+					:class="{ warn: warning?.group === i && warning.option === k }"
 				>
 					<div class="option-top">
 						<button
+							class="option-toggle"
 							type="button"
-							class="option-title"
-							@click="show(keyOf(o))"
+							@click="toggle(o)"
 							:aria-expanded="open === keyOf(o)"
-							:aria-label="'Изменить вариант ' + (o.name || k + 1)"
 						>
 							<UiIcon
 								:name="open === keyOf(o) ? 'chevron-down' : 'chevron-right'"
-								:size="17"
+								:size="16"
 							/>
-							<span
-								v-if="o.name || open === keyOf(o) || o.rows.length !== 1"
-								class="option-name"
-								>{{ o.name || 'Вариант ' + (k + 1) }}</span
-							>
-							<ChangeList
-								control
-								v-if="open !== keyOf(o)"
+							<span v-if="open === keyOf(o)">{{
+								o.name.trim() || 'Вариант ' + (k + 1)
+							}}</span>
+							<ActionOptionLine
+								v-else
+								:name="o.name.trim()"
 								:changes="changes(o.rows)"
+								control
+							/>
+							<UiIcon
+								v-if="
+									warning?.group === i &&
+									warning.option === k &&
+									open !== keyOf(o)
+								"
+								name="alert-triangle"
+								:size="16"
 							/>
 						</button>
 						<UiIconButton
 							type="button"
 							size="sm"
-							icon="x"
-							:label="'Удалить вариант ' + (o.name || k + 1)"
-							@click="
-								drop = {
-									id: keyOf(o),
-									desc: o.name
-										? 'вариант «' + o.name + '»'
-										: 'вариант ' + (k + 1),
-								}
-							"
+							icon="trash-2"
+							:label="'Удалить вариант ' + (o.name.trim() || k + 1)"
+							@click="confirm(g, k, o)"
 						/>
 					</div>
 					<div v-if="open === keyOf(o)" class="option-body">
@@ -317,48 +299,28 @@ function remove() {
 							v-model="o.name"
 							sub
 							label="Название варианта"
-							placeholder="Необязательно для одного действия"
-							:invalid="o.rows.length > 1 && !o.name.trim()"
+							placeholder="Необязательно"
 							:max-length="128"
 						/>
 						<RowsEditor
 							v-model="o.rows"
 							variant="action"
+							keep-last
 							:default-action
 							label=""
 							add-label="Действие"
 							:problem="
-								problem?.group === i && problem.option === k
-									? problem
+								warning?.group === i && warning.option === k
+									? warning
 									: undefined
 							"
 						/>
 					</div>
 				</section>
 			</div>
-			<UiAddLink @click="addOption(g)">Вариант</UiAddLink>
-		</section>
-		<div class="add-group">
-			<UiButton
-				type="button"
-				icon="plus"
-				variant="outline"
-				size="sm"
-				@click="addGroup"
-				>Группа выбора</UiButton
-			>
-
-			<UiButton
-				v-if="draft.groups.length || draft.always.length"
-				type="button"
-				variant="ghost"
-				size="sm"
-				icon="eye"
-				:disabled="!!actionProblem(draft)"
-				@click="preview = true"
-				>Как у игрока</UiButton
-			>
-		</div>
+			<UiAddLink class="add-option" @click="addOption(g)">Вариант</UiAddLink>
+		</UiFormSection>
+		<UiAddLink class="add-list" @click="addGroup">Группа выбора</UiAddLink>
 		<UiSwitch
 			v-if="
 				!draft.groups.length &&
@@ -379,220 +341,147 @@ function remove() {
 		open
 		:location="actionWindows.removeChoice"
 		:title="'Удалить ' + drop.desc + '?'"
-		:text="drop.note ?? 'Все действия варианта будут удалены.'"
+		:text="
+			drop.option
+				? 'Все действия варианта будут удалены.'
+				: 'Вместе с группой удалятся все её варианты.'
+		"
 		@close="drop = undefined"
 		@confirm="remove"
 	/>
-	<UseDialog
-		v-if="preview"
-		preview
-		:location="actionWindows.preview"
-		:subject
-		@confirm="preview = false"
-		@close="preview = false"
-	/>
 </template>
 <style scoped>
-.editor-parts {
+.editor {
+	display: flex;
+	flex-direction: column;
 	container-type: inline-size;
+	gap: var(--space-4);
 	min-width: 0;
 }
-button:not(.ui-button, .ui-icon-button, .ui-add-link) {
-	cursor: pointer;
-	background: none;
-	border: 0;
-	color: inherit;
-	padding: 0;
+.group {
+	padding-top: 10px;
+	border-top: 1px solid var(--border-subtle);
+	gap: 6px;
 }
-.kicker {
-	font: 700 var(--fs-12)/1.2 var(--font-display);
-	letter-spacing: var(--tracking-label);
-	color: var(--text-muted);
-	text-transform: uppercase;
-}
-.actions,
-.statusline,
-.option-title,
-.option-top,
-.group-title,
-.add-group {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.statusline,
-.group-title,
-.add-group {
-	justify-content: space-between;
+.group :deep(.ui-form-section__head) {
 	flex-wrap: wrap;
 }
-.meta,
-.statusline {
+.group :deep(.ui-form-section__title) {
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+.add-option {
+	margin-left: 20px;
+}
+.add-list {
+	margin-top: -4px;
+}
+.option,
+.group,
+.setup {
+	scroll-margin: 12px;
+}
+.rule-actions,
+.settings,
+.range,
+.option-top,
+.option-toggle {
+	display: flex;
+	align-items: center;
+}
+.rule-actions {
+	gap: 4px;
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 }
-.warn > .option-top .option-name,
-.warn > .group-title strong {
-	color: var(--danger-text);
+.rule-actions span {
+	margin-right: 6px;
 }
-.fixed-line > .change-list {
-	max-width: 100%;
-}
-.group,
-.add-group {
-	border-top: 1px solid var(--border-subtle);
-	margin-top: 14px;
-	padding-top: 16px;
-}
-.add-group {
-	padding-bottom: 6px;
-}
-.group-title {
-	flex-wrap: wrap;
-	margin-bottom: 10px;
-}
-.group-label {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 4px;
-	text-align: left;
-	overflow-wrap: anywhere;
-	min-width: 0;
-	flex: 1 1 155px;
-}
-.group-label:hover strong {
-	text-decoration: underline;
-	text-underline-offset: 4px;
-	text-decoration-color: var(--accent);
-}
-.group-label strong {
-	font: 600 var(--fs-18)/1.3 var(--font-body);
-}
-.actions {
-	gap: 3px;
+.settings {
+	gap: 10px 24px;
 	flex-wrap: wrap;
 }
-.actions .ui-badge {
-	margin-right: 5px;
+.settings .ui-switch {
+	font: var(--form-control-font);
 }
-.add-name {
-	align-self: center;
-	justify-self: start;
-}
-.group-setup {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 80px 80px;
+.range {
 	gap: 12px;
-	padding: 6px 0 16px;
 }
-.span {
-	grid-column: 1/-1;
+.range > * {
+	width: 120px;
+	min-width: 0;
 }
-.statusline {
-	flex-wrap: wrap;
-}
-.statusline .ui-switch {
-	color: var(--text-body);
-	font: 500 14px/24px var(--font-body);
-}
-.option-box {
-	border-block: 1px solid var(--border-subtle);
-	margin-bottom: 4px;
-}
-.option-box:empty {
-	border: 0;
+.setup {
+	display: grid;
+	gap: 12px;
+	padding: 4px 0 12px;
+	border-bottom: 1px solid var(--border-subtle);
 }
 .option + .option {
 	border-top: 1px solid var(--border-subtle);
 }
-.option-top {
-	min-height: 44px;
-}
 .option-top:hover {
 	background: var(--surface-sunken);
+	border-radius: var(--radius-sm);
 }
-button.option-title {
+.option-toggle {
 	flex: 1;
 	min-width: 0;
 	min-height: 44px;
 	text-align: left;
-	position: relative;
-	padding: 8px 0 8px 28px;
-	gap: 6px 14px;
-	flex-wrap: wrap;
-}
-.option-name {
-	overflow-wrap: anywhere;
-	color: var(--text-strong);
+	padding: 8px 0 8px 2px;
+	gap: 10px;
+	border-radius: var(--radius-sm);
+	cursor: pointer;
 	font: var(--form-control-font);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
 }
-.option-title > .ui-icon {
-	position: absolute;
-	left: 2px;
-	top: 14px;
+.option-toggle > .ui-icon {
+	flex: none;
 	color: var(--text-muted);
 }
-.option-title .change-list {
-	min-width: 0;
-	max-width: 100%;
+.option-toggle .option-line {
+	justify-content: flex-start;
+	gap: 6px 9px;
 }
 .option-top > .ui-icon-button {
 	flex: none;
 }
 .option-body {
-	padding: 6px 0 8px 28px;
+	margin: 4px 0 14px 10px;
+	padding-left: 17px;
+	border-left: 1px solid var(--border-default);
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
 }
-.expanded .option-title > .ui-icon,
-.expanded .option-name {
-	color: var(--amber-700);
+.warn .option-toggle,
+.warn .option-toggle > .ui-icon {
+	color: var(--danger-text);
 }
-[data-theme='dark'] .expanded .option-title > .ui-icon,
-[data-theme='dark'] .expanded .option-name {
-	color: var(--accent);
-}
-.editor-parts section[id],
-.always {
-	scroll-margin: 12px;
-}
-.always > .ui-form-section {
-	gap: 9px;
-	margin-top: 8px;
-}
-.fixed-line {
-	display: flex;
-	align-items: center;
-	width: 100%;
-	text-align: left;
-	gap: 6px 12px;
-	flex-wrap: wrap;
-	min-height: 32px;
-}
-.fixed-line .kicker {
-	color: var(--text-body);
-}
-.fixed-line .ui-icon {
-	color: var(--text-muted);
-}
-.fixed-line .edit-fixed {
-	margin-left: auto;
-	margin-right: 8px;
-}
-.fixed-line:hover .kicker {
-	color: var(--text-strong);
-}
-@container (max-width:440px) {
+@container (width < 535px) {
 	.option-body {
+		margin-left: 0;
 		padding-left: 0;
+		border-left: none;
 	}
-	.group-setup {
-		grid-template-columns: 1fr 1fr;
+	.settings {
+		gap: 12px;
 	}
-	.group-setup > :first-child {
-		grid-column: 1/-1;
+}
+@container (width < 330px) {
+	.group :deep(.ui-form-section__head) {
+		gap: 4px;
+	}
+	.group :deep(.ui-form-section__aside) {
+		width: 100%;
+	}
+	.rule-actions span {
+		margin-right: auto;
+	}
+	.rule-actions {
+		justify-content: flex-end;
 	}
 }
 </style>

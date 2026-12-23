@@ -230,7 +230,12 @@ const sections = computed(() => {
 				<h3>Условия применения</h3>
 				<strong>Без условий</strong>
 			</section>
-			<section v-for="s of sections" :key="s.title" class="section">
+			<section
+				v-for="s of sections"
+				:key="s.title"
+				class="section"
+				:class="{ 'section--choices': s.selection }"
+			>
 				<h3>{{ s.title }}</h3>
 				<dl v-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
@@ -430,6 +435,10 @@ dt,
 	gap: 8px var(--section-gap);
 	align-items: baseline;
 }
+.section--choices {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
 .facts + .section {
 	border-top: none;
 }
@@ -469,6 +478,7 @@ dt,
 	grid-template-columns: fit-content(42%) minmax(0, 1fr);
 	column-gap: var(--space-3);
 }
+.groups > .choices,
 .groups > p,
 .changes {
 	grid-column: 1/-1;

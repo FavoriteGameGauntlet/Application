@@ -18,6 +18,7 @@ import {
 	type FormSection,
 	type FormValues,
 } from '../../components/formDialog'
+import ExchangePreview from '../Exchanges/components/ExchangePreview.vue'
 import FormDialog from '../../components/FormDialog.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import { useEntryStatus, entryMenu } from './components/useEntryStatus'
@@ -54,16 +55,23 @@ const checks: FormCheck[] = [
 	},
 ]
 
-const sections = computed<FormSection[]>(() => [
+const editor = pages['admin-exchanges'].children.entry
+const tabs = [
+	{ key: 'exchange', label: editor.label },
+	{ key: 'source', label: editor.children.source.label },
+	{ key: 'target', label: editor.children.target.label },
+]
+const sections: FormSection[] = [
 	{ fields: [{ ...nameField, label: 'Название обмена' }, descriptionField] },
 	{
-		fields: [actionsField('sourceEntries', 'Стоимость', 'remove')],
+		tab: 'source',
+		fields: [actionsField('sourceEntries', 'remove')],
 	},
 	{
-		fields: [actionsField('targetEntries', 'Результат')],
+		tab: 'target',
+		fields: [actionsField('targetEntries'), manualChangeField()],
 	},
-	{ fields: [manualChangeField()] },
-])
+]
 
 const initial = computed<FormValues>(() => ({
 	name: editing.value?.exchange?.name ?? '',
@@ -156,13 +164,12 @@ const menuOf = (exchange: AdminExchange) =>
 	)
 
 const saving = usePageState('saving', false)
-const onSave = async (values: FormValues) => {
-	if (saving.value || sessionStore.isReadOnly || !editing.value) return
+const exchangeInput = (values: FormValues) => {
 	const name = String(values.name).trim()
 
 	const source = formActions(values, 'sourceEntries')
 	const target = formActions(values, 'targetEntries')
-	const input = {
+	return {
 		name,
 		description: String(values.description).trim(),
 		sourceEntries: source.entries,
@@ -173,7 +180,10 @@ const onSave = async (values: FormValues) => {
 		targetAllowActionSkips: target.allowActionSkips,
 		isManualChange: values.isManualChange === true,
 	}
-
+}
+const onSave = async (values: FormValues) => {
+	if (saving.value || sessionStore.isReadOnly || !editing.value) return
+	const input = exchangeInput(values)
 	saving.value = true
 	try {
 		const saved = await store.saveExchange(editing.value?.exchange?.id, input)
@@ -252,7 +262,8 @@ const savedId = usePageState<number | string>('saved')
 			<FormDialog
 				inline
 				:busy="saving"
-				:location="pages['admin-exchanges'].children.entry"
+				:location="editor"
+				:tabs
 				:open="!!editing"
 				:title="
 					editing?.exchange ? `Изменить «${editing.exchange.name}»` : undefined
@@ -263,7 +274,11 @@ const savedId = usePageState<number | string>('saved')
 				:initial
 				@close="editing = undefined"
 				@save="onSave"
-			/>
+			>
+				<template #preview="{ values, close }"
+					><ExchangePreview :input="exchangeInput(values)" @close="close"
+				/></template>
+			</FormDialog>
 		</template>
 	</AdminList>
 </template>

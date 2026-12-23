@@ -19,7 +19,7 @@ import { changeText, exchangeChange } from '../../../utils/formatResource'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
-import ActionChoices from '../../../components/ActionChoices.vue'
+import ExchangeChoices from './ExchangeChoices.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
 import { interfacePages } from '../../../interface/application'
 import { useExchangesStore } from '../../../stores/exchangesStore'
@@ -37,7 +37,6 @@ import {
 	useExchangeSides,
 	confirmationRows,
 } from '../exchange'
-import ExchangeBalance from './ExchangeBalance.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 
 const { preview } = useResourceCard()
@@ -50,7 +49,8 @@ const resources = useResourcesStore()
 const exchanges = useExchangesStore()
 const toast = useToastStore()
 const members = useMembersStore()
-const { source, target, sides, selected } = useExchangeSides(offer)
+const { source, target, sides, selected, selectionProblem } =
+	useExchangeSides(offer)
 const subject = ref<UseSubject>()
 const actions = ref<ItemUse>({})
 const summaries = ref<SelectionSummary[]>([])
@@ -135,7 +135,8 @@ const problem = computed(() => {
 		!sides.some((side) => side.options.value.some((o) => o.missing))
 	)
 		return 'Недостаточно ресурсов'
-	return ''
+	if (offer.unavailableReason === 'perk_owned') return 'Перк уже есть'
+	return selectionProblem.value
 })
 const costs = computed(() => paymentCosts(selected.value))
 const needsPayment = computed(() =>
@@ -214,64 +215,16 @@ async function pay(picked: Record<number, number[]>) {
 			<p v-if="offer.description" class="description">
 				{{ offer.description }}
 			</p>
-			<div class="sections">
-				<section v-for="side in sides" :key="side.label" class="options">
-					<span class="label side-head">{{ side.label }}</span>
-					<UiScrollArea
-						class="option-scroll"
-						:remember="'offer:' + offer.id + ':' + side.label"
-					>
-						<span v-if="!side.options.value.length" class="description">{{
-							side === sides[0]
-								? 'Без оплаты'
-								: offer.isManualChange
-									? 'Ручное изменение'
-									: 'Без действий'
-						}}</span>
-						<ActionChoices
-							v-else-if="side.chooses"
-							:list="side.list"
-							v-model="side.picked.value"
-							:blocked="side.blocked"
-						>
-							<template #rows="{ rows: actionsInOption, control }">
-								<span
-									v-for="e in actionsInOption"
-									:key="e.entryId"
-									class="item"
-								>
-									<UiChange
-										:change="side.optionFor(e).change"
-										:preview="control ? 'control' : 'standalone'"
-									/>
-									<ExchangeBalance
-										:row="side.optionFor(e)"
-										:in-list="control"
-									/>
-								</span>
-							</template>
-						</ActionChoices>
-						<template v-else>
-							<div
-								v-for="(row, index) in side.options.value"
-								:key="index"
-								class="item"
-								v-bind="preview(row.resource)"
-								:tabindex="row.resource ? 0 : undefined"
-							>
-								<UiChange
-									:preview="row.resource ? 'passive' : 'standalone'"
-									:change="row.change"
-								/>
-								<ExchangeBalance :row />
-							</div>
-						</template>
-					</UiScrollArea>
-				</section>
-			</div>
+			<ExchangeChoices :sides :manual="offer.isManualChange" />
 		</UiScrollArea>
 		<div class="action" :inert="!!subject || confirming || !!choices">
-			<span v-if="problem" class="problem" role="status">{{ problem }}</span>
+			<span
+				v-if="problem"
+				class="problem"
+				:class="{ short: !offer.available }"
+				role="status"
+				>{{ problem }}</span
+			>
 			<UiButton :disabled="!canExchange || busy" @click="begin"
 				>Обменять</UiButton
 			>
@@ -363,6 +316,9 @@ async function pay(picked: Record<number, number[]>) {
 	flex: 1;
 	padding: var(--space-5);
 }
+.body .exchange-choices {
+	margin-top: var(--space-4);
+}
 .body:focus-visible {
 	outline-offset: -3px;
 }
@@ -381,82 +337,20 @@ h2 {
 	overflow-wrap: anywhere;
 	white-space: pre-line;
 }
-.sections {
-	margin-top: var(--space-4);
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 36px;
-}
-.options {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	min-width: 0;
-}
 .label {
 	font: var(--type-label);
 	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--text-muted);
 }
-.side-head {
-	display: flex;
-	align-items: center;
-	flex: none;
-	min-height: 22px;
-}
-.option-scroll {
-	padding-inline: 10px;
-	margin-inline: -10px;
-}
-.item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 4px 12px;
-	min-height: 44px;
-	color: var(--text-strong);
-	flex-wrap: wrap;
-}
 .action {
 	display: flex;
 	justify-content: flex-end;
 	padding: 12px var(--space-5);
 }
-@container (min-width:521px) {
-	.body {
-		display: flex;
-		flex-direction: column;
-	}
-	.body > h2,
-	.body > .description {
-		flex: none;
-	}
-	.sections {
-		flex: 1;
-		min-height: 144px;
-		grid-template-rows: minmax(0, 1fr);
-	}
-	.options {
-		min-height: 0;
-	}
-	.option-scroll {
-		flex: 1;
-		scroll-padding-block: 3px;
-	}
-}
-@container (max-width:520px) {
-	.sections {
-		grid-template-columns: 1fr;
-		gap: 16px;
-	}
-}
 @media (max-height: 760px) {
 	.body {
 		padding-block: 14px 8px;
-	}
-	.sections {
-		margin-top: 12px;
 	}
 	.action {
 		padding-block: 10px;
@@ -505,8 +399,12 @@ h2 {
 	margin-left: 6px;
 	color: var(--text-strong);
 }
-.problem {
+.problem.short {
 	color: var(--danger-text);
+}
+.problem {
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
 	font: var(--type-body-sm);
 	margin-right: auto;
 }

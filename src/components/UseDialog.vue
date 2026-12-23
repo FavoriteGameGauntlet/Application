@@ -24,12 +24,13 @@ import {
 	groupActions,
 	resolveActions,
 	type Picks,
+	type ActionOption,
 	hasGroups,
 } from '../utils/applyMode'
 import { actionBalances } from '../utils/actionBalances'
 import ActionChoices from './ActionChoices.vue'
 import UiFormSection from './ui/UiFormSection.vue'
-import { pointUnit, costChange, usesCounter } from '../utils/formatResource'
+import { costChange, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
@@ -61,6 +62,8 @@ type Props = {
 	location: InterfaceLocation
 	subject?: UseSubject
 	preview?: boolean
+	width?: number
+	previewStatus?: string
 	submitDisabled?: boolean
 }
 
@@ -103,25 +106,48 @@ const choosesEntries = computed(() => list.value.groups.length > 0)
 const showSummary = computed(() => choosesEntries.value || !!preview)
 const selection = computed(() => resolveActions(list.value, picks.value))
 const entries = computed(() => selection.value.selected)
-const totals = computed(() =>
-	actionBalances(
+function project(rows: ResourceActionRow[]) {
+	return actionBalances(
 		resourcesStore,
-		entries.value,
+		rows,
 		holder.value,
 		targets.value,
 		subject?.wheelCost,
 		!!subject?.allowActionSkips && !hasGroups(subject.entries),
-	),
-)
-const balance = computed(() =>
-	totals.value.balances.find((b) => !b.owner || b.owner === holder.value),
-)
-const summary = computed(() => [
-	...(subject?.wheelCost ?? []).map((c) =>
+		subject?.excludeCopyId,
+	)
+}
+const totals = computed(() => project(entries.value))
+const requiredProblem = computed(() => project(list.value.always).problem)
+function reason(option: ActionOption) {
+	if (requiredProblem.value || entries.value.includes(option.rows[0])) return ''
+	const i = list.value.groups.findIndex((g) => g.options.includes(option))
+	const group = list.value.groups[i]
+	const k = group.options.indexOf(option)
+	const next = {
+		...picks.value,
+		[i]: [...(group.max === 1 ? [] : (picks.value[i] ?? [])), String(k)],
+	}
+	return project(resolveActions(list.value, next).selected).problem
+}
+const costs = computed(() =>
+	(subject?.wheelCost ?? []).map((c) =>
 		costChange(c, resourcesStore.pointTypes),
 	),
-	...actionTags(entries.value),
-])
+)
+const summary = computed(() =>
+	actionTags(
+		entries.value.filter(
+			(r) =>
+				r.selection === 'pick' ||
+				isTransfer(r) ||
+				r.resourceId == null ||
+				!totals.value.balances.some(
+					(b) => b.kind === r.resourceType && b.id === r.resourceId,
+				),
+		),
+	),
+)
 const transferProblem = () => {
 	const limit = useParametersStore().number('ItemMaximumHeld')
 	if (limit === undefined) return
@@ -427,6 +453,7 @@ const onChange = (values: FormValues) => {
 }
 
 const onSave = (values: FormValues) => {
+	if (preview) return
 	if (showSummary.value && (selection.value.problem || totals.value.problem))
 		return
 	const use: ItemUse = {
@@ -506,13 +533,19 @@ watch(
 		:sections
 		:initial
 		:submit-label="subject?.action ?? 'Использовать'"
-		:width="480"
+		:close-only="preview"
+		:responsive="showSummary"
+		:width="width ?? (list.groups.length > 1 ? 560 : 480)"
 		@close="emit('close')"
 		@save="onSave"
 		:submit-disabled="
 			submitDisabled || !!(showSummary && (selection.problem || totals.problem))
 		"
-		:status="showSummary ? totals.problem || selection.problem : undefined"
+		:status="
+			showSummary
+				? totals.problem || selection.problem || previewStatus
+				: undefined
+		"
 		:invalid-status="showSummary && !!totals.problem"
 		@change="onChange"
 	>
@@ -526,41 +559,38 @@ watch(
 			><ChangeList :changes="actionTags(subject.entries)"
 		/></template>
 		<slot />
-		<ActionChoices v-if="showSummary" :list v-model="picks">
-			<template v-if="balance" #balance
-				><span class="balance"
-					>Баланс
-					<b
-						>{{ balance.before }}
-						{{
-							pointUnit(balance.type.id, balance.before, balance.type.name, [
-								balance.type,
-							])
-						}}</b
-					></span
-				></template
-			>
-		</ActionChoices>
+		<slot v-if="showSummary" name="choices">
+			<UiFormSection v-if="costs.length" title="Стоимость прокрута"
+				><ChangeList :changes="costs"
+			/></UiFormSection>
+			<ActionChoices :list v-model="picks" :reason />
+		</slot>
 		<template #after>
-			<UiFormSection
-				v-if="showSummary && summary.length"
-				title="Итог"
-				class="total"
-				aria-live="polite"
-			>
-				<ChangeList :changes="summary" />
-				<template v-if="!totals.problem">
+			<slot name="summary">
+				<UiFormSection
+					v-if="showSummary && (summary.length || totals.balances.length)"
+					:title="totals.problem ? 'Сейчас в наличии' : 'Итог'"
+					class="total"
+					aria-live="polite"
+				>
+					<ChangeList
+						v-if="summary.length && !totals.problem"
+						:changes="summary"
+					/>
 					<div v-for="b in totals.balances" :key="b.key" class="balance">
 						<span
-							>{{ b.type.name }}
-							<span v-if="b.owner && b.owner !== holder">{{
-								membersStore.nameOf(b.owner)
-							}}</span></span
+							>{{ b.name
+							}}<span v-if="b.owner && b.owner !== holder">
+								{{ membersStore.nameOf(b.owner) }}</span
+							></span
 						>
-						<b>{{ b.before }} → {{ b.after }}</b>
+						<b
+							>{{ b.before
+							}}<template v-if="!totals.problem"> → {{ b.after }}</template></b
+						>
 					</div>
-				</template>
-			</UiFormSection>
+				</UiFormSection>
+			</slot>
 		</template>
 	</FormDialog>
 </template>

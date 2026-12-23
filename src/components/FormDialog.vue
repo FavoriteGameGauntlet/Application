@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { useEditorFields } from '../composables/useEditorDraft'
 import type { CardSource } from '../composables/useResourceCard'
-import { computed, nextTick, toRef, watch } from 'vue'
+import {
+	computed,
+	defineAsyncComponent,
+	nextTick,
+	ref,
+	toRef,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import ColorPicker from './ColorPicker.vue'
+import { actionWindows } from '../interface/application'
 import ActionEditor from './ActionEditor.vue'
 import { actionDraft, type ActionDraft } from '../utils/actionDraft'
 import RowsEditor from './RowsEditor.vue'
@@ -43,7 +52,12 @@ import type {
 	TriggerFormRow,
 } from './formDialog'
 
+const ActionPreviewDialog = defineAsyncComponent(
+	() => import('./ActionPreviewDialog.vue'),
+)
 type Props = {
+	closeOnly?: boolean
+	responsive?: boolean
 	inline?: boolean
 	location: InterfaceLocation
 	open: boolean
@@ -72,6 +86,8 @@ type Props = {
 }
 
 const {
+	closeOnly,
+	responsive,
 	inline,
 	open,
 	sections,
@@ -202,11 +218,36 @@ const readTargetsIfNeeded = () => {
 }
 
 const chosenTab = toRef(fields, 'chosenTab')
+const preview = ref(false)
+const dialog = useTemplateRef<InstanceType<typeof UiDialog>>('dialog')
+const eye = useTemplateRef<InstanceType<typeof UiIconButton>>('eye')
+const editors = useTemplateRef<InstanceType<typeof ActionEditor>[]>('editors')
+const editorFields = computed(() =>
+	sections
+		.filter(inShownTab)
+		.flatMap(fieldsOf)
+		.filter((f) => f.type === 'actions' && isShown(f)),
+)
+const canPreview = computed(
+	() =>
+		!isBlocked.value &&
+		editorFields.value.some((f) => {
+			const draft = actionLists[f.key]
+			return draft && (draft.groups.length || draft.always.length)
+		}),
+)
+async function closePreview() {
+	preview.value = false
+	await nextTick()
+	eye.value?.$el.focus()
+}
+
 let lastTold = ''
 
 watch(
 	[() => open, () => resetKey],
 	([isOpen, key], [, previousKey]) => {
+		preview.value = false
 		if (!isOpen) return
 
 		if (key !== previousKey) {
@@ -276,6 +317,13 @@ const currentTab = computed(() =>
 		: visibleTabs.value[0]?.key,
 )
 
+watch(
+	currentTab,
+	(tab, old) => {
+		if (tab && old && editorFields.value.length) dialog.value?.scrollToStart()
+	},
+	{ flush: 'post' },
+)
 const tabOf = (section: FormSection) => section.tab ?? tabs[0]?.key
 
 /** the sections of a tab that is not shown count as absent */
@@ -390,7 +438,12 @@ const tabItems = computed(() =>
 			label: t.label,
 			mark:
 				missingIn(inTab).length > 0 ||
-				inTab.flatMap(fieldsOf).some((f) => problems.value.has(f.key))
+				inTab
+					.flatMap(fieldsOf)
+					.some(
+						(f) =>
+							problems.value.has(f.key) && !problems.value.get(f.key)?.missing,
+					)
 					? 'Нужно заполнить'
 					: undefined,
 		}
@@ -407,6 +460,41 @@ const problemOf = (field: FormField) => {
 	return problem && problem === firstProblem.value ? problem : undefined
 }
 
+const issueSection = computed(() => {
+	const key = problems.value.keys().next().value
+	if (!editorFields.value.length) return
+	return sections.find(
+		(s) =>
+			inShownTab(s) &&
+			(key ? fieldsOf(s).some((f) => f.key === key) : missingIn([s]).length),
+	)
+})
+const issueKey = computed(
+	() =>
+		fieldsOf(issueSection.value ?? { fields: [] }).find(
+			(f) =>
+				isShown(f) &&
+				(firstProblem.value
+					? problemOf(f)
+					: f.required &&
+						!isFilled(f) &&
+						!(f.requiredUnless && holds(f.requiredUnless))),
+		)?.key,
+)
+async function focusIssue() {
+	const section = issueSection.value
+	if (!section) return
+	chosenTab.value = tabOf(section) ?? ''
+	await nextTick()
+	if (editorFields.value.some((f) => f.key === issueKey.value)) {
+		await editors.value?.[0]?.focusProblem()
+		return
+	}
+	if (issueKey.value)
+		fieldEls[issueKey.value]
+			?.querySelector<HTMLElement>('input,textarea,button:not(:disabled)')
+			?.focus()
+}
 const why = computed(() =>
 	firstProblem.value
 		? firstProblem.value.text
@@ -442,7 +530,26 @@ const valuesNow = () => {
 	return values
 }
 
+const issueText = computed(() => {
+	const problem = firstProblem.value
+	if (!issueSection.value || !problem) return why.value
+	const key = tabOf(issueSection.value)
+	const tab = visibleTabs.value.find(
+		(t) => t.key === key && key !== currentTab.value,
+	)
+	const parts = [tab?.label]
+	if (problem.group != null) parts.push('Группа ' + (problem.group + 1))
+	if (problem.option != null) parts.push('вариант ' + (problem.option + 1))
+	const prefix = parts.filter(Boolean).join(', ')
+	return prefix
+		? prefix +
+				' — ' +
+				problem.text.charAt(0).toLowerCase() +
+				problem.text.slice(1)
+		: problem.text
+})
 const onSubmit = () => {
+	if (closeOnly || preview.value) return
 	// Enter submits the dialog as well, whatever the state of the button
 	if (isBlocked.value) return
 
@@ -490,6 +597,9 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 <template>
 	<UiDialog
+		ref="dialog"
+		:focus-dialog="closeOnly"
+		:responsive="responsive || !!editorFields.length"
 		:inline
 		:position="inline ? fields.position : undefined"
 		:location
@@ -503,6 +613,16 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		@close="!busy && emit('close')"
 		@submit="onSubmit"
 	>
+		<template v-if="editorFields.length" #actions>
+			<UiIconButton
+				type="button"
+				ref="eye"
+				icon="eye"
+				:label="actionWindows.preview.label"
+				:disabled="!canPreview"
+				@click="preview = true"
+			/>
+		</template>
 		<template v-if="$slots.subtitle" #subtitle
 			><slot name="subtitle"
 		/></template>
@@ -518,12 +638,18 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<UiTabs
 				:model-value="currentTab"
 				:items="tabItems"
+				:arrow-navigation="!!editorFields.length"
 				compact
 				@update:model-value="chosenTab = $event ?? ''"
 			/>
 		</template>
 
-		<fieldset class="form__sections" :disabled="busy" :aria-busy="busy">
+		<fieldset
+			class="form__sections"
+			:class="{ 'form__sections--responsive': responsive }"
+			:disabled="busy"
+			:aria-busy="busy"
+		>
 			<slot />
 			<template v-for="(section, i) in sections" :key="i">
 				<UiFormSection
@@ -559,6 +685,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 							<div
 								v-if="isShown(field)"
 								class="form__cell"
+								:ref="(el) => (fieldEls[field.key] = el as HTMLElement | null)"
 								:class="{ 'form__cell--placed': field.column }"
 								:style="{ gridColumn: field.column }"
 							>
@@ -605,12 +732,10 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 								<ActionEditor
 									v-else-if="field.type === 'actions'"
+									ref="editors"
 									v-model="actionLists[field.key]"
-									:label="field.label"
 									:default-action="field.defaultAction"
 									:problem="problemOf(field)"
-									:title="texts.name"
-									:settings="field.actionPreview?.(valuesNow())"
 								/>
 								<RowsEditor
 									v-else-if="field.type === 'rows'"
@@ -738,9 +863,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 
 								<div
 									v-else
-									:ref="
-										(el) => (fieldEls[field.key] = el as HTMLElement | null)
-									"
 									class="form__field"
 									:style="{ width: field.width && `${field.width}px` }"
 								>
@@ -791,9 +913,26 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		</fieldset>
 
 		<template #footer>
-			<span
+			<button
+				type="button"
+				v-if="issueKey && why && !status"
 				class="form__why"
-				:class="{ 'form__why--error': firstProblem || invalidStatus }"
+				:class="{
+					'form__why--responsive': responsive || editorFields.length,
+					'form__why--error': firstProblem && !firstProblem.missing,
+				}"
+				title="Перейти к полю"
+				@click="focusIssue"
+			>
+				{{ issueText }}
+			</button>
+			<span
+				v-else
+				class="form__why"
+				:class="{
+					'form__why--responsive': responsive || editorFields.length,
+					'form__why--error': firstProblem || invalidStatus,
+				}"
 				>{{ status || why }}</span
 			>
 			<UiButton
@@ -801,11 +940,25 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				variant="ghost"
 				:disabled="busy"
 				@click="emit('close')"
-				>Отмена</UiButton
+				>{{ closeOnly ? 'Закрыть' : 'Отмена' }}</UiButton
 			>
-			<UiButton type="submit" :disabled="isBlocked">{{ submitLabel }}</UiButton>
+			<UiButton v-if="!closeOnly" type="submit" :disabled="isBlocked">{{
+				submitLabel
+			}}</UiButton>
 		</template>
 	</UiDialog>
+	<slot
+		v-if="open && preview && editorFields.length"
+		name="preview"
+		:values="valuesNow()"
+		:close="closePreview"
+	>
+		<ActionPreviewDialog
+			:field="editorFields[0]"
+			:values="valuesNow()"
+			@close="closePreview"
+		/>
+	</slot>
 </template>
 
 <style scoped>
@@ -850,13 +1003,39 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	min-width: 0;
 }
 
+.form__sections--responsive :deep(.ui-pick-list) {
+	margin-inline: 0;
+}
 .form__why {
+	overflow-wrap: anywhere;
 	flex: 1;
 	min-width: 0;
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 }
 
+.form__why--responsive:not(:empty) {
+	flex: 1 1 124px;
+}
+@media (max-width: 540px) {
+	.form__why--responsive:not(:empty) {
+		flex-basis: 100%;
+	}
+}
+@container (width < 490px) {
+	.form__why--responsive:not(:empty) {
+		flex-basis: 100%;
+	}
+}
+button.form__why {
+	cursor: pointer;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+button.form__why:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
 .form__why--error {
 	color: var(--danger-text);
 }

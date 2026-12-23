@@ -115,6 +115,7 @@ export type FormField = {
  * field `row` (from 0) and `cell` say where, and only that cell turns red.
  */
 export type FormProblem = {
+	missing?: boolean
 	text: string
 	group?: number
 	option?: number

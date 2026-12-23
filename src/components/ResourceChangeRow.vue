@@ -48,6 +48,7 @@ const { variant, type, resources, copy, action, index } = defineProps<{
 	amount: string
 	fixed?: boolean
 	fixedResource?: boolean
+	keep?: boolean
 	invalidResource?: boolean
 	invalidAmount?: boolean
 	invalidAction?: boolean
@@ -100,6 +101,7 @@ function normalizeAmount(event: Event) {
 				@update:model-value="$emit('act', $event as ResourceAction)"
 			/>
 			<UiPicker
+				class="type-field"
 				label="Тип"
 				placeholder="Выбери тип"
 				:sub
@@ -110,6 +112,7 @@ function normalizeAmount(event: Event) {
 			/>
 			<slot name="who" />
 			<UiPicker
+				class="resource-field"
 				:label="copy ? 'Копия' : 'Ресурс'"
 				:sub
 				:options="resources"
@@ -138,6 +141,7 @@ function normalizeAmount(event: Event) {
 			<slot name="preview" />
 		</div>
 		<UiIconButton
+			v-if="!keep"
 			class="change__remove"
 			type="button"
 			icon="x"
@@ -196,12 +200,46 @@ function normalizeAmount(event: Event) {
 	margin-bottom: 0;
 }
 
-@container (width >= 900px) {
+@container (width >= 675px) {
 	.change--action .change__fields {
 		grid-template-columns:
-			158px 158px minmax(190px, 1fr) minmax(210px, 1.3fr)
-			92px;
+			minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr)
+			minmax(0, 1.4fr) 90px;
 	}
+}
+@container (535px <= width < 675px) {
+	.change--action .change__fields > :nth-child(4) {
+		grid-column: span 2;
+	}
+}
+@container (width < 535px) {
+	.change--action .change__fields > :nth-child(4) {
+		grid-column: 1/-1;
+		grid-row: 3;
+	}
+	.change--action .change__fields > :nth-child(5) {
+		grid-column: 2;
+		grid-row: 2;
+	}
+}
+@container (width < 330px) {
+	.change.change--action {
+		grid-template-columns: minmax(0, 1fr);
+		position: relative;
+	}
+	.change.change--action .change__remove {
+		position: absolute;
+		bottom: 4px;
+		right: 0;
+		min-height: 32px;
+		min-width: 32px;
+	}
+	.change--action:has(.change__remove) .change__fields > :nth-child(4) {
+		margin-right: 40px;
+	}
+}
+.change--action:not(:has(.change__remove)) {
+	grid-template-columns: minmax(0, 1fr);
 }
 
 @container (width < 590px) {

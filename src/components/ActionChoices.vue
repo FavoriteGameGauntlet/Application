@@ -9,27 +9,33 @@ import {
 import { actionTags } from './catalogTable'
 import ChangeList from './ChangeList.vue'
 import UiFormSection from './ui/UiFormSection.vue'
-import UiBadge from './ui/UiBadge.vue'
+import ActionOptionLine from './ActionOptionLine.vue'
 import UiCounter from './ui/UiCounter.vue'
 import UiPickList from './ui/UiPickList.vue'
 
 const picks = defineModel<Picks>()
-const { list, blocked } = defineProps<{
+const { list, blocked, reason } = defineProps<{
 	list: ActionGroups
 	blocked?: (option: ActionOption) => boolean
+	reason?: (option: ActionOption) => string
 }>()
 const title = (i: number) => groupTitle(list.groups, i)
 function options(i: number) {
 	const group = list.groups[i]
-	const result = group.options.map((o, k) => ({
-		value: String(k),
-		label: o.name || 'Вариант ' + (k + 1),
-		disabled: !!blocked?.(o),
-		focusableWhenDisabled: !!blocked,
-	}))
+	const result = group.options.map((o, k) => {
+		const issue = reason?.(o) ?? ''
+		return {
+			issue,
+			value: String(k),
+			label: o.name || 'Вариант ' + (k + 1),
+			disabled: !!issue || !!blocked?.(o),
+			focusableWhenDisabled: !!issue || !!blocked,
+		}
+	})
 	if (group.max === 1 && group.min === 0)
 		result.push({
 			value: 'none',
+			issue: '',
 			label: 'Пропустить группу',
 			disabled: false,
 			focusableWhenDisabled: false,
@@ -42,32 +48,26 @@ function select(i: number, values: string[]) {
 </script>
 <template>
 	<div class="choices" :class="{ reading: !picks }">
-		<UiFormSection v-if="list.always.length" title="Выполняется всегда">
-			<template v-if="$slots.balance" #aside><slot name="balance" /></template>
-			<slot name="rows" :rows="list.always" :control="false"
-				><ChangeList :changes="actionTags(list.always)"
-			/></slot>
-		</UiFormSection>
+		<UiFormSection v-if="list.always.length" title="Всегда">
+			<ChangeList :changes="actionTags(list.always)"
+		/></UiFormSection>
 		<UiFormSection
 			v-for="(g, i) in list.groups"
 			:key="i"
 			class="group"
 			:title="title(i) || choiceRule(g)"
 		>
-			<template v-if="picks || title(i)" #aside>
+			<template v-if="picks" #aside>
 				<UiCounter
-					v-if="picks"
 					:value="picks[i]?.filter((v) => v !== 'none').length ?? 0"
 					:max="g.max"
-					show-meter
 					:label="
 						title(i) ? title(i) + ', выбрано вариантов' : 'Выбрано вариантов'
 					"
 				/>
-				<UiBadge v-else tone="accent">{{ choiceRule(g) }}</UiBadge>
 			</template>
+			<div v-if="title(i)" class="rule">{{ choiceRule(g) }}</div>
 			<template v-if="picks">
-				<div v-if="title(i)" class="rule">{{ choiceRule(g) }}</div>
 				<UiPickList
 					:model-value="picks[i] ?? []"
 					@update:model-value="select(i, $event)"
@@ -79,23 +79,23 @@ function select(i: number, values: string[]) {
 					<template #choice="{ option, index }">
 						<span v-if="!g.options[index]">{{ option.label }}</span>
 						<span v-else class="bundle">
-							<span v-if="g.options[index].name">{{
-								g.options[index].name
-							}}</span>
-							<slot name="rows" :rows="g.options[index].rows" :control="true"
-								><ChangeList
-									control
-									:changes="actionTags(g.options[index].rows)"
-							/></slot>
+							<ActionOptionLine
+								:name="g.options[index].name"
+								:changes="actionTags(g.options[index].rows)"
+								control
+							/>
+							<span v-if="option.issue" class="issue">{{ option.issue }}</span>
 						</span>
 					</template>
 				</UiPickList>
 			</template>
 			<template v-else>
-				<div v-for="(o, k) in g.options" :key="k" class="summary">
-					<span v-if="o.name">{{ o.name }}</span
-					><ChangeList :changes="actionTags(o.rows)" />
-				</div>
+				<ActionOptionLine
+					v-for="(o, k) in g.options"
+					:key="k"
+					:name="o.name"
+					:changes="actionTags(o.rows)"
+				/>
 			</template>
 		</UiFormSection>
 	</div>
@@ -109,62 +109,43 @@ function select(i: number, values: string[]) {
 	gap: var(--space-4);
 	overflow-wrap: anywhere;
 }
-.group:not(:first-child) {
-	border-top: 1px solid var(--border-subtle);
-	padding-top: var(--space-4);
-}
 .group :deep(.ui-form-section__title) {
-	color: var(--text-strong);
-	font: 600 var(--fs-16)/1.3 var(--font-body);
-	letter-spacing: normal;
-	text-transform: none;
 	min-width: 0;
-	flex: 1 1 120px;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
 }
 .choices :deep(.ui-form-section__head) {
-	flex-wrap: wrap;
-}
-.choices :deep(.ui-form-section__aside) {
-	max-width: 100%;
-}
-.choices :deep(.ui-badge) {
-	white-space: normal;
-	height: auto;
-	min-height: 22px;
-	line-height: 1.3;
+	align-items: baseline;
 }
 .rule {
 	color: var(--text-muted);
 	font: var(--type-body-sm);
 	margin-top: -6px;
 }
-.group :deep(.ui-pick-list__row) {
-	align-items: flex-start;
-	padding-block: var(--space-2);
-	text-align: left;
+.group :deep(.ui-pick-list) {
+	margin-inline: 0;
 }
-.group :deep(.ui-pick-list__mark) {
-	margin-top: 2px;
+.group :deep(.ui-pick-list__row) {
+	padding: 7px 8px;
+	min-width: 0;
 }
 .group :deep(.ui-pick-list__label) {
 	flex: 1;
 }
 .bundle {
-	gap: var(--space-1);
-	font: var(--form-control-font);
+	gap: 4px;
 }
-.summary {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-	font: var(--form-control-font);
+.issue {
+	color: var(--danger-text);
+	font: var(--type-body-sm);
+}
+.group :deep(.ui-pick-list__row:has(.issue) .ui-pick-list__label) {
+	opacity: 1;
+}
+.group :deep(.ui-pick-list__row:has(.issue) .option-line) {
+	opacity: 0.54;
 }
 .reading {
 	gap: var(--space-3);
-}
-.reading .group:not(:first-child) {
-	padding-top: var(--space-3);
 }
 </style>

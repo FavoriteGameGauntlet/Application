@@ -18,6 +18,10 @@ export type GroupDraft = {
 	min: string
 	max: string
 	options: OptionDraft[]
+	// Keep the last editable bounds when changing tabs or switching to a single choice.
+	multiple: boolean
+	previousMin?: string
+	previousMax?: string
 }
 export type ActionDraft = {
 	always: FormRow[]
@@ -40,6 +44,7 @@ export const actionDraft = ({
 			name: g.name,
 			min: String(g.min),
 			max: String(g.max),
+			multiple: g.max > 1,
 			options: g.options.map((o) => ({
 				name: o.name,
 				rows: actionsToForm(o.rows),
@@ -49,8 +54,18 @@ export const actionDraft = ({
 }
 export const draftOf = (values: FormValues, key: string) =>
 	values[key] as ActionDraft
+function rowsProblem(rows: FormRow[]): FormProblem | undefined {
+	const problem = problemOf(parseActions(rows))
+	if (problem?.cell !== 'target' || problem.row == null) return problem
+	const row = rows[problem.row]
+	return {
+		...problem,
+		missing: true,
+		text: row.kind ? 'Выбери ресурс' : 'Выбери тип ресурса',
+	}
+}
 export function actionProblem(draft: ActionDraft): FormProblem | undefined {
-	const required = problemOf(parseActions(draft.always))
+	const required = rowsProblem(draft.always)
 	if (required) return required
 	for (const [i, g] of draft.groups.entries()) {
 		const error = (text: string) => ({ text, group: i })
@@ -65,9 +80,7 @@ export function actionProblem(draft: ActionDraft): FormProblem | undefined {
 		for (const [k, o] of g.options.entries()) {
 			const problem = !o.rows.length
 				? { text: 'Добавь действие в вариант' }
-				: o.rows.length > 1 && !o.name.trim()
-					? { text: 'Назови составной вариант' }
-					: problemOf(parseActions(o.rows))
+				: rowsProblem(o.rows)
 			if (problem) return { ...problem, group: i, option: k }
 		}
 	}
@@ -75,12 +88,11 @@ export function actionProblem(draft: ActionDraft): FormProblem | undefined {
 
 export function actionsField(
 	key: string,
-	label = '',
 	defaultAction: 'add' | 'remove' = 'add',
 ): FormField {
 	return {
 		key,
-		label,
+		label: '',
 		type: 'actions',
 		defaultAction,
 		check: (values) => actionProblem(draftOf(values, key)),

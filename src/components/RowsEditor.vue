@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isTransfer } from '../utils/actionKind'
 import { fixedAmount } from '../utils/formRows'
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
 import ResourceChangeRow, {
 	allowedType,
 	type ResourceAction,
@@ -24,6 +24,7 @@ type Props = {
 	addLabel?: string
 	/** what is wrong: the cell it names turns red, or the title when it names none */
 	problem?: FormProblem
+	keepLast?: boolean
 }
 
 const {
@@ -100,15 +101,25 @@ function optionsFor(row: FormRow): OptionGroup['options'] {
 	return options.value[type]
 }
 
-function addRow() {
+const collection = useTemplateRef<HTMLDivElement>('collection')
+async function addRow() {
 	const kind = variant === 'cost' ? 'item' : 'points'
 	rows.value.push({
 		action: defaultAction,
 		kind,
-		targetId: variant === 'reward' ? '' : (options.value[kind][0]?.value ?? ''),
+		targetId:
+			variant === 'action' || variant === 'reward'
+				? ''
+				: (options.value[kind][0]?.value ?? ''),
 		amount: '1',
 		target: 'self',
 	})
+	if (variant === 'action') {
+		await nextTick()
+		collection.value
+			?.querySelector<HTMLElement>('.entry:last-child .resource-field')
+			?.focus()
+	}
 }
 
 function reconcile(row: FormRow) {
@@ -117,7 +128,10 @@ function reconcile(row: FormRow) {
 	if (type === 'shared-points') row.target = 'self'
 	const options = optionsFor(row)
 	if (!options.some((o) => o.value === row.targetId))
-		row.targetId = options.length === 1 ? options[0].value : ''
+		row.targetId =
+			options.length === 1 && (variant !== 'action' || fixedPick(row))
+				? options[0].value
+				: ''
 	if (fixedAmount(row, variant)) row.amount = '1'
 }
 
@@ -152,7 +166,7 @@ function setAction(row: FormRow, action: ResourceAction) {
 		<template v-if="$slots.aside" #aside>
 			<slot name="aside" />
 		</template>
-		<div v-if="rows.length" class="collection">
+		<div v-if="rows.length" class="collection" ref="collection">
 			<ResourceChangeRow
 				v-for="(row, i) in rows"
 				:key="i"
@@ -163,6 +177,7 @@ function setAction(row: FormRow, action: ResourceAction) {
 				:type="typeOf(row)"
 				:resources="optionsFor(row)"
 				:resource="row.targetId"
+				:keep="keepLast && rows.length === 1"
 				:fixed-resource="fixedPick(row)"
 				:fixed="fixedAmount(row, variant)"
 				:action="variant === 'cost' ? undefined : row.action"

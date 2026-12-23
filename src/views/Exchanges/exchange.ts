@@ -15,7 +15,11 @@ import {
 	type Picks,
 	type ActionOption,
 } from '../../utils/applyMode'
-import { exchangeChange, changeText } from '../../utils/formatResource'
+import {
+	exchangeChange,
+	changeText,
+	pointUnit,
+} from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 
 // A catalogue cost is paid separately. Held and chosen actions belong to the use.
@@ -40,7 +44,7 @@ export function paymentCosts(entries: ResourceActionRow[]) {
 	return costs
 }
 
-export function useExchangeSides(offer: ExchangeOffer) {
+export function useExchangeSides(offer: Omit<ExchangeOffer, 'id'>) {
 	const source = selection(
 		offer.sourceEntries,
 		offer.sourceApplyMode,
@@ -63,7 +67,17 @@ export function useExchangeSides(offer: ExchangeOffer) {
 			() => selected.value,
 		),
 	)
-	return { sides, source, target, selected }
+	const selectionProblem = computed(() => {
+		for (const side of sides) {
+			const issue = side.applied.value.find((row) => row.unavailable)
+			if (issue) return side.message(issue)
+			const text = side.result.value.problem
+			if (text)
+				return side.label + ' — ' + text.charAt(0).toLowerCase() + text.slice(1)
+		}
+		return ''
+	})
+	return { sides, source, target, selected, selectionProblem }
 }
 
 function selection(
@@ -233,12 +247,35 @@ function useExchangeSide(
 	)
 	const optionFor = (row: ResourceActionRow) =>
 		options.value[entries.indexOf(row)]
-	const blocked = (option: ActionOption) =>
-		!available ||
-		(!selected.value.includes(option.rows[0]) &&
-			option.rows.some((e) => optionFor(e).unavailable))
+	const message = (row: (typeof options.value)[number]) => {
+		if (row.reason) return row.reason
+		if (!row.missing) return ''
+		const entry = row.entry
+		if (entry.resourceType === 'points' && entry.resourceId != null)
+			return (
+				'Нужно ещё ' +
+				row.missing +
+				' ' +
+				pointUnit(
+					entry.resourceId,
+					row.missing,
+					entry.resourceName ?? '',
+					resources.pointTypes,
+				)
+			)
+		return 'Не хватает ресурса «' + row.change.text + '»'
+	}
+	const issue = (option: ActionOption) => {
+		if (selected.value.includes(option.rows[0])) return ''
+		const row = option.rows.map(optionFor).find((o) => o.unavailable)
+		return row ? message(row) : ''
+	}
+	const blocked = () => !available
 	return {
 		label,
+		message,
+		issue,
+		result,
 		chooses,
 		list,
 		options,
@@ -247,11 +284,10 @@ function useExchangeSide(
 		applied,
 		ready,
 		blocked,
-		optionFor,
 	}
 }
 
-type ExchangeSide = ReturnType<typeof useExchangeSide>
+export type ExchangeSide = ReturnType<typeof useExchangeSide>
 export type ExchangeRow = ExchangeSide['options']['value'][number]
 
 // A later row starts from the balance left by the preceding rows of the same resource.

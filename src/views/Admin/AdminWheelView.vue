@@ -105,7 +105,7 @@ const sections = computed<FormSection[]>(() => {
 	return [
 		{ fields: [...fields, descriptionField] },
 		{
-			title: 'Когда выпал',
+			tab: 'result',
 			fields: [
 				{
 					...actionsField('entries'),
@@ -223,6 +223,14 @@ async function confirmRemoval() {
 								: 'Добавить игру'
 					"
 					:submit-label="dialog?.entry ? 'Сохранить' : 'Добавить'"
+					:tabs="
+						changes
+							? [
+									{ key: 'entry', label: places.entry.label },
+									{ key: 'result', label: places.entry.children.result.label },
+								]
+							: undefined
+					"
 					:sections
 					:busy="store.busy"
 					:initial

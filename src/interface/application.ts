@@ -147,7 +147,11 @@ export const actionWindows = {
 
 export const catalogEditors = {
 	'point-types': { label: 'Тип очков', title: 'Новый тип очков' },
-	items: { label: 'Предмет', title: 'Новый предмет', children: actionWindows },
+	items: {
+		label: 'Предмет',
+		title: 'Новый предмет',
+		children: { actions: { label: 'Действия', children: actionWindows } },
+	},
 	perks: {
 		label: 'Перк',
 		title: 'Новый перк',
@@ -268,7 +272,21 @@ export const interfacePages = {
 		card: catalogCardInterface,
 	}),
 	[RouteName.AdminExchanges]: adminPage('Обмены', {
-		entry: { label: 'Обмен', title: 'Новый обмен', children: actionWindows },
+		entry: {
+			label: 'Обмен',
+			title: 'Новый обмен',
+			children: {
+				source: {
+					label: 'Стоимость',
+					children: { removeChoice: actionWindows.removeChoice },
+				},
+				target: {
+					label: 'Результат',
+					children: { removeChoice: actionWindows.removeChoice },
+				},
+				preview: actionWindows.preview,
+			},
+		},
 	}),
 	[RouteName.AdminWheel]: adminPage('Колесо', {
 		changes: catalogInterface.wheel.children.changes,
@@ -282,7 +300,7 @@ export const interfacePages = {
 		entry: {
 			label: 'Пункт колеса',
 			title: 'Новый пункт',
-			children: actionWindows,
+			children: { result: { label: 'Результат', children: actionWindows } },
 		},
 		game: { label: 'Игра колеса' },
 		removeGroup: { label: 'Удаление группы' },
