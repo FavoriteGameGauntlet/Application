@@ -16,7 +16,7 @@
 
 ## API changes
 
-Check `src/api-facade/contracts.ts` against the [published API](https://api.fgg-challenge.com/scalar) for deployed contracts or the updated OpenAPI specification in `fgg-server` for coordinated changes. Update the implementation in `src/api-facade/http/` and check every caller, including those that still pass `vue-tsc`.
+Check `src/api-facade/contracts.ts` against the [published API](https://api.fgg-challenge.com/scalar) for deployed contracts or the updated OpenAPI specification in the Server checkout for coordinated changes. Update the implementation in `src/api-facade/http/` and check every caller, including those that still pass `vue-tsc`.
 
 ## Integration boundaries
 
