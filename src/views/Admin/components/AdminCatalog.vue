@@ -230,6 +230,7 @@ async function save(input: CatalogEntryInput) {
 	<section class="choice-list">
 		<UiPageHeader :location :motif="motifs.resources" />
 		<CatalogBrowser
+			:editing-entry="editing?.entry"
 			admin
 			:view
 			:entries="sorted"

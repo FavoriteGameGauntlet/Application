@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="Row extends { id: string | number }">
-import { useTemplateRef, watch } from 'vue'
+import { useSlots, useTemplateRef, watch } from 'vue'
 import UiButton from './ui/UiButton.vue'
 import UiTableHeader from './ui/UiTableHeader.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -13,12 +13,18 @@ const props = defineProps<{
 	listLocked?: boolean
 	rows: Row[]
 	current?: Row
+	/** The editor replaces the details. New records have no row to highlight. */
+	editorId?: Row['id']
 	total?: number
 	empty: string
 	failed?: boolean
 	filters: string[]
 }>()
 defineEmits<{ add: []; retry: []; select: [row: Row] }>()
+const slots = useSlots()
+const isSelected = (id: Row['id']) =>
+	id === (slots.editor ? props.editorId : props.current?.id)
+
 const choices = useTemplateRef<InstanceType<typeof UiScrollArea>>('choices')
 watch(
 	[() => JSON.stringify(props.filters), () => props.current?.id, choices],
@@ -73,12 +79,12 @@ watch(
 				:aria-label="listLabel ?? title"
 			>
 				<template v-for="row in rows" :key="row.id">
-					<slot name="row" :row :selected="row.id === current.id">
+					<slot name="row" :row :selected="isSelected(row.id)">
 						<button
 							type="button"
 							class="row"
-							:class="{ 'row--on': row.id === current.id }"
-							:aria-pressed="row.id === current.id"
+							:class="{ 'row--on': isSelected(row.id) }"
+							:aria-pressed="isSelected(row.id)"
 							@click="$emit('select', row)"
 						>
 							<slot :row />

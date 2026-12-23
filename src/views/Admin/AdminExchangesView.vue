@@ -207,6 +207,7 @@ const savedId = usePageState<number | string>('saved')
 
 <template>
 	<AdminList
+		:editor-id="editing?.exchange?.id"
 		:identify="(r) => r.exchange.id"
 		:name="(r) => r.exchange.name"
 		:menu="(r) => menuOf(r.exchange)"

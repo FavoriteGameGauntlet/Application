@@ -225,6 +225,7 @@ const savedId = usePageState<number | string>('saved')
 
 <template>
 	<AdminList
+		:editor-id="editing?.grant?.id"
 		:menu="menuOf"
 		:identify="(r) => r.id"
 		:disabled-reason="

@@ -13,7 +13,7 @@ import {
 	watch,
 } from 'vue'
 import ColorPicker from './ColorPicker.vue'
-import { actionWindows } from '../interface/application'
+import { actionWindows, discardEditor } from '../interface/application'
 import {
 	useFormPages,
 	step,
@@ -135,6 +135,7 @@ const { fields, restoring } = useEditorFields(!!inline, {
 	rowLists: {} as Record<string, FormRow[]>,
 	triggerLists: {} as Record<string, TriggerFormRow[]>,
 	unfolded: {} as Record<string, boolean>,
+	original: '',
 	chosenTab: '',
 	pages: [] as Page[],
 	position: { top: 0, left: 0 },
@@ -243,6 +244,36 @@ const eye = useTemplateRef<InstanceType<typeof UiIconButton>>('eye')
 const root = useTemplateRef<HTMLElement>('root')
 const heading = useTemplateRef<InstanceType<typeof FormPageHeader>>('heading')
 const deleting = ref(false)
+const discarding = ref(false)
+const cancelButton =
+	useTemplateRef<InstanceType<typeof UiButton>>('cancelButton')
+
+// Include unfinished and hidden inputs, but not navigation, scroll or expansion state.
+function draftContent() {
+	return JSON.stringify([
+		texts,
+		lists,
+		flags,
+		drafts,
+		actionLists,
+		rowLists,
+		triggerLists,
+	])
+}
+function requestClose() {
+	if (busy) return
+	if (inline && !closeOnly && draftContent() !== fields.original) {
+		discarding.value = true
+		return
+	}
+	emit('close')
+}
+async function keepEditing() {
+	discarding.value = false
+	await nextTick()
+	cancelButton.value?.$el.focus({ preventScroll: true })
+}
+
 const actionForm = computed(() =>
 	allFields.value.some((f) => f.type === 'actions'),
 )
@@ -279,6 +310,7 @@ watch(
 	[() => open, () => resetKey],
 	([isOpen, key], [, previousKey]) => {
 		preview.value = false
+		discarding.value = false
 		if (!isOpen) return
 
 		if (key !== previousKey) {
@@ -306,6 +338,8 @@ watch(
 
 		for (const field of allFields.value)
 			if (!restoring || !isStarted(field)) initField(field)
+		if (inline && (!restoring || key !== previousKey))
+			fields.original = draftContent()
 		readTargetsIfNeeded()
 	},
 	{ immediate: true },
@@ -779,7 +813,14 @@ function issueText(problem: FormIssue) {
 		: problem.text
 }
 const onSubmit = () => {
-	if (closeOnly || preview.value || page.value || deleting.value) return
+	if (
+		closeOnly ||
+		preview.value ||
+		page.value ||
+		deleting.value ||
+		discarding.value
+	)
+		return
 	// Enter submits the dialog as well, whatever the state of the button
 	if (isBlocked.value) return
 
@@ -829,7 +870,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	<UiDialog
 		ref="dialog"
 		:focus-dialog="closeOnly"
-		:suspended="deleting || preview"
+		:suspended="deleting || preview || discarding"
 		:responsive="responsive || !!editorFields.length"
 		:inline
 		:position="inline ? fields.position : undefined"
@@ -841,7 +882,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		:plain-title
 		:width="dialogWidth"
 		as-form
-		@close="!busy && emit('close')"
+		@close="requestClose"
 		@submit="onSubmit"
 	>
 		<template v-if="page" #header>
@@ -1252,7 +1293,8 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 					type="button"
 					variant="ghost"
 					:disabled="busy"
-					@click="emit('close')"
+					ref="cancelButton"
+					@click="requestClose"
 					>{{ closeOnly ? 'Закрыть' : 'Отмена' }}</UiButton
 				>
 				<UiButton v-if="!closeOnly" type="submit" :disabled="isBlocked">{{
@@ -1261,6 +1303,18 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			</template>
 		</template>
 	</UiDialog>
+	<ConfirmDialog
+		v-if="discarding"
+		open
+		focus-dialog
+		:location="discardEditor"
+		text="Все несохранённые изменения в этой форме будут потеряны."
+		ok-label="Закрыть без сохранения"
+		cancel-label="Остаться"
+		:busy
+		@close="keepEditing"
+		@confirm="emit('close')"
+	/>
 	<ConfirmDialog
 		v-if="deleting"
 		focus-dialog

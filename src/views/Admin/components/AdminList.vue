@@ -20,6 +20,7 @@ const props = defineProps<{
 	columns: Column<Row>[]
 	rows: Row[]
 	identify: (row: Row) => number | string
+	editorId?: number | string
 	inlineEditId?: number | string
 	name: (row: Row) => string
 	summary?: (row: Row) => string | undefined
@@ -154,6 +155,7 @@ const empty = computed(
 			:list-locked="editingInline"
 			:rows="choices"
 			:current
+			:editor-id
 			:filters
 			:empty
 			:failed="!!error"

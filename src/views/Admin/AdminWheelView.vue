@@ -165,6 +165,11 @@ async function confirmRemoval() {
 		/>
 		<WheelGroups v-if="showGroups" :key="kind" />
 		<CatalogBrowser
+			:editing-entry="
+				dialog?.entry && dialog.target
+					? wheelEntry(dialog.target, dialog.entry)
+					: undefined
+			"
 			:key="kind"
 			v-if="!showGroups"
 			ref="catalog"
