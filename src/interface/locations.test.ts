@@ -191,6 +191,28 @@ test('Wheel groups can be managed separately from entries', () => {
 	}
 })
 
+test('Event pages are shared and the details belong to the owning editor', () => {
+	const labels = (page: Parameters<typeof locationOptions>[0]) =>
+		locationOptions(page).map((o) => o.label)
+	const effects = labels(interfacePages['admin-catalog-effects'])
+	const perks = labels(interfacePages['admin-catalog-perks'])
+	const rewards = labels(interfacePages['admin-rewards'])
+	for (const page of [effects, perks, rewards])
+		assert.equal(page.filter((l) => l === 'Событие').length, 1)
+	for (const label of [
+		'Условия завершения',
+		'Группа условий',
+		'Время действия',
+		'Изменения при завершении',
+	]) {
+		assert.ok(effects.includes(label), label)
+		assert.ok(!perks.includes(label) && !rewards.includes(label))
+	}
+	assert.ok(perks.includes('Применения и заряды'))
+	assert.ok(rewards.includes('Состав награды'))
+	assert.ok(rewards.includes('Изменение награды'))
+})
+
 test('Tab dialogs belong to admin sections and keep separate editor locations', () => {
 	for (const [name, page] of Object.entries(interfacePages)) {
 		const labels = locationOptions(page).map(({ label }) => label)

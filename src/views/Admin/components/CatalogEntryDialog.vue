@@ -5,6 +5,8 @@ import { computed } from 'vue'
 import type {
 	CatalogEntry,
 	CatalogEntryInput,
+	EffectEndPlan,
+	PerkTrigger,
 	CatalogKind,
 	PointVisibility,
 } from '../../../api-facade/contracts'
@@ -17,7 +19,6 @@ import {
 	type FormSection,
 	type FormTab,
 	type FormValues,
-	type TriggerFormRow,
 } from '../../../components/formDialog'
 import { manualChangeField } from '../../../components/formDialog'
 import FormDialog from '../../../components/FormDialog.vue'
@@ -31,18 +32,14 @@ import {
 	actionsField,
 	formActions,
 } from '../../../utils/actionDraft'
-import { formatSpanExact, parseSpan } from '../../../utils/format'
+
 import { itemConditionLabels } from '../../../utils/itemCondition'
 import { actsOnChosen } from '../../../utils/itemUse'
 import {
-	effectTriggersToForm,
 	modifiersToForm,
 	parsedRows,
-	parseEffectTriggers,
 	parseModifiers,
-	parseTriggers,
 	problemOf,
-	triggersToForm,
 } from '../../../utils/formRows'
 import type { ItemCondition, PerkAbility } from '../../../api-facade/contracts'
 
@@ -100,16 +97,6 @@ const rowsOf = (values: FormValues, key: string) =>
 
 /** the time of a renewal is at most ten years */
 const MAX_RENEWAL = 315_360_000
-
-/** a chip per length that is asked for most; `custom` opens a line for the rest */
-const durationPresets = [
-	{ value: 'none', label: 'Пока не снимут' },
-	{ value: '3600', label: '1 час' },
-	{ value: '86400', label: '1 день' },
-	{ value: '259200', label: '3 дня' },
-	{ value: '604800', label: 'Неделя' },
-	{ value: 'custom', label: 'Своё' },
-]
 
 // Leave room for the longest unit label and a full 255/255 counter.
 const pointColumns = 'repeat(auto-fit, minmax(min(154px, 100%), 1fr))'
@@ -248,49 +235,12 @@ const sections = computed<FormSection[]>(() => {
 							check: (values) =>
 								problemOf(parseModifiers(rowsOf(values, 'modifiers'))),
 						},
-						{
-							key: 'durationPreset',
-							label: 'Сколько действует',
-							type: 'choice',
-							options: durationPresets,
-						},
-						{
-							key: 'duration',
-							label: 'Длительность',
-							placeholder: '2 ч 30 м',
-							required: 'длительность',
-							when: { key: 'durationPreset', is: 'custom' },
-							check: (values) =>
-								parseSpan(textOf(values, 'duration')) === undefined
-									? {
-											text: 'Длительность должна быть вида «2 ч» или «1 д»',
-										}
-									: undefined,
-						},
 					],
 				},
 				{
 					tab: 'counter',
 					fields: [
-						{ key: 'endCountOn', type: 'check', label: 'Счётчик событий' },
-						wholeField(
-							{
-								key: 'endEventCount',
-								label: 'Событий до завершения',
-								width: 120,
-								required: 'число событий до завершения',
-							},
-							'Число событий до завершения должно быть целым числом от 1 до 2 147 483 647',
-							1,
-							2147483647,
-						),
-						{
-							key: 'endTriggers',
-							label: 'Триггеры счётчика',
-							type: 'triggers',
-							addLabel: 'Триггер',
-							hideTriggerActions: true,
-						},
+						{ key: 'endPlan', type: 'endPlan', label: 'Условия завершения' },
 					],
 				},
 				{
@@ -341,6 +291,12 @@ const sections = computed<FormSection[]>(() => {
 							key: 'abilityOn',
 							type: 'check',
 							label: 'Активируемая способность',
+						},
+						{
+							key: 'abilityTriggers',
+							label: 'События',
+							type: 'triggers',
+							when: limited,
 						},
 						{
 							...actionsField('abilityEntries'),
@@ -414,7 +370,7 @@ const sections = computed<FormSection[]>(() => {
 				},
 				{
 					tab: 'ability',
-					page: 'charges',
+					page: 'limit',
 					fields: [
 						wholeField(
 							{
@@ -427,33 +383,10 @@ const sections = computed<FormSection[]>(() => {
 						),
 					],
 				},
-				{
-					tab: 'ability',
-					page: 'charges',
-					title: 'Триггеры',
-					fields: [
-						{
-							key: 'abilityTriggers',
-							detail: 'triggers',
-							label: 'Триггеры',
-							type: 'triggers',
-							addLabel: 'Триггер',
-							when: limited,
-						},
-					],
-				},
 			]
 		}
 	}
 })
-
-function counterValues(condition?: CatalogEntry['endCondition']): FormValues {
-	return {
-		endCountOn: condition != null,
-		endEventCount: condition ? String(condition.eventCount) : '',
-		endTriggers: effectTriggersToForm(condition?.triggers ?? []),
-	}
-}
 
 function completionValues(change?: CatalogEntry['endChange']): FormValues {
 	return {
@@ -470,7 +403,7 @@ function abilityValues(ability?: PerkAbility | null): FormValues {
 		abilityUsesMax: ability?.uses ? String(ability.uses.max) : '3',
 		abilityUsesStart: ability?.uses ? String(ability.uses.start) : '1',
 		abilityCharges: String(ability?.chargesMax ?? 0),
-		abilityTriggers: triggersToForm(ability?.triggers ?? []),
+		abilityTriggers: ability?.triggers ?? [],
 		abilityRenews: !!ability?.renewalPeriod,
 		abilityRenewal: ability?.renewalPeriod ? String(ability.renewalPeriod) : '',
 		abilityOn: !!ability,
@@ -490,13 +423,7 @@ const tabs = computed<FormTab[] | undefined>(() => {
 			{
 				key: 'counter',
 				label: catalogEditors.effects.children.counter.label,
-				optional: {
-					key: 'endCountOn',
-					addLabel: 'Добавить счётчик событий',
-					removeLabel: 'Удалить счётчик',
-					removeText: 'Количество событий и триггеры счётчика будут удалены.',
-					defaults: counterValues(),
-				},
+				initial: !!entry,
 			},
 			{
 				key: 'end',
@@ -533,15 +460,6 @@ const tabs = computed<FormTab[] | undefined>(() => {
 	]
 })
 
-/** the preset that holds the length of the effect, or `custom` for a length without a chip */
-const durationPresetOf = (duration: number | null | undefined) => {
-	if (duration == null) return 'none'
-
-	return durationPresets.some((p) => p.value === String(duration))
-		? String(duration)
-		: 'custom'
-}
-
 const initial = computed<FormValues>(() => ({
 	name: entry?.name ?? '',
 	description: entry?.description ?? '',
@@ -552,11 +470,9 @@ const initial = computed<FormValues>(() => ({
 	isManualChange: entry?.isManualChange ?? false,
 	conditions: entry?.conditions ?? [],
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
-	...counterValues(entry?.endCondition),
+	endPlan: entry?.endPlan ?? { mode: 'any', rules: [] },
 	...completionValues(entry?.endChange),
 	...abilityValues(entry?.ability),
-	durationPreset: durationPresetOf(entry?.duration),
-	duration: entry?.duration ? formatSpanExact(entry.duration) : '',
 	usesMax: entry?.usesMax != null ? String(entry.usesMax) : entry ? '' : '1',
 	startValue: entry?.startValue != null ? String(entry.startValue) : '',
 	minimum: entry?.minimum != null ? String(entry.minimum) : '',
@@ -635,7 +551,7 @@ const checks = computed<FormCheck[]>(() => {
 					fields: ['abilityCharges', 'abilityTriggers'],
 					check: (values) =>
 						!numberOf(values, 'abilityCharges') && triggersOf(values).length > 0
-							? 'Зарядов на одно использование должно быть больше нуля: их меняют триггеры'
+							? 'Укажи число зарядов на применение или убери события'
 							: undefined,
 				},
 				{
@@ -643,19 +559,12 @@ const checks = computed<FormCheck[]>(() => {
 					check: (values) =>
 						(numberOf(values, 'abilityCharges') ?? 0) > 0 &&
 						!triggersOf(values).some((t) => t.action === 'add_charge')
-							? 'Должен быть триггер «Добавляет заряд»: без него заряды не копятся'
+							? 'Добавь событие с действием «Добавить заряд»'
 							: undefined,
 				},
 			]
 		case 'effects':
 			return [
-				{
-					fields: ['endTriggers'],
-					check: (values) =>
-						values.endCountOn === true && endTriggersOf(values).length === 0
-							? 'Должен быть хотя бы один триггер счётчика'
-							: undefined,
-				},
 				{
 					fields: ['endEntries', 'endIsManualChange'],
 					check: (values) =>
@@ -672,10 +581,7 @@ const checks = computed<FormCheck[]>(() => {
 })
 
 const triggersOf = (values: FormValues) =>
-	(values.abilityTriggers as TriggerFormRow[] | undefined) ?? []
-
-const endTriggersOf = (values: FormValues) =>
-	(values.endTriggers as TriggerFormRow[] | undefined) ?? []
+	(values.abilityTriggers as PerkTrigger[] | undefined) ?? []
 
 /** the ability the form describes, null for a perk without one */
 const abilityOf = (values: FormValues): PerkAbility | null => {
@@ -713,7 +619,7 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 		},
 		chargesMax: numberOf(values, 'abilityCharges') ?? 0,
 		...(renewalPeriod !== undefined && { renewalPeriod }),
-		triggers: parseTriggers(triggersOf(values)),
+		triggers: triggersOf(values),
 	}
 }
 
@@ -749,27 +655,17 @@ const onSave = (values: FormValues) => {
 	}
 
 	if (kind === 'effects') {
-		const preset = textOf(values, 'durationPreset')
+		const plan = values.endPlan as EffectEndPlan
+		if (
+			!entry ||
+			JSON.stringify(plan) !== JSON.stringify(initial.value.endPlan)
+		)
+			input.endPlan = plan.rules.length ? plan : null
 		if (values.endChangeOn === true)
 			input.endChange = {
 				...formActions(values, 'endEntries'),
 				isManualChange: values.endIsManualChange === true,
 			}
-
-		input.duration =
-			preset === 'none'
-				? null
-				: preset === 'custom'
-					? (parseSpan(textOf(values, 'duration')) ?? null)
-					: Number(preset)
-
-		input.endCondition =
-			values.endCountOn === true
-				? {
-						eventCount: Number(textOf(values, 'endEventCount')),
-						triggers: parseEffectTriggers(endTriggersOf(values)),
-					}
-				: null
 	}
 
 	if (kind === 'perks') {

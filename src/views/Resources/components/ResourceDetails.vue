@@ -18,7 +18,7 @@ import type { ResourceRow } from './resourceRows'
 
 const { trigger, scrollList } = useResourceCard()
 
-const { commands } = defineProps<{
+const { row, user, commands } = defineProps<{
 	user: string
 	row: ResourceRow
 	commands?: RowMenuItems
@@ -29,6 +29,16 @@ const itemId = defineModel<number>()
 const useHovered = ref(false)
 const useKeyboardFocus = ref(false)
 const store = useResourcesStore()
+const remaining = computed(() => {
+	if (row.kind !== 'effects') return undefined
+	// A single running timer already shows the same countdown in its condition.
+	const timers = row.effect.progress?.filter(
+		(p) => p.active && p.remainingSeconds != null,
+	)
+	return timers?.length === 1
+		? undefined
+		: store.effectTimeLeft(user, row.effect)
+})
 </script>
 <template>
 	<CatalogEntryCard
@@ -36,6 +46,8 @@ const store = useResourcesStore()
 		class="resource-body"
 		:class="{ 'item-details': row.kind === 'items' }"
 		:inventory-id="row.id"
+		:user
+		:progress="row.kind === 'effects' ? row.effect.progress : undefined"
 		:view="row.kind === 'pending' ? 'effects' : row.kind"
 		:entry="row.entry"
 	>
@@ -65,18 +77,31 @@ const store = useResourcesStore()
 						"
 					/>
 				</template>
-				<div
+				<template
 					v-else-if="row.kind === 'perks' && row.perk.usesMax !== undefined"
-					class="fact"
 				>
-					<span>Осталось применений</span>
-					<UiCounter
-						label="Осталось применений"
-						show-meter
-						:max="row.perk.usesMax"
-						:value="row.perk.usesLeft ?? 0"
-					/>
-				</div>
+					<div class="fact">
+						<span>Осталось применений</span>
+						<UiCounter
+							label="Осталось применений"
+							show-meter
+							:max="row.perk.usesMax"
+							:value="row.perk.usesLeft ?? 0"
+						/>
+					</div>
+					<div
+						v-if="row.perk.ability?.chargesMax && row.perk.charges != null"
+						class="fact"
+					>
+						<span>Заряды</span>
+						<UiCounter
+							label="Заряды"
+							show-meter
+							:max="row.perk.ability.chargesMax"
+							:value="row.perk.charges"
+						/>
+					</div>
+				</template>
 				<template v-else-if="row.kind === 'effects'">
 					<div class="fact">
 						<span>Источник</span>
@@ -87,9 +112,8 @@ const store = useResourcesStore()
 							row.effect.sourceUnavailable ? 'Скрыт' : '—'
 						}}</span>
 					</div>
-					<div v-if="row.effect.remainingTime !== null" class="fact">
-						<span>Осталось времени</span
-						><b>{{ store.effectTimeLeft(user, row.effect) }}</b>
+					<div v-if="remaining" class="fact">
+						<span>Осталось времени</span><b>{{ remaining }}</b>
 					</div>
 				</template>
 				<div v-else-if="row.kind === 'pending'" class="fact">

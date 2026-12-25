@@ -3,7 +3,8 @@ import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
 	CostRef,
 	ItemCondition,
-	HistoryEventKind,
+	GameTrigger,
+	EffectEndPlan,
 	ResourceActionRow,
 	PerkTriggerAction,
 } from '../api-facade/contracts'
@@ -30,7 +31,7 @@ export type FormField = {
 	 * both days included), `pick` picks some of `options`
 	 * from a list of rows (the value is the picked `value`s), `rating` is a mark
 	 * from 1 to 10 (its value is the number as a string), `triggers` is a list of
-	 * the events that act on the charges of a perk ability
+	 * events for a perk or reward and `endPlan` combines time and event conditions
 	 */
 	type?:
 		| 'line'
@@ -48,6 +49,7 @@ export type FormField = {
 		| 'pick'
 		| 'rating'
 		| 'triggers'
+		| 'endPlan'
 	placeholder?: string
 	/** Maximum code points for a line or text area. */
 	maxLength?: number
@@ -78,7 +80,8 @@ export type FormField = {
 	/** for `rows`: which resources a row names and what its amount means */
 	variant?: RowsVariant
 	defaultAction?: 'add' | 'remove'
-	detail?: 'modifiers' | 'triggers'
+	detail?: 'modifiers' | 'reward'
+	rewardId?: number
 	actionPreview?: (values: FormValues) => ActionPreview
 	/** Passive perks can show their description and modifiers without actions. */
 	previewWhenEmpty?: boolean
@@ -86,8 +89,6 @@ export type FormField = {
 	empty?: string
 	/** for `rows`, `triggers` and `chips`: the text of the "+" link */
 	addLabel?: string
-	/** for `triggers`: the action column is hidden, the trigger only counts an event */
-	hideTriggerActions?: boolean
 	/** for `rows`: a `segment` at the end of the title line of the rows, as `FormSection.aside` is for a section */
 	aside?: FormField
 	/** the field stays folded behind a "+ label" link until it has a value or is asked for */
@@ -128,6 +129,9 @@ export type FormProblem = {
 	bound?: 'min' | 'max'
 	row?: number
 	cell?: 'target' | 'amount'
+	condition?: 'condition' | 'time' | 'conditionGroup'
+	control?: 'event' | 'subject' | 'skip' | 'count' | 'duration'
+	alternative?: number
 }
 
 /**
@@ -146,7 +150,7 @@ export type FormCheck = {
  * With `FormDialog.tabs` the section belongs to the tab `tab`, the first by default.
  */
 export type FormSection = {
-	page?: 'limit' | 'charges'
+	page?: 'limit'
 	titleChange?: PickOption['change']
 	title?: string
 	columns?: string
@@ -186,18 +190,18 @@ export type FormRow = {
 	target: 'self' | 'chosen'
 }
 
-/** a row of a `triggers` field as the user picks it */
-export type TriggerFormRow = {
-	action: PerkTriggerAction
-	eventKind: HistoryEventKind
-	/** the id of the point type or the exchange, or the end state of the game, that narrows the event; empty = any */
-	filter: string
-}
+export type TriggerFormRow = GameTrigger & { action?: PerkTriggerAction }
 
 /** `line`, `area`, `select`, `choice`, `segment`, `span`, `dates`, `color` and `rating` give a string, `tags`, `chips` and `pick` a list, `check` a flag, `rows` a list of rows, `actions` a draft of required actions and groups, `triggers` a list of trigger rows */
 export type FormValues = Record<
 	string,
-	string | string[] | boolean | ActionDraft | FormRow[] | TriggerFormRow[]
+	| string
+	| string[]
+	| boolean
+	| ActionDraft
+	| FormRow[]
+	| TriggerFormRow[]
+	| EffectEndPlan
 >
 
 export const manualChangeField = (key = 'isManualChange'): FormField => ({

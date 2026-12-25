@@ -1,5 +1,5 @@
-import type { Perk, Effect, EffectEndCondition } from '../api-facade/contracts'
-import { effectThreshold } from '../utils/effectCondition'
+import type { Perk, Effect } from '../api-facade/contracts'
+import { effectSummary } from '../utils/effectCondition'
 import { modifierSummary, perkSummary } from './catalogDetails'
 import type { ResourceRowContent } from './ResourceRow.vue'
 export function perkContent(perk: Perk): ResourceRowContent {
@@ -24,9 +24,8 @@ export function perkContent(perk: Perk): ResourceRowContent {
 export function effectContent(
 	effect: Effect,
 	time?: string,
-	condition?: EffectEndCondition | null,
 ): ResourceRowContent {
-	const threshold = condition && effectThreshold(condition)
+	const summary = effectSummary(effect.endPlan)
 	const facts: NonNullable<ResourceRowContent['facts']> = []
 	if (time)
 		facts.push({
@@ -34,12 +33,7 @@ export function effectContent(
 			icon: 'clock',
 			label: 'Осталось времени: ' + time,
 		})
-	if (threshold)
-		facts.push({
-			text: threshold,
-			icon: 'condition',
-			label: 'Условие завершения: ' + threshold,
-		})
+	if (!time || summary.icon !== 'clock') facts.push(summary)
 
 	return { name: effect.name, brief: modifierSummary(effect), facts }
 }

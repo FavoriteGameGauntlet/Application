@@ -239,11 +239,12 @@ export type Perk = Pick<
 	/** Omitted on passive perks and on abilities without a limit. */
 	usesLeft?: number
 	usesMax?: number
+	charges?: number
 }
 
 export type Effect = Pick<
 	CatalogEntry,
-	'name' | 'description' | 'modifiers' | 'duration' | 'endChange'
+	'name' | 'description' | 'modifiers' | 'endPlan' | 'endChange'
 > & {
 	/** id of the copy */
 	id: number
@@ -252,6 +253,7 @@ export type Effect = Pick<
 	/** Private source events are omitted. */
 	source?: JournalSource
 	sourceUnavailable?: boolean
+	progress?: EffectEndProgress[]
 	/** null = no timer. A counter may still end the effect. */
 	remainingTime: Seconds | null
 }
@@ -524,56 +526,76 @@ export type PerkAbility = ActionList & {
 /** what a trigger does to the charges of the ability */
 export type PerkTriggerAction = 'add_charge' | 'reset_charges'
 
-/** an event of the holder that acts on the charges of the ability */
-export type PerkTrigger = {
-	action: PerkTriggerAction
-	eventKind: HistoryEventKind
-	/** `point_changed` only: just this point type; not set = any */
-	pointTypeId?: number
-	/** read only: the name of `pointTypeId`, null for a removed point type */
-	pointTypeName?: string | null
-	/** `game_ended` only: just a game that ended this way; not set = any */
-	gameEndState?: GameEndState
-	/** `exchange_used` only: just this exchange; not set = any */
-	exchangeId?: number
-	/** read only: the name of `exchangeId`, null for a removed exchange */
-	exchangeName?: string | null
-	/** `item_uses_changed` only: just this item; not set = any */
-	itemId?: number
-	/** read only: the name of `itemId`, null for a removed item */
-	itemName?: string | null
+export type TriggerRole = 'affected' | 'actor' | 'receiver'
+
+export type TriggerComparison = {
+	operator: Condition['comparison']
+	value: number
 }
+
+export type TriggerSource = {
+	eventKind: HistoryEventKind
+	subjectId?: number
+}
+
+export type GameTrigger = TriggerSource & {
+	/** Alternative selectors for the subject. Only one id may be sent. */
+	pointTypeId?: number
+	exchangeId?: number
+	itemId?: number
+	/** Read-only catalogue names. Removed entries may have no name. */
+	pointTypeName?: string | null
+	exchangeName?: string | null
+	itemName?: string | null
+	wheelGroupId?: number
+	gameEndState?: GameEndState
+	actorLogin?: Login
+	affectedLogin?: Login
+	receiverLogin?: Login
+	role?: TriggerRole
+	desiredChangeValue?: TriggerComparison
+	actualChangeValue?: TriggerComparison
+	finalValue?: TriggerComparison
+	source?: TriggerSource
+	ancestor?: TriggerSource
+}
+
+export type RewardTrigger = GameTrigger
+export type PerkTrigger = GameTrigger & { action: PerkTriggerAction }
+export type CancelTrigger = GameTrigger & { target?: 'self' | 'consequence' }
+export type EffectTrigger = GameTrigger & { cancel?: CancelTrigger }
 
 export type EffectEndChange = ActionList
 
-/**
- * An event that counts toward the end of every copy of the effect held by the
- * user the event is about. The narrowing fields belong to their event kind and
- * are left out to match any.
- */
-export type EffectTrigger = {
-	eventKind: HistoryEventKind
-	/** `point_changed` only: just this point type; not set = any */
-	pointTypeId?: number
-	/** read only: the name of `pointTypeId`, null for a removed point type */
-	pointTypeName?: string | null
-	/** `game_ended` only: just a game that ended this way; not set = any */
-	gameEndState?: GameEndState
-	/** `exchange_used` only: just this exchange; not set = any */
-	exchangeId?: number
-	/** read only: the name of `exchangeId`, null for a removed exchange */
-	exchangeName?: string | null
-}
-
-/**
- * Ends a copy of the effect once it has counted `eventCount` events that match
- * its triggers. An event counts once for a copy, however many of the triggers
- * it matches. An effect with a duration also ends when the duration runs out,
- * whichever comes first.
- */
+/** All alternatives share one counter. Matching several counts the event once. */
 export type EffectEndCondition = {
+	id?: number
 	eventCount: number
 	triggers: EffectTrigger[]
+}
+
+export type EffectEndLeaf =
+	| EffectEndCondition
+	| { id?: number; durationInSeconds: Seconds }
+export type EffectEndMode = 'all' | 'any'
+export type EffectEndGroup = {
+	name?: string
+	mode: EffectEndMode
+	rules: EffectEndLeaf[]
+}
+
+export type EffectEndRule = EffectEndLeaf | EffectEndGroup
+export type EffectEndPlan = {
+	mode: EffectEndMode
+	rules: EffectEndRule[]
+}
+
+export type EffectEndProgress = {
+	conditionId: number
+	completed: boolean
+	active: boolean
+	count?: number
+	remainingSeconds?: Seconds
 }
 
 export type CatalogEntry = Partial<ActionList> & {
@@ -594,10 +616,7 @@ export type CatalogEntry = Partial<ActionList> & {
 	minimum?: number | null
 	/** point-types, null = no upper bound */
 	maximum?: number | null
-	/** effects, null = no expiry */
-	duration?: Seconds | null
-	/** effects, null = the effect does not end by a counter of point changes */
-	endCondition?: EffectEndCondition | null
+	endPlan?: EffectEndPlan | null
 	endChange?: EffectEndChange
 	/** items: more than zero; perks: the most uses of the ability */
 	usesMax?: number | null
@@ -676,15 +695,6 @@ export type WheelCatalogGroup = {
 	/** what applying a spin costs; empty for a free group and for games */
 	cost: CostRef[]
 	entries: WheelCatalogEntry[]
-}
-
-/** An optional filter narrows the kind of event that fires the rule. */
-export type RewardTrigger = {
-	eventKind: HistoryEventKind
-	pointTypeId?: number
-	gameEndState?: GameEndState
-	exchangeId?: number
-	itemId?: number
 }
 
 export type RewardRuleInput = {

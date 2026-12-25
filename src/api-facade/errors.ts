@@ -231,6 +231,7 @@ const messages: Record<string, Explanation> = {
 	EFFECT_NOT_FOUND: 'Эффект не найден в каталоге.',
 	EFFECT_NOT_OWNED: 'У участника недостаточно активных экземпляров эффекта.',
 	USER_EFFECT_NOT_FOUND: 'У участника больше нет этого эффекта.',
+	ACTION_CANCELLED: 'Эффект отменил действие.',
 	EFFECT_END_BY_HAND_DISABLED:
 		'В этой партии нельзя завершать эффекты вручную.',
 	EFFECT_END_CHANGE_NOT_FOUND:

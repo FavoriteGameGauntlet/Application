@@ -150,7 +150,6 @@ function content(row: ResourceRow): ResourceRowContent {
 			return effectContent(
 				row.effect,
 				store.effectTimeLeft(user.value, row.effect, 'мин'),
-				row.entry?.endCondition,
 			)
 		case 'pending': {
 			const time = formatMoment(row.change.completedDate)

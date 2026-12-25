@@ -23,6 +23,7 @@ type Props = {
 	sub?: boolean
 	placeholder?: string
 	showSelectedHint?: boolean
+	wrap?: boolean
 	/** the list is at least this wide, whatever the width of the button */
 	panelWidth?: number
 }
@@ -53,7 +54,11 @@ function onSelect(value: string) {
 		<button
 			ref="trigger"
 			class="ui-picker"
-			:class="{ 'ui-picker--active': active, 'ui-picker--invalid': invalid }"
+			:class="{
+				'ui-picker--active': active,
+				'ui-picker--invalid': invalid,
+				'ui-picker--wrap': wrap,
+			}"
 			type="button"
 			:aria-label="
 				label
@@ -77,6 +82,7 @@ function onSelect(value: string) {
 			@click="open = !open"
 		>
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
+				<UiIcon v-if="chosen?.icon" :name="chosen.icon" :size="18" first-line />
 				<span class="ui-picker__label" data-card-label>{{
 					chosen?.label ?? placeholder
 				}}</span>
@@ -139,6 +145,17 @@ function onSelect(value: string) {
 	cursor: pointer;
 }
 
+.ui-picker--wrap {
+	min-height: var(--form-control-height);
+	height: auto;
+	padding-block: var(--space-2);
+}
+.ui-picker--wrap .ui-picker__label,
+.ui-picker--wrap .ui-picker__hint {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .ui-picker[aria-expanded='true'] {
 	border-color: var(--border-strong);
 	box-shadow: var(--shadow-focus);
@@ -161,6 +178,15 @@ function onSelect(value: string) {
 .ui-picker__text {
 	flex: 1;
 	min-width: 0;
+}
+
+.ui-picker__text:has(> .ui-icon) {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: var(--space-2);
+}
+.ui-picker__text > .ui-icon ~ * {
+	grid-column: 2;
 }
 
 .ui-picker__label,

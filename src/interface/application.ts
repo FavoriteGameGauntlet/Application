@@ -146,17 +146,21 @@ export const actionPages = {
 	group: { label: 'Группа', children: { option: { label: 'Вариант' } } },
 	removeChoice: { label: 'Подтверждение удаления' },
 }
+export const rewardEntryPage = { label: 'Изменение награды' }
+export const eventPage = { label: 'Событие' }
+export const conditionPages = {
+	condition: eventPage,
+	time: { label: 'Время действия' },
+	addCondition: { label: 'Добавить условие' },
+	conditionGroup: { label: 'Группа условий' },
+}
 export const perkPages = {
 	modifiers: {
 		label: 'Пока перк у игрока',
 		children: { modifier: { label: 'Изменение очков' } },
 	},
-	limit: {
-		label: 'Сколько раз',
-		children: {
-			charges: { label: 'Заряды', children: { trigger: { label: 'Триггер' } } },
-		},
-	},
+	limit: { label: 'Применения и заряды' },
+	trigger: eventPage,
 }
 export const actionWindows = {
 	...actionPages,
@@ -183,7 +187,11 @@ export const catalogEditors = {
 			modifiers: perkPages.modifiers,
 			ability: {
 				label: 'Способность',
-				children: { ...actionWindows, limit: perkPages.limit },
+				children: {
+					...actionWindows,
+					limit: perkPages.limit,
+					trigger: eventPage,
+				},
 			},
 		},
 	},
@@ -193,10 +201,10 @@ export const catalogEditors = {
 		children: {
 			basic,
 			counter: {
-				label: 'Счётчик',
-				children: { removeChoice: actionPages.removeChoice },
+				label: 'Условия завершения',
+				children: { ...conditionPages, removeChoice: actionPages.removeChoice },
 			},
-			end: { label: 'Завершение', children: actionWindows },
+			end: { label: 'Изменения при завершении', children: actionWindows },
 		},
 	},
 }
@@ -358,7 +366,18 @@ export const interfacePages = {
 		removeGame: { label: 'Удаление игры', title: 'Убрать игру из списка?' },
 	}),
 	[RouteName.AdminRewards]: adminEditorPage('Награды', {
-		entry: { label: 'Правило награды', title: 'Новое правило' },
+		entry: {
+			label: 'Правило награды',
+			title: 'Новая награда',
+			children: {
+				trigger: eventPage,
+				entries: {
+					label: 'Состав награды',
+					children: { rewardEntry: rewardEntryPage },
+				},
+				preview: actionWindows.preview,
+			},
+		},
 		remove: { label: 'Удаление правила награды', title: 'Удалить правило?' },
 	}),
 	[RouteName.AdminConditions]: adminEditorPage('Условия', {

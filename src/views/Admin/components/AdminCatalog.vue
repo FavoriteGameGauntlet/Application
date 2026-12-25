@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+	minimumEventCount,
+	shortestDuration,
+} from '../../../utils/effectCondition'
 import { hasGroups } from '../../../utils/applyMode'
 import { useEditorTarget } from '../../../composables/useEditorDraft'
 import { usePageState } from '../../../composables/usePageState'
@@ -142,8 +146,8 @@ const heads = (() => {
 	return [
 		name,
 		mods,
-		col('Событий', (e) => e.endCondition?.eventCount, true),
-		col('Длительность', (e) => e.duration, true),
+		col('Наименьший порог событий', (e) => minimumEventCount(e.endPlan), true),
+		col('Кратчайший срок', (e) => shortestDuration(e.endPlan), true),
 	]
 })()
 const { sorted, sort, reset } = useColumns(rows, heads)

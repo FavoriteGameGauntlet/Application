@@ -14,6 +14,7 @@ import type {
 	UserResources,
 } from '../../../api-facade/contracts'
 import {
+	heldEffectEntry,
 	actionTags,
 	catalogTags,
 	entryRecipient,
@@ -24,6 +25,7 @@ import {
 	type TableSortDirection,
 } from '../../../composables/useTableSort'
 import { journalSourceParts } from '../../../utils/journalSource'
+import { minimumEventCount } from '../../../utils/effectCondition'
 import { groupItems } from '../../../utils/userItems'
 import { Temporal } from '@js-temporal/polyfill'
 
@@ -41,7 +43,7 @@ export type ResourceRow = {
 			modifiers: Change[]
 			abilityChanges: Change[]
 	  }
-	| { kind: 'effects'; effect: Effect; modifiers: Change[] }
+	| { kind: 'effects'; effect: Effect; login: string; modifiers: Change[] }
 	| {
 			kind: 'pending'
 			change: PendingEffectEndChange
@@ -55,7 +57,6 @@ export function resourceRows(
 	pending: PendingEffectEndChange[],
 	entries: CatalogEntry[],
 ): ResourceRow[] {
-	const catalog = new Map(entries.map((entry) => [entry.id, entry]))
 	switch (view) {
 		case 'items':
 			return groupItems(resources?.items ?? []).map((group) => {
@@ -93,15 +94,12 @@ export function resourceRows(
 				}
 			})
 		case 'effects':
-			return (resources?.effects ?? []).map((effect) => {
-				const entry: CatalogEntry = {
-					...effect,
-					id: effect.effectId,
-					deleted: false,
-					endCondition: catalog.get(effect.effectId)?.endCondition,
-				}
+			if (!resources) return []
+			return resources.effects.map((effect) => {
+				const entry = heldEffectEntry(effect)
 				return {
 					kind: 'effects',
+					login: resources.user.login,
 					id: effect.id,
 					name: effect.name,
 					description: effect.description,
@@ -110,7 +108,8 @@ export function resourceRows(
 					modifiers: catalogTags('effects', entry),
 				}
 			})
-		case 'pending':
+		case 'pending': {
+			const catalog = new Map(entries.map((entry) => [entry.id, entry]))
 			return pending.map((change) => {
 				const entry = catalog.get(change.effectId)
 				const lines = change.entries.map((e) => ({
@@ -137,6 +136,7 @@ export function resourceRows(
 					},
 				}
 			})
+		}
 	}
 }
 
@@ -149,7 +149,7 @@ export function rowCard(row: ResourceRow): CardSource | undefined {
 		case 'perks':
 			return { kind: 'perk', id: row.id }
 		case 'effects':
-			return { kind: 'effect', id: row.effect.effectId }
+			return { kind: 'held-effect', login: row.login, copyId: row.id }
 	}
 }
 export type Column<Row = ResourceRow> = {
@@ -220,9 +220,9 @@ export const columns: Record<InventoryView, Column[]> = {
 		},
 		modifiers,
 		{
-			label: 'Порог событий',
+			label: 'Наименьший порог событий',
 			direction: 'ascending',
-			value: (r) => r.entry?.endCondition?.eventCount ?? null,
+			value: (r) => minimumEventCount(r.entry?.endPlan),
 		},
 		{
 			label: 'Таймер',

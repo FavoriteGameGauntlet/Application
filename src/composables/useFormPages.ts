@@ -1,5 +1,12 @@
 import { computed, nextTick, type Ref } from 'vue'
-import { actionPages, perkPages } from '../interface/application'
+import type { EffectEndPlan } from '../api-facade/contracts'
+import { rulesOf } from '../utils/triggerDraft'
+import {
+	actionPages,
+	perkPages,
+	conditionPages,
+	rewardEntryPage,
+} from '../interface/application'
 import type {
 	FormField,
 	FormProblem,
@@ -14,8 +21,8 @@ const locations = {
 	option: actionPages.group.children.option,
 	...perkPages,
 	modifier: perkPages.modifiers.children.modifier,
-	charges: perkPages.limit.children.charges,
-	trigger: perkPages.limit.children.charges.children.trigger,
+	...conditionPages,
+	rewardEntry: rewardEntryPage,
 }
 export type PageKind = Exclude<keyof typeof locations, 'removeChoice'>
 export type Step = {
@@ -41,6 +48,7 @@ type Draft = {
 	actionLists: Record<string, ActionDraft>
 	rowLists: Record<string, FormRow[]>
 	triggerLists: Record<string, TriggerFormRow[]>
+	endPlans: Record<string, EffectEndPlan>
 }
 export const step = (
 	kind: PageKind,
@@ -61,6 +69,8 @@ export function route(
 		if (option != null) path.push(step('option', key, option, group))
 		return path
 	}
+	if (field.detail === 'reward' && row != null)
+		return [step('rewardEntry', key, row)]
 	if (field.detail === 'modifiers') {
 		const path = [step('modifiers', key)]
 		if (row != null) path.push(step('modifier', key, row))
@@ -68,8 +78,11 @@ export function route(
 	}
 	const path: Step[] = []
 	if (section.page) path.push(step('limit'))
-	if (section.page === 'charges') path.push(step('charges'))
-	if (field.detail === 'triggers' && row != null)
+	if (field.type === 'endPlan' && problem.condition) {
+		if (group != null) path.push(step('conditionGroup', key, group))
+		path.push(step(problem.condition, key, row, group))
+	}
+	if (field.type === 'triggers' && row != null)
 		path.push(step('trigger', key, row))
 	return path
 }
@@ -98,21 +111,26 @@ export function useFormPages(
 				return draft.actionLists[s.field].groups
 			case 'option':
 				return draft.actionLists[s.field].groups[s.group!].options
+			case 'rewardEntry':
 			case 'modifier':
 				return draft.rowLists[s.field]
 			case 'trigger':
 				return draft.triggerLists[s.field]
+			case 'conditionGroup':
+			case 'condition':
+			case 'time':
+				return rulesOf(draft.endPlans[s.field], s.group)
 		}
 	}
 	function named(s: Step) {
 		const obj = listOf(s)?.[s.index!]
-		return obj && 'name' in obj ? obj : undefined
+		return obj && ('name' in obj || 'rules' in obj) ? obj : undefined
 	}
 	const editable = computed(() => page.value && named(page.value))
 	function title(s: Step) {
 		const label = locations[s.kind].label
 		return (
-			named(s)?.name.trim() ||
+			named(s)?.name?.trim() ||
 			(s.kind === 'group' || s.kind === 'option'
 				? label + ' ' + (s.index! + 1)
 				: label)
@@ -120,7 +138,10 @@ export function useFormPages(
 	}
 	function enter(s: Step, create = false) {
 		const add = defaultAction(s.field) ?? 'add'
-		const previous = page.value?.kind === 'add' ? draft.pages.pop() : undefined
+		const previous =
+			page.value?.kind === 'add' || page.value?.kind === 'addCondition'
+				? draft.pages.pop()
+				: undefined
 		const frame: Page = {
 			...s,
 			scroll: previous?.scroll ?? body()?.scrollTop ?? 0,
@@ -149,14 +170,29 @@ export function useFormPages(
 						rows: [actionRow(add)],
 					})
 					break
+				case 'rewardEntry':
 				case 'modifier':
 					draft.rowLists[s.field].push({ ...actionRow(), kind: 'points' })
 					break
 				case 'trigger':
-					draft.triggerLists[s.field].push({
-						action: 'add_charge',
-						eventKind: '',
-						filter: '',
+					draft.triggerLists[s.field].push(
+						s.field === 'rewardTrigger'
+							? { eventKind: '' }
+							: { action: 'add_charge', eventKind: '' },
+					)
+					break
+				case 'conditionGroup':
+					draft.endPlans[s.field].rules.push({ mode: 'all', rules: [] })
+					break
+				case 'time':
+					rulesOf(draft.endPlans[s.field], s.group).push({
+						durationInSeconds: 0,
+					})
+					break
+				case 'condition':
+					rulesOf(draft.endPlans[s.field], s.group).push({
+						eventCount: 1,
+						triggers: [{ eventKind: '' }],
 					})
 					break
 			}

@@ -7,7 +7,7 @@ import { nameMaxLength } from '../constants/nameLimits'
 const { named } = defineProps<{
 	trail: string[]
 	title: string
-	named?: { name: string }
+	named?: { name?: string }
 	removable: boolean
 }>()
 const emit = defineEmits<{ back: [number]; remove: []; rename: [string] }>()

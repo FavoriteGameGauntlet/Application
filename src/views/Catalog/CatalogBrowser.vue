@@ -18,11 +18,12 @@ import {
 	type CatalogCardView as Tab,
 	type CatalogCardEntry as Entry,
 } from '../../components/catalogTable'
-import { effectThreshold } from '../../utils/effectCondition'
+import { useTriggerNames } from '../../composables/useTriggerNames'
+import { effectSummary } from '../../utils/effectCondition'
+import { quantity } from '../../utils/quantity'
 import {
 	related,
 	filters,
-	period,
 	matches,
 	searchTerms,
 	type Index,
@@ -126,11 +127,12 @@ function rowContent(entry: Entry): ResourceRowContent {
 	if (entry.group && entry.isManualChange && entry.entries?.length)
 		facts.push({ text: 'Затем ручное изменение' })
 	if (entry.group) facts.push({ text: entry.group.name })
-	if (entry.duration) facts.push({ text: period(entry), icon: 'clock' })
-	if (entry.endCondition)
-		facts.push({ text: effectThreshold(entry.endCondition), icon: 'condition' })
-	if (view === 'effects' && !entry.duration && !entry.endCondition)
-		facts.push({ text: 'Пока не снимут' })
+	if (view === 'effects') facts.push(effectSummary(entry.endPlan))
+	if (view === 'perks' && entry.ability?.triggers.length)
+		facts.push({
+			text: quantity(entry.ability.triggers.length, 'событие'),
+			icon: 'trigger-event',
+		})
 	return {
 		name: entry.name,
 		perkKind: entry.perkKind,
@@ -145,12 +147,16 @@ function rowContent(entry: Entry): ResourceRowContent {
 		facts,
 	}
 }
+const nameOf = useTriggerNames()
 const rows = computed(() =>
 	filtered.value
 		.filter(
 			(e) =>
 				!query.value.trim() ||
-				matches(query.value, searchTerms(view, e, index, pointTypes.value)),
+				matches(
+					query.value,
+					searchTerms(view, e, index, pointTypes.value, nameOf),
+				),
 		)
 		.map((entry) => ({
 			entry,

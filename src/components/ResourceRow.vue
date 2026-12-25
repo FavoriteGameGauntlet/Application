@@ -11,7 +11,7 @@ export type ResourceRowContent = {
 	expanded?: boolean
 	meters?: { id: number; max: number; value: number; label: string }[]
 	unlimited?: boolean
-	facts?: { text: string; icon?: string; label?: string }[]
+	facts?: { text: string; icon?: string; label?: string; skip?: boolean }[]
 }
 </script>
 
@@ -21,6 +21,7 @@ import type { CardTrigger } from '../composables/useResourceCard'
 import { formatPointValue } from '../utils/format'
 import { quantity } from '../utils/quantity'
 import UiChange from './ui/UiChange.vue'
+import UiBadge from './ui/UiBadge.vue'
 import UiCounter from './ui/UiCounter.vue'
 import UiIcon from './ui/UiIcon.vue'
 
@@ -124,11 +125,14 @@ const expandable = computed(() => content.expanded !== undefined)
 			v-for="(fact, index) in content.facts"
 			:key="index"
 			class="fact"
-			:class="{ condition: fact.icon === 'condition' }"
+			:class="{ condition: fact.icon === 'trigger-group' && !fact.skip }"
 			:aria-label="fact.label"
 		>
 			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />
 			<span>{{ fact.text }}</span>
+			<UiBadge v-if="fact.skip"
+				><UiIcon name="trigger-skip" :size="13" />Пропуск</UiBadge
+			>
 		</span>
 	</component>
 </template>

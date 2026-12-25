@@ -8,6 +8,7 @@ import { http } from '../http'
 import { entryName, type NamedChangeEntryDto } from './changeEntry'
 import { partyPath } from './context'
 import { fromChangeRow, toChangeRow } from './rows'
+import { fromTrigger } from './triggers'
 
 type RewardDto = {
 	id: number
@@ -24,8 +25,14 @@ const toReward = ({ id, trigger, entries }: RewardDto): RewardRule => ({
 	})),
 })
 
-const fromReward = ({ trigger, entries }: RewardRuleInput) => ({
-	trigger,
+const fromReward = (
+	{ trigger, entries }: RewardRuleInput,
+	updating: boolean,
+) => ({
+	trigger: {
+		...fromTrigger(trigger),
+		...(updating && { replaceTriggers: true }),
+	},
 	entries: entries.map(fromChangeRow),
 })
 
@@ -45,7 +52,7 @@ export const rewards: Api['rewards'] = {
 		toReward(
 			(
 				await http.post<{ response: RewardDto }>(await rewardsPath(), {
-					body: fromReward(input),
+					body: fromReward(input, false),
 				})
 			).body,
 		),
@@ -55,7 +62,7 @@ export const rewards: Api['rewards'] = {
 				await http.put<{ response: RewardDto }>(
 					`${await rewardsPath()}/${id}`,
 					{
-						body: fromReward(input),
+						body: fromReward(input, true),
 					},
 				)
 			).body,
