@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import ActionChoices from './ActionChoices.vue'
+import { useTriggerNames } from '../composables/useTriggerNames'
+import type { EffectEndProgress } from '../api-facade/contracts'
+import EffectConditions from './EffectConditions.vue'
 import UiChange from './ui/UiChange.vue'
 import { computed, useTemplateRef, watch } from 'vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
@@ -8,7 +11,6 @@ import {
 	price,
 	wheelFacts,
 	catalogSections,
-	perkRecovery,
 	type Line,
 	type CatalogLink,
 } from './catalogDetails'
@@ -52,9 +54,12 @@ const {
 	admin?: boolean
 	total?: string
 	inventoryId?: number
+	progress?: EffectEndProgress[]
+	user?: string
 }>()
 const emit = defineEmits<{ retry: [] }>()
 const store = useResourcesStore()
+const nameOf = useTriggerNames()
 const body = useTemplateRef<InstanceType<typeof UiScrollArea>>('body')
 const { trigger, close, scrollList } = useResourceCard()
 watch([() => query, () => source], () => {
@@ -106,19 +111,16 @@ type LineGroup = {
 }
 const sections = computed(() => {
 	if (view === 'wheel' && !outcome.value) return []
-	const content = catalogSections(view, entry)
+	const content = catalogSections(view, entry, nameOf, false)
 	return content.flatMap((section) => {
 		const { kind, lines, note } = section
-		const recoveryLines =
-			kind === 'recovery' && entry.ability
-				? perkRecovery(entry.ability)
-				: undefined
+		const recoveryLines = kind === 'recovery' ? lines : undefined
 		const message =
 			note ??
 			(admin && !section.selection && kind === 'actions' && lines.length
 				? 'Все действия применяются сразу'
 				: undefined)
-		if (!(recoveryLines ?? lines).length && !message && !section.selection)
+		if (!lines.length && !message && !section.selection && !section.plan)
 			return []
 		const groups: LineGroup[] = []
 		for (const line of recoveryLines ? [] : lines) {
@@ -129,11 +131,7 @@ const sections = computed(() => {
 					? entryRecipient(row)
 					: ''
 			let group = groups.at(-1)
-			if (
-				!group ||
-				group.label !== label ||
-				(kind === 'expiry' && !line.icon)
-			) {
+			if (!group || group.label !== label) {
 				group = { label, lines: [] }
 				groups.push(group)
 			}
@@ -152,8 +150,7 @@ const sections = computed(() => {
 				recovery: recoveryLines,
 				note: message,
 				conditions: kind === 'conditions',
-				alternative:
-					kind === 'expiry' && !!entry.duration && !!entry.endCondition,
+				plan: section.plan,
 			},
 		]
 	})
@@ -234,10 +231,11 @@ const sections = computed(() => {
 				v-for="s of sections"
 				:key="s.title"
 				class="section"
-				:class="{ 'section--choices': s.selection }"
+				:class="{ 'section--wide': s.selection || s.plan }"
 			>
-				<h3>{{ s.title }}</h3>
-				<dl v-if="s.recovery" class="recovery">
+				<h3 v-if="!s.plan">{{ s.title }}</h3>
+				<EffectConditions v-if="s.plan" :plan="s.plan" :progress :user />
+				<dl v-else-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
 						<dt v-bind="trigger(line.resource)">{{ line.label }}</dt>
 						<dd>
@@ -256,20 +254,11 @@ const sections = computed(() => {
 						<span v-if="group.label" class="quiet">{{ group.label }}</span>
 						<div class="values" :class="{ stack: s.note || s.conditions }">
 							<template v-for="(line, j) in group.lines" :key="j">
-								<span
-									v-if="s.alternative && line.icon === 'condition'"
-									class="quiet"
-									>или</span
-								>
 								<UiChange v-if="line.amount != null" :change="line" /><strong
 									v-else
 									v-bind="trigger(line.resource)"
 								>
-									<UiIcon
-										v-if="line.icon || s.conditions"
-										:name="line.icon || 'check'"
-										:size="15"
-									/>
+									<UiIcon v-if="s.conditions" name="check" :size="15" />
 									{{ line.text }}
 								</strong>
 								<span
@@ -437,7 +426,7 @@ dt,
 	gap: 8px var(--section-gap);
 	align-items: baseline;
 }
-.section--choices {
+.section--wide {
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }

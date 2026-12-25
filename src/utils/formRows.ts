@@ -1,20 +1,11 @@
 import { isTransfer } from './actionKind'
 import type {
 	ChangeRow,
-	EffectTrigger,
-	GameEndState,
-	HistoryEventKind,
 	ResourceActionRow,
-	PerkTrigger,
 	PointModifierRow,
 	SpinCostRow,
 } from '../api-facade/contracts'
-import type {
-	FormProblem,
-	FormRow,
-	TriggerFormRow,
-} from '../components/formDialog'
-import { triggerFilterOf } from './eventTrigger'
+import type { FormProblem, FormRow } from '../components/formDialog'
 
 export type Parsed<T> = { value: T[] } | { problem: FormProblem }
 
@@ -119,7 +110,7 @@ function parseRow(
 
 export function rowProblems(
 	rows: FormRow[],
-	variant: 'action' | 'modifier',
+	variant: 'action' | 'modifier' | 'reward',
 ): FormProblem[] {
 	return rows.flatMap((r, row) => {
 		const result = parseRow(r, variant)
@@ -127,8 +118,8 @@ export function rowProblems(
 	})
 }
 
-export function modifierEntry(row: FormRow) {
-	const result = parseRow(row, 'modifier')
+export function changeEntry(row: FormRow, variant: 'modifier' | 'reward') {
+	const result = parseRow(row, variant)
 	return 'action' in result ? result : undefined
 }
 
@@ -164,66 +155,4 @@ export const parseModifiers = (rows: FormRow[]) =>
 	parseRows(rows, 'modifier', (row) => ({
 		pointTypeId: row.resourceId!,
 		amount: toChange(row).amount,
-	}))
-
-/** the narrowing of a trigger as the string the filter cell of a row holds; empty = any */
-export const triggerFilterValue = (trigger: {
-	pointTypeId?: number
-	gameEndState?: GameEndState
-	exchangeId?: number
-	itemId?: number
-}) =>
-	trigger.pointTypeId !== undefined
-		? String(trigger.pointTypeId)
-		: trigger.exchangeId !== undefined
-			? String(trigger.exchangeId)
-			: trigger.itemId !== undefined
-				? String(trigger.itemId)
-				: (trigger.gameEndState ?? '')
-
-export const triggerFilterFromForm = (
-	eventKind: HistoryEventKind,
-	filter: string,
-	includeItem = true,
-) => {
-	const narrows = triggerFilterOf(eventKind, includeItem)
-
-	return {
-		...(filter && narrows === 'point-type' && { pointTypeId: Number(filter) }),
-		...(filter &&
-			narrows === 'end-state' && { gameEndState: filter as GameEndState }),
-		...(filter && narrows === 'exchange' && { exchangeId: Number(filter) }),
-		...(filter && narrows === 'item' && { itemId: Number(filter) }),
-	}
-}
-
-/** the triggers of a saved ability as the rows of a `triggers` field */
-export const triggersToForm = (triggers: PerkTrigger[]): TriggerFormRow[] =>
-	triggers.map(({ action, eventKind, ...rest }) => ({
-		action,
-		eventKind,
-		filter: triggerFilterValue(rest),
-	}))
-
-export const parseTriggers = (rows: TriggerFormRow[]): PerkTrigger[] =>
-	rows.map(({ action, eventKind, filter }) => ({
-		action,
-		eventKind,
-		...triggerFilterFromForm(eventKind, filter),
-	}))
-
-/** the triggers of an effect end condition as the rows of a `triggers` field */
-export const effectTriggersToForm = (
-	triggers: EffectTrigger[],
-): TriggerFormRow[] =>
-	triggers.map(({ eventKind, ...rest }) => ({
-		action: 'add_charge',
-		eventKind,
-		filter: triggerFilterValue(rest),
-	}))
-
-export const parseEffectTriggers = (rows: TriggerFormRow[]): EffectTrigger[] =>
-	rows.map(({ eventKind, filter }) => ({
-		eventKind,
-		...triggerFilterFromForm(eventKind, filter, false),
 	}))

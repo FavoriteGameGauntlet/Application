@@ -8,13 +8,14 @@ import { isPickedResource, isTransfer, resourceNoun } from '../utils/actionKind'
 import type { CardSource } from '../composables/useResourceCard'
 import type {
 	ResourceKind,
+	EffectEndPlan,
 	CatalogEntry,
 	ResourceActionRow,
 	PerkAbility,
 	PointType,
 	WheelCatalogGroup,
 } from '../api-facade/contracts'
-import { effectThreshold, effectTriggerDetails } from '../utils/effectCondition'
+import type { useTriggerNames } from '../composables/useTriggerNames'
 import { formatSpanExact } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
 import { triggerEventText } from '../utils/perkTrigger'
@@ -44,11 +45,12 @@ export type Line = {
 	hint?: string
 	text: string
 	amount?: number
-	icon?: 'condition' | 'clock'
 }
+export type TriggerName = ReturnType<typeof useTriggerNames>
 type Section = {
 	selection?: ActionGroups
-	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions' | 'expiry'
+	plan?: EffectEndPlan
+	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions'
 	title: string
 	note?: string
 	lines: Line[]
@@ -190,9 +192,18 @@ export function perkSummary(
 	return { ...modifiers, more: modifiers.more + actions }
 }
 
-export function perkRecovery(ability: PerkAbility): Line[] {
+function recovery(
+	ability: PerkAbility,
+	nameOf: TriggerName,
+	showUses: boolean,
+): Section {
 	const { chargesMax, renewalPeriod, triggers } = ability
 	const lines: Line[] = []
+	if (showUses && ability.uses)
+		lines.push({
+			label: 'При получении',
+			text: quantity(ability.uses.start, 'применение'),
+		})
 	if (chargesMax > 0)
 		lines.push({
 			label: 'За ' + quantity(chargesMax, 'заряд'),
@@ -200,11 +211,9 @@ export function perkRecovery(ability: PerkAbility): Line[] {
 			text: 'применение',
 		})
 	for (const trigger of triggers) {
-		const completed =
-			trigger.eventKind === 'game_ended' && trigger.gameEndState === 'completed'
 		lines.push({
 			resource: triggerResource(trigger),
-			label: completed ? 'За прохождение игры' : triggerEventText(trigger),
+			label: triggerEventText(trigger, nameOf(trigger)),
 			...(trigger.action === 'add_charge'
 				? { amount: 1, text: 'заряд' }
 				: { text: 'Сброс зарядов' }),
@@ -215,46 +224,7 @@ export function perkRecovery(ability: PerkAbility): Line[] {
 			label: 'Полное восстановление',
 			text: 'Через ' + formatSpanExact(renewalPeriod),
 		})
-	return lines
-}
-
-function recovery(ability: PerkAbility): Section {
-	const lines = perkRecovery(ability)
-	if (ability.uses)
-		lines.unshift({
-			label: 'При получении',
-			text: quantity(ability.uses.start, 'применение'),
-		})
 	return { kind: 'recovery', title: 'Восстановление', lines }
-}
-
-function effectDuration(seconds: number) {
-	if (seconds % 3600 === 0) return quantity(seconds / 3600, 'час')
-	if (seconds % 60 === 0 && seconds < 3600)
-		return quantity(seconds / 60, 'минута')
-	return formatSpanExact(seconds)
-}
-
-function expiry({ duration, endCondition }: CatalogEntry): Section {
-	const lines: Line[] = []
-	if (duration) lines.push({ icon: 'clock', text: effectDuration(duration) })
-	if (!endCondition)
-		return {
-			kind: 'expiry',
-			title: 'Срок действия',
-			lines: duration ? lines : [{ text: 'Пока не снимут' }],
-		}
-	lines.push({ icon: 'condition', text: effectThreshold(endCondition) })
-	for (const trigger of effectTriggerDetails(endCondition))
-		lines.push({
-			text: triggerEventText(trigger),
-			resource: triggerResource(trigger),
-		})
-	return {
-		kind: 'expiry',
-		title: duration ? 'Условия завершения' : 'Условие завершения',
-		lines,
-	}
 }
 
 function modifiers(title: string, entry: CatalogEntry): Section {
@@ -268,6 +238,8 @@ function modifiers(title: string, entry: CatalogEntry): Section {
 export function catalogSections(
 	view: CatalogCardView,
 	entry: CatalogEntry,
+	nameOf: TriggerName,
+	showUses = true,
 ): Section[] {
 	switch (view) {
 		case 'wheel':
@@ -292,14 +264,18 @@ export function catalogSections(
 			if (entry.ability)
 				sections.push(
 					actions('При применении', entry.ability),
-					recovery(entry.ability),
+					recovery(entry.ability, nameOf, showUses),
 				)
 			return sections
 		}
 		case 'effects': {
 			const sections: Section[] = [
 				modifiers('Пока действует', entry),
-				expiry(entry),
+				{
+					title: 'Условия завершения',
+					plan: entry.endPlan ?? { mode: 'all', rules: [] },
+					lines: [],
+				},
 			]
 			if (entry.endChange)
 				sections.push(actions('При завершении', entry.endChange))

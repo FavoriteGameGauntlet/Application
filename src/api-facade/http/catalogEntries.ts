@@ -2,7 +2,8 @@ import type {
 	ActionList,
 	CatalogEntry,
 	EffectEndChange,
-	EffectTrigger,
+	EffectEndCondition,
+	EffectEndPlan,
 	PerkTrigger,
 	PointType,
 	ResourceKind,
@@ -24,15 +25,33 @@ export type EffectDto = {
 	id: number
 	name: string
 	description: string
-	/** ISO 8601 duration, left out for an effect that does not run out */
-	duration?: string
-	/** left out for an effect that does not end by a counter of events */
-	endCondition?: {
-		eventCount: number
-		triggers: EffectTrigger[]
-	}
+	endPlan?: EffectEndPlan
+	endCondition?: EffectEndCondition
 	endChange?: EffectEndChange
 	modifiers: NamedPointModifierDto[]
+}
+
+// A simple plan also has a named projection of its only event counter.
+const toEndPlan = ({
+	endPlan,
+	endCondition,
+}: EffectDto): EffectEndPlan | null => {
+	if (!endPlan || !endCondition) return endPlan ?? null
+	return {
+		mode: endPlan.mode,
+		rules: endPlan.rules.map((rule) =>
+			'triggers' in rule
+				? {
+						...rule,
+						triggers: rule.triggers.map((trigger, index) => ({
+							...trigger,
+							pointTypeName: endCondition.triggers[index]?.pointTypeName,
+							exchangeName: endCondition.triggers[index]?.exchangeName,
+						})),
+					}
+				: rule,
+		),
+	}
 }
 
 export type PerkDto = {
@@ -113,8 +132,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 			return {
 				...base,
 				modifiers: toModifiers(effect.modifiers, pointTypes),
-				duration: effect.duration ? toSeconds(effect.duration) : null,
-				endCondition: effect.endCondition ?? null,
+				endPlan: toEndPlan(effect),
 				...(endChange && { endChange }),
 			}
 		}

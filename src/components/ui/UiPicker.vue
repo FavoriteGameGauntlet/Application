@@ -23,6 +23,7 @@ type Props = {
 	sub?: boolean
 	placeholder?: string
 	showSelectedHint?: boolean
+	wrap?: boolean
 	/** the list is at least this wide, whatever the width of the button */
 	panelWidth?: number
 }
@@ -53,7 +54,11 @@ function onSelect(value: string) {
 		<button
 			ref="trigger"
 			class="ui-picker"
-			:class="{ 'ui-picker--active': active, 'ui-picker--invalid': invalid }"
+			:class="{
+				'ui-picker--active': active,
+				'ui-picker--invalid': invalid,
+				'ui-picker--wrap': wrap,
+			}"
 			type="button"
 			:aria-label="
 				label
@@ -76,6 +81,7 @@ function onSelect(value: string) {
 			@keydown.down.prevent="open = true"
 			@click="open = !open"
 		>
+			<UiIcon v-if="chosen?.icon" :name="chosen.icon" :size="18" />
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
 				<span class="ui-picker__label" data-card-label>{{
 					chosen?.label ?? placeholder
@@ -137,6 +143,17 @@ function onSelect(value: string) {
 	border: var(--border-width) solid var(--border-default);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
+}
+
+.ui-picker--wrap {
+	min-height: var(--form-control-height);
+	height: auto;
+	padding-block: var(--space-2);
+}
+.ui-picker--wrap .ui-picker__label,
+.ui-picker--wrap .ui-picker__hint {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .ui-picker[aria-expanded='true'] {

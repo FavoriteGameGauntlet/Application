@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { RewardRule, RewardRuleInput } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
+import { useCurrentGameStore } from './currentGameStore'
+import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
 
 export const useRewardsStore = defineStore(StoreName.Rewards, () => {
@@ -11,21 +13,32 @@ export const useRewardsStore = defineStore(StoreName.Rewards, () => {
 	let partyScope = 0
 	let readId = 0
 
-	const gameCompletion = computed(() =>
-		list.value
-			.filter(
-				({ trigger }) =>
-					trigger.eventKind === 'game_ended' &&
-					(trigger.gameEndState === undefined ||
-						trigger.gameEndState === 'completed'),
-			)
-			.flatMap(({ entries }) => entries),
-	)
-	const timerEnd = computed(() =>
-		list.value
-			.filter(({ trigger }) => trigger.eventKind === 'timer_ended')
-			.flatMap(({ entries }) => entries),
-	)
+	// These actions start their own history branch with the player as actor and recipient.
+	const preview = (kind: 'game_ended' | 'timer_ended') =>
+		computed(() => {
+			const login = useSessionStore().login
+			const gameId =
+				kind === 'game_ended'
+					? useCurrentGameStore().current?.game?.id
+					: undefined
+			return list.value
+				.filter(
+					({ trigger }) =>
+						trigger.eventKind === kind &&
+						(trigger.subjectId === undefined || trigger.subjectId === gameId) &&
+						(trigger.gameEndState === undefined ||
+							trigger.gameEndState === 'completed') &&
+						(trigger.actorLogin === undefined ||
+							trigger.actorLogin === login) &&
+						(trigger.affectedLogin === undefined ||
+							trigger.affectedLogin === login) &&
+						!trigger.source &&
+						!trigger.ancestor,
+				)
+				.flatMap(({ entries }) => entries)
+		})
+	const gameCompletion = preview('game_ended')
+	const timerEnd = preview('timer_ended')
 
 	const reset = () => {
 		partyScope++

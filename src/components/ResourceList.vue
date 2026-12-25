@@ -31,32 +31,11 @@ watch(owner, (_, previous) => {
 	if (previous) expandedItems.value.clear()
 })
 
-// The effect catalogue carries the event threshold, which is absent from the inventory.
-watch(
-	() => (category === 'effects' ? resources?.effects : undefined),
-	(effects) => {
-		const effect = effects?.find(
-			({ effectId }) => !resourcesStore.catalogEntryOf('effects', effectId),
-		)
-		if (effect) resourcesStore.ensureCatalogEntry('effects', effect.effectId)
-	},
-	{ immediate: true },
-)
-
 function toggleItem(itemId: number) {
 	const expanded = expandedItems.value
 	if (!expanded.delete(itemId)) expanded.add(itemId)
 }
 
-const effectConditions = computed(
-	() =>
-		new Map(
-			resourcesStore.catalogEntries.effects?.map((entry) => [
-				entry.id,
-				entry.endCondition,
-			]),
-		),
-)
 const rows = computed(() => {
 	const q = query.trim().toLowerCase()
 
@@ -120,17 +99,17 @@ const rows = computed(() => {
 			})),
 		effects: () =>
 			resources.effects.map((effect) => {
-				const condition = effectConditions.value.get(effect.effectId)
 				const time = resourcesStore.effectTimeLeft(
 					resources.user.login,
 					effect,
 					'мин',
 				)
 				return {
-					id: effect.effectId,
+					copyId: effect.id,
+					login: resources.user.login,
 					key: effect.id,
-					kind: 'effect' as const,
-					content: effectContent(effect, time, condition),
+					kind: 'held-effect' as const,
+					content: effectContent(effect, time),
 				}
 			}),
 	}

@@ -21,10 +21,15 @@ import {
 	type Page,
 	type FormIssue,
 } from '../composables/useFormPages'
+import { useTriggerCatalog } from '../composables/useTriggerCatalog'
+import { eventProblems, planProblems } from '../utils/triggerDraft'
+import type { EffectEndPlan } from '../api-facade/contracts'
+import { quantity } from '../utils/quantity'
+import { effectLeaves } from '../utils/effectCondition'
 import { rowProblems } from '../utils/formRows'
 import FormPageHeader from './FormPageHeader.vue'
 import FormPageLink from './FormPageLink.vue'
-import PerkRows from './PerkRows.vue'
+import ChangeRows from './ChangeRows.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import ActionEditor from './ActionEditor.vue'
 import {
@@ -70,6 +75,9 @@ import type {
 	TriggerFormRow,
 } from './formDialog'
 
+const TriggerPreview = defineAsyncComponent(
+	() => import('./TriggerPreview.vue'),
+)
 const ActionPreviewDialog = defineAsyncComponent(
 	() => import('./ActionPreviewDialog.vue'),
 )
@@ -137,6 +145,7 @@ const { fields, restoring } = useEditorFields(!!inline, {
 	actionLists: {} as Record<string, ActionDraft>,
 	rowLists: {} as Record<string, FormRow[]>,
 	triggerLists: {} as Record<string, TriggerFormRow[]>,
+	endPlans: {} as Record<string, EffectEndPlan>,
 	unfolded: {} as Record<string, boolean>,
 	original: '',
 	showMissing: true,
@@ -152,6 +161,7 @@ const {
 	actionLists,
 	rowLists,
 	triggerLists,
+	endPlans,
 	unfolded,
 } = fields
 /** the elements of the unfolded fields, to put the focus into the one just asked for */
@@ -164,6 +174,37 @@ const fieldsOf = (section: FormSection) => [
 ]
 
 const allFields = computed(() => sections.flatMap(fieldsOf))
+const owner = computed(() =>
+	allFields.value.some((f) => f.type === 'endPlan')
+		? 'effect'
+		: allFields.value.some((f) => f.type === 'triggers')
+			? allFields.value.some((f) => f.key === 'rewardTrigger')
+				? 'reward'
+				: 'perk'
+			: undefined,
+)
+const catalog = useTriggerCatalog()
+const wheelNeeded = computed(() => {
+	if (!owner.value || !open) return false
+	const rows =
+		owner.value === 'effect'
+			? effectLeaves(endPlans.endPlan).flatMap((rule) =>
+					'triggers' in rule ? rule.triggers : [],
+				)
+			: (triggerLists[
+					owner.value === 'reward' ? 'rewardTrigger' : 'abilityTriggers'
+				] ?? [])
+	return rows.some((t) => t.eventKind === 'wheel_row_applied')
+})
+watch(
+	wheelNeeded,
+	(active) => {
+		if (active) void catalog.loadWheels()
+	},
+	{ immediate: true },
+)
+const nested = computed(() => !!owner.value || editorFields.value.length > 0)
+const changesPreview = ref(false)
 
 /** the rows and the columns need more room than a single line */
 const dialogWidth = computed(
@@ -194,9 +235,13 @@ const initField = (field: FormField, source = initial) => {
 		rowLists[field.key] = Array.isArray(value)
 			? (value as FormRow[]).map((row) => ({ ...row }))
 			: []
+	} else if (field.type === 'endPlan') {
+		endPlans[field.key] = value
+			? JSON.parse(JSON.stringify(value))
+			: { mode: 'any', rules: [] }
 	} else if (field.type === 'triggers') {
 		triggerLists[field.key] = Array.isArray(value)
-			? (value as TriggerFormRow[]).map((row) => ({ ...row }))
+			? JSON.parse(JSON.stringify(value))
 			: []
 	} else {
 		texts[field.key] = typeof value === 'string' ? value : ''
@@ -215,7 +260,9 @@ const isStarted = (field: FormField) =>
 					? field.key in rowLists
 					: field.type === 'triggers'
 						? field.key in triggerLists
-						: field.key in texts
+						: field.type === 'endPlan'
+							? field.key in endPlans
+							: field.key in texts
 
 /** what of a `pick` list the user can still see: a pick of an option that is gone does not count */
 const pickedOf = (field: FormField) =>
@@ -230,12 +277,20 @@ const readTargetsIfNeeded = () => {
 	if (
 		hasReadTargets ||
 		!allFields.value.some(
-			(f) => f.type === 'actions' || f.type === 'rows' || f.type === 'triggers',
+			(f) =>
+				f.type === 'actions' ||
+				f.type === 'rows' ||
+				f.type === 'triggers' ||
+				f.type === 'endPlan',
 		)
 	)
 		return
 
 	hasReadTargets = true
+	if (owner.value) {
+		void catalog.load(owner.value)
+		return
+	}
 	useAdminCatalogStore()
 		.loadTargets()
 		.catch((e) => useToastStore().error(e))
@@ -262,6 +317,7 @@ function draftContent() {
 		actionLists,
 		rowLists,
 		triggerLists,
+		endPlans,
 	])
 }
 function requestClose() {
@@ -281,7 +337,7 @@ async function keepEditing() {
 const editorFields = computed(() =>
 	allFields.value.filter((f) => f.type === 'actions' && isShown(f)),
 )
-const canPreview = computed(
+const canPreviewChanges = computed(
 	() =>
 		!isBlocked.value &&
 		editorFields.value.some((f) => {
@@ -292,7 +348,19 @@ const canPreview = computed(
 			)
 		}),
 )
+const withEvents = computed(() =>
+	owner.value === 'effect'
+		? !!endPlans.endPlan?.rules.length
+		: owner.value === 'reward' ||
+			(flags.abilityOn &&
+				texts.abilityLimit === 'limited' &&
+				!!triggerLists.abilityTriggers?.length),
+)
+const canPreview = computed(
+	() => canPreviewChanges.value || (!isBlocked.value && withEvents.value),
+)
 async function closePreview() {
+	changesPreview.value = false
 	preview.value = false
 	await nextTick()
 	eye.value?.$el.focus({ preventScroll: true })
@@ -304,6 +372,7 @@ watch(
 	[() => open, () => resetKey],
 	([isOpen, key], [, previousKey]) => {
 		preview.value = false
+		changesPreview.value = false
 		discarding.value = false
 		if (!isOpen) return
 
@@ -317,6 +386,7 @@ watch(
 				actionLists,
 				rowLists,
 				triggerLists,
+				endPlans,
 				unfolded,
 			]) {
 				for (const name of Object.keys(values)) delete values[name]
@@ -373,12 +443,6 @@ const holds = (when: NonNullable<FormField['when']>) =>
 const isShown = (field: FormField) => {
 	if (field.key === 'abilityRenewal' && texts.abilityLimit !== 'limited')
 		return false
-	if (
-		field.detail === 'triggers' &&
-		!Number(texts.abilityCharges) &&
-		!triggerLists[field.key]?.length
-	)
-		return false
 	return !field.when || holds(field.when)
 }
 
@@ -391,7 +455,7 @@ const optional = computed(() => activeTab.value?.optional)
 watch(
 	currentTab,
 	(tab, old) => {
-		if (tab && old && editorFields.value.length) dialog.value?.scrollToStart()
+		if (tab && old && nested.value) dialog.value?.scrollToStart()
 	},
 	{ flush: 'post' },
 )
@@ -437,8 +501,7 @@ function back(depth: number) {
 	leave(depth)
 }
 onMounted(() => {
-	if (inline && editorFields.value.length)
-		window.addEventListener('keydown', onEscape)
+	if (inline && nested.value) window.addEventListener('keydown', onEscape)
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
 function onEscape(event: KeyboardEvent) {
@@ -484,13 +547,29 @@ const removal = computed(
 					'Удалить действие?',
 					'Действие будет удалено из списка обязательных.',
 				],
+				rewardEntry: [
+					'Удалить изменение?',
+					'Изменение будет удалено из состава награды.',
+				],
 				modifier: [
 					'Удалить изменение очков?',
 					'Перк больше не будет применять это изменение.',
 				],
 				trigger: [
-					'Удалить триггер?',
-					'Триггер будет удалён из настроек зарядов.',
+					'Удалить событие?',
+					'Событие будет удалено из настроек зарядов.',
+				],
+				condition: [
+					'Удалить условие?',
+					'Условие и выбранное действие будут удалены из черновика.',
+				],
+				conditionGroup: [
+					'Удалить группу?',
+					'Все условия группы будут удалены из черновика.',
+				],
+				time: [
+					'Удалить условие?',
+					'Ограничение по времени будет удалено из черновика.',
 				],
 			}) as Record<string, string[]>
 		)[page.value?.kind ?? ''] ??
@@ -578,15 +657,14 @@ const details = computed(() => {
 	for (const f of allFields.value) {
 		if (f.type === 'actions' && actionLists[f.key])
 			map.set(f.key, actionProblems(actionLists[f.key]))
+		if (f.detail === 'reward')
+			map.set(f.key, rowProblems(rowLists[f.key] ?? [], 'reward'))
 		if (f.detail === 'modifiers')
 			map.set(f.key, rowProblems(rowLists[f.key] ?? [], 'modifier'))
-		if (f.detail === 'triggers')
-			map.set(
-				f.key,
-				(triggerLists[f.key] ?? []).flatMap((t, row) =>
-					t.eventKind ? [] : [{ row, text: 'Выбери событие', missing: true }],
-				),
-			)
+		if (f.type === 'triggers' && triggerLists[f.key])
+			map.set(f.key, eventProblems(triggerLists[f.key], catalog))
+		if (f.type === 'endPlan' && endPlans[f.key])
+			map.set(f.key, planProblems(endPlans[f.key], catalog))
 	}
 	return map
 })
@@ -625,6 +703,9 @@ const isBlocked = computed(
 	() =>
 		busy ||
 		submitDisabled ||
+		catalog.loading.value ||
+		catalog.failed.value ||
+		(wheelNeeded.value && catalog.wheelsLoading.value) ||
 		missing.value.length > 0 ||
 		problems.value.size > 0,
 )
@@ -653,14 +734,12 @@ const firstProblem = computed(() => problems.value.values().next().value)
 const problemOf = (field: FormField) => {
 	const problem = problems.value.get(field.key)
 
-	return editorFields.value.length || problem === firstProblem.value
-		? problem
-		: undefined
+	return nested.value || problem === firstProblem.value ? problem : undefined
 }
 
 const issues = computed(() => {
 	const result: FormIssue[] = []
-	if (!editorFields.value.length) return result
+	if (!nested.value) return result
 	const seen = new Set<FormProblem>()
 	for (const section of sections.filter(available)) {
 		for (const f of fieldsOf(section).filter(isShown)) {
@@ -699,7 +778,7 @@ const currentIssue = computed(() =>
 	),
 )
 const pageIssues = (key: string) => issues.value.filter((p) => p.key === key)
-const pageMarked = (kind: 'limit' | 'charges') =>
+const pageMarked = (kind: 'limit') =>
 	issues.value.some((p) => p.steps.some((s) => s.kind === kind))
 async function focusIssue(issue: FormIssue) {
 	heading.value?.finish(true, false)
@@ -707,10 +786,29 @@ async function focusIssue(issue: FormIssue) {
 	const container = page.value?.field ? root.value : fieldEls[issue.key]
 	if (!container) return
 	let selector = 'input,textarea,button:not(:disabled)'
+	if (issue.control) {
+		const element =
+			container.querySelector<HTMLElement>(
+				'[data-alternative="' +
+					(issue.alternative ?? 0) +
+					'"] [data-control="' +
+					issue.control +
+					'"]',
+			) ??
+			container.querySelector<HTMLElement>(
+				'[data-control="' + issue.control + '"]',
+			)
+		if (element) {
+			focus(element)
+			return
+		}
+	}
 	if (issue.bound) selector = '[data-bound="' + issue.bound + '"]'
 	else if (issue.cell) {
 		const index =
-			page.value?.kind === 'modifier' || page.value?.kind === 'action'
+			page.value?.kind === 'rewardEntry' ||
+			page.value?.kind === 'modifier' ||
+			page.value?.kind === 'action'
 				? 0
 				: (issue.row ?? 0)
 		const entry = container.querySelectorAll('.entry')[index]
@@ -730,6 +828,7 @@ async function focusIssue(issue: FormIssue) {
 	else if (
 		issue.group != null ||
 		triggerLists[issue.key] ||
+		endPlans[issue.key] ||
 		actionLists[issue.key]
 	)
 		selector = '.ui-add-link'
@@ -767,6 +866,8 @@ const valuesNow = () => {
 			values[field.key] = actionLists[field.key]
 		} else if (field.type === 'rows') {
 			values[field.key] = rowLists[field.key].map((row) => ({ ...row }))
+		} else if (field.type === 'endPlan') {
+			values[field.key] = endPlans[field.key]
 		} else if (field.type === 'triggers') {
 			values[field.key] = triggerLists[field.key].map((row) => ({ ...row }))
 		} else {
@@ -778,6 +879,7 @@ const valuesNow = () => {
 }
 
 function issueText(problem: FormIssue) {
+	if (problem.condition || triggerLists[problem.key]) return problem.text
 	const tab = tabs.find(
 		(t) => t.key === problem.tab && t.key !== currentTab.value,
 	)
@@ -793,8 +895,8 @@ function issueText(problem: FormIssue) {
 		parts.push(
 			(problem.key === 'modifiers'
 				? 'Изменение очков '
-				: problem.key === 'abilityTriggers'
-					? 'Триггер '
+				: problem.key === 'entries' && owner.value === 'reward'
+					? 'Изменение '
 					: problem.group == null
 						? 'Действие '
 						: 'действие ') +
@@ -868,7 +970,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		ref="dialog"
 		:focus-dialog="closeOnly"
 		:suspended="deleting || preview || discarding"
-		:responsive="responsive || !!editorFields.length"
+		:responsive="responsive || nested"
 		:inline
 		:position="inline ? fields.position : undefined"
 		:location
@@ -888,13 +990,13 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				:trail
 				:title="pageTitle(page)"
 				:named="editable"
-				:removable="page.index != null"
+				:removable="page.index != null && page.field !== 'rewardTrigger'"
 				@back="back"
 				@remove="deleting = true"
 				@rename="editable && (editable.name = $event)"
 			/>
 		</template>
-		<template v-if="!page && editorFields.length" #actions>
+		<template v-if="!page && (editorFields.length || owner)" #actions>
 			<UiIconButton
 				type="button"
 				ref="eye"
@@ -921,7 +1023,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			<UiTabs
 				:model-value="currentTab"
 				:items="tabItems"
-				:arrow-navigation="!!editorFields.length"
+				:arrow-navigation="nested"
 				compact
 				@update:model-value="chosenTab = $event ?? ''"
 			/>
@@ -936,6 +1038,10 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			:aria-busy="busy"
 		>
 			<slot />
+			<div v-if="catalog.failed.value" class="form__why--error">
+				Не удалось загрузить события.
+				<UiAddLink @click="owner && catalog.load(owner)">Повторить</UiAddLink>
+			</div>
 			<ActionEditor
 				v-if="page && pageField?.type === 'actions'"
 				:page
@@ -945,12 +1051,26 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 				:problems="pageIssues(page.field)"
 				@enter="enter"
 			/>
-			<PerkRows
+			<TriggersEditor
+				v-else-if="
+					page &&
+					(pageField?.type === 'triggers' || pageField?.type === 'endPlan')
+				"
+				:page
+				:field="page.field"
+				:rows="triggerLists[page.field]"
+				@update-row="(i, row) => (triggerLists[page!.field][i] = row)"
+				:plan="endPlans[page.field]"
+				:catalog
+				:problems="pageIssues(page.field)"
+				@enter="enter"
+			/>
+			<ChangeRows
 				v-else-if="page && pageField?.detail"
+				:reward="pageField.detail === 'reward'"
 				:page
 				:field="page.field"
 				:rows="rowLists[page.field]"
-				:triggers="triggerLists[page.field]"
 				:problems="pageIssues(page.field)"
 				@enter="enter"
 			/>
@@ -1013,12 +1133,12 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										@click="deleting = true"
 									/>
 								</div>
-								<PerkRows
+								<ChangeRows
 									v-else-if="field.detail"
+									:reward="field.detail === 'reward'"
 									:field="field.key"
 									:page
 									:rows="rowLists[field.key]"
-									:triggers="triggerLists[field.key]"
 									:problems="pageIssues(field.key)"
 									@enter="enter"
 								/>
@@ -1064,6 +1184,22 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								/>
 
 								<template v-else-if="field.type === 'actions'">
+									<FormPageLink
+										v-if="field.key === 'abilityEntries'"
+										class="form__limit"
+										:invalid="pageMarked('limit')"
+										@click="enter(step('limit'))"
+										>Применения и заряды<template #value
+											><span class="form__limit-summary">{{
+												texts.abilityLimit === 'limited'
+													? Number(texts.abilityCharges) > 0
+														? quantity(Number(texts.abilityCharges), 'заряд') +
+															' на применение'
+														: 'До ' + (texts.abilityUsesMax || '…')
+													: 'Сколько угодно'
+											}}</span></template
+										></FormPageLink
+									>
 									<ActionEditor
 										v-model="actionLists[field.key]"
 										:field="field.key"
@@ -1071,17 +1207,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 										:problems="pageIssues(field.key)"
 										@enter="enter"
 									/>
-									<FormPageLink
-										v-if="field.key === 'abilityEntries'"
-										class="form__limit"
-										:invalid="pageMarked('limit')"
-										@click="enter(step('limit'))"
-										>Сколько раз<template #value>{{
-											texts.abilityLimit === 'limited'
-												? 'До ' + (texts.abilityUsesMax || '…')
-												: 'Сколько угодно'
-										}}</template></FormPageLink
-									>
 								</template>
 								<RowsEditor
 									v-else-if="field.type === 'rows'"
@@ -1110,14 +1235,20 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								</RowsEditor>
 
 								<TriggersEditor
-									v-else-if="field.type === 'triggers'"
-									v-model="triggerLists[field.key]"
-									:label="field.label"
-									:add-label="field.addLabel"
-									:invalid="!!problemOf(field)"
-									:hide-action="field.hideTriggerActions"
+									v-else-if="
+										field.type === 'triggers' || field.type === 'endPlan'
+									"
+									:field="field.key"
+									:reward-id="field.rewardId"
+									:entries="rowLists.entries"
+									:composition-invalid="problems.has('entries')"
+									:rows="triggerLists[field.key]"
+									:plan="endPlans[field.key]"
+									:catalog
+									:problems="pageIssues(field.key)"
+									@enter="enter"
+									@composition="chosenTab = 'entries'"
 								/>
-
 								<UiField
 									v-else-if="field.type === 'chips'"
 									group
@@ -1255,17 +1386,6 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 					</div>
 				</UiFormSection>
 			</template>
-			<FormPageLink
-				v-if="page?.kind === 'limit' && texts.abilityLimit === 'limited'"
-				class="form__limit"
-				:invalid="pageMarked('charges')"
-				@click="enter(step('charges'))"
-				>Заряды<template #value>{{
-					Number(texts.abilityCharges)
-						? texts.abilityCharges + ' на применение'
-						: 'Нет'
-				}}</template></FormPageLink
-			>
 			<slot name="after" />
 		</fieldset>
 
@@ -1331,8 +1451,17 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 		@close="dismissDelete"
 		@confirm="deleteCurrent"
 	/>
+	<TriggerPreview
+		v-if="open && preview && owner && withEvents && !changesPreview"
+		:values="valuesNow()"
+		:owner
+		:catalog
+		:has-changes="canPreviewChanges"
+		@close="closePreview"
+		@changes="changesPreview = true"
+	/>
 	<slot
-		v-if="open && preview && editorFields.length"
+		v-else-if="open && preview && editorFields.length"
 		name="preview"
 		:values="valuesNow()"
 		:close="closePreview"
@@ -1445,7 +1574,12 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 	text-transform: uppercase;
 	color: var(--text-strong);
 }
+.form__limit-summary {
+	max-width: 46%;
+	text-align: right;
+}
 .form__limit {
+	margin-bottom: var(--space-4);
 	border-top: 1px solid var(--border-subtle);
 }
 .form__sections:focus {

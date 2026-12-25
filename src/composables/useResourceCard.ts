@@ -19,6 +19,7 @@ import type {
 } from '../api-facade/contracts'
 import {
 	entryKey,
+	heldEffectEntry,
 	type CatalogCardView,
 	type CatalogCardEntry,
 	type CatalogView,
@@ -38,6 +39,7 @@ type WheelRef = {
 }
 export type CardSource =
 	| Resource
+	| { kind: 'held-effect'; login: string; copyId: number }
 	| { kind: 'catalog'; view: CatalogCardView; entry: CatalogCardEntry }
 	| { kind: 'group'; group: WheelCatalogGroup }
 	| {
@@ -83,6 +85,8 @@ export function historyCard(
 
 function sourceKey(source: CardSource) {
 	switch (source.kind) {
+		case 'held-effect':
+			return 'held-' + source.login + '-' + source.copyId
 		case 'wishlist':
 			return 'wishlist'
 		case 'catalog':
@@ -213,6 +217,18 @@ function createController(admin: () => boolean) {
 				}
 			case 'catalog':
 				return { view: source.view, entry: source.entry }
+			case 'held-effect': {
+				const effect = resourcesStore.byUser[source.login]?.effects.find(
+					(copy) => copy.id === source.copyId,
+				)
+				if (!effect) return
+				return {
+					view: 'effects' as const,
+					entry: heldEffectEntry(effect),
+					user: source.login,
+					progress: effect.progress,
+				}
+			}
 			case 'group':
 				return groupDetails(source.group)
 			case 'wheel-ref': {

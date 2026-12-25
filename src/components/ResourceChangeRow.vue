@@ -213,7 +213,9 @@ function normalizeAmount(event: Event) {
 		grid-row: 3;
 	}
 }
-:is(.change--action, .change--modifier):not(:has(.change__remove)) {
+:is(.change--action, .change--modifier, .change--reward):not(
+	:has(.change__remove)
+) {
 	grid-template-columns: minmax(0, 1fr);
 }
 

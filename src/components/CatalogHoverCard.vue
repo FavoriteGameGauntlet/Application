@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import ActionChoices from './ActionChoices.vue'
 import UiChange from './ui/UiChange.vue'
-import type { CostRef } from '../api-facade/contracts'
+import EffectConditions from './EffectConditions.vue'
+import { useTriggerNames } from '../composables/useTriggerNames'
+import type { EffectEndProgress, CostRef } from '../api-facade/contracts'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
 import { type CatalogCardView, type CatalogCardEntry } from './catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { catalogSections, price, wheelFacts } from './catalogDetails'
 import CatalogIdentity from './CatalogIdentity.vue'
-import UiIcon from './ui/UiIcon.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
@@ -19,6 +20,8 @@ const { anchor, owner, entry, view, focus, groupOnly, wishlist } = defineProps<{
 	pointerX?: number
 	focus: boolean
 	groupOnly?: boolean
+	progress?: EffectEndProgress[]
+	user?: string
 	wishlist?: {
 		count: number
 		cost: CostRef[]
@@ -63,8 +66,9 @@ function onKeydown(event: KeyboardEvent) {
 	emit('close')
 }
 const resources = useResourcesStore()
+const nameOf = useTriggerNames()
 const sections = computed(() => {
-	const result = catalogSections(view, entry)
+	const result = catalogSections(view, entry, nameOf)
 	const costSource = wishlist ?? entry.group
 	if (
 		costSource &&
@@ -147,9 +151,21 @@ const limits = computed(() =>
 				</div>
 				<template v-for="section of sections" :key="section.title">
 					<section
-						v-if="section.lines.length || section.note || section.selection"
+						v-if="
+							section.lines.length ||
+							section.note ||
+							section.selection ||
+							section.plan
+						"
 					>
-						<h4>{{ section.title }}</h4>
+						<EffectConditions
+							v-if="section.plan"
+							:plan="section.plan"
+							:user
+							:progress
+							passive
+						/>
+						<h4 v-else>{{ section.title }}</h4>
 						<ActionChoices v-if="section.selection" :list="section.selection" />
 						<p v-if="section.note" class="note">{{ section.note }}</p>
 						<div
@@ -158,10 +174,8 @@ const limits = computed(() =>
 							class="line"
 							:class="{
 								'line--labelled': line.label,
-								'line--condition': line.icon,
 							}"
 						>
-							<UiIcon v-if="line.icon" :name="line.icon" :size="15" />
 							<span v-if="line.label">{{ line.label }}</span>
 							<UiChange
 								v-if="line.amount != null"
@@ -250,19 +264,6 @@ h4 {
 	font: var(--form-control-font);
 	font-weight: var(--fw-bold);
 	color: var(--text-strong);
-}
-.line--condition {
-	display: flex;
-	align-items: baseline;
-	gap: 6px;
-}
-.line--condition .ui-icon {
-	align-self: flex-start;
-	margin-top: 2px;
-	color: var(--text-muted);
-}
-.line--condition ~ .line:not(.line--condition) {
-	padding-left: 21px;
 }
 .line--labelled {
 	display: grid;

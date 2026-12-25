@@ -1,7 +1,10 @@
+import { subjectKind, triggerSubject } from '../utils/eventTrigger'
 import type { CardSource } from '../composables/useResourceCard'
 import { entryChange, namedChange, type Change } from '../utils/formatResource'
 import type {
 	CatalogEntry,
+	Effect,
+	GameTrigger,
 	CatalogKind,
 	ResourceActionRow,
 	ResourceKind,
@@ -109,15 +112,24 @@ export const catalogTags = (
 	}
 }
 
-export function triggerResource({
-	pointTypeId,
-	itemId,
-}: {
-	pointTypeId?: number
-	itemId?: number
-}): CardSource | undefined {
-	if (pointTypeId != null) return { kind: 'points', id: pointTypeId }
-	if (itemId != null) return { kind: 'item', id: itemId }
+export function triggerResource(trigger: GameTrigger): CardSource | undefined {
+	const kind = subjectKind(trigger.eventKind)
+	const id = triggerSubject(trigger)
+	if (kind === 'wheel' && (id != null || trigger.wheelGroupId != null))
+		return {
+			kind: 'wheel-ref',
+			category: 'changes',
+			groupId: trigger.wheelGroupId,
+			id,
+		}
+	if (id == null) return
+	if (kind === 'point') return { kind: 'points', id }
+	if (kind === 'item' || kind === 'perk' || kind === 'effect')
+		return { kind, id }
+}
+
+export function heldEffectEntry(effect: Effect): CatalogEntry {
+	return { ...effect, id: effect.effectId, deleted: false }
 }
 
 export function wheelEntry(

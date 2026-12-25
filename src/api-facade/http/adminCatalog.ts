@@ -16,6 +16,7 @@ import {
 } from './catalogEntries'
 import { getPointTypes, partyPath } from './context'
 import { fromActionList } from './rows'
+import { fromEndPlan, fromTrigger } from './triggers'
 
 const catalogPath = {
 	'point-types': '/points/types',
@@ -95,7 +96,11 @@ const pointTypeBody = (input: CatalogEntryInput) => ({
 })
 
 /** the request body of a resource of the catalogue, only the fields the backend takes */
-const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
+const resourceBody = (
+	kind: ResourceCatalogKind,
+	input: CatalogEntryInput,
+	updating: boolean,
+) => {
 	const { name, description } = input
 
 	switch (kind) {
@@ -111,23 +116,12 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 			return {
 				name,
 				description,
-				...(input.endCondition && {
-					endCondition: {
-						eventCount: input.endCondition.eventCount,
-						triggers: input.endCondition.triggers.map(
-							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
-								eventKind,
-								...(pointTypeId !== undefined && { pointTypeId }),
-								...(gameEndState !== undefined && { gameEndState }),
-								...(exchangeId !== undefined && { exchangeId }),
-							}),
-						),
-					},
+				...(input.endPlan && {
+					endPlan: fromEndPlan(input.endPlan, updating),
 				}),
 				...(input.endChange && {
 					endChange: fromActionList(input.endChange),
 				}),
-				...(input.duration != null && { durationInSeconds: input.duration }),
 				...(input.modifiers?.length && {
 					modifiers: input.modifiers.map(({ pointTypeId, amount }) => ({
 						pointTypeId,
@@ -155,23 +149,11 @@ const resourceBody = (kind: ResourceCatalogKind, input: CatalogEntryInput) => {
 						...(ability.renewalPeriod !== undefined && {
 							renewalPeriodInSeconds: ability.renewalPeriod,
 						}),
-						triggers: ability.triggers.map(
-							({
-								action,
-								eventKind,
-								pointTypeId,
-								gameEndState,
-								exchangeId,
-								itemId,
-							}) => ({
-								action,
-								eventKind,
-								...(pointTypeId !== undefined && { pointTypeId }),
-								...(gameEndState !== undefined && { gameEndState }),
-								...(exchangeId !== undefined && { exchangeId }),
-								...(itemId !== undefined && { itemId }),
-							}),
-						),
+						...(updating && { replaceTriggers: true }),
+						triggers: ability.triggers.map((trigger) => ({
+							...fromTrigger(trigger),
+							action: trigger.action,
+						})),
 					},
 				}),
 			}
@@ -201,7 +183,7 @@ export const adminCatalog: Pick<
 
 		const [{ body }, pointTypes] = await Promise.all([
 			http.post<{ response: CatalogDto[ResourceKind] }>(path, {
-				body: resourceBody(kind, input),
+				body: resourceBody(kind, input, false),
 			}),
 			getPointTypes(),
 		])
@@ -222,26 +204,13 @@ export const adminCatalog: Pick<
 			return toPointTypeEntry(type)
 		}
 
-		const body: Record<string, unknown> = { ...resourceBody(kind, input) }
+		const body: Record<string, unknown> = { ...resourceBody(kind, input, true) }
 
 		// a field left out keeps its value, so clearing one is sent explicitly
 		if (kind === 'effects' || kind === 'perks')
 			body.modifiers = body.modifiers ?? []
 		if (kind === 'effects') {
-			body.durationInSeconds = input.duration ?? null
-			body.endCondition = input.endCondition
-				? {
-						eventCount: input.endCondition.eventCount,
-						triggers: input.endCondition.triggers.map(
-							({ eventKind, pointTypeId, gameEndState, exchangeId }) => ({
-								eventKind,
-								...(pointTypeId !== undefined && { pointTypeId }),
-								...(gameEndState !== undefined && { gameEndState }),
-								...(exchangeId !== undefined && { exchangeId }),
-							}),
-						),
-					}
-				: null
+			if (input.endPlan === null) body.endPlan = null
 			body.endChange = body.endChange ?? null
 		}
 		if (kind === 'perks' && input.ability === null) body.ability = null

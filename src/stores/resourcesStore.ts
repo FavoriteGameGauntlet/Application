@@ -1,4 +1,4 @@
-import { formatSpan } from '../utils/format'
+import { effectCountdown } from '../utils/effectCondition'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api-facade/api'
@@ -109,17 +109,22 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 	}
 
 	const sampledAt = ref<Record<Login, number>>({})
+	const effectSecondsLeft = (login: Login, remaining: number) => {
+		const now = useSessionStore().gameTime
+		const elapsed = Math.max(0, now - (sampledAt.value[login] ?? now))
+		return Math.max(0, Math.ceil(remaining - elapsed / 1000))
+	}
+
 	const effectTimeLeft = (
 		login: Login,
 		effect: Effect,
 		minuteUnit?: 'м' | 'мин',
 	) => {
 		if (effect.remainingTime === null) return undefined
-		const elapsed = Math.max(
-			0,
-			useSessionStore().gameTime - sampledAt.value[login],
+		return effectCountdown(
+			effectSecondsLeft(login, effect.remainingTime),
+			minuteUnit,
 		)
-		return formatSpan(effect.remainingTime - elapsed / 1000, minuteUnit)
 	}
 
 	// The page and the panel can request the same inventory on a journal update.
@@ -444,6 +449,7 @@ export const useResourcesStore = defineStore(StoreName.Resources, () => {
 		catalogEntries,
 		loadPointTypes,
 		loadSharedPoints,
+		effectSecondsLeft,
 		effectTimeLeft,
 		loadUser,
 		itemSlotsLeft,

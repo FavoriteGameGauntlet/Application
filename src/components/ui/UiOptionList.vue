@@ -6,6 +6,7 @@ import {
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import UiCounter, { type CounterProps } from './UiCounter.vue'
 import UiInput from './UiInput.vue'
+import UiIcon from './UiIcon.vue'
 
 const { preview } = useResourceCard()
 
@@ -14,6 +15,7 @@ export type OptionGroup = {
 	options: {
 		value: string
 		resource?: CardSource
+		icon?: string
 		label: string
 		hint?: string
 		meta?: string
@@ -46,7 +48,13 @@ const found = computed(() => {
 	return groups
 		.map((g) => ({
 			...g,
-			options: g.options.filter((o) => !q || o.label.toLowerCase().includes(q)),
+			options: g.options.filter(
+				(o) =>
+					!q ||
+					[o.label, o.hint, g.title].some((text) =>
+						text?.toLowerCase().includes(q),
+					),
+			),
 		}))
 		.filter((g) => g.options.length)
 })
@@ -103,6 +111,7 @@ onMounted(async () => {
 					:disabled="o.disabled"
 					@click="emit('select', o.value)"
 				>
+					<UiIcon v-if="o.icon" :name="o.icon" :size="18" />
 					<span class="ui-option-list__text">
 						<span data-card-label>{{ o.label }}</span>
 						<UiCounter

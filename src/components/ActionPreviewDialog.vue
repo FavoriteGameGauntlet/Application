@@ -4,7 +4,7 @@ import { formActions } from '../utils/actionDraft'
 import { useActionLabels } from '../composables/useActionLabels'
 import { actionWindows } from '../interface/application'
 import UseDialog from './UseDialog.vue'
-import { modifierEntry } from '../utils/formRows'
+import { changeEntry } from '../utils/formRows'
 import { entryChange } from '../utils/formatResource'
 import ChangeList from './ChangeList.vue'
 import UiFormSection from './ui/UiFormSection.vue'
@@ -18,7 +18,7 @@ const named = useActionLabels()
 const input = formActions(values, field.key)
 const settings = field.actionPreview?.(values)
 const modifiers = settings?.modifiers?.flatMap((row) => {
-	const entry = modifierEntry(row)
+	const entry = changeEntry(row, 'modifier')
 	return entry ? [entryChange(named(entry))] : []
 })
 const subject = {

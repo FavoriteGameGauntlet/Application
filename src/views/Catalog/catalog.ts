@@ -20,20 +20,27 @@ import {
 } from '../../components/catalogTable'
 import {
 	type CatalogLink as Link,
+	type TriggerName,
 	actionSummary,
 	catalogSections,
 	perkSummary,
 } from '../../components/catalogDetails'
 import { catalogEditors, catalogInterface } from '../../interface/application'
 import { changeText, normalizeChangeSearch } from '../../utils/formatResource'
-import { formatSpan } from '../../utils/format'
+import { formatSpanExact } from '../../utils/format'
+import { quantity } from '../../utils/quantity'
+import { skipHint, triggerEventText } from '../../utils/perkTrigger'
+import { triggerEventLabel } from '../../utils/eventTrigger'
 import type { CardSource } from '../../composables/useResourceCard'
-import { effectThreshold } from '../../utils/effectCondition'
+import {
+	effectLeaves,
+	effectSummary,
+	hasCancellation,
+	modeTitle,
+} from '../../utils/effectCondition'
 
 export type WheelKind = WheelCatalogGroup['kind']
 export type Index = Map<Entry, Link[]>
-export const period = (entry: Entry) =>
-	entry.duration ? formatSpan(entry.duration, 'мин') : ''
 
 export function wheelEntries(groups: WheelCatalogGroup[]) {
 	return groups.flatMap((group) =>
@@ -269,11 +276,36 @@ function changes(e: Entry) {
 	]
 }
 
+function effectTerms({ endPlan }: Entry, nameOf: TriggerName) {
+	const { text, skip } = effectSummary(endPlan)
+	if (!endPlan) return [text]
+	return [
+		text,
+		skip ? 'С пропуском действия' : undefined,
+		...endPlan.rules.flatMap((rule) =>
+			'rules' in rule ? [rule.name, modeTitle(rule.mode)] : [],
+		),
+		...effectLeaves(endPlan).flatMap((rule) =>
+			'durationInSeconds' in rule
+				? [formatSpanExact(rule.durationInSeconds)]
+				: [
+						quantity(rule.eventCount, 'раз'),
+						...rule.triggers.flatMap((t) => [
+							triggerEventText(t, nameOf(t)),
+							triggerEventLabel(t.eventKind),
+							skipHint(t, t.cancel && nameOf(t.cancel)),
+						]),
+					],
+		),
+	]
+}
+
 export function searchTerms(
 	view: Tab,
 	entry: Entry,
 	index: Index,
 	types: PointType[],
+	nameOf: TriggerName,
 ) {
 	const terms = [
 		entry.name,
@@ -297,11 +329,10 @@ export function searchTerms(
 		]
 	return [
 		...terms,
-		...catalogSections(view, entry).flatMap((s) =>
+		...catalogSections(view, entry, nameOf).flatMap((s) =>
 			s.lines.flatMap((l) => [l.label, l.text]),
 		),
-		entry.endCondition ? effectThreshold(entry.endCondition) : undefined,
-		period(entry),
+		...(view === 'effects' ? effectTerms(entry, nameOf) : []),
 		...(index.get(entry) ?? []).flatMap(linkTerms),
 		...Object.values(entry.unitForms ?? {}),
 	]
@@ -400,9 +431,16 @@ export function filters(
 		case 'perks':
 			return [
 				picker(
-					'Тип перка',
-					{ active: 'Активные', passive: 'Пассивные' },
-					(e, v) => e.perkKind === v,
+					'Перки',
+					{
+						active: 'Активные',
+						passive: 'Пассивные',
+						add_charge: 'Добавляют заряд',
+						reset_charges: 'Сбрасывают заряды',
+					},
+					(e, v) =>
+						e.perkKind === v ||
+						!!e.ability?.triggers.some((t) => t.action === v),
 				),
 				points(),
 			]
@@ -410,13 +448,23 @@ export function filters(
 			return [
 				picker(
 					'Завершение',
-					{ time: 'По времени', event: 'По событию', manual: 'Только вручную' },
-					(e, v) =>
-						v === 'time'
-							? !!e.duration
-							: v === 'event'
-								? !!e.endCondition
-								: !e.duration && !e.endCondition,
+					{
+						cancel: 'С пропуском действия',
+						group: 'С группами',
+						time: 'По времени',
+						event: 'По событиям',
+						manual: 'Без условий',
+					},
+					(e, v) => {
+						if (v === 'cancel') return hasCancellation(e.endPlan)
+						if (v === 'group')
+							return !!e.endPlan?.rules.some((r) => 'rules' in r)
+						const rules = effectLeaves(e.endPlan)
+						if (v === 'manual') return !rules.length
+						return rules.some((rule) =>
+							v === 'time' ? 'durationInSeconds' in rule : 'eventCount' in rule,
+						)
+					},
 				),
 				points(),
 			]

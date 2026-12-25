@@ -2,6 +2,7 @@ import type {
 	ActionList,
 	Api,
 	Effect,
+	EffectEndProgress,
 	ISODate,
 	JournalSource,
 	Login,
@@ -29,12 +30,16 @@ type UserPerkDto = Omit<CatalogDto['perks'], 'id' | 'ability'> & {
 	id: number
 	isConditionGranted: boolean
 	perkId: number
-	ability?: NonNullable<CatalogDto['perks']['ability']> & { usesLeft?: number }
+	ability?: NonNullable<CatalogDto['perks']['ability']> & {
+		usesLeft?: number
+		charges: number
+	}
 }
 
 type UserEffectDto = Omit<CatalogDto['effects'], 'endCondition'> & {
 	effectId: number
 	remainingTime?: string
+	progress?: EffectEndProgress[]
 	source?: JournalSource
 	sourceUnavailable?: boolean
 }
@@ -76,11 +81,12 @@ const toUserPerk = (dto: UserPerkDto, pointTypes: PointType[]): Perk => {
 		kind: ability ? 'active' : 'passive',
 		usesMax: ability?.uses?.max,
 		usesLeft: dto.ability?.usesLeft,
+		charges: dto.ability?.charges,
 	}
 }
 
 const toUserEffect = (dto: UserEffectDto, pointTypes: PointType[]): Effect => {
-	const { name, description, modifiers, duration, endChange } = toCatalogEntry(
+	const { name, description, modifiers, endPlan, endChange } = toCatalogEntry(
 		'effects',
 		dto,
 		pointTypes,
@@ -91,7 +97,8 @@ const toUserEffect = (dto: UserEffectDto, pointTypes: PointType[]): Effect => {
 		name,
 		description,
 		modifiers,
-		duration,
+		endPlan,
+		progress: dto.progress,
 		endChange,
 		source: dto.source,
 		sourceUnavailable: dto.sourceUnavailable,
