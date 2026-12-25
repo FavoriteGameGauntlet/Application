@@ -67,6 +67,16 @@ const onLogOut = () => {
 		</button>
 
 		<div v-if="menuOpen" class="user-menu__popup">
+			<RouterLink
+				v-if="inParty"
+				class="user-menu__item"
+				:to="{ name: RouteName.Parties }"
+				@click="menuOpen = false"
+			>
+				<UiIcon name="arrow-left-right" :size="16" />
+				Сменить партию
+			</RouterLink>
+
 			<button type="button" class="user-menu__item" @click="onOpenSettings">
 				<UiIcon name="settings" :size="16" />
 				Настройки

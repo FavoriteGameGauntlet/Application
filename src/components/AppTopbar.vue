@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
 import TopbarControls from './TopbarControls.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiIconButton from './ui/UiIconButton.vue'
-import { RouteName } from '../router/routeNames'
 import { useMiniModeStore } from '../stores/miniModeStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { partyInterface } from '../interface/application'
 import { partyRoleLabel } from '../utils/partyRole'
-
 import AppLogo from './AppLogo.vue'
+
 defineProps<{ inParty?: boolean; admin?: boolean }>()
-const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const sessionStore = useSessionStore()
 </script>
@@ -23,21 +20,19 @@ const sessionStore = useSessionStore()
 			class="topbar__brand"
 			:class="{ 'topbar__brand--admin': admin }"
 		>
-			<AppLogo :height="32" home-link />
+			<AppLogo
+				:height="32"
+				home-link
+				:class="{ 'topbar__admin-logo': admin }"
+			/>
 		</div>
-		<button
-			v-if="inParty"
-			class="season"
-			type="button"
-			title="Сменить партию"
-			@click="router.push({ name: RouteName.Parties })"
-		>
-			<span>{{ sessionStore.season?.name }}</span>
-		</button>
 
-		<UiBadge v-if="inParty && sessionStore.season" tone="navy">{{
-			partyRoleLabel[sessionStore.season.role]
-		}}</UiBadge>
+		<template v-if="inParty && sessionStore.season">
+			<span class="season">{{ sessionStore.season.name }}</span>
+			<UiBadge tone="navy">{{
+				partyRoleLabel[sessionStore.season.role]
+			}}</UiBadge>
+		</template>
 
 		<div class="topbar__spacer"></div>
 		<slot />
@@ -76,38 +71,22 @@ const sessionStore = useSessionStore()
 	width: calc(var(--sidebar-w) - var(--space-3));
 }
 
+.topbar__admin-logo {
+	margin-left: calc(-1 * var(--space-2));
+}
+
 .topbar__spacer {
 	flex: 1;
 }
 
 .season {
-	display: flex;
-	align-items: center;
 	min-width: 0;
-	height: 40px;
-	padding: 0 10px;
-	margin-left: -10px;
+	overflow: hidden;
 	font: var(--type-h4);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
-	color: var(--text-strong);
-	background: transparent;
-	border-radius: var(--radius-sm);
-	cursor: pointer;
-	transition: background 120ms ease-out;
-}
-
-.season span {
-	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.season:hover {
-	background: var(--surface-sunken);
-}
-
-.season:active {
-	transform: translateY(1px);
+	color: var(--text-strong);
 }
 </style>
