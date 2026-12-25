@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
 	providePanelState,
 	providePageTab,
+	usePageNavigation,
 } from '../../composables/usePageState'
 import {
 	provideEditorDraft,
@@ -27,12 +28,9 @@ const router = useRouter()
 const session = useSessionStore()
 // The parent remounts on a different section, wheel tab or access revision.
 const current = sectionOf(useRoute())
-const workspace = providePanelState<{ tabs: Tab[]; last?: string }>(
-	'admin-tabs',
-	{ tabs: [] },
-)
+const { admin } = usePageNavigation()
+const workspace = providePanelState<{ tabs: Tab[] }>('admin-tabs', { tabs: [] })
 const find = (id?: string) => sections.find((item) => item.id === id)
-const last = computed(() => find(workspace.last))
 const tabs = computed(() =>
 	workspace.tabs.map((tab) => ({ ...tab, section: find(tab.id)! })),
 )
@@ -43,7 +41,7 @@ if (!session.isAdmin) void router.replace({ name: RouteName.Home })
 else if (current) {
 	if (!workspace.tabs.some((t) => t.id === current.id))
 		workspace.tabs.push({ id: current.id, draft: {} })
-	workspace.last = current.id
+	admin.value = current.to
 	const tab = workspace.tabs.find((t) => t.id === current.id)!
 	providePageTab(() => current.id)
 	provideEditorDraft(
@@ -73,6 +71,7 @@ async function remove(tab: Tab) {
 		if (failed) return
 	}
 	workspace.tabs.splice(index, 1)
+	if (!workspace.tabs.length) admin.value = { name: RouteName.Admin }
 	closing.value = undefined
 }
 const drag = ref<{
@@ -149,7 +148,7 @@ function scroll(event: WheelEvent) {
 	<div v-if="session.isAdmin && !current" class="desk">
 		<header>
 			<h1>{{ page.label }}</h1>
-			<RouterLink v-if="last" :to="last.to" class="resume"
+			<RouterLink v-if="tabs.length" :to="admin" class="resume"
 				><UiIcon name="play" :size="16" />Продолжить</RouterLink
 			>
 		</header>

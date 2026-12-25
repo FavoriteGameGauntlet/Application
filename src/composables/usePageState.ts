@@ -46,20 +46,9 @@ export function providePageState() {
 		{ flush: 'sync' },
 	)
 	watch(
-		[() => route.fullPath, () => session.season?.access.canRead],
-		() => {
-			const name = route.name
-			if (name === RouteName.Login) {
-				session.clearPageState()
-				return
-			}
-			if (
-				name &&
-				route.meta.admin &&
-				session.isAdmin &&
-				session.season?.access.canRead
-			)
-				admin.value = name === RouteName.AdminWheel ? route.fullPath : { name }
+		() => route.name,
+		(name) => {
+			if (name === RouteName.Login) session.clearPageState()
 		},
 		{ immediate: true },
 	)

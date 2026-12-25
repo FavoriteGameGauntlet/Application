@@ -1,39 +1,37 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
 import TopbarControls from './TopbarControls.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiIconButton from './ui/UiIconButton.vue'
 import { RouteName } from '../router/routeNames'
 import { useMiniModeStore } from '../stores/miniModeStore'
 import { useSessionStore } from '../stores/sessionStore'
-import { partyInterface } from '../interface/application'
+import { interfacePages, partyInterface } from '../interface/application'
 import { partyRoleLabel } from '../utils/partyRole'
-
 import AppLogo from './AppLogo.vue'
+
 defineProps<{ inParty?: boolean; admin?: boolean }>()
-const router = useRouter()
 const miniModeStore = useMiniModeStore()
 const sessionStore = useSessionStore()
 </script>
 
 <template>
 	<header class="topbar">
-		<div
-			v-if="!inParty || admin"
-			class="topbar__brand"
-			:class="{ 'topbar__brand--admin': admin }"
-		>
-			<AppLogo :height="32" home-link />
-		</div>
-		<button
-			v-if="inParty"
+		<AppLogo v-if="!inParty" :height="32" home-link />
+		<RouterLink
+			v-else-if="sessionStore.season"
 			class="season"
-			type="button"
-			title="Сменить партию"
-			@click="router.push({ name: RouteName.Parties })"
+			:to="{ name: RouteName.Home }"
+			:title="interfacePages.home.label"
+			:aria-label="sessionStore.season.name + ', ' + interfacePages.home.label"
 		>
-			<span>{{ sessionStore.season?.name }}</span>
-		</button>
+			<AppLogo
+				v-if="admin"
+				class="season__logo"
+				:height="32"
+				aria-hidden="true"
+			/>
+			<span class="season__name">{{ sessionStore.season.name }}</span>
+		</RouterLink>
 
 		<UiBadge v-if="inParty && sessionStore.season" tone="navy">{{
 			partyRoleLabel[sessionStore.season.role]
@@ -67,15 +65,6 @@ const sessionStore = useSessionStore()
 	border-bottom: 1px solid var(--border-subtle);
 }
 
-.topbar__brand {
-	display: flex;
-	flex: none;
-}
-
-.topbar__brand--admin {
-	width: calc(var(--sidebar-w) - var(--space-3));
-}
-
 .topbar__spacer {
 	flex: 1;
 }
@@ -90,6 +79,7 @@ const sessionStore = useSessionStore()
 	font: var(--type-h4);
 	letter-spacing: var(--tracking-display);
 	text-transform: uppercase;
+	text-decoration: none;
 	color: var(--text-strong);
 	background: transparent;
 	border-radius: var(--radius-sm);
@@ -97,13 +87,17 @@ const sessionStore = useSessionStore()
 	transition: background 120ms ease-out;
 }
 
-.season span {
+.season__logo {
+	width: var(--sidebar-w);
+}
+
+.season__name {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.season:hover {
+.season:is(:hover, :focus-visible) {
 	background: var(--surface-sunken);
 }
 
