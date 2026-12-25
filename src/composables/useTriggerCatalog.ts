@@ -13,6 +13,7 @@ import { useToastStore } from '../stores/toastStore'
 import { triggerEventText } from '../utils/perkTrigger'
 import {
 	gameEndStateLabels,
+	triggerIcon,
 	subjectKind,
 	subjectLabels,
 	triggerSubject,
@@ -149,6 +150,7 @@ export function useTriggerCatalog() {
 			groups.push({
 				options: rewards.list.map((r) => ({
 					value: String(r.id),
+					icon: triggerIcon(r.trigger.eventKind),
 					label: triggerEventText(r.trigger, nameOf(r.trigger)),
 					hint: r.entries.map((e) => e.name).join(', '),
 				})),

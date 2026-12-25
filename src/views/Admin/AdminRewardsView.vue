@@ -32,6 +32,7 @@ import { useRewardsStore } from '../../stores/rewardsStore'
 import { useToastStore } from '../../stores/toastStore'
 import {
 	triggerEventLabel,
+	triggerIcon,
 	triggerKey,
 	triggerSubject,
 	subjectKind,
@@ -225,14 +226,17 @@ const compositionOptions = choices(
 	['points', 'С очками'],
 	['item', 'С предметами'],
 )
-const eventOptions = computed(() =>
-	choices(
-		...Array.from(
-			new Set(rewards.list.map((r) => r.trigger.eventKind)),
-			(k) => [k, triggerEventLabel(k)],
-		),
+const eventOptions = computed(() => [
+	{ value: '', label: 'Все' },
+	...Array.from(
+		new Set(rewards.list.map((r) => r.trigger.eventKind)),
+		(value) => ({
+			value,
+			label: triggerEventLabel(value),
+			icon: triggerIcon(value),
+		}),
 	),
-)
+])
 watch([eventOptions, isLoaded], ([opts]) => {
 	if (isLoaded.value && !opts.some((o) => o.value === category.value))
 		category.value = ''
@@ -272,6 +276,7 @@ const savedId = usePageState<number | string>('saved')
 		:editor-id="editing?.rule?.id"
 		:identify="(r) => r.id"
 		:name="(r) => triggerEventLabel(r.trigger.eventKind)"
+		:icon="(r) => triggerIcon(r.trigger.eventKind)"
 		:summary="(r) => filterLabel(r.trigger)"
 		:menu="menuOf"
 		:disabled-reason="
@@ -298,6 +303,7 @@ const savedId = usePageState<number | string>('saved')
 				v-model="category"
 				:active="!!category"
 				label="Событие"
+				:panel-width="330"
 				:options="eventOptions"
 			/>
 			<UiPicker

@@ -56,19 +56,21 @@ function condition(rule: EffectEndLeaf) {
 	const lines =
 		'triggers' in rule
 			? rule.triggers.map((t) => ({
+					icon: triggerIcon(t.eventKind),
 					text: triggerEventText(t, nameOf(t)),
 					skip: skipHint(t, t.cancel && nameOf(t.cancel)),
 					resource: triggerResource(t),
 				}))
-			: [{ text: 'Время действия', skip: '', resource: undefined }]
+			: [
+					{
+						icon: 'clock',
+						text: 'Время действия',
+						skip: '',
+						resource: undefined,
+					},
+				]
 	return {
 		lines,
-		icon:
-			'durationInSeconds' in rule
-				? 'clock'
-				: rule.triggers.length === 1
-					? triggerIcon(rule.triggers[0].eventKind)
-					: 'condition',
 		amount: amount(rule, state),
 		completed: state?.completed,
 		inactive: state && !state.completed && !state.active,
@@ -114,12 +116,13 @@ const groups = computed(() =>
 				class="condition"
 				:class="{ complete: row.completed, inactive: row.inactive }"
 			>
-				<UiIcon
-					:name="row.completed ? 'check-circle-2' : row.icon"
-					:size="17"
-				/>
 				<template v-for="(line, k) in row.lines" :key="k">
 					<small v-if="k">или</small>
+					<UiIcon
+						:name="row.completed ? 'check-circle-2' : line.icon"
+						:size="17"
+						first-line
+					/>
 					<strong v-bind="passive ? undefined : trigger(line.resource)">{{
 						line.text
 					}}</strong>
@@ -199,7 +202,7 @@ h3 {
 	grid-column: 2;
 }
 .condition > .ui-icon {
-	margin-top: 2px;
+	grid-column: 1;
 }
 .condition + .condition,
 .block:not(.nested) + .block:not(.nested) {

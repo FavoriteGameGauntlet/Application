@@ -111,7 +111,7 @@ onMounted(async () => {
 					:disabled="o.disabled"
 					@click="emit('select', o.value)"
 				>
-					<UiIcon v-if="o.icon" :name="o.icon" :size="18" />
+					<UiIcon v-if="o.icon" :name="o.icon" :size="18" first-line />
 					<span class="ui-option-list__text">
 						<span data-card-label>{{ o.label }}</span>
 						<UiCounter
@@ -170,6 +170,10 @@ onMounted(async () => {
 	color: var(--text-strong);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
+}
+
+.ui-option-list__option:has(> .ui-icon) {
+	padding-block: 10px;
 }
 
 .ui-option-list__option:enabled:hover,

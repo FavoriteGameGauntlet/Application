@@ -3,6 +3,7 @@ import { computed, toRef, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
 import type { InterfaceLocation } from '../../../interface/locations'
+import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
 import UiPageHeader from '../../../components/ui/UiPageHeader.vue'
 import UiScrollArea from '../../../components/ui/UiScrollArea.vue'
@@ -23,6 +24,7 @@ const props = defineProps<{
 	editorId?: number | string
 	inlineEditId?: number | string
 	name: (row: Row) => string
+	icon?: (row: Row) => string
 	summary?: (row: Row) => string | undefined
 	summaryBelow?: boolean
 	group?: (row: Row) => string
@@ -182,7 +184,13 @@ const empty = computed(
 						:aria-pressed="active"
 						@click="chosen = choice.id"
 					>
-						<span>{{ choice.name }}</span
+						<span :class="{ 'with-icon': icon }"
+							><UiIcon
+								v-if="icon"
+								:name="icon(choice.row)"
+								:size="18"
+								first-line
+							/>{{ choice.name }}</span
 						><small v-if="summary">{{ summary(choice.row) }}</small>
 					</button></UiRowMenu
 				>
@@ -199,7 +207,14 @@ const empty = computed(
 				>
 					<div class="head">
 						<slot name="heading" :row="choice.row"
-							><h2>{{ choice.name }}</h2></slot
+							><h2 :class="{ 'with-icon': icon }">
+								<UiIcon
+									v-if="icon"
+									:name="icon(choice.row)"
+									:size="22"
+									first-line
+								/>{{ choice.name }}
+							</h2></slot
 						>
 						<UiRowMenu
 							v-if="choice.menu"
@@ -247,6 +262,11 @@ const empty = computed(
 	font: var(--type-label);
 	overflow-wrap: anywhere;
 }
+.with-icon {
+	display: flex;
+	gap: var(--space-2);
+	min-width: 0;
+}
 .choice small {
 	color: var(--text-muted);
 	font: var(--type-caption);
@@ -289,6 +309,9 @@ h2 {
 	font: var(--type-h3);
 	margin: 0;
 	flex: 1 1 160px;
+}
+h2.with-icon {
+	flex-basis: max-content;
 }
 .details :deep(h3) {
 	font: var(--form-control-font);

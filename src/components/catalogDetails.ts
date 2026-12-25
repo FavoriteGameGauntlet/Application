@@ -18,6 +18,7 @@ import type {
 import type { useTriggerNames } from '../composables/useTriggerNames'
 import { formatSpanExact } from '../utils/format'
 import { itemConditionLabels } from '../utils/itemCondition'
+import { triggerIcon } from '../utils/eventTrigger'
 import { triggerEventText } from '../utils/perkTrigger'
 import { costChange, entryChange } from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
@@ -39,6 +40,7 @@ export type CatalogLink = {
 }
 
 export type Line = {
+	icon?: string
 	row?: ResourceActionRow
 	resource?: CardSource
 	label?: string
@@ -213,6 +215,7 @@ function recovery(
 	for (const trigger of triggers) {
 		lines.push({
 			resource: triggerResource(trigger),
+			icon: triggerIcon(trigger.eventKind),
 			label: triggerEventText(trigger, nameOf(trigger)),
 			...(trigger.action === 'add_charge'
 				? { amount: 1, text: 'заряд' }

@@ -237,7 +237,17 @@ const sections = computed(() => {
 				<EffectConditions v-if="s.plan" :plan="s.plan" :progress :user />
 				<dl v-else-if="s.recovery" class="recovery">
 					<div v-for="(line, i) in s.recovery" :key="i">
-						<dt v-bind="trigger(line.resource)">{{ line.label }}</dt>
+						<dt
+							v-bind="trigger(line.resource)"
+							:class="{ 'with-icon': line.icon }"
+						>
+							<UiIcon
+								v-if="line.icon"
+								:name="line.icon"
+								:size="16"
+								first-line
+							/>{{ line.label }}
+						</dt>
 						<dd>
 							<UiChange
 								v-if="line.amount != null"
@@ -492,6 +502,11 @@ dt,
 .recovery {
 	grid-template-columns: fit-content(58%) minmax(0, 1fr);
 	column-gap: var(--space-4);
+}
+.with-icon {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-2);
 }
 .recovery > div {
 	display: grid;

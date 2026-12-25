@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActionChoices from './ActionChoices.vue'
+import UiIcon from './ui/UiIcon.vue'
 import UiChange from './ui/UiChange.vue'
 import EffectConditions from './EffectConditions.vue'
 import { useTriggerNames } from '../composables/useTriggerNames'
@@ -176,7 +177,14 @@ const limits = computed(() =>
 								'line--labelled': line.label,
 							}"
 						>
-							<span v-if="line.label">{{ line.label }}</span>
+							<span v-if="line.label" :class="{ 'with-icon': line.icon }">
+								<UiIcon
+									v-if="line.icon"
+									:name="line.icon"
+									:size="16"
+									first-line
+								/>{{ line.label }}
+							</span>
 							<UiChange
 								v-if="line.amount != null"
 								class="amount"
@@ -264,6 +272,11 @@ h4 {
 	font: var(--form-control-font);
 	font-weight: var(--fw-bold);
 	color: var(--text-strong);
+}
+.with-icon {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-2);
 }
 .line--labelled {
 	display: grid;

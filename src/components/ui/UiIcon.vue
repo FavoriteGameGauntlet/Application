@@ -7,9 +7,16 @@ type Props = {
 	name: string
 	size?: number
 	color?: string
+	/** Align with the first line of a flex or grid label, even when it wraps. */
+	firstLine?: boolean
 }
 
-const { name, size = 20, color = 'currentColor' } = defineProps<Props>()
+const {
+	name,
+	size = 20,
+	color = 'currentColor',
+	firstLine,
+} = defineProps<Props>()
 
 const iconUrls = import.meta.glob<string>('../../assets/icons/**/*.svg', {
 	eager: true,
@@ -34,7 +41,12 @@ const iconStyle = computed(() => {
 	return {
 		width: drawnSize,
 		height: drawnSize,
-		margin: enlarge ? '-1px' : undefined,
+		alignSelf: firstLine ? 'start' : undefined,
+		margin: firstLine
+			? `calc((1lh - ${drawnSize}) / 2) ${enlarge ? '-1px' : '0'}`
+			: enlarge
+				? '-1px'
+				: undefined,
 		background: color,
 		'--ui-icon-url': `url("${iconUrl.value}")`,
 	}

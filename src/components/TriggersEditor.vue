@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import type {
 	EffectEndPlan,
-	EffectEndRule,
 	EffectEndLeaf,
 	GameTrigger,
 } from '../api-facade/contracts'
@@ -111,11 +110,14 @@ function problemAt(index: number, alternative?: number) {
 				p.alternative === alternative),
 	)
 }
-function icon(rule: EffectEndRule) {
-	if ('rules' in rule) return 'condition'
-	return 'durationInSeconds' in rule
-		? 'clock'
-		: triggerIcon(rule.triggers[0]?.eventKind ?? '')
+function eventLines(leaf: EffectEndLeaf) {
+	if ('durationInSeconds' in leaf)
+		return [{ text: 'Время действия', icon: 'clock', hint: '' }]
+	return leaf.triggers.map((t) => ({
+		text: triggerName(t),
+		icon: triggerIcon(t.eventKind),
+		hint: t.cancel ? catalog.hint(t) : '',
+	}))
 }
 function threshold(rule: EffectEndLeaf) {
 	if ('eventCount' in rule)
@@ -226,7 +228,7 @@ function removeAlternative() {
 				class="condition"
 				@click="emit('enter', step(ruleKind(rule), field, i, group))"
 			>
-				<UiIcon :name="icon(rule)" :size="18" />
+				<UiIcon v-if="'rules' in rule" name="condition" :size="18" first-line />
 				<span class="details">
 					<template v-if="'rules' in rule">
 						<strong>{{ rule.name || modeTitle(rule.mode) }}</strong>
@@ -239,22 +241,22 @@ function removeAlternative() {
 							:key="index"
 							class="leaf"
 						>
-							<span class="event-name">{{
-								'triggers' in leaf
-									? leaf.triggers.map(triggerName).join(' или ')
-									: 'Время действия'
-							}}</span>
-							<span class="threshold"
-								><strong>{{ threshold(leaf)[0] }}</strong
-								><span>{{ threshold(leaf)[1] }}</span></span
-							>
-							<template v-if="'triggers' in leaf"
-								><small
-									v-for="(t, j) in leaf.triggers.filter((t) => t.cancel)"
-									:key="j"
-									>{{ catalog.hint(t) }}</small
-								></template
-							>
+							<template v-for="(line, j) in eventLines(leaf)" :key="j">
+								<small v-if="j">или</small>
+								<span class="event-name">
+									<UiIcon
+										:name="line.icon"
+										:size="'rules' in rule ? 16 : 18"
+										first-line
+									/>
+									{{ line.text }}
+								</span>
+								<span v-if="!j" class="threshold">
+									<strong>{{ threshold(leaf)[0] }}</strong>
+									<span>{{ threshold(leaf)[1] }}</span>
+								</span>
+								<small v-if="line.hint">{{ line.hint }}</small>
+							</template>
 						</span>
 					</span>
 				</span>
@@ -292,7 +294,7 @@ function removeAlternative() {
 					@click="emit('enter', step('trigger', field, i))"
 				>
 					<span class="event-label"
-						><UiIcon :name="triggerIcon(t.eventKind)" :size="18" />{{
+						><UiIcon :name="triggerIcon(t.eventKind)" :size="18" first-line />{{
 							triggerName(t)
 						}}</span
 					>
@@ -351,10 +353,11 @@ function removeAlternative() {
 	gap: var(--space-5);
 }
 .conditions {
+	--icon-column: 30px;
 	display: grid;
 	min-width: 0;
 	grid-template-columns:
-		30px fit-content(14.25rem)
+		var(--icon-column) fit-content(15.75rem)
 		max-content max-content minmax(0, 1fr) 18px 22px;
 }
 .condition,
@@ -375,6 +378,7 @@ function removeAlternative() {
 	grid-column: 1/-1;
 }
 .condition {
+	font: 600 16px/1.45 var(--font-body);
 	align-items: center;
 	padding: 15px 0;
 	text-align: left;
@@ -387,10 +391,6 @@ function removeAlternative() {
 .condition:hover {
 	background: var(--surface-page);
 	border-radius: var(--radius-sm);
-}
-.condition > .ui-icon:first-child {
-	align-self: start;
-	margin-top: 3px;
 }
 .condition > .ui-icon:last-child {
 	grid-column: -2;
@@ -428,9 +428,24 @@ function removeAlternative() {
 	overflow-wrap: anywhere;
 	min-width: 0;
 }
+.event-name {
+	display: flex;
+	align-items: baseline;
+	grid-column: 1;
+	margin-inline-start: calc(-1 * var(--icon-column));
+	gap: calc(var(--icon-column) - 18px);
+}
 .group .event-name {
+	margin-inline-start: 0;
+	gap: var(--space-2);
 	font: 500 15px/1.45 var(--font-body);
 	color: var(--text-body);
+}
+.event-name .ui-icon {
+	color: var(--text-muted);
+}
+.group .leaf small {
+	padding-inline-start: calc(16px + var(--space-2));
 }
 .details small,
 .empty {
@@ -456,8 +471,9 @@ function removeAlternative() {
 }
 @container (width<400px) {
 	.conditions {
+		--icon-column: 26px;
 		grid-template-columns:
-			26px fit-content(12rem)
+			var(--icon-column) fit-content(12rem)
 			max-content max-content minmax(0, 1fr) 12px 18px;
 	}
 	.threshold {
@@ -466,6 +482,8 @@ function removeAlternative() {
 	.leaves.group::before {
 		left: -18px;
 	}
+	.condition,
+	.details > strong,
 	.event-name,
 	.group .event-name,
 	.threshold {

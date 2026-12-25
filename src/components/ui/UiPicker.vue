@@ -81,8 +81,8 @@ function onSelect(value: string) {
 			@keydown.down.prevent="open = true"
 			@click="open = !open"
 		>
-			<UiIcon v-if="chosen?.icon" :name="chosen.icon" :size="18" />
 			<span class="ui-picker__text" :class="{ 'ui-picker__text--ph': !chosen }">
+				<UiIcon v-if="chosen?.icon" :name="chosen.icon" :size="18" first-line />
 				<span class="ui-picker__label" data-card-label>{{
 					chosen?.label ?? placeholder
 				}}</span>
@@ -178,6 +178,15 @@ function onSelect(value: string) {
 .ui-picker__text {
 	flex: 1;
 	min-width: 0;
+}
+
+.ui-picker__text:has(> .ui-icon) {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: var(--space-2);
+}
+.ui-picker__text > .ui-icon ~ * {
+	grid-column: 2;
 }
 
 .ui-picker__label,
