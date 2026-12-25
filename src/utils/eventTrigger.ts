@@ -6,47 +6,40 @@ import type {
 	CancelTrigger,
 } from '../api-facade/contracts'
 
-const eventIcons: Record<string, string> = {
-	exchange_used: 'exchange',
-	wheel_row_applied: 'wheel',
-	manual_granted: 'pencil',
-	reward_granted: 'rewards-cup',
-}
-
-function group(title: string, icon: string, labels: Record<string, string>) {
+function group(title: string, labels: Record<string, string>) {
 	return {
 		title,
 		options: Object.entries(labels).map(([value, label]) => ({
 			value,
 			label,
-			icon: eventIcons[value] ?? icon,
+			icon: 'trigger-' + value.replaceAll('_', '-'),
 		})),
 	}
 }
 
 export const triggerEventGroups = [
-	group('Очки', 'points-stack', {
+	group('Очки', {
 		point_changed: 'Очки изменились',
 		point_increased: 'Очки увеличились',
 		point_decreased: 'Очки уменьшились',
 	}),
-	group('Игры', 'gamepad-2', {
+	group('Игры', {
 		game_started: 'Игра началась',
 		game_time_changed: 'Изменилось игровое время',
 		game_ended: 'Игра закончилась',
 	}),
-	group('Таймеры', 'clock', {
+	group('Таймеры', {
 		timer_created: 'Таймер создан',
 		timer_ended: 'Завершился таймер',
 	}),
-	group('Предметы', 'item-potion', {
+	group('Предметы', {
 		item_added: 'Получен предмет',
 		item_uses_changed: 'Использован предмет',
 		item_removed: 'Предмет удалён',
 		item_transferred: 'Предмет передан',
 		item_limit_reached: 'Предмет не поместился',
 	}),
-	group('Перки', 'perk-wing', {
+	group('Перки', {
 		perk_added: 'Получен перк',
 		perk_charge_added: 'Получен заряд перка',
 		perk_charge_completed: 'Получен последний заряд перка',
@@ -59,12 +52,12 @@ export const triggerEventGroups = [
 		perk_removed: 'Перк удалён',
 		perk_transferred: 'Перк передан',
 	}),
-	group('Эффекты', 'effect-hourglass', {
+	group('Эффекты', {
 		effect_added: 'Получен эффект',
 		effect_removed: 'Эффект удалён',
 		effect_transferred: 'Эффект передан',
 	}),
-	group('Другие события', 'bolt', {
+	group('Другие события', {
 		exchange_used: 'Обмен',
 		wheel_row_applied: 'Применён результат колеса',
 		manual_granted: 'Ручное изменение',
@@ -76,7 +69,8 @@ const events = new Map(
 )
 export const triggerEventLabel = (kind: string) =>
 	events.get(kind)?.label ?? (kind || 'Выбери событие')
-export const triggerIcon = (kind: string) => events.get(kind)?.icon ?? 'bolt'
+export const triggerIcon = (kind: string) =>
+	events.get(kind)?.icon ?? 'trigger-event'
 
 export const gameEndStateLabels: Record<GameEndState, string> = {
 	completed: 'Пройдена',

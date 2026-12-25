@@ -44,9 +44,9 @@ function threshold(plan?: EffectEndPlan | null) {
 	if (!plan?.rules.length) return { text: 'Пока не снимут' }
 	const [rule] = plan.rules
 	if (plan.rules.length > 1)
-		return { text: modeTitle(plan.mode), icon: 'condition' }
+		return { text: modeTitle(plan.mode), icon: 'trigger-group' }
 	if ('rules' in rule)
-		return { text: rule.name || modeTitle(rule.mode), icon: 'condition' }
+		return { text: rule.name || modeTitle(rule.mode), icon: 'trigger-group' }
 	if ('durationInSeconds' in rule)
 		return { text: formatSpanExact(rule.durationInSeconds), icon: 'clock' }
 	const trigger = rule.triggers.length === 1 ? rule.triggers[0] : undefined
@@ -60,7 +60,7 @@ function threshold(plan?: EffectEndPlan | null) {
 				: 'событие'
 	return {
 		text: quantity(rule.eventCount, unit),
-		icon: trigger ? triggerIcon(trigger.eventKind) : 'condition',
+		icon: trigger ? triggerIcon(trigger.eventKind) : 'trigger-event',
 	}
 }
 

@@ -125,13 +125,13 @@ const expandable = computed(() => content.expanded !== undefined)
 			v-for="(fact, index) in content.facts"
 			:key="index"
 			class="fact"
-			:class="{ condition: fact.icon === 'condition' && !fact.skip }"
+			:class="{ condition: fact.icon === 'trigger-group' && !fact.skip }"
 			:aria-label="fact.label"
 		>
 			<UiIcon v-if="fact.icon" :name="fact.icon" :size="15" />
 			<span>{{ fact.text }}</span>
 			<UiBadge v-if="fact.skip"
-				><UiIcon name="shield" :size="13" />Пропуск</UiBadge
+				><UiIcon name="trigger-skip" :size="13" />Пропуск</UiBadge
 			>
 		</span>
 	</component>

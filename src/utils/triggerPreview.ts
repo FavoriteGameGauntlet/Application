@@ -295,7 +295,7 @@ export function previewStep(
 			record(
 				key,
 				name ? 'Заряды «' + name + '»' : 'Заряды',
-				'bolt',
+				triggerIcon(eventKind),
 				before,
 				after,
 				after - before,
@@ -305,7 +305,7 @@ export function previewStep(
 				record(
 					useKey,
 					name ? 'Применения «' + name + '»' : 'Применения',
-					'perk-wing',
+					triggerIcon(complete ? 'perk_use_granted' : 'perk_uses_changed'),
 					left,
 					left + Number(complete),
 					Number(complete),

@@ -147,14 +147,14 @@ function removeAlternative() {
 			<FormPageLink
 				@click="emit('enter', step('condition', field, undefined, group), true)"
 				><span class="event-label"
-					><UiIcon name="bolt" :size="18" />Событие</span
+					><UiIcon name="trigger-event" :size="18" />Событие</span
 				></FormPageLink
 			>
 			<FormPageLink
 				v-if="group == null"
 				@click="emit('enter', step('conditionGroup', field), true)"
 				><span class="event-label"
-					><UiIcon name="condition" :size="18" />Группа условий</span
+					><UiIcon name="trigger-group" :size="18" />Группа условий</span
 				></FormPageLink
 			>
 		</div>
@@ -228,7 +228,12 @@ function removeAlternative() {
 				class="condition"
 				@click="emit('enter', step(ruleKind(rule), field, i, group))"
 			>
-				<UiIcon v-if="'rules' in rule" name="condition" :size="18" first-line />
+				<UiIcon
+					v-if="'rules' in rule"
+					name="trigger-group"
+					:size="18"
+					first-line
+				/>
 				<span class="details">
 					<template v-if="'rules' in rule">
 						<strong>{{ rule.name || modeTitle(rule.mode) }}</strong>
@@ -317,7 +322,7 @@ function removeAlternative() {
 			>
 			<UiFormSection v-if="related.length" title="Что пропускают эффекты">
 				<span v-for="(item, i) in related" :key="i" class="fact"
-					><UiIcon name="shield" :size="18" />{{ item.name
+					><UiIcon name="trigger-skip" :size="18" />{{ item.name
 					}}<small>{{ item.hint }}</small></span
 				>
 			</UiFormSection>

@@ -131,7 +131,7 @@ function rowContent(entry: Entry): ResourceRowContent {
 	if (view === 'perks' && entry.ability?.triggers.length)
 		facts.push({
 			text: quantity(entry.ability.triggers.length, 'событие'),
-			icon: 'bolt',
+			icon: 'trigger-event',
 		})
 	return {
 		name: entry.name,
