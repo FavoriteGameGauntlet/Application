@@ -42,7 +42,7 @@ const items: NavItem[] = [
 		alsoActiveOn: [RouteName.UserDetail],
 	},
 	{ icon: 'resources-chest', name: RouteName.Resources },
-	{ icon: 'clock', name: RouteName.History },
+	{ icon: 'nav-history', name: RouteName.History },
 	{ icon: 'exchange', name: RouteName.Exchanges },
 	{ icon: 'catalog', name: RouteName.Catalog },
 ]
@@ -80,7 +80,7 @@ const isActive = (item: NavItem) =>
 			:title="hint(pages.manual.label)"
 			@click="manualStore.startFree()"
 		>
-			<UiIcon name="pencil" :size="18" />
+			<UiIcon name="nav-manual-change" :size="18" />
 			<span class="label">{{ pages.manual.label }}</span>
 		</button>
 
