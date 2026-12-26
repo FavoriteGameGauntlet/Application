@@ -22,6 +22,7 @@ import { useToastStore } from './toastStore'
 type FixDraft = {
 	kind: 'fix'
 	entry: JournalEntry
+	expanded: boolean
 	/** the initial recipient of the correction */
 	user: Login
 }
@@ -81,6 +82,12 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 				)),
 	)
 
+	const session = useSessionStore()
+	const canCorrect = computed(() => session.isAdmin && !session.isReadOnly)
+	const canEdit = computed(() =>
+		draft.value?.kind === 'fix' ? canCorrect.value : canAccess.value,
+	)
+
 	const resolveReplacement = (accepted: boolean) => {
 		const answer = replacementAnswer
 		replacementAnswer = undefined
@@ -137,12 +144,12 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 	)
 
 	const startFix = async (entry: JournalEntry) => {
-		if (!canAccess.value) return
+		if (!canCorrect.value) return
 		if (draft.value?.kind === 'fix' && draft.value.entry.id === entry.id) {
 			await router.push({ name: RouteName.Manual })
 			return
 		}
-		if (!(await confirmReplacement()) || !canAccess.value) return
+		if (!(await confirmReplacement()) || !canCorrect.value) return
 
 		const logins = useMembersStore().users.map((p) => p.login)
 		const actor = logins.includes(entry.actorLogin)
@@ -155,6 +162,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 
 		setDraft({
 			kind: 'fix',
+			expanded: false,
 			entry,
 			user: actor ?? affected ?? useSessionStore().login,
 		})
@@ -181,7 +189,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 	const startFree = async () => {
 		if (!canAccess.value) return
 
-		if (!draft.value) setDraft({ kind: 'free' })
+		if (!draft.value || !canEdit.value) setDraft({ kind: 'free' })
 
 		await router.push({ name: RouteName.Manual })
 	}
@@ -220,14 +228,13 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		const current = draft.value
 		const toast = useToastStore()
 
-		if (!current || !canAccess.value || applying.value) return
+		if (!current || !canEdit.value || applying.value) return
 
 		applying.value = true
 		try {
-			await api.manual.apply({
-				changes,
-				...(current.kind === 'fix' && { correctsEntryId: current.entry.id }),
-			})
+			if (current.kind === 'fix')
+				await api.manual.correct(current.entry.id, changes)
+			else await api.manual.apply(changes)
 		} catch (e) {
 			toast.error(e)
 			return
@@ -259,6 +266,8 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 		draft,
 		applying,
 		canAccess,
+		canCorrect,
+		canEdit,
 		canClear,
 		clear,
 		replacing,

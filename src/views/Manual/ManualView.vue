@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { useResourceCard, historyCard } from '../../composables/useResourceCard'
+import { useResourceCard } from '../../composables/useResourceCard'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Login, ManualChange } from '../../api-facade/contracts'
+import type {
+	Login,
+	ManualChange,
+	JournalEntry,
+} from '../../api-facade/contracts'
 import ChangeList from '../../components/ChangeList.vue'
 import { actionTags } from '../../components/catalogTable'
-import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
+import HistoryFeed from '../../components/HistoryFeed.vue'
+import { useHistoryChain } from '../../composables/useHistoryChain'
+import { correctionEvents } from '../../utils/correctionEvents'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import ResourceChangeRow, {
@@ -21,7 +27,6 @@ import { RouteName } from '../../router/routeNames'
 import { useManualStore, type ManualRow as Row } from '../../stores/manualStore'
 import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { formatMoment } from '../../utils/format'
 import { usesCounter } from '../../utils/formatResource'
 import { countItems } from '../../utils/userItems'
 import manualHeaderUrl from './manual-header.svg?no-inline'
@@ -387,9 +392,22 @@ const hiddenSource = computed(() => {
 		!resourcesStore.visiblePointIds.has(current.entry.subjectId)
 	)
 })
+const sourceId = computed(() =>
+	draft.value?.kind === 'fix' && !hiddenSource.value && manualStore.canCorrect
+		? draft.value.entry.id
+		: undefined,
+)
+const { chain, pending, failed, retry } = useHistoryChain(() => sourceId.value)
+const sources = computed(() => {
+	const id = sourceId.value
+	return id === undefined ? [] : correctionEvents(chain.value, id)
+})
+function openSource(entry: JournalEntry) {
+	void router.push({ name: RouteName.History, query: { event: entry.id } })
+}
 const canApply = computed(
 	() =>
-		!hiddenSource.value &&
+		(draft.value?.kind !== 'fix' || sources.value.length > 0) &&
 		views.value.length > 0 &&
 		views.value.every(({ result }) => result.complete && !result.error),
 )
@@ -420,7 +438,7 @@ onMounted(async () => {
 	const current = draft.value
 
 	// the form was restored after a restart, there is nothing to change
-	if (!current || !manualStore.canAccess) {
+	if (!current || !manualStore.canEdit) {
 		router.replace({ name: RouteName.Home })
 		return
 	}
@@ -435,7 +453,7 @@ onMounted(async () => {
 })
 
 watch(
-	() => manualStore.canAccess,
+	() => manualStore.canEdit,
 	(allowed) => {
 		if (!allowed) manualStore.close()
 	},
@@ -444,7 +462,7 @@ watch(
 
 <template>
 	<div
-		v-if="draft && manualStore.canAccess"
+		v-if="draft && manualStore.canEdit"
 		class="manual"
 		:class="{ 'manual--wheel': draft.kind === 'wheel' }"
 	>
@@ -489,6 +507,48 @@ watch(
 			</UiScrollArea>
 		</div>
 
+		<section
+			v-if="draft.kind === 'fix'"
+			class="card source"
+			:aria-label="pages.manual.children.sources.label"
+		>
+			<div v-if="pending" class="card__empty" role="status">
+				Загрузка исходных событий…
+			</div>
+			<div v-else-if="failed" class="card__empty" role="status">
+				Не удалось загрузить исходные события
+				<UiButton variant="outline" size="sm" @click="retry"
+					>Повторить</UiButton
+				>
+			</div>
+			<div v-else-if="!sources.length" class="card__empty" role="status">
+				Исходная запись недоступна
+			</div>
+			<template v-else>
+				<UiTableHeader
+					class="source__head"
+					as="button"
+					:title="pages.manual.children.sources.label"
+					:count="sources.length"
+					count-label="Количество событий"
+					:aria-expanded="draft.expanded"
+					aria-controls="source-events"
+					@click="draft.expanded = !draft.expanded"
+				>
+					<template #actions
+						><UiIcon class="source__arrow" name="chevron-down" :size="18"
+					/></template>
+				</UiTableHeader>
+				<div v-show="draft.expanded" id="source-events" class="source__panel">
+					<HistoryFeed
+						:entries="sources"
+						:selected="draft.entry"
+						@select="openSource"
+					/>
+				</div>
+			</template>
+		</section>
+
 		<section class="card card--changes" aria-labelledby="changes-title">
 			<UiTableHeader
 				:title="pages.manual.children.changes.label"
@@ -504,37 +564,7 @@ watch(
 			/>
 
 			<UiScrollArea ref="editor" remember="rows" class="card__rows">
-				<div v-if="hiddenSource" class="card card--quiet">
-					Исходная запись скрыта
-				</div>
-				<div v-else-if="draft.kind === 'fix'" class="card card--quiet">
-					<div class="card__label">Исходная запись</div>
-					<div class="entry entry--head">
-						<span>Когда</span>
-						<span>Инициатор</span>
-						<span>Событие</span>
-					</div>
-					<div class="entry">
-						<span class="entry__time">{{
-							formatMoment(draft.entry.createdDate)
-						}}</span>
-						<span class="entry__who">
-							<span class="entry__actor-row">
-								<span class="entry__actor">{{
-									membersStore.nameOf(draft.entry.actorLogin)
-								}}</span>
-							</span>
-						</span>
-						<span class="entry__changes">
-							<HistoryEventSummary
-								:entry="draft.entry"
-								:card="trigger(historyCard(draft.entry))"
-							/>
-						</span>
-					</div>
-				</div>
-
-				<div v-else-if="draft.kind === 'use'" class="hero">
+				<div v-if="draft.kind === 'use'" class="hero">
 					<span class="hero__accent"></span>
 					<span class="card__label">{{ useLabels[draft.source] }}</span>
 					<span class="hero__name" v-bind="trigger(draft.resource)">{{
@@ -704,21 +734,63 @@ watch(
 	--end-inset: max(0px, var(--space-4) - (100cqi - 100%));
 }
 
-.card--quiet,
 .card__rows .hero {
 	margin: var(--space-4);
 	margin-inline-end: var(--end-inset);
 }
 
-.card--quiet {
+.source__head {
+	width: 100%;
+	text-align: start;
+	color: var(--text-muted);
+	background: var(--surface-card);
+	cursor: pointer;
+}
+
+.source__head :deep(.table-header__line) {
+	font: var(--type-h4);
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--text-strong);
+}
+.source__head:hover {
 	background: var(--surface-sunken);
-	box-shadow: none;
+}
+.source__head:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
 }
 
-.card--quiet .entry--head {
-	background: transparent;
+.source__head[aria-expanded='true'] .source__arrow {
+	transform: rotate(180deg);
 }
 
+.source__panel {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.source {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	min-height: 66px;
+	max-height: clamp(196px, calc(100dvh - 525px), 360px);
+}
+
+.source + .card--changes {
+	flex: 1 0 220px;
+}
+@media (max-height: 720px) {
+	.manual:has(.source) {
+		gap: 8px;
+		min-height: 540px;
+	}
+	.source + .card--changes {
+		flex-basis: 200px;
+	}
+}
 .card__label {
 	padding: 12px 16px 8px;
 	font: var(--type-label);
