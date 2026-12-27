@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import ChangeList from './ChangeList.vue'
 import CatalogRelations from './CatalogRelations.vue'
-import { actionDraft, actionsField } from '../utils/actionDraft'
 import ActionChoices from './ActionChoices.vue'
 import { useTriggerNames } from '../composables/useTriggerNames'
 import type { EffectEndProgress } from '../api-facade/contracts'
@@ -173,18 +172,7 @@ const sections = computed(() => {
 </script>
 <template>
 	<section class="details" :aria-label="catalogInterface.card.label">
-		<ActionPreviewDialog
-			v-if="preview"
-			:field="{
-				...actionsField('entries'),
-				actionPreview: () => ({
-					wheelCost: wheelGroup?.cost ?? [],
-					manual: entry.isManualChange,
-				}),
-			}"
-			:values="{ name: entry.name, entries: actionDraft(entry) }"
-			@close="preview = false"
-		/>
+		<ActionPreviewDialog v-if="preview" :entry @close="preview = false" />
 		<UiScrollArea
 			ref="body"
 			:remember="
