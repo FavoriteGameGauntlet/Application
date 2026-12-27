@@ -1,11 +1,12 @@
 import type {
 	Condition,
+	PointComparison,
 	PointModifierRow,
 	PointType,
 } from '../api-facade/contracts'
 
 export const conditionComparisons: Record<
-	Condition['comparison'],
+	PointComparison,
 	{ label: string; symbol: string }
 > = {
 	gt: { label: 'Больше', symbol: '>' },
@@ -26,8 +27,8 @@ export const grantModifierConflict = (
 	conditions: Condition[],
 	points: PointType[],
 ) => {
-	const condition = conditions.find((c) =>
-		modifiesPoint(modifiers, c.pointTypeId),
+	const condition = conditions.find(
+		(c) => c.kind === 'points' && modifiesPoint(modifiers, c.pointTypeId),
 	)
 	if (!condition) return undefined
 	const point = points.find((p) => p.id === condition.pointTypeId)

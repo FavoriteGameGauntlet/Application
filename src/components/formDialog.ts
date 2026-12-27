@@ -126,7 +126,7 @@ export type FormProblem = {
 	option?: number
 	bound?: 'min' | 'max'
 	row?: number
-	cell?: 'target' | 'amount'
+	cell?: 'target' | 'amount' | 'who'
 	condition?: 'condition' | 'time' | 'conditionGroup'
 	control?: 'event' | 'subject' | 'skip' | 'count' | 'duration'
 	alternative?: number

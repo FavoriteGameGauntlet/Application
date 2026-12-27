@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useConditionsStore } from './conditionsStore'
 import { api } from '../api-facade/api'
 import type {
 	AdminExchange,
@@ -51,6 +52,7 @@ export const useAdminCatalogStore = defineStore(StoreName.AdminCatalog, () => {
 			api.resources.catalog('effects'),
 			api.exchanges.list(),
 			resources.loadPointTypes(),
+			useConditionsStore().load(),
 		])
 
 		targets.value = {

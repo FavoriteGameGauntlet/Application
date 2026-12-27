@@ -100,7 +100,7 @@ function actionName(entry: ResourceActionRow) {
 						: `Удалить «${names}» у ${owner}`
 				return (
 					`Скопировать «${names}» у ${owner}` +
-					(entry.recipients?.automatic
+					(entry.recipients
 						? ' ' + recipientLabel(entry)
 						: entry.target === 'chosen'
 							? ` для ${targets}`
@@ -111,11 +111,8 @@ function actionName(entry: ResourceActionRow) {
 	}
 	const change = exchangeChange(entry, resources.pointTypes, targets)
 	if (isTransfer(entry)) return change.text
-	if (entry.recipients?.automatic) return changeText(change)
-	return (
-		changeText({ ...change, chosen: false }) +
-		(targets ? ` для ${targets}` : '')
-	)
+	if (entry.recipients) return changeText(change) + ' ' + recipientLabel(entry)
+	return changeText(change) + (targets ? ` для ${targets}` : '')
 }
 const confirming = ref(false)
 const busy = ref(false)

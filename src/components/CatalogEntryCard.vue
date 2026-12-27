@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import ChangeList from './ChangeList.vue'
+import CatalogRelations from './CatalogRelations.vue'
+import { actionDraft, actionsField } from '../utils/actionDraft'
 import ActionChoices from './ActionChoices.vue'
 import { useTriggerNames } from '../composables/useTriggerNames'
 import type { EffectEndProgress } from '../api-facade/contracts'
 import EffectConditions from './EffectConditions.vue'
 import UiChange from './ui/UiChange.vue'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 import UiIcon from './ui/UiIcon.vue'
 import {
+	recipientOf,
+	excludesOwner,
 	price,
 	wheelFacts,
 	catalogSections,
@@ -15,7 +20,7 @@ import {
 	type CatalogLink,
 } from './catalogDetails'
 import {
-	catalogIcon,
+	actionTags,
 	type CatalogCardEntry,
 	type CatalogCardView,
 	entryRecipient,
@@ -34,6 +39,10 @@ import UiBadge from './ui/UiBadge.vue'
 import { quantity } from '../utils/quantity'
 import { formatPointValue } from '../utils/format'
 
+const ActionPreviewDialog = defineAsyncComponent(
+	() => import('./ActionPreviewDialog.vue'),
+)
+const preview = ref(false)
 const {
 	view,
 	entry,
@@ -106,6 +115,7 @@ const facts = computed<
 })
 
 type LineGroup = {
+	excludesOwner?: boolean
 	label: string
 	lines: Line[]
 }
@@ -131,8 +141,15 @@ const sections = computed(() => {
 					? entryRecipient(row)
 					: ''
 			let group = groups.at(-1)
-			if (!group || group.label !== label) {
-				group = { label, lines: [] }
+			if (
+				!group ||
+				group.label !== label ||
+				(outcome.value &&
+					group.lines[0]?.row?.recipients?.conditionId !==
+						row?.recipients?.conditionId) ||
+				group.excludesOwner !== line.excludesOwner
+			) {
+				group = { label, excludesOwner: line.excludesOwner, lines: [] }
 				groups.push(group)
 			}
 			group.lines.push(line)
@@ -156,6 +173,18 @@ const sections = computed(() => {
 </script>
 <template>
 	<section class="details" :aria-label="catalogInterface.card.label">
+		<ActionPreviewDialog
+			v-if="preview"
+			:field="{
+				...actionsField('entries'),
+				actionPreview: () => ({
+					wheelCost: wheelGroup?.cost ?? [],
+					manual: entry.isManualChange,
+				}),
+			}"
+			:values="{ name: entry.name, entries: actionDraft(entry) }"
+			@close="preview = false"
+		/>
 		<UiScrollArea
 			ref="body"
 			:remember="
@@ -172,7 +201,20 @@ const sections = computed(() => {
 				><UiBadge v-if="pointVisibilityBadge(entry)">{{
 					pointVisibilityBadge(entry)
 				}}</UiBadge>
-				<slot />
+				<div
+					v-if="outcome && entry.entries?.length && $slots.default"
+					class="entry-actions"
+				>
+					<UiButton
+						variant="ghost"
+						icon="eye"
+						type="button"
+						@click="preview = true"
+						>Предпросмотр</UiButton
+					>
+					<slot />
+				</div>
+				<slot v-else />
 			</CatalogIdentity>
 			<p v-if="entry.description" class="description">
 				{{ entry.description }}
@@ -248,11 +290,32 @@ const sections = computed(() => {
 						</dd>
 					</div>
 				</dl>
-				<div v-else class="groups">
-					<ActionChoices v-if="s.selection" :list="s.selection" />
+				<div
+					v-else
+					class="groups"
+					:class="{ 'recipient-groups': outcome && s.groups.length }"
+				>
+					<ActionChoices v-if="s.selection" :list="s.selection">
+						<template v-if="outcome" #rows="{ rows }">
+							<div class="groups recipient-groups">
+								<div v-for="(row, k) in rows" :key="k" class="changes">
+									<span class="quiet"
+										>{{ recipientOf(row)
+										}}<small v-if="excludesOwner(row)"
+											>Кроме владельца</small
+										></span
+									>
+									<ChangeList :changes="actionTags([row])" />
+								</div>
+							</div>
+						</template>
+					</ActionChoices>
 					<p v-if="s.note" class="quiet">{{ s.note }}</p>
 					<div v-for="(group, i) in s.groups" :key="i" class="changes">
-						<span v-if="group.label" class="quiet">{{ group.label }}</span>
+						<span v-if="group.label" class="quiet"
+							>{{ group.label
+							}}<small v-if="group.excludesOwner">Кроме владельца</small></span
+						>
 						<div class="values" :class="{ stack: s.note }">
 							<template v-for="(line, j) in group.lines" :key="j">
 								<UiChange v-if="line.amount != null" :change="line" /><strong
@@ -290,45 +353,51 @@ const sections = computed(() => {
 					>
 				</div>
 			</section>
-			<section
+			<CatalogRelations
 				v-for="group in links"
 				:key="group.title"
-				class="section related"
-			>
-				<h3>{{ group.title }}</h3>
-				<div class="relations">
-					<div v-for="(link, i) in group.rows" :key="i" class="relation">
-						<span
-							class="source-icon"
-							role="img"
-							:title="link.iconLabel"
-							:aria-label="link.iconLabel"
-						>
-							<UiIcon :name="catalogIcon(link.view)" :size="16" />
-						</span>
-						<template v-for="(change, j) in link.changes" :key="j">
-							<UiChange class="related-amount" :change="change.amount" />
-							<div v-if="j === 0 || change.who" class="source">
-								<template v-if="j === 0">
-									<strong v-bind="trigger(link.from)">{{ link.name }}</strong>
-									<span v-if="link.context" class="meta">{{
-										link.context
-									}}</span>
-								</template>
-								<span v-if="change.who" class="meta">{{ change.who }}</span>
-								<span v-if="j === 0 && link.note" class="meta">{{
-									link.note
-								}}</span>
-							</div>
-						</template>
-					</div>
-				</div>
-			</section>
+				:title="group.title"
+				:rows="group.rows"
+			/>
 			<slot name="inventory" />
 		</UiScrollArea>
 	</section>
 </template>
 <style scoped>
+.entry-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+}
+.groups.recipient-groups {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	row-gap: 0;
+}
+.recipient-groups .changes {
+	align-items: center;
+	padding-block: 10px;
+}
+.recipient-groups .changes + .changes {
+	border-top: 1px solid var(--border-subtle);
+}
+.recipient-groups .changes:first-child {
+	padding-top: 0;
+}
+.recipient-groups .changes:last-child {
+	padding-bottom: 0;
+}
+.recipient-groups .changes > .quiet {
+	color: var(--text-body);
+	font-weight: var(--fw-medium);
+}
+.recipient-groups small {
+	display: block;
+	color: var(--text-muted);
+	font: var(--type-caption);
+	margin-top: 2px;
+}
+
 .details {
 	display: flex;
 	flex-direction: column;
@@ -387,8 +456,7 @@ b {
 }
 dt,
 .quiet,
-.ui-icon,
-.meta {
+.ui-icon {
 	color: var(--text-muted);
 }
 .facts {
@@ -441,8 +509,7 @@ dt,
 	display: grid;
 	gap: var(--space-2);
 }
-.values,
-.source {
+.values {
 	display: flex;
 	align-items: baseline;
 	flex-wrap: wrap;
@@ -482,12 +549,6 @@ dt,
 .changes > .values:only-child {
 	grid-column: 1/-1;
 }
-.related {
-	align-items: start;
-}
-.related > h3 {
-	line-height: var(--lh-normal);
-}
 
 .recovery {
 	grid-template-columns: fit-content(58%) minmax(0, 1fr);
@@ -504,42 +565,6 @@ dt,
 	grid-column: 1/-1;
 	align-items: baseline;
 }
-.relations {
-	display: grid;
-	grid-template-columns: 16px max-content minmax(0, 1fr);
-	column-gap: 10px;
-}
-.relation {
-	display: grid;
-	grid-template-columns: subgrid;
-	grid-column: 1/-1;
-	align-items: start;
-	padding: 9px 0;
-}
-.relation:first-child {
-	padding-top: 0;
-}
-.relation:last-child {
-	padding-bottom: 0;
-}
-.relation + .relation {
-	border-top: 1px solid var(--border-subtle);
-}
-.source-icon {
-	display: flex;
-	margin-top: 2px;
-}
-.related-amount {
-	grid-column: 2;
-	justify-self: end;
-}
-.source {
-	gap: 2px 10px;
-}
-.meta {
-	font: var(--type-caption);
-}
-
 @container (max-width: 540px) {
 	.section {
 		grid-template-columns: minmax(0, 1fr);

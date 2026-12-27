@@ -13,7 +13,8 @@ import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiFormSection from './ui/UiFormSection.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
-import UiSwitch from './ui/UiSwitch.vue'
+import UiCheckbox from './ui/UiCheckbox.vue'
+import { useConditionsStore } from '../stores/conditionsStore'
 import UiPicker from './ui/UiPicker.vue'
 
 type Props = {
@@ -48,32 +49,35 @@ const rows = defineModel<FormRow[]>({ required: true })
 
 const store = useAdminCatalogStore()
 
-const whoGroups: OptionGroup[] = [
-	{
-		options: [
-			{ value: 'self', label: 'Владелец' },
-			{ value: 'chosen', label: 'Выбрать вручную' },
-			{ value: 'auto', label: 'Автоматически' },
-		],
-	},
+const basic = [
+	{ value: 'self', label: 'Владелец' },
+	{ value: 'chosen', label: 'Выбрать вручную' },
 ]
-
-const transferGroups = [{ options: whoGroups[0].options.slice(1) }]
-const presenceOptions = [
-	{ value: 'any', label: 'Любое' },
-	{ value: 'online', label: 'Онлайн' },
-	{ value: 'offline', label: 'Офлайн' },
-]
+const conditions = useConditionsStore()
+const sorted = computed(() =>
+	conditions.sorted.map((c) => ({ value: String(c.id), label: c.name })),
+)
+function whoGroups(row: FormRow): OptionGroup[] {
+	const main = { options: isTransfer(row) ? basic.slice(1) : basic }
+	return sorted.value.length
+		? [main, { title: 'Условия', options: sorted.value }]
+		: [main]
+}
+const selected = (row: FormRow) =>
+	row.recipients
+		? String(row.recipients.conditionId)
+		: isTransfer(row)
+			? 'chosen'
+			: row.target
 function setWho(row: FormRow, value?: string) {
 	row.target = value === 'self' ? 'self' : 'chosen'
-	if (row.target === 'self') {
+	if (!value || value === 'self' || value === 'chosen') {
 		delete row.recipients
 		return
 	}
 	row.recipients = {
-		automatic: value === 'auto',
-		presence: row.recipients?.presence ?? 'any',
-		includeSelf: !isTransfer(row) && (row.recipients?.includeSelf ?? true),
+		conditionId: Number(value),
+		includeSelf: !isTransfer(row) && !!row.recipients?.includeSelf,
 	}
 }
 function typeOf(row: FormRow): ResourceType {
@@ -154,8 +158,7 @@ function reconcile(row: FormRow) {
 	const type = typeOf(row)
 	if (!allowedType(type, row.action)) row.kind = ''
 	if (type === 'shared-points') setWho(row, 'self')
-	else if (isTransfer(row))
-		setWho(row, row.recipients?.automatic ? 'auto' : 'chosen')
+	else if (isTransfer(row)) setWho(row, selected(row))
 	const options = optionsFor(row)
 	if (!options.some((o) => o.value === row.targetId))
 		row.targetId =
@@ -229,56 +232,71 @@ function setAction(row: FormRow, action: ResourceAction) {
 				>
 					<template v-if="variant === 'action'" #who>
 						<UiPicker
+							class="who"
 							:label="
-								row.action === 'remove' || row.action === 'take'
-									? 'У кого'
-									: 'Кому'
+								['take', 'remove'].includes(row.action) ? 'У кого' : 'Кому'
 							"
 							sub
+							:panel-width="300"
 							:groups="
-								typeOf(row) === 'shared-points'
-									? partyGroup
-									: isTransfer(row)
-										? transferGroups
-										: whoGroups
+								typeOf(row) === 'shared-points' ? partyGroup : whoGroups(row)
 							"
 							:disabled="typeOf(row) === 'shared-points'"
-							:model-value="
-								row.recipients?.automatic
-									? 'auto'
-									: isTransfer(row)
-										? 'chosen'
-										: row.target
-							"
+							:model-value="selected(row)"
+							:invalid="isWrong(i, 'who')"
+							:title="sorted.find((o) => o.value === selected(row))?.label"
+							placeholder="Выбери условие"
 							@update:model-value="setWho(row, $event)"
-						/>
+						>
+							<template #counter>
+								<UiCheckbox
+									v-if="row.recipients && !isTransfer(row)"
+									v-model="row.recipients.includeSelf"
+									class="include"
+									title="Применить к себе"
+								>
+									<span class="full">Применить к себе</span
+									><span class="short">И себя</span>
+								</UiCheckbox>
+							</template>
+						</UiPicker>
 					</template>
 				</ResourceChangeRow>
-				<div v-if="variant === 'action' && row.recipients" class="recipients">
-					<UiPicker
-						v-model="row.recipients.presence"
-						label="Присутствие"
-						sub
-						:options="presenceOptions"
-					/>
-					<UiSwitch
-						v-if="!isTransfer(row)"
-						v-model="row.recipients.includeSelf"
-						label="Применить к себе"
-					/>
-				</div>
 			</div>
 		</div>
 	</UiFormSection>
 </template>
-
 <style scoped>
-.recipients {
-	display: flex;
+.collection :deep(.ui-picker-field:has(.who)) {
+	container-type: inline-size;
+}
+.collection :deep(.ui-picker-field:has(.who) .ui-field__heading) {
 	align-items: center;
-	flex-wrap: wrap;
-	gap: 12px;
-	margin-top: 8px;
+	justify-content: space-between;
+	flex-wrap: nowrap;
+}
+.include {
+	font: var(--type-caption);
+	gap: 6px;
+	white-space: nowrap;
+	margin-block: -4px;
+	min-height: 21px;
+}
+.include :deep(.ui-checkbox__box) {
+	width: 16px;
+	height: 16px;
+}
+
+.short {
+	display: none;
+}
+@container (width < 195px) {
+	.short {
+		display: inline;
+	}
+	.full {
+		display: none;
+	}
 }
 .collection {
 	container-type: inline-size;

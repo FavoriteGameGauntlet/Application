@@ -1,3 +1,4 @@
+import { useConditionsStore } from '../stores/conditionsStore'
 import { isTransfer, isPickedResource } from './actionKind'
 import { hasGroups } from './applyMode'
 import type {
@@ -27,9 +28,7 @@ export type UseSlot = {
 
 export const actsOnChosen = (
 	entry: Pick<ResourceActionRow, 'action' | 'target' | 'recipients'>,
-) =>
-	!entry.recipients?.automatic &&
-	(entry.target === 'chosen' || isTransfer(entry))
+) => !entry.recipients && (entry.target === 'chosen' || isTransfer(entry))
 
 /** an entry that acts on the chosen users needs them named */
 export const needsTargets = (entries: ResourceActionRow[]) =>
@@ -96,10 +95,20 @@ function eligible(m: Member, holder: Login, entry: ResourceActionRow) {
 		(m.user.login === holder && (isTransfer(entry) || r?.includeSelf === false))
 	)
 		return false
-	if (!r || r.presence === 'any') return true
-	return r.presence === 'offline'
-		? m.status === 'offline'
-		: m.status === 'playing' || m.status === 'paused'
+	if (!r) return true
+	const condition = useConditionsStore().byId.get(r.conditionId)
+	switch (condition?.kind) {
+		case 'any':
+			return true
+		case 'offline':
+			return m.status === 'offline'
+		case 'online':
+			return m.status === 'playing' || m.status === 'paused'
+		case 'points':
+			return condition.matchingLogins?.includes(m.user.login) ?? false
+		default:
+			return false
+	}
 }
 
 export function actionRecipients(
@@ -109,7 +118,7 @@ export function actionRecipients(
 	members: Member[],
 ) {
 	if (!isTransfer(entry) && entry.target !== 'chosen') return [holder]
-	if (!entry.recipients?.automatic) return targets
+	if (!entry.recipients) return targets
 	return members
 		.filter((m) => eligible(m, holder, entry))
 		.map((m) => m.user.login)

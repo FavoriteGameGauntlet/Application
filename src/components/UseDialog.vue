@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConditionsStore } from '../stores/conditionsStore'
 import { resourceNoun, isTransfer } from '../utils/actionKind'
 import { useToastStore } from '../stores/toastStore'
 import type { PickOption } from './ui/UiPickList.vue'
@@ -81,6 +82,37 @@ const emit = defineEmits<{
 }>()
 
 const membersStore = useMembersStore()
+const conditions = useConditionsStore()
+const conditionStatus = ref('')
+watch(
+	() => subject,
+	async (value, _, cleanup) => {
+		conditionStatus.value = ''
+		const automatic = value?.entries.filter((e) => e.recipients)
+		if (!automatic?.length) return
+		let active = true
+		cleanup(() => {
+			active = false
+		})
+		conditionStatus.value = 'Проверяем условия…'
+		try {
+			await conditions.load()
+			if (!active) return
+			const unavailable = automatic.some((e) => {
+				const c = conditions.byId.get(e.recipients!.conditionId)
+				return !c || (c.kind === 'points' && !c.matchingLogins)
+			})
+			conditionStatus.value = unavailable
+				? 'Не удалось определить получателей по условию'
+				: ''
+		} catch (e) {
+			if (!active) return
+			conditionStatus.value = 'Не удалось загрузить условия'
+			useToastStore().error(e)
+		}
+	},
+	{ immediate: true },
+)
 const resourcesStore = useResourcesStore()
 const sessionStore = useSessionStore()
 
@@ -544,12 +576,15 @@ watch(
 		@close="emit('close')"
 		@save="onSave"
 		:submit-disabled="
-			submitDisabled || !!(showSummary && (selection.problem || totals.problem))
+			submitDisabled ||
+			!!conditionStatus ||
+			!!(showSummary && (selection.problem || totals.problem))
 		"
 		:status="
-			showSummary
+			conditionStatus ||
+			(showSummary
 				? totals.problem || selection.problem || previewStatus
-				: undefined
+				: undefined)
 		"
 		:invalid-status="showSummary && !!totals.problem"
 		@change="onChange"
@@ -585,8 +620,8 @@ watch(
 					<div v-for="b in totals.balances" :key="b.key" class="balance">
 						<span
 							>{{ b.name
-							}}<span v-if="b.owner && b.owner !== holder">
-								{{ membersStore.nameOf(b.owner) }}</span
+							}}<span v-if="b.owner">
+								· {{ membersStore.nameOf(b.owner) }}</span
 							></span
 						>
 						<b

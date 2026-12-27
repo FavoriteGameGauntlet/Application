@@ -4,11 +4,7 @@ import {
 	useResourceCard,
 	type CardSource,
 } from '../../composables/useResourceCard'
-import {
-	changeRecipient,
-	signedAmount,
-	type Change,
-} from '../../utils/formatResource'
+import { signedAmount, type Change } from '../../utils/formatResource'
 
 const {
 	change,
@@ -50,10 +46,7 @@ const amountText = (value: number) =>
 		<template v-else>
 			<b v-if="change.amount != null">{{ amountText(change.amount) + ' ' }}</b>
 			<span :class="{ truncate }"
-				><span data-card-label>{{ change.text }}</span
-				>{{
-					change.chosen ? ' ' + (change.recipient ?? changeRecipient) : ''
-				}}</span
+				><span data-card-label>{{ change.text }}</span></span
 			>
 		</template>
 	</span>

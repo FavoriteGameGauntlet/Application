@@ -80,7 +80,7 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Когда выполняется условие',
 				type: 'select',
 				required: 'условие',
-				options: conditions.list.map((c) => ({
+				options: conditions.sorted.map((c) => ({
 					value: String(c.id),
 					label: c.name,
 				})),
@@ -160,7 +160,7 @@ const col = column<ConditionalGrant>
 const columns = [
 	col('Перк', (g) => perkName(g.perkId)),
 	col('Условие', (g) => conditionOf(g.conditionId)?.name),
-	col('Тип очков', (g) => pointName(conditionOf(g.conditionId))),
+	col('Проверка', (g) => pointName(conditionOf(g.conditionId))),
 	col('Порог', (g) => conditionOf(g.conditionId)?.threshold, true),
 	col('При нарушении', (g) => (g.revokeWhenFalse ? 'Забрать' : 'Оставить')),
 ]

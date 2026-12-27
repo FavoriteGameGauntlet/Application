@@ -1,4 +1,4 @@
-import { presenceUses, type ConditionUse } from './conditionUses'
+import { conditionUses, type ConditionUse } from './conditionUses'
 import { usePageState } from '../../../composables/usePageState'
 import { onMounted, ref } from 'vue'
 import type { CatalogEntry, Condition } from '../../../api-facade/contracts'
@@ -21,8 +21,10 @@ export function useConditionList(view: 'conditions' | 'grants') {
 	const perks = ref<CatalogEntry[]>([])
 	const conditionOf = (id: number) => conditions.list.find((c) => c.id === id)
 	const pointName = (c?: Condition) =>
-		resources.pointTypes.find((p) => p.id === c?.pointTypeId)?.name ??
-		'Тип очков удалён'
+		c && c.kind !== 'points'
+			? { any: 'Все участники', online: 'Онлайн', offline: 'Офлайн' }[c.kind]
+			: (resources.pointTypes.find((p) => p.id === c?.pointTypeId)?.name ??
+				'Тип очков удалён')
 	const perkName = (id: number) =>
 		perks.value.find((p) => p.id === id)?.name ?? 'Перк удалён'
 
@@ -33,11 +35,12 @@ export function useConditionList(view: 'conditions' | 'grants') {
 			conditions.load(),
 			grants.load(),
 		])
-		if (view === 'conditions') uses.value = await presenceUses(list)
+		if (view === 'conditions') uses.value = await conditionUses(list)
 		perks.value = list
 		if (
 			view === 'conditions' &&
 			scope.value &&
+			!['any', 'online', 'offline'].includes(scope.value) &&
 			!resources.pointTypes.some((p) => String(p.id) === scope.value)
 		)
 			scope.value = ''

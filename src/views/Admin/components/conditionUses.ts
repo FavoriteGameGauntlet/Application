@@ -14,24 +14,17 @@ export type ConditionUse = {
 	group?: number
 }
 
-export const presenceConditions = [
-	{ id: 'online', name: 'Игрок онлайн' },
-	{ id: 'offline', name: 'Игрок офлайн' },
-] as const
-
-export async function presenceUses(perks: CatalogEntry[]) {
+export async function conditionUses(perks: CatalogEntry[]) {
 	const [items, effects, exchanges, groups] = await Promise.all([
 		api.admin.catalog.list('items', true),
 		api.admin.catalog.list('effects', true),
 		api.admin.exchanges.list(true),
 		api.wheel.catalog('changes'),
 	])
-	const uses: Record<string, ConditionUse[]> = { online: [], offline: [] }
+	const uses: Record<number, ConditionUse[]> = {}
 	function collect(source: ConditionUse, entries?: ResourceActionRow[]) {
-		for (const c of presenceConditions) {
-			if (entries?.some((e) => e.recipients?.presence === c.id))
-				uses[c.id].push(source)
-		}
+		const ids = new Set(entries?.map((e) => e.recipients?.conditionId))
+		for (const id of ids) if (id !== undefined) (uses[id] ??= []).push(source)
 	}
 	for (const item of items)
 		collect(

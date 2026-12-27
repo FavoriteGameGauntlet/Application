@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useConditionsStore } from './conditionsStore'
 import { api } from '../api-facade/api'
 import type {
 	WheelCatalogEntry,
@@ -24,7 +25,10 @@ export const useAdminWheelStore = defineStore(StoreName.AdminWheel, () => {
 			groups.value = []
 		}
 		try {
-			const loaded = await wheel.groups(next)
+			const [loaded] = await Promise.all([
+				wheel.groups(next),
+				next === 'changes' ? useConditionsStore().load() : undefined,
+			])
 			if (requestId !== id) return
 			groups.value = loaded
 			state.value = undefined

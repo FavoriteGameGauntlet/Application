@@ -482,9 +482,8 @@ export type ResourceActionRow = {
 }
 
 export type Recipients = {
-	automatic: boolean
+	conditionId: number
 	includeSelf: boolean
-	presence: 'any' | 'online' | 'offline'
 }
 
 /** A point change an effect or a perk applies passively while it is active. */
@@ -521,7 +520,7 @@ export type PerkTriggerAction = 'add_charge' | 'reset_charges'
 export type TriggerRole = 'affected' | 'actor' | 'receiver'
 
 export type TriggerComparison = {
-	operator: Condition['comparison']
+	operator: PointComparison
 	value: number
 }
 
@@ -631,16 +630,25 @@ export type CatalogEntryInput = Omit<
 	'id' | 'deleted' | 'holdersTotal' | 'ability'
 > & { ability?: PerkAbility | null }
 
-/** An independent point condition; it does not grant resources by itself. */
-export type Condition = {
+export type PointComparison = 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne'
+export type ConditionInput = { name: string } & (
+	| {
+			kind: 'points'
+			pointTypeId: number
+			comparison: PointComparison
+			threshold: number
+	  }
+	| {
+			kind: 'any' | 'online' | 'offline'
+			pointTypeId?: never
+			comparison?: never
+			threshold?: never
+	  }
+)
+export type Condition = ConditionInput & {
 	id: number
-	name: string
-	pointTypeId: number
-	comparison: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne'
-	threshold: number
+	matchingLogins?: Login[]
 }
-
-export type ConditionInput = Omit<Condition, 'id'>
 
 /** A perk has at most one rule; a condition may be used by several rules. */
 export type ConditionalGrant = {

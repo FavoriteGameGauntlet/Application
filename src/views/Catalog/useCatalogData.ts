@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { useConditionsStore } from '../../stores/conditionsStore'
 import { api } from '../../api-facade/api'
 import type {
 	CatalogEntry,
@@ -31,7 +32,10 @@ export function useCatalogData(
 		current[source] = 'loading'
 		try {
 			if (source === 'changes' || source === 'games') {
-				const groups = await api.wheel.catalog(source)
+				const [groups] = await Promise.all([
+					api.wheel.catalog(source),
+					source === 'changes' ? useConditionsStore().load() : undefined,
+				])
 				if (current !== status.value) return
 				wheel.value[source] = groups
 			} else await resources.loadCatalogEntries(source)

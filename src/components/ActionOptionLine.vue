@@ -14,10 +14,7 @@ const { name, changes, control } = defineProps<{
 const resources = useResourcesStore()
 const { trigger, preview } = useResourceCard()
 const simple = computed(() =>
-	!name &&
-	changes.length === 1 &&
-	!changes[0].chosen &&
-	changes[0].amount != null
+	!name && changes.length === 1 && changes[0].amount != null
 		? changes[0]
 		: undefined,
 )

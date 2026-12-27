@@ -1,3 +1,4 @@
+import { useConditionsStore } from '../stores/conditionsStore'
 import { recipientLabel } from '../utils/formatResource'
 import {
 	choiceRule,
@@ -29,6 +30,19 @@ import {
 	modifierTags,
 } from './catalogTable'
 
+export function recipientOf(row: ResourceActionRow) {
+	const r = row.recipients
+	if (r)
+		return (
+			useConditionsStore().byId.get(r.conditionId)?.name ?? 'Условие удалено'
+		)
+	return row.target === 'chosen' || isTransfer(row)
+		? 'Выбранные игроки'
+		: 'Владелец'
+}
+export function excludesOwner(row: ResourceActionRow) {
+	return !!row.recipients && !row.recipients.includeSelf && !isTransfer(row)
+}
 export type CatalogLink = {
 	view: ResourceKind | 'wheel'
 	iconLabel: string
@@ -41,6 +55,7 @@ export type CatalogLink = {
 }
 
 export type Line = {
+	excludesOwner?: boolean
 	icon?: string
 	row?: ResourceActionRow
 	resource?: CardSource
@@ -72,8 +87,8 @@ function actions(title: string, source: Actions): Section {
 			lines: source.isManualChange ? [{ text: 'Ручное изменение' }] : [],
 		}
 	const lines: Line[] = (source.entries ?? []).map((row) => {
-		const change = entryChange(row, false)
-		if (change.amount == null) return change
+		const change = entryChange(row)
+		if (change.amount == null) return { ...change, row }
 		return {
 			...change,
 			row,
@@ -120,15 +135,10 @@ function wheelSections(entry: CatalogEntry): Section[] {
 	const sections: Section[] = []
 	if (entry.entries?.length) {
 		const result = actions('Результат', { ...entry, isManualChange: false })
-		const hasChosen = entry.entries.some((row) => row.target === 'chosen')
 		for (const line of result.lines) {
 			if (!line.row) continue
-			line.label =
-				line.row.target === 'chosen'
-					? recipientLabel(line.row)
-					: hasChosen
-						? 'Ты'
-						: undefined
+			line.label = recipientOf(line.row)
+			line.excludesOwner = excludesOwner(line.row)
 		}
 		if (
 			!result.selection &&

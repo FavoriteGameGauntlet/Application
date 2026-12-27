@@ -1,9 +1,7 @@
 <script setup lang="ts">
+import CatalogRelations from '../../components/CatalogRelations.vue'
 import { useEditorTarget } from '../../composables/useEditorDraft'
-import {
-	presenceConditions,
-	type ConditionUse,
-} from './components/conditionUses'
+import { type ConditionUse } from './components/conditionUses'
 import { useRouter } from 'vue-router'
 import { RouteName } from '../../router/routeNames'
 import { useTabSelection, usePageState } from '../../composables/usePageState'
@@ -70,15 +68,28 @@ const pointOptions = computed(() => {
 	})
 })
 
+const kinds = [
+	{ value: 'any', label: 'Все участники' },
+	{ value: 'online', label: 'Игрок онлайн' },
+	{ value: 'offline', label: 'Игрок офлайн' },
+	{ value: 'points', label: 'Баланс очков' },
+]
 const sections = computed<FormSection[]>(() => [
 	{
 		fields: [nameField],
 	},
 	{
-		title: 'Проверка баланса',
 		fields: [
 			{
+				key: 'kind',
+				label: 'Проверка',
+				type: 'select',
+				required: 'проверку',
+				options: kinds,
+			},
+			{
 				key: 'pointTypeId',
+				when: { key: 'kind', is: 'points' },
 				label: 'Очки',
 				type: 'select',
 				required: 'очки',
@@ -98,6 +109,7 @@ const sections = computed<FormSection[]>(() => [
 		fields: [
 			{
 				key: 'comparison',
+				when: { key: 'kind', is: 'points' },
 				label: 'Сравнение',
 				type: 'select',
 				required: 'сравнение',
@@ -110,6 +122,7 @@ const sections = computed<FormSection[]>(() => [
 			},
 			{
 				key: 'threshold',
+				when: { key: 'kind', is: 'points' },
 				label: 'Порог',
 				numeric: true,
 				required: 'порог',
@@ -132,8 +145,20 @@ const sections = computed<FormSection[]>(() => [
 
 const checks: FormCheck[] = [
 	{
+		fields: ['name'],
+		check: (v) =>
+			store.list.some(
+				(c) =>
+					c.id !== editing.value?.condition?.id &&
+					c.name.toLowerCase() === String(v.name).trim().toLowerCase(),
+			)
+				? 'Условие с таким названием уже есть'
+				: undefined,
+	},
+	{
 		fields: ['pointTypeId'],
-		check: () => {
+		check: (values) => {
+			if (values.kind !== 'points') return
 			if (!resources.pointTypes.length) return 'Сначала создайте тип очков'
 			if (!pointOptions.value.some((p) => !p.disabled))
 				return 'Нет доступных типов очков для условия'
@@ -142,6 +167,7 @@ const checks: FormCheck[] = [
 ]
 
 const initial = computed<FormValues>(() => ({
+	kind: editing.value?.condition?.kind ?? 'points',
 	name: editing.value?.condition?.name ?? '',
 	pointTypeId: String(editing.value?.condition?.pointTypeId ?? ''),
 	comparison: editing.value?.condition?.comparison ?? 'gte',
@@ -168,6 +194,26 @@ const openEditor = async (condition?: Condition) => {
 
 const router = useRouter()
 const selectTab = useTabSelection()
+function relation(use: ConditionUse) {
+	const view: 'wheel' | 'exchange' | 'items' | 'perks' | 'effects' =
+		use.route === RouteName.AdminWheel
+			? 'wheel'
+			: use.route === RouteName.AdminExchanges
+				? 'exchange'
+				: use.route === RouteName.AdminCatalogItems
+					? 'items'
+					: use.route === RouteName.AdminCatalogEffects
+						? 'effects'
+						: 'perks'
+	return {
+		view,
+		iconLabel: use.section,
+		name: use.name,
+		context: use.section,
+		note: use.deleted ? 'Удалено' : undefined,
+		changes: [],
+	}
+}
 function openUse(use: ConditionUse) {
 	const tab = use.group ? 'changes' : use.route
 	selectTab(tab, {
@@ -184,26 +230,27 @@ function openUse(use: ConditionUse) {
 		query: use.group ? { tab: 'changes' } : {},
 	})
 }
-type Row = Condition | (typeof presenceConditions)[number]
-const summary = (c: Row) => ('pointTypeId' in c ? pointName(c) : 'Присутствие')
-const links = (c: Row): ConditionUse[] =>
-	'pointTypeId' in c
-		? linkedGrants(c.id).map((g) => ({
-				id: g.id,
-				name: perkName(g.perkId),
-				section: 'Автоматические выдачи',
-				route: RouteName.AdminConditionalGrants,
-			}))
-		: (uses.value[c.id] ?? [])
+type Row = Condition
+const summary = (c: Row) => pointName(c)
+const links = (c: Row): ConditionUse[] => [
+	...(uses.value[c.id] ?? []),
+	...linkedGrants(c.id).map((g) => ({
+		id: g.id,
+		name: perkName(g.perkId),
+		section: 'Автоматические выдачи',
+		route: RouteName.AdminConditionalGrants,
+	})),
+]
 const col = column<Row>
 const columns = [
 	col('Условие', (c) => c.name),
 	col('Проверка', summary),
-	col('Порог', (c) => ('threshold' in c ? c.threshold : undefined), true),
+	col('Порог', (c) => c.threshold, true),
 	col('Использований', (c) => links(c).length),
 ]
 const filterOptions = computed(() => [
 	...choices(),
+	...kinds.slice(0, 3),
 	...resources.pointTypes.map((p) => ({
 		value: String(p.id),
 		label: p.name,
@@ -212,10 +259,11 @@ const filterOptions = computed(() => [
 ])
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
-	return [...presenceConditions, ...store.list].filter(
+	return store.sorted.filter(
 		(c) =>
 			(!scope.value ||
-				('pointTypeId' in c && String(c.pointTypeId) === scope.value)) &&
+				c.kind === scope.value ||
+				String(c.pointTypeId) === scope.value) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
 				summary(c).toLowerCase().includes(q) ||
@@ -232,6 +280,9 @@ const menuOf = (condition: Condition): RowMenuItems => [
 		label: 'Удалить',
 		icon: 'trash-2',
 		danger: true,
+		disabledReason: uses.value[condition.id]?.length
+			? 'Сначала выбери других получателей в связанных действиях'
+			: undefined,
 		select: () => {
 			removing.value = condition
 		},
@@ -241,9 +292,15 @@ const menuOf = (condition: Condition): RowMenuItems => [
 const onSave = async (values: FormValues) => {
 	const saved = await store.save(editing.value?.condition?.id, {
 		name: String(values.name).trim(),
-		pointTypeId: Number(values.pointTypeId),
-		comparison: values.comparison as Condition['comparison'],
-		threshold: Number(String(values.threshold).trim().replace('−', '-')),
+
+		...(values.kind === 'points'
+			? {
+					kind: 'points' as const,
+					pointTypeId: Number(values.pointTypeId),
+					comparison: values.comparison as NonNullable<Condition['comparison']>,
+					threshold: Number(String(values.threshold).trim().replace('−', '-')),
+				}
+			: { kind: values.kind as 'any' | 'online' | 'offline' }),
 	})
 	if (saved) {
 		savedId.value = saved.id
@@ -269,7 +326,7 @@ const savedId = usePageState<number | string>('saved')
 <template>
 	<AdminList
 		:editor-id="editing?.condition?.id"
-		:menu="(c) => ('pointTypeId' in c ? menuOf(c) : undefined)"
+		:menu="menuOf"
 		:identify="(r) => r.id"
 		:disabled-reason="
 			sessionStore.readOnlyReason ??
@@ -296,25 +353,24 @@ const savedId = usePageState<number | string>('saved')
 			<UiPicker
 				v-model="scope"
 				:active="!!scope"
-				label="Тип очков"
+				label="Проверка"
 				:options="filterOptions"
 			/>
 		</template>
 		<template #default="{ row: condition }">
-			<ConditionCheck v-if="'pointTypeId' in condition" :condition />
-			<h3>Где используется</h3>
-			<div
-				v-for="use in links(condition)"
-				:key="use.section + '-' + use.id + '-' + use.group"
-				class="usage"
-			>
-				<span>{{ use.section }}</span>
-				<button type="button" class="resource-link" @click="openUse(use)">
-					{{ use.name }}
-				</button>
-				<span v-if="use.deleted">Удалено</span>
+			<ConditionCheck :condition />
+			<div class="usages">
+				<CatalogRelations
+					v-if="links(condition).length"
+					title="Где используется"
+					:rows="links(condition).map(relation)"
+					@open="openUse(links(condition)[$event])"
+				/>
+				<template v-else
+					><h3>Где используется</h3>
+					<span>Не используется</span></template
+				>
 			</div>
-			<span v-if="!links(condition).length">Не используется</span>
 		</template>
 		<template #editor v-if="editing">
 			<FormDialog
@@ -343,20 +399,8 @@ const savedId = usePageState<number | string>('saved')
 </template>
 
 <style scoped>
-.usage {
-	display: flex;
-	gap: 8px;
-	align-items: baseline;
-	flex-wrap: wrap;
-}
-.usage span {
-	color: var(--text-muted);
-}
-.usage button {
-	color: inherit;
-	text-align: left;
-	text-decoration: underline;
-	cursor: pointer;
-	overflow-wrap: anywhere;
+.usages {
+	container-type: inline-size;
+	margin-top: var(--space-4);
 }
 </style>

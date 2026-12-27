@@ -1,3 +1,4 @@
+import { useConditionsStore } from '../stores/conditionsStore'
 import {
 	isPickedResource,
 	actionDelta,
@@ -24,8 +25,6 @@ export const usesCounter = (item: { usesLeft: number; usesMax: number }) => ({
 export type Change = {
 	resource?: Pick<ResourceRef, 'kind' | 'id'>
 	amount?: number
-	chosen?: boolean
-	recipient?: string
 	text: string
 }
 
@@ -42,30 +41,17 @@ export const normalizeChangeSearch = (text: string) =>
 
 export function recipientLabel(entry: ResourceActionRow, genitive = false) {
 	const r = entry.recipients
-	const group = r?.automatic
-		? genitive
-			? 'всех игроков'
-			: 'всем игрокам'
-		: genitive
-			? 'выбранных игроков'
-			: 'выбранным игрокам'
-	const presence =
-		r?.presence === 'online'
-			? ' онлайн'
-			: r?.presence === 'offline'
-				? ' офлайн'
-				: ''
-	const except =
-		r && !r.includeSelf && !isTransfer(entry) ? ', кроме владельца' : ''
-	return group + presence + except
+	if (!r) return genitive ? 'выбранных игроков' : 'выбранным игрокам'
+	const name = useConditionsStore().byId.get(r.conditionId)?.name
+	return (
+		(genitive ? 'игроков' : 'игрокам') +
+		(name ? ' по условию «' + name + '»' : '') +
+		(!r.includeSelf && !isTransfer(entry) ? ', кроме владельца' : '')
+	)
 }
 
-export const changeRecipient = '(выбранным игрокам)'
-
-export const changeText = ({ amount, text, chosen, recipient }: Change) => {
-	const label = chosen ? `${text} ${recipient ?? changeRecipient}` : text
-	return amount == null ? label : `${signedAmount(amount)} ${label}`
-}
+export const changeText = ({ amount, text }: Change) =>
+	amount == null ? text : `${signedAmount(amount)} ${text}`
 
 export function pointUnit(
 	id: number,
@@ -128,7 +114,7 @@ export function exchangeChange(
 	types: PointType[],
 	targets?: string,
 ) {
-	return entryChange(withPointUnit(entry, types), true, targets)
+	return entryChange(withPointUnit(entry, types), targets)
 }
 
 function transferText(
@@ -136,9 +122,19 @@ function transferText(
 	what: string,
 	targets?: string,
 ) {
-	return entry.action === 'take'
-		? `забрать у ${entry.recipients?.automatic ? recipientLabel(entry, true) : (targets ?? recipientLabel(entry, true))} ${what}`
-		: `передать ${entry.recipients?.automatic ? recipientLabel(entry) : (targets ?? recipientLabel(entry))} ${what}`
+	if (entry.action === 'take')
+		return (
+			'забрать у ' +
+			(entry.recipients ? 'игроков' : (targets ?? 'выбранных игроков')) +
+			' ' +
+			what
+		)
+	return (
+		'передать ' +
+		(entry.recipients ? 'игрокам' : (targets ?? 'выбранным игрокам')) +
+		' ' +
+		what
+	)
 }
 
 export const rewardChange = (
@@ -148,7 +144,6 @@ export const rewardChange = (
 
 export function entryChange(
 	entry: ResourceActionRow,
-	withRecipient = true,
 	targets?: string,
 ): Change {
 	if (entry.resourceType === 'points' && isTransfer(entry)) {
@@ -170,19 +165,15 @@ export function entryChange(
 		if (entry.action === 'remove')
 			return {
 				text: chosen
-					? `удалить у ${recipientLabel(entry, true)} ${what}`
+					? `удалить у ${entry.recipients ? 'игроков' : 'выбранных игроков'} ${what}`
 					: `удалить ${what}`,
 			}
 		return {
 			text: chosen
-				? `скопировать ${recipientLabel(entry)} ${what}`
+				? `скопировать ${entry.recipients ? 'игрокам' : 'выбранным игрокам'} ${what}`
 				: `скопировать ${what}`,
 		}
 	}
 	const { resourceName, resourceType, resourceId } = entry
-	return {
-		...namedChange(resourceType, resourceId, actionDelta(entry), resourceName),
-		recipient: entry.recipients ? '(' + recipientLabel(entry) + ')' : undefined,
-		chosen: withRecipient && entry.target === 'chosen',
-	}
+	return namedChange(resourceType, resourceId, actionDelta(entry), resourceName)
 }

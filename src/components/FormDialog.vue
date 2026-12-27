@@ -299,7 +299,7 @@ const readTargetsIfNeeded = () => {
 const chosenTab = toRef(fields, 'chosenTab')
 const preview = ref(false)
 const dialog = useTemplateRef<InstanceType<typeof UiDialog>>('dialog')
-const eye = useTemplateRef<InstanceType<typeof UiIconButton>>('eye')
+const eye = useTemplateRef<InstanceType<typeof UiButton>>('eye')
 const root = useTemplateRef<HTMLElement>('root')
 const heading = useTemplateRef<InstanceType<typeof FormPageHeader>>('heading')
 const deleting = ref(false)
@@ -813,7 +813,11 @@ async function focusIssue(issue: FormIssue) {
 				: (issue.row ?? 0)
 		const entry = container.querySelectorAll('.entry')[index]
 		const target = entry?.querySelector<HTMLElement>(
-			issue.cell === 'amount' ? 'input' : '.resource-field:not(:disabled)',
+			issue.cell === 'amount'
+				? 'input'
+				: issue.cell === 'who'
+					? '.who:not(:disabled)'
+					: '.resource-field:not(:disabled)',
 		)
 		if (target) {
 			focus(target)
@@ -997,16 +1001,17 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 			/>
 		</template>
 		<template v-if="!page && (editorFields.length || owner)" #actions>
-			<UiIconButton
+			<UiButton
 				type="button"
 				ref="eye"
 				class="form__preview"
 				size="sm"
 				icon="eye"
-				:label="actionWindows.preview.label"
+				variant="ghost"
 				:disabled="!canPreview"
 				@click="preview = true"
-			/>
+				>Предпросмотр</UiButton
+			>
 		</template>
 		<template v-if="$slots.subtitle" #subtitle
 			><slot name="subtitle"

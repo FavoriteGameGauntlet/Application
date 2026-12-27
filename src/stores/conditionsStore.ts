@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '../api-facade/api'
 import type { Condition, ConditionInput } from '../api-facade/contracts'
 import { StoreName } from '../enums/storeName'
@@ -8,6 +8,12 @@ import { useToastStore } from './toastStore'
 
 export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 	const list = ref<Condition[]>([])
+	const sorted = computed(() =>
+		[...list.value].sort((a, b) =>
+			a.name.localeCompare(b.name, 'ru', { numeric: true }),
+		),
+	)
+	const byId = computed(() => new Map(list.value.map((c) => [c.id, c])))
 	const busy = ref(false)
 
 	const load = async () => {
@@ -55,5 +61,5 @@ export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 		}
 	}
 
-	return { list, busy, load, save, remove }
+	return { list, sorted, byId, busy, load, save, remove }
 })
