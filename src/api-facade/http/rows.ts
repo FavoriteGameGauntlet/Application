@@ -87,6 +87,7 @@ export const fromChangeRow = ({
 }: ChangeRow): ChangeEntryDto => ({ [idKey[kind]]: targetId, amount })
 
 export const fromActionRow = ({
+	recipients,
 	choice,
 	action,
 	resourceType,
@@ -95,6 +96,7 @@ export const fromActionRow = ({
 	target,
 	amount,
 }: ResourceActionRow) => ({
+	recipients,
 	choice,
 	action,
 	resourceType,

@@ -1,3 +1,4 @@
+import { recipientLabel } from '../utils/formatResource'
 import { subjectKind, triggerSubject } from '../utils/eventTrigger'
 import type { CardSource } from '../composables/useResourceCard'
 import { entryChange, namedChange, type Change } from '../utils/formatResource'
@@ -46,7 +47,7 @@ export const catalogViews: { value: CatalogView; label: string }[] = [
 
 export function entryRecipient(row: ResourceActionRow) {
 	const chosen = row.action === 'give' || row.target === 'chosen'
-	return chosen ? 'Выбранный игрок' : 'Владелец'
+	return chosen ? recipientLabel(row) : 'Владелец'
 }
 
 export function catalogKindLabel(

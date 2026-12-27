@@ -51,7 +51,9 @@ const amountText = (value: number) =>
 			<b v-if="change.amount != null">{{ amountText(change.amount) + ' ' }}</b>
 			<span :class="{ truncate }"
 				><span data-card-label>{{ change.text }}</span
-				>{{ change.chosen ? ' ' + changeRecipient : '' }}</span
+				>{{
+					change.chosen ? ' ' + (change.recipient ?? changeRecipient) : ''
+				}}</span
 			>
 		</template>
 	</span>

@@ -26,7 +26,7 @@ const subject = {
 	entries: input.entries.map((row, i) => ({ ...named(row), entryId: i + 1 })),
 	title: 'Предпросмотр',
 	text: String(values.name ?? ''),
-	conditions: settings?.conditions ?? [],
+
 	wheelCost: settings?.wheelCost,
 }
 </script>

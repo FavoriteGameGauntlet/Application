@@ -3,7 +3,6 @@ import { hasGroups } from './applyMode'
 import type {
 	ApplyMode,
 	HeldResource,
-	ItemCondition,
 	ResourceActionRow,
 	Login,
 	Member,
@@ -27,8 +26,10 @@ export type UseSlot = {
 }
 
 export const actsOnChosen = (
-	entry: Pick<ResourceActionRow, 'action' | 'target'>,
-) => entry.target === 'chosen' || isTransfer(entry)
+	entry: Pick<ResourceActionRow, 'action' | 'target' | 'recipients'>,
+) =>
+	!entry.recipients?.automatic &&
+	(entry.target === 'chosen' || isTransfer(entry))
 
 /** an entry that acts on the chosen users needs them named */
 export const needsTargets = (entries: ResourceActionRow[]) =>
@@ -39,12 +40,14 @@ export const useSlots = (
 	entries: ResourceActionRow[],
 	holder: Login,
 	targets: Login[],
+	members: Member[],
 ): UseSlot[] =>
 	entries.flatMap<UseSlot>((entry) => {
+		const recipients = actionRecipients(entry, holder, targets, members)
 		const count = entry.amount
 		const entryId = entry.entryId
 		if (entry.resourceType === 'item' && entry.action === 'remove') {
-			return (entry.target === 'chosen' ? targets : [holder]).map((owner) => ({
+			return recipients.map((owner) => ({
 				kind: 'item' as const,
 				entryId,
 				owner,
@@ -55,12 +58,12 @@ export const useSlots = (
 		if (!isPickedResource(entry)) return []
 		const kind = entry.resourceType
 		if (isTransfer(entry))
-			return targets.map((target) =>
+			return recipients.map((target) =>
 				entry.action === 'take'
 					? { kind, entryId, owner: target, count, receiver: holder }
 					: { kind, entryId, owner: holder, count, receiver: target },
 			)
-		const recipients = entry.target === 'chosen' ? targets : [holder]
+
 		if (entry.action === 'copy')
 			return [{ kind, entryId, count, copyTo: recipients }]
 		return recipients.map((owner) => ({
@@ -74,32 +77,50 @@ export const useSlots = (
 /** the use needs a form when the user picks the entries, names targets or picks copies */
 export const needsUseForm = (
 	entries: ResourceActionRow[] | undefined,
-	holder: Login,
 	applyMode: ApplyMode,
 ) =>
 	!!entries &&
 	(applyMode !== 'all' ||
 		hasGroups(entries) ||
 		needsTargets(entries) ||
-		useSlots(entries, holder, []).length > 0)
+		entries.some(
+			(e) =>
+				isPickedResource(e) ||
+				(e.action === 'remove' && e.resourceType === 'item'),
+		))
 
-/** whom the holder may name, by the conditions of the item; a transfer never names the holder */
+function eligible(m: Member, holder: Login, entry: ResourceActionRow) {
+	const r = entry.recipients
+	if (
+		m.leftDate != null ||
+		(m.user.login === holder && (isTransfer(entry) || r?.includeSelf === false))
+	)
+		return false
+	if (!r || r.presence === 'any') return true
+	return r.presence === 'offline'
+		? m.status === 'offline'
+		: m.status === 'playing' || m.status === 'paused'
+}
+
+export function actionRecipients(
+	entry: ResourceActionRow,
+	holder: Login,
+	targets: Login[],
+	members: Member[],
+) {
+	if (!isTransfer(entry) && entry.target !== 'chosen') return [holder]
+	if (!entry.recipients?.automatic) return targets
+	return members
+		.filter((m) => eligible(m, holder, entry))
+		.map((m) => m.user.login)
+		.sort()
+}
+
 export const allowedTargets = (
 	members: Member[],
 	holder: Login,
-	conditions: ItemCondition[] = [],
-	transfers = false,
-) =>
-	members.filter((m) => {
-		if (
-			(transfers || conditions.includes('target_not_self')) &&
-			m.user.login === holder
-		)
-			return false
-		if (conditions.includes('target_online') && m.status === 'offline')
-			return false
-		if (conditions.includes('target_offline') && m.status !== 'offline')
-			return false
-
-		return true
-	})
+	entries: ResourceActionRow[],
+) => {
+	const manual = entries.filter(actsOnChosen)
+	return members.filter((m) => manual.every((e) => eligible(m, holder, e)))
+}

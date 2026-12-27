@@ -140,16 +140,14 @@ const sections = computed(() => {
 		return [
 			{
 				title:
-					kind === 'conditions'
-						? 'Условия применения'
-						: kind === 'modifiers' && view === 'perks'
-							? 'Пока перк у игрока'
-							: section.title,
+					kind === 'modifiers' && view === 'perks'
+						? 'Пока перк у игрока'
+						: section.title,
 				groups,
 				selection: section.selection,
 				recovery: recoveryLines,
 				note: message,
-				conditions: kind === 'conditions',
+
 				plan: section.plan,
 			},
 		]
@@ -221,13 +219,6 @@ const sections = computed(() => {
 				<strong>Без лимита</strong>
 			</section>
 			<section
-				v-if="admin && view === 'items' && !entry.conditions?.length"
-				class="section"
-			>
-				<h3>Условия применения</h3>
-				<strong>Без условий</strong>
-			</section>
-			<section
 				v-for="s of sections"
 				:key="s.title"
 				class="section"
@@ -262,13 +253,12 @@ const sections = computed(() => {
 					<p v-if="s.note" class="quiet">{{ s.note }}</p>
 					<div v-for="(group, i) in s.groups" :key="i" class="changes">
 						<span v-if="group.label" class="quiet">{{ group.label }}</span>
-						<div class="values" :class="{ stack: s.note || s.conditions }">
+						<div class="values" :class="{ stack: s.note }">
 							<template v-for="(line, j) in group.lines" :key="j">
 								<UiChange v-if="line.amount != null" :change="line" /><strong
 									v-else
 									v-bind="trigger(line.resource)"
 								>
-									<UiIcon v-if="s.conditions" name="check" :size="15" />
 									{{ line.text }}
 								</strong>
 								<span

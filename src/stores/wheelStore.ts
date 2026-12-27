@@ -408,7 +408,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 			entry &&
 			!resultStartsGame.value &&
 			!pickedUse.value &&
-			needsUseForm(entry.entries, login, entry.applyMode ?? 'all')
+			needsUseForm(entry.entries, entry.applyMode ?? 'all')
 		) {
 			pendingUse.value = {
 				wheelCost: resultGroup.value?.cost ?? [],
@@ -424,7 +424,6 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 				entries: entry.entries ?? [],
 				applyMode: entry.applyMode ?? 'all',
 				allowActionSkips: entry.allowActionSkips,
-				conditions: [],
 			}
 			return
 		}

@@ -225,8 +225,6 @@ export type UserItem = ActionList & {
 	description: string
 	usesLeft: number
 	usesMax: number
-	/** what has to hold for the item to be used */
-	conditions?: ItemCondition[]
 }
 
 export type Perk = Pick<
@@ -471,6 +469,7 @@ export type ActionChoice = {
 
 /** One shared template action. Transfers define both participants by direction. */
 export type ResourceActionRow = {
+	recipients?: Recipients
 	choice?: ActionChoice
 	readonly entryId?: number
 	readonly resourceName?: string
@@ -482,11 +481,11 @@ export type ResourceActionRow = {
 	amount: number
 }
 
-export type ItemCondition =
-	| 'target_not_self'
-	| 'target_online'
-	| 'target_offline'
-	| 'holder_not_playing'
+export type Recipients = {
+	automatic: boolean
+	includeSelf: boolean
+	presence: 'any' | 'online' | 'offline'
+}
 
 /** A point change an effect or a perk applies passively while it is active. */
 export type PointModifierRow = {
@@ -615,8 +614,6 @@ export type CatalogEntry = Partial<ActionList> & {
 	usesMax?: number | null
 	/** perks: `active` when the perk has an ability */
 	perkKind?: 'active' | 'passive'
-	/** items */
-	conditions?: ItemCondition[]
 	/** effects, perks: point changes applied while it is active or held */
 	modifiers?: PointModifierRow[]
 	/** perks: only an active perk has it */

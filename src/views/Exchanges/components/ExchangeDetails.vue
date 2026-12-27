@@ -11,11 +11,15 @@ import UseDialog, {
 	type UseSubject,
 	type SelectionSummary,
 } from '../../../components/UseDialog.vue'
-import { needsUseForm } from '../../../utils/itemUse'
+import { needsUseForm, actsOnChosen } from '../../../utils/itemUse'
 import { useManualStore } from '../../../stores/manualStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { isTransfer } from '../../../utils/actionKind'
-import { changeText, exchangeChange } from '../../../utils/formatResource'
+import {
+	changeText,
+	exchangeChange,
+	recipientLabel,
+} from '../../../utils/formatResource'
 import PaymentDialog from '../../../components/PaymentDialog.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
@@ -61,14 +65,13 @@ function begin() {
 	const entries = selected.value
 		.filter((e) => !isPayment(e))
 		.map((e) => ({ ...e, choice: undefined }))
-	if (needsUseForm(entries, session.login, 'all')) {
+	if (needsUseForm(entries, 'all')) {
 		subject.value = {
 			entries,
 			title: offer.name,
 			text: '',
 			action: 'Продолжить',
 			applyMode: 'all',
-			conditions: [],
 		}
 	} else confirming.value = true
 }
@@ -81,7 +84,7 @@ function onPick(use: ItemUse, selections: SelectionSummary[]) {
 
 function actionName(entry: ResourceActionRow) {
 	const selected = summaries.value.filter((s) => s.entryId === entry.entryId)
-	const targets = actions.value.targetLogins
+	const targets = (actsOnChosen(entry) ? actions.value.targetLogins : undefined)
 		?.map((login) => members.nameOf(login))
 		.join(', ')
 	if (selected.length) {
@@ -97,13 +100,18 @@ function actionName(entry: ResourceActionRow) {
 						: `Удалить «${names}» у ${owner}`
 				return (
 					`Скопировать «${names}» у ${owner}` +
-					(entry.target === 'chosen' ? ` для ${targets}` : '')
+					(entry.recipients?.automatic
+						? ' ' + recipientLabel(entry)
+						: entry.target === 'chosen'
+							? ` для ${targets}`
+							: '')
 				)
 			})
 			.join(', ')
 	}
 	const change = exchangeChange(entry, resources.pointTypes, targets)
 	if (isTransfer(entry)) return change.text
+	if (entry.recipients?.automatic) return changeText(change)
 	return (
 		changeText({ ...change, chosen: false }) +
 		(targets ? ` для ${targets}` : '')

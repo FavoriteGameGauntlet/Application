@@ -1,3 +1,4 @@
+import { recipientLabel } from '../utils/formatResource'
 import {
 	choiceRule,
 	groupActions,
@@ -17,7 +18,7 @@ import type {
 } from '../api-facade/contracts'
 import type { useTriggerNames } from '../composables/useTriggerNames'
 import { formatSpanExact } from '../utils/format'
-import { itemConditionLabels } from '../utils/itemCondition'
+
 import { triggerIcon } from '../utils/eventTrigger'
 import { triggerEventText } from '../utils/perkTrigger'
 import { costChange, entryChange } from '../utils/formatResource'
@@ -52,7 +53,7 @@ export type TriggerName = ReturnType<typeof useTriggerNames>
 type Section = {
 	selection?: ActionGroups
 	plan?: EffectEndPlan
-	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions'
+	kind?: 'actions' | 'recovery' | 'modifiers'
 	title: string
 	note?: string
 	lines: Line[]
@@ -76,7 +77,7 @@ function actions(title: string, source: Actions): Section {
 		return {
 			...change,
 			row,
-			label: row.target === 'chosen' ? 'Выбранному игроку' : 'Владельцу',
+			label: row.target === 'chosen' ? recipientLabel(row) : 'Владельцу',
 		}
 	})
 	if (source.isManualChange) lines.push({ text: 'Ручное изменение' })
@@ -124,7 +125,7 @@ function wheelSections(entry: CatalogEntry): Section[] {
 			if (!line.row) continue
 			line.label =
 				line.row.target === 'chosen'
-					? 'Выбранные игроки'
+					? recipientLabel(line.row)
 					: hasChosen
 						? 'Ты'
 						: undefined
@@ -251,17 +252,7 @@ export function catalogSections(
 		case 'shared':
 			return []
 		case 'items':
-			return [
-				actions('При использовании', entry),
-				{
-					kind: 'conditions',
-					title: 'Условия',
-					lines: (entry.conditions ?? []).map((c) => ({
-						text: itemConditionLabels[c].label,
-						hint: itemConditionLabels[c].hint,
-					})),
-				},
-			]
+			return [actions('При использовании', entry)]
 		case 'perks': {
 			const sections: Section[] = [modifiers('Постоянные модификаторы', entry)]
 			if (entry.ability)

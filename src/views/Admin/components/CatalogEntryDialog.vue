@@ -33,15 +33,13 @@ import {
 	formActions,
 } from '../../../utils/actionDraft'
 
-import { itemConditionLabels } from '../../../utils/itemCondition'
-import { actsOnChosen } from '../../../utils/itemUse'
 import {
 	modifiersToForm,
 	parsedRows,
 	parseModifiers,
 	problemOf,
 } from '../../../utils/formRows'
-import type { ItemCondition, PerkAbility } from '../../../api-facade/contracts'
+import type { PerkAbility } from '../../../api-facade/contracts'
 
 type Props = {
 	busy: boolean
@@ -100,10 +98,6 @@ const MAX_RENEWAL = 315_360_000
 
 // Leave room for the longest unit label and a full 255/255 counter.
 const pointColumns = 'repeat(auto-fit, minmax(min(154px, 100%), 1fr))'
-
-const itemRequirements = Object.entries(itemConditionLabels).map(
-	([value, text]) => ({ value, ...text }),
-)
 
 const sections = computed<FormSection[]>(() => {
 	const common: FormField[] = [nameField, descriptionField]
@@ -186,34 +180,12 @@ const sections = computed<FormSection[]>(() => {
 							'Количество использований должно быть целым и больше нуля',
 							1,
 						),
-						{
-							key: 'conditions',
-							label: 'Условия',
-							type: 'chips',
-							options: itemRequirements,
-							addLabel: 'Условие',
-							check: (values) => {
-								const conditions = values.conditions as ItemCondition[]
-
-								return conditions.includes('target_online') &&
-									conditions.includes('target_offline')
-									? {
-											text: 'Условие должно быть одно: «Цель в сети» или «Цель не в сети»',
-										}
-									: undefined
-							},
-						},
 					],
 				},
 				{
 					tab: 'actions',
 					fields: [
-						{
-							...actionsField('entries'),
-							actionPreview: (values) => ({
-								conditions: values.conditions as ItemCondition[],
-							}),
-						},
+						actionsField('entries'),
 						manualChangeField('isManualChange'),
 					],
 				},
@@ -468,7 +440,7 @@ const initial = computed<FormValues>(() => ({
 	unit5: entry?.unitForms?.many ?? '',
 	entries: actionDraft(entry),
 	isManualChange: entry?.isManualChange ?? false,
-	conditions: entry?.conditions ?? [],
+
 	modifiers: modifiersToForm(entry?.modifiers ?? []),
 	endPlan: entry?.endPlan ?? { mode: 'any', rules: [] },
 	...completionValues(entry?.endChange),
@@ -512,18 +484,6 @@ const checks = computed<FormCheck[]>(() => {
 							? 'Начальное значение должно быть между минимумом и максимумом'
 							: undefined
 					},
-				},
-			]
-		case 'items':
-			return [
-				{
-					fields: ['conditions', 'entries'],
-					check: (values) =>
-						(values.conditions as ItemCondition[]).some((c) =>
-							c.startsWith('target_'),
-						) && !formActions(values, 'entries').entries.some(actsOnChosen)
-							? 'Для условий про цели должна быть строка с выбранным игроком'
-							: undefined,
 				},
 			]
 		case 'perks':
@@ -647,7 +607,6 @@ const onSave = (values: FormValues) => {
 		Object.assign(input, formActions(values, 'entries'))
 		input.isManualChange = values.isManualChange === true
 		input.usesMax = Number(textOf(values, 'usesMax'))
-		input.conditions = values.conditions as ItemCondition[]
 	}
 
 	if (kind === 'effects' || kind === 'perks') {

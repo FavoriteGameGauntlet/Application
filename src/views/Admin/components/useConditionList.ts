@@ -1,3 +1,4 @@
+import { presenceUses, type ConditionUse } from './conditionUses'
 import { usePageState } from '../../../composables/usePageState'
 import { onMounted, ref } from 'vue'
 import type { CatalogEntry, Condition } from '../../../api-facade/contracts'
@@ -16,6 +17,7 @@ export function useConditionList(view: 'conditions' | 'grants') {
 	const loading = makeLoadingState()
 	const query = usePageState('query', '')
 	const scope = usePageState('scope', '')
+	const uses = ref<Record<string, ConditionUse[]>>({})
 	const perks = ref<CatalogEntry[]>([])
 	const conditionOf = (id: number) => conditions.list.find((c) => c.id === id)
 	const pointName = (c?: Condition) =>
@@ -31,6 +33,7 @@ export function useConditionList(view: 'conditions' | 'grants') {
 			conditions.load(),
 			grants.load(),
 		])
+		if (view === 'conditions') uses.value = await presenceUses(list)
 		perks.value = list
 		if (
 			view === 'conditions' &&
@@ -51,6 +54,7 @@ export function useConditionList(view: 'conditions' | 'grants') {
 	}
 	onMounted(load)
 	return {
+		uses,
 		loading,
 		query,
 		scope,

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { useEditorTarget } from '../../composables/useEditorDraft'
-import { usePageState } from '../../composables/usePageState'
+import {
+	presenceConditions,
+	type ConditionUse,
+} from './components/conditionUses'
+import { useRouter } from 'vue-router'
+import { RouteName } from '../../router/routeNames'
+import { useTabSelection, usePageState } from '../../composables/usePageState'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -32,8 +38,17 @@ const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
 const resources = useResourcesStore()
 const toast = useToastStore()
-const { loading, query, scope, perks, pointName, perkName, load, readOptions } =
-	useConditionList('conditions')
+const {
+	loading,
+	query,
+	scope,
+	uses,
+	perks,
+	pointName,
+	perkName,
+	load,
+	readOptions,
+} = useConditionList('conditions')
 const opening = ref(false)
 const editing = useEditorTarget<{ condition?: Condition }>()
 const removing = ref<Condition>()
@@ -151,12 +166,41 @@ const openEditor = async (condition?: Condition) => {
 	}
 }
 
-const col = column<Condition>
+const router = useRouter()
+const selectTab = useTabSelection()
+function openUse(use: ConditionUse) {
+	const tab = use.group ? 'changes' : use.route
+	selectTab(tab, {
+		query: '',
+		selection: '',
+		kind: '',
+		scope: '',
+		filters: use.group ? [String(use.group)] : [],
+		status: use.deleted ? 'deleted' : 'active',
+		...(use.group ? { selected: use.group + '-' + use.id } : { saved: use.id }),
+	})
+	void router.push({
+		name: use.route,
+		query: use.group ? { tab: 'changes' } : {},
+	})
+}
+type Row = Condition | (typeof presenceConditions)[number]
+const summary = (c: Row) => ('pointTypeId' in c ? pointName(c) : 'Присутствие')
+const links = (c: Row): ConditionUse[] =>
+	'pointTypeId' in c
+		? linkedGrants(c.id).map((g) => ({
+				id: g.id,
+				name: perkName(g.perkId),
+				section: 'Автоматические выдачи',
+				route: RouteName.AdminConditionalGrants,
+			}))
+		: (uses.value[c.id] ?? [])
+const col = column<Row>
 const columns = [
 	col('Условие', (c) => c.name),
-	col('Тип очков', pointName),
-	col('Порог', (c) => c.threshold, true),
-	col('Выдачи', (c) => linkedGrants(c.id).length),
+	col('Проверка', summary),
+	col('Порог', (c) => ('threshold' in c ? c.threshold : undefined), true),
+	col('Использований', (c) => links(c).length),
 ]
 const filterOptions = computed(() => [
 	...choices(),
@@ -168,15 +212,14 @@ const filterOptions = computed(() => [
 ])
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
-	return store.list.filter(
+	return [...presenceConditions, ...store.list].filter(
 		(c) =>
-			(!scope.value || String(c.pointTypeId) === scope.value) &&
+			(!scope.value ||
+				('pointTypeId' in c && String(c.pointTypeId) === scope.value)) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
-				linkedGrants(c.id).some((g) =>
-					perkName(g.perkId).toLowerCase().includes(q),
-				) ||
-				pointName(c).toLowerCase().includes(q)),
+				summary(c).toLowerCase().includes(q) ||
+				links(c).some((l) => l.name.toLowerCase().includes(q))),
 	)
 })
 
@@ -226,14 +269,14 @@ const savedId = usePageState<number | string>('saved')
 <template>
 	<AdminList
 		:editor-id="editing?.condition?.id"
-		:menu="menuOf"
+		:menu="(c) => ('pointTypeId' in c ? menuOf(c) : undefined)"
 		:identify="(r) => r.id"
 		:disabled-reason="
 			sessionStore.readOnlyReason ??
 			(store.busy || opening ? 'Выполняется запрос' : undefined)
 		"
 		:name="(r) => r.name"
-		:summary="pointName"
+		:summary="summary"
 		@clear="scope = ''"
 		motif="conditions"
 		:rows="rows"
@@ -258,12 +301,20 @@ const savedId = usePageState<number | string>('saved')
 			/>
 		</template>
 		<template #default="{ row: condition }">
-			<ConditionCheck :condition />
-			<h3>Выдачи</h3>
-			<div v-for="grant in linkedGrants(condition.id)" :key="grant.id">
-				{{ perkName(grant.perkId) }}
+			<ConditionCheck v-if="'pointTypeId' in condition" :condition />
+			<h3>Где используется</h3>
+			<div
+				v-for="use in links(condition)"
+				:key="use.section + '-' + use.id + '-' + use.group"
+				class="usage"
+			>
+				<span>{{ use.section }}</span>
+				<button type="button" class="resource-link" @click="openUse(use)">
+					{{ use.name }}
+				</button>
+				<span v-if="use.deleted">Удалено</span>
 			</div>
-			<span v-if="!linkedGrants(condition.id).length">Не используется</span>
+			<span v-if="!links(condition).length">Не используется</span>
 		</template>
 		<template #editor v-if="editing">
 			<FormDialog
@@ -290,3 +341,22 @@ const savedId = usePageState<number | string>('saved')
 		@confirm="onRemove"
 	/>
 </template>
+
+<style scoped>
+.usage {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	flex-wrap: wrap;
+}
+.usage span {
+	color: var(--text-muted);
+}
+.usage button {
+	color: inherit;
+	text-align: left;
+	text-decoration: underline;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+</style>

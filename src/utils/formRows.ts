@@ -30,12 +30,29 @@ export const changeRowsToForm = (
 
 export const actionsToForm = (rows: ResourceActionRow[]): FormRow[] =>
 	rows.map(
-		({ action, resourceType, resourceId, selection, amount, target }) => ({
+		({
+			action,
+			resourceType,
+			resourceId,
+			selection,
+			amount,
+			target,
+			recipients,
+		}) => ({
 			action,
 			kind: resourceType,
 			targetId: selection === 'pick' ? 'pick' : String(resourceId ?? ''),
 			amount: String(amount),
 			target: target ?? 'self',
+			recipients: recipients
+				? { ...recipients }
+				: target === 'chosen' || action === 'give' || action === 'take'
+					? {
+							automatic: false,
+							presence: 'any',
+							includeSelf: action !== 'give' && action !== 'take',
+						}
+					: undefined,
 		}),
 	)
 
@@ -104,6 +121,13 @@ function parseRow(
 		selection: pick ? 'pick' : 'catalog',
 		...(!pick && { resourceId: id }),
 		...(!isTransfer(row) && { target: row.target }),
+		...(row.recipients &&
+			(row.target === 'chosen' || isTransfer(row)) && {
+				recipients: {
+					...row.recipients,
+					includeSelf: !isTransfer(row) && row.recipients.includeSelf,
+				},
+			}),
 		amount: Number(row.amount),
 	}
 }

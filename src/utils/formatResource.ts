@@ -25,6 +25,7 @@ export type Change = {
 	resource?: Pick<ResourceRef, 'kind' | 'id'>
 	amount?: number
 	chosen?: boolean
+	recipient?: string
 	text: string
 }
 
@@ -39,10 +40,30 @@ export const normalizeChangeSearch = (text: string) =>
 		.replaceAll('−', '-')
 		.replace(/(\d)[ \u00a0\u202f](?=\d)/g, '$1')
 
+export function recipientLabel(entry: ResourceActionRow, genitive = false) {
+	const r = entry.recipients
+	const group = r?.automatic
+		? genitive
+			? 'всех игроков'
+			: 'всем игрокам'
+		: genitive
+			? 'выбранных игроков'
+			: 'выбранным игрокам'
+	const presence =
+		r?.presence === 'online'
+			? ' онлайн'
+			: r?.presence === 'offline'
+				? ' офлайн'
+				: ''
+	const except =
+		r && !r.includeSelf && !isTransfer(entry) ? ', кроме владельца' : ''
+	return group + presence + except
+}
+
 export const changeRecipient = '(выбранным игрокам)'
 
-export const changeText = ({ amount, text, chosen }: Change) => {
-	const label = chosen ? `${text} ${changeRecipient}` : text
+export const changeText = ({ amount, text, chosen, recipient }: Change) => {
+	const label = chosen ? `${text} ${recipient ?? changeRecipient}` : text
 	return amount == null ? label : `${signedAmount(amount)} ${label}`
 }
 
@@ -116,8 +137,8 @@ function transferText(
 	targets?: string,
 ) {
 	return entry.action === 'take'
-		? `забрать у ${targets ?? 'выбранных игроков'} ${what}`
-		: `передать ${targets ?? 'выбранным игрокам'} ${what}`
+		? `забрать у ${entry.recipients?.automatic ? recipientLabel(entry, true) : (targets ?? recipientLabel(entry, true))} ${what}`
+		: `передать ${entry.recipients?.automatic ? recipientLabel(entry) : (targets ?? recipientLabel(entry))} ${what}`
 }
 
 export const rewardChange = (
@@ -149,18 +170,19 @@ export function entryChange(
 		if (entry.action === 'remove')
 			return {
 				text: chosen
-					? `удалить у выбранных игроков ${what}`
+					? `удалить у ${recipientLabel(entry, true)} ${what}`
 					: `удалить ${what}`,
 			}
 		return {
 			text: chosen
-				? `скопировать выбранным игрокам ${what}`
+				? `скопировать ${recipientLabel(entry)} ${what}`
 				: `скопировать ${what}`,
 		}
 	}
 	const { resourceName, resourceType, resourceId } = entry
 	return {
 		...namedChange(resourceType, resourceId, actionDelta(entry), resourceName),
+		recipient: entry.recipients ? '(' + recipientLabel(entry) + ')' : undefined,
 		chosen: withRecipient && entry.target === 'chosen',
 	}
 }

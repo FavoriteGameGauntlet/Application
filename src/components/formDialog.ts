@@ -2,7 +2,6 @@ import type { ActionDraft } from '../utils/actionDraft'
 import { nameMaxLength } from '../constants/nameLimits.ts'
 import type {
 	CostRef,
-	ItemCondition,
 	GameTrigger,
 	EffectEndPlan,
 	ResourceActionRow,
@@ -12,7 +11,6 @@ import type { PickOption } from './ui/UiPickList.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
 
 export type ActionPreview = {
-	conditions?: ItemCondition[]
 	wheelCost?: CostRef[]
 	description?: string
 	modifiers?: FormRow[]
@@ -188,6 +186,7 @@ export type FormRow = {
 	targetId: string
 	amount: string
 	target: 'self' | 'chosen'
+	recipients?: ResourceActionRow['recipients']
 }
 
 export type TriggerFormRow = GameTrigger & { action?: PerkTriggerAction }
