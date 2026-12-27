@@ -378,13 +378,6 @@ export type ManualChange =
 			op: 'grant' | 'revoke'
 	  }
 
-export type ManualRequest = {
-	/** at least one */
-	changes: ManualChange[]
-	/** correction of a journal entry, the entry itself is not changed */
-	correctsEntryId?: number
-}
-
 /**
  * A transfer excludes the holder from targetLogins. Each resource kind has its
  * own list of holding IDs in entry order, then in target order within an entry.
@@ -1003,7 +996,8 @@ export type Api = {
 		 * Backend: POST {party}/grants. A manual change is applied in one
 		 * transaction and has one `manual_granted` journal entry.
 		 */
-		apply: (request: ManualRequest) => Promise<void>
+		apply: (changes: ManualChange[]) => Promise<void>
+		correct: (eventId: number, changes: ManualChange[]) => Promise<void>
 	}
 	presence: {
 		/**

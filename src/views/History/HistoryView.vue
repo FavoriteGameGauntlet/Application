@@ -1,29 +1,22 @@
 <script setup lang="ts">
 import { usePageState } from '../../composables/usePageState'
-import { useResourceCard, historyCard } from '../../composables/useResourceCard'
 import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { JournalEntry, JournalQuery } from '../../api-facade/contracts'
-import HistoryEventSummary from '../../components/HistoryEventSummary.vue'
+import HistoryFeed from '../../components/HistoryFeed.vue'
+import { useJournalStore } from '../../stores/journalStore'
+import { useToastStore } from '../../stores/toastStore'
 import UiButton from '../../components/ui/UiButton.vue'
-import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageHeader from '../../components/ui/UiPageHeader.vue'
-import UiScrollArea from '../../components/ui/UiScrollArea.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
-import UiUserAvatar from '../../components/ui/UiUserAvatar.vue'
 import { useJournalPages } from '../../composables/useJournalPages'
 import { interfacePages } from '../../interface/application'
 import { useResourcesStore } from '../../stores/resourcesStore'
-import { useMembersStore } from '../../stores/membersStore'
-import { dayOf, formatHistoryDay, timeOf } from '../../utils/calendar'
 import HistoryChain from './components/HistoryChain.vue'
 import HistoryFilters from './components/HistoryFilters.vue'
 import historyHeaderUrl from './history-header.svg?no-inline'
 
-const { previewLabel } = useResourceCard()
-
 const location = interfacePages.history
-const members = useMembersStore()
 const route = useRoute()
 const user = computed(() =>
 	typeof route.query.user === 'string' ? route.query.user : undefined,
@@ -38,10 +31,39 @@ const selected = ref<JournalEntry>()
 watch(selected, (entry) => {
 	selectedId.value = entry?.id
 })
-watch([pending, failed], ([busy, error]) => {
-	if (busy || error || selected.value || selectedId.value == null) return
-	selected.value = entries.value.find((e) => e.id === selectedId.value)
-	if (!selected.value) selectedId.value = undefined
+const journal = useJournalStore()
+const toast = useToastStore()
+const requested = Number(route.query.event)
+if (Number.isSafeInteger(requested) && requested > 0)
+	selectedId.value = requested
+watch([pending, failed], async ([busy, error], _, onCleanup) => {
+	const id = selectedId.value
+	if (busy || error || selected.value || id == null) return
+	const inFeed = entries.value.find((e) => e.id === id)
+	if (inFeed) {
+		selected.value = inFeed
+		if (id === requested) {
+			await nextTick()
+			feed.value?.el
+				?.querySelector(`[data-event="${id}"]`)
+				?.scrollIntoView({ block: 'nearest' })
+		}
+		return
+	}
+	// A chain can contain an event outside the current feed filters or pages.
+	let active = true
+	onCleanup(() => {
+		active = false
+	})
+	try {
+		const event = await journal.get(id)
+		if (active && selectedId.value === id) selected.value = event
+	} catch (e) {
+		if (active && selectedId.value === id) {
+			selectedId.value = undefined
+			toast.error(e)
+		}
+	}
 })
 const resources = useResourcesStore()
 watch(
@@ -57,7 +79,7 @@ watch(
 			selected.value = undefined
 	},
 )
-const feed = useTemplateRef<InstanceType<typeof UiScrollArea>>('feed')
+const feed = useTemplateRef<InstanceType<typeof HistoryFeed>>('feed')
 let trigger: HTMLButtonElement | null = null
 function filter(value: JournalQuery) {
 	if (query.value || user.value) {
@@ -83,19 +105,6 @@ async function close() {
 		: feed.value?.el?.querySelector<HTMLButtonElement>(`[data-event="${id}"]`)
 	button?.focus({ preventScroll: true })
 }
-const days = computed(() => {
-	const result: { day: string; rows: JournalEntry[] }[] = []
-	for (const event of entries.value) {
-		const day = dayOf(event.createdDate)
-		let group = result.at(-1)
-		if (group?.day !== day) {
-			group = { day, rows: [] }
-			result.push(group)
-		}
-		group.rows.push(event)
-	}
-	return result
-})
 </script>
 <template>
 	<div class="history">
@@ -108,45 +117,14 @@ const days = computed(() => {
 					:count="entries.length"
 					count-label="Количество событий"
 				/>
-				<div class="feed__columns" aria-hidden="true">
-					<span>Время</span><span>Инициатор</span><span>Событие</span>
-				</div>
-				<UiScrollArea
+				<HistoryFeed
 					ref="feed"
 					remember="feed"
-					class="feed__scroll"
-					:aria-busy="!!pending"
+					:entries
+					:selected
+					:pending="!!pending"
+					@select="select"
 				>
-					<template v-for="group in days" :key="group.day">
-						<h3 class="feed__day">
-							<UiIcon name="calendar" :size="14" />{{
-								formatHistoryDay(group.day)
-							}}
-						</h3>
-						<button
-							v-for="event in group.rows"
-							:key="event.id"
-							class="feed__row"
-							v-bind="previewLabel(historyCard(event))"
-							type="button"
-							:data-event="event.id"
-							:aria-pressed="selected?.id === event.id"
-							@click="select(event, $event)"
-						>
-							<time :datetime="event.createdDate">{{
-								timeOf(event.createdDate)
-							}}</time>
-							<span class="feed__player"
-								><UiUserAvatar
-									:name="members.nameOf(event.actorLogin)"
-									:color="members.colorOf(event.actorLogin)"
-									:src="members.avatarOf(event.actorLogin)"
-									:size="24"
-								/><span>{{ members.nameOf(event.actorLogin) }}</span></span
-							>
-							<HistoryEventSummary :entry="event" />
-						</button>
-					</template>
 					<div
 						v-if="failed || pending || cursor || (ended && !entries.length)"
 						class="feed__status"
@@ -166,7 +144,7 @@ const days = computed(() => {
 						>
 						<template v-else-if="query">Событий по этим фильтрам нет</template>
 					</div>
-				</UiScrollArea>
+				</HistoryFeed>
 			</section>
 			<HistoryChain
 				v-if="selected"
@@ -185,9 +163,6 @@ const days = computed(() => {
 	gap: var(--space-4);
 	height: calc(100dvh - var(--topbar-h) - 2 * var(--space-6));
 	min-height: 420px;
-}
-h3 {
-	margin: 0;
 }
 .history__panels {
 	flex: 1;
@@ -209,64 +184,6 @@ h3 {
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
-}
-.feed__columns,
-.feed__row {
-	display: grid;
-	grid-template-columns: 52px minmax(68px, 0.9fr) minmax(0, 2fr);
-	gap: var(--space-2);
-	align-items: center;
-	padding: var(--space-3) var(--space-4);
-}
-.feed__columns,
-.feed__day {
-	text-transform: uppercase;
-	font: var(--type-label);
-	letter-spacing: var(--tracking-label);
-	color: var(--text-muted);
-	background: var(--surface-sunken);
-}
-.feed__day {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	padding: var(--space-2) var(--space-4);
-	border-block: 1px solid var(--border-subtle);
-}
-.feed__row {
-	width: 100%;
-	min-height: 62px;
-	font: var(--type-body-sm);
-	color: var(--text-body);
-	text-align: left;
-	background: transparent;
-	border: 0;
-	border-bottom: 1px solid var(--border-subtle);
-	cursor: pointer;
-}
-.feed__row:hover,
-.feed__row[aria-pressed='true'] {
-	background: var(--surface-sunken);
-}
-.feed__row[aria-pressed='true'] {
-	box-shadow: inset 3px 0 var(--accent);
-}
-.feed__row:focus-visible {
-	outline-offset: -3px;
-}
-.feed__row time {
-	font: var(--type-mono);
-	color: var(--text-muted);
-}
-.feed__player {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-.feed__scroll {
-	flex: 1;
 }
 .feed__status {
 	display: flex;

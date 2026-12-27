@@ -302,6 +302,7 @@ export const interfacePages = {
 	}),
 	[RouteName.Catalog]: partyPage('Каталог', catalogInterface),
 	[RouteName.Manual]: partyPage('Ручное изменение', {
+		sources: { label: 'Исходные события' },
 		changes: { label: 'Изменения' },
 	}),
 	[RouteName.Admin]: partyPage('Панель админа', {}),

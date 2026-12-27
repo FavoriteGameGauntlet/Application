@@ -43,7 +43,7 @@ export const historyKindGroups = triggerEventGroups.map(({ title }) => ({
 
 export const historyEventTitle = (entry: JournalEntry) =>
 	entry.parent?.kind === 'correction'
-		? 'Ручное исправление'
+		? 'Исправление'
 		: (labels.get(entry.eventKind) ?? entry.eventKind)
 
 export const historyResourceKind = (

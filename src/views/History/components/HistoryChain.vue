@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHistoryChain } from '../../../composables/useHistoryChain'
 import UiChange from '../../../components/ui/UiChange.vue'
 import {
 	useResourceCard,
@@ -20,17 +21,15 @@ import { historyDetails, historyEventTitle } from '../../../utils/historyEvent'
 
 const { previewLabel, trigger } = useResourceCard()
 
-const { entry } = defineProps<{ entry: JournalEntry }>()
+const { entry } = defineProps<{ entry: JournalEntry & { comment?: string } }>()
 const emit = defineEmits<{ close: []; select: [entry: JournalEntry] }>()
 const location = interfacePages.history.children.chain
 const journal = useJournalStore()
 const manual = useManualStore()
 const members = useMembersStore()
 const toast = useToastStore()
-const chain = ref<JournalEntry[]>([])
-const pending = ref(false)
-const failed = ref(false)
-const attempt = ref(0)
+const origin = ref(entry.id)
+const { chain, pending, failed, retry } = useHistoryChain(() => origin.value)
 const details = computed(() => historyDetails(entry, members.nameOf))
 const parent = computed(() =>
 	chain.value.find((e) => e.id === entry.parent?.eventId),
@@ -38,38 +37,12 @@ const parent = computed(() =>
 const linkLabel = computed(() =>
 	entry.parent?.kind === 'correction' ? 'Исправляет' : 'Причина',
 )
-const origin = ref(entry.id)
 watch(
 	() => entry.id,
 	(id) => {
 		if (!chain.value.some((e) => e.id === id)) origin.value = id
 	},
 )
-watch(
-	[origin, attempt, () => journal.revision],
-	async ([id], _, onCleanup) => {
-		let active = true
-		onCleanup(() => {
-			active = false
-		})
-		pending.value = true
-		failed.value = false
-		chain.value = []
-		try {
-			const events = await journal.chain(id)
-			if (active) chain.value = events
-		} catch (e) {
-			if (active) {
-				failed.value = true
-				toast.error(e)
-			}
-		} finally {
-			if (active) pending.value = false
-		}
-	},
-	{ immediate: true },
-)
-
 let request = 0
 watch(
 	() => entry.id,
@@ -98,104 +71,115 @@ const openParent = async () => {
 }
 </script>
 <template>
-	<UiScrollArea
-		class="chain"
-		role="region"
-		:aria-label="location.label"
-		@keydown.esc.stop="emit('close')"
-	>
-		<header class="chain__head">
-			<h2>{{ location.label }}</h2>
-			<button
-				class="close"
-				type="button"
-				aria-label="Закрыть цепочку"
-				@click="emit('close')"
-			>
-				<UiIcon name="x" :size="18" />
-			</button>
-		</header>
-		<div v-if="pending" class="chain__status" role="status">
-			Загрузка цепочки…
-		</div>
-		<div v-else-if="failed" class="chain__status" role="status">
-			Не удалось загрузить цепочку
-			<UiButton size="sm" variant="outline" @click="attempt++"
-				>Повторить</UiButton
-			>
-		</div>
-		<HistoryChainList
-			v-else
-			:events="chain"
-			:selected="entry.id"
-			@select="emit('select', $event)"
-		/>
-		<section class="details">
-			<h3>{{ location.children.details.label }}</h3>
-			<dl>
-				<dt>Время</dt>
-				<dd>
-					<time :datetime="entry.createdDate">{{
-						formatHistoryMoment(entry.createdDate)
-					}}</time>
-				</dd>
-				<template v-for="fact in details" :key="fact.label"
-					><dt>{{ fact.label }}</dt>
-					<dd v-bind="trigger(fact.resource)">
-						<UiChange
-							v-if="fact.change && typeof fact.value === 'number'"
-							:change="fact.value"
-						/><template v-else>{{ fact.value }}</template>
-					</dd></template
+	<aside class="chain" @keydown.esc.stop="emit('close')">
+		<UiScrollArea class="inside" role="region" :aria-label="location.label">
+			<header class="chain__head">
+				<h2>{{ location.label }}</h2>
+				<button
+					class="close"
+					type="button"
+					aria-label="Закрыть цепочку"
+					@click="emit('close')"
 				>
-			</dl>
-			<UiButton
-				full-width
-				variant="outline"
-				type="button"
-				:disabled="entry.parent?.eventId == null"
-				@click="openParent"
-				v-bind="previewLabel(parent && historyCard(parent))"
-			>
-				<span v-if="!entry.parent">Нет причины</span>
-				<template v-else-if="entry.parent.eventId != null">
-					<span class="relation__label">{{ linkLabel }}</span>
-					<span
-						class="relation__event"
-						data-card-label
-						:title="parent && historyEventTitle(parent)"
-						>{{ parent ? historyEventTitle(parent) : 'Открыть событие' }}</span
+					<UiIcon name="x" :size="18" />
+				</button>
+			</header>
+			<div v-if="pending" class="chain__status" role="status">
+				Загрузка цепочки…
+			</div>
+			<div v-else-if="failed" class="chain__status" role="status">
+				Не удалось загрузить цепочку
+				<UiButton size="sm" variant="outline" @click="retry"
+					>Повторить</UiButton
+				>
+			</div>
+			<HistoryChainList
+				v-else
+				:events="chain"
+				:selected="entry.id"
+				@select="emit('select', $event)"
+			/>
+			<section class="details">
+				<h3>{{ location.children.details.label }}</h3>
+				<dl>
+					<dt>Время</dt>
+					<dd>
+						<time :datetime="entry.createdDate">{{
+							formatHistoryMoment(entry.createdDate)
+						}}</time>
+					</dd>
+					<template v-for="fact in details" :key="fact.label"
+						><dt>{{ fact.label }}</dt>
+						<dd v-bind="trigger(fact.resource)">
+							<UiChange
+								v-if="fact.change && typeof fact.value === 'number'"
+								:change="fact.value"
+							/><template v-else>{{ fact.value }}</template>
+						</dd></template
 					>
-				</template>
-				<span v-else class="relation__hidden">{{
-					entry.parent.kind === 'correction'
-						? 'Исправляемое событие скрыто'
-						: 'Причина скрыта'
-				}}</span>
-			</UiButton>
+					<dt>{{ linkLabel }}</dt>
+					<dd v-if="!entry.parent">Нет</dd>
+					<dd v-else-if="entry.parent.eventId == null">
+						{{
+							entry.parent.kind === 'correction' ? 'Событие скрыто' : 'Скрыта'
+						}}
+					</dd>
+					<dd v-else>
+						<UiButton
+							full-width
+							size="sm"
+							variant="outline"
+							type="button"
+							@click="openParent"
+							v-bind="previewLabel(parent && historyCard(parent))"
+						>
+							<span data-card-label>{{
+								parent ? historyEventTitle(parent) : 'Открыть событие'
+							}}</span>
+						</UiButton>
+					</dd>
+				</dl>
+				<div v-if="entry.comment" class="comment">
+					Комментарий
+					<p>{{ entry.comment }}</p>
+				</div>
+			</section>
+		</UiScrollArea>
+		<footer v-if="manual.canCorrect">
 			<UiButton
-				v-if="manual.canAccess"
 				full-width
 				variant="outline"
-				icon="pencil"
+				icon="plus"
 				@click="manual.startFix(entry)"
-				>Исправить</UiButton
 			>
-		</section>
-	</UiScrollArea>
+				Добавить исправление
+			</UiButton>
+		</footer>
+	</aside>
 </template>
 <style scoped>
 .chain {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	min-width: 0;
 }
+.inside {
+	flex: 1;
+}
+footer {
+	padding: 8px 18px;
+	border-top: 1px solid var(--border-subtle);
+}
 .chain__head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: var(--space-4) var(--space-5);
+	padding: 6px var(--space-5);
 	border-bottom: 1px solid var(--border-subtle);
 }
 h2,
@@ -218,8 +202,8 @@ h3 {
 .chain__status {
 	display: grid;
 	justify-items: start;
-	gap: var(--space-3);
-	padding: var(--space-4) var(--space-5);
+	gap: 6px;
+	padding: 6px var(--space-5);
 	font: var(--type-body-sm);
 }
 .details {
@@ -229,7 +213,9 @@ h3 {
 dl {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);
-	gap: var(--space-2) var(--space-3);
+	grid-auto-rows: minmax(28px, auto);
+	column-gap: var(--space-3);
+	align-items: center;
 	width: 100%;
 	margin: 0;
 }
@@ -241,14 +227,44 @@ dd {
 	text-align: right;
 	overflow-wrap: anywhere;
 }
-.relation__label {
+.comment {
+	width: 100%;
+	padding-block: var(--space-2);
+	border-top: 1px solid var(--border-subtle);
 	color: var(--text-muted);
 }
-.relation__hidden {
-	white-space: normal;
+.comment p {
+	margin: var(--space-1) 0 0;
+	color: var(--text-body);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
-.relation__event {
-	overflow: hidden;
-	text-overflow: ellipsis;
+.details .ui-button {
+	height: auto;
+	min-height: 28px;
+	padding-block: var(--space-1);
+	white-space: normal;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+@container (max-width:340px) {
+	.details {
+		padding: 6px 12px;
+	}
+	.chain__head {
+		padding: 5px 12px;
+	}
+	footer {
+		padding: 7px 12px;
+	}
+}
+@container (max-width:285px) {
+	dl dt:last-of-type,
+	dl dd:last-of-type {
+		grid-column: 1/-1;
+	}
+	dl dd:last-of-type {
+		text-align: left;
+	}
 }
 </style>
