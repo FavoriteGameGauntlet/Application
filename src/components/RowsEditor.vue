@@ -77,7 +77,7 @@ function setWho(row: FormRow, value?: string) {
 	}
 	row.recipients = {
 		conditionId: Number(value),
-		includeSelf: !isTransfer(row) && !!row.recipients?.includeSelf,
+		includeSelf: !isTransfer(row) && (row.recipients?.includeSelf ?? true),
 	}
 }
 function typeOf(row: FormRow): ResourceType {
