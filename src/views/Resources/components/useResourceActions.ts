@@ -104,7 +104,7 @@ export function useResourceActions(
 		if (
 			command === 'use' &&
 			item &&
-			!needsUseForm(item.entries, user.value, item.applyMode)
+			!needsUseForm(item.entries, item.applyMode)
 		) {
 			void run({ command, row, itemId: item.id }, {})
 			return
@@ -113,11 +113,10 @@ export function useResourceActions(
 			(row.kind === 'perks' &&
 				!needsUseForm(
 					row.perk.ability?.entries,
-					user.value,
 					row.perk.ability?.applyMode ?? 'all',
 				)) ||
 			(row.kind === 'pending' &&
-				!needsUseForm(row.change.entries, user.value, row.change.applyMode))
+				!needsUseForm(row.change.entries, row.change.applyMode))
 		) {
 			void run({ command, row })
 			return
@@ -190,7 +189,7 @@ export function useResourceActions(
 			resource: rowCard(row),
 			holder: user.value,
 			title: 'Использовать «' + row.name + '»',
-			conditions: [],
+
 			text: row.description,
 		}
 		switch (row.kind) {
@@ -202,7 +201,7 @@ export function useResourceActions(
 					entries: item?.entries ?? [],
 					applyMode: item?.applyMode ?? 'all',
 					allowActionSkips: item?.allowActionSkips,
-					conditions: item?.conditions ?? [],
+
 					excludeCopyId: item?.id,
 				}
 			}

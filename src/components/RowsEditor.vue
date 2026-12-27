@@ -13,6 +13,8 @@ import type { FormProblem, FormRow, RowsVariant } from './formDialog'
 import UiIconButton from './ui/UiIconButton.vue'
 import UiFormSection from './ui/UiFormSection.vue'
 import type { OptionGroup } from './ui/UiOptionList.vue'
+import UiCheckbox from './ui/UiCheckbox.vue'
+import { useConditionsStore } from '../stores/conditionsStore'
 import UiPicker from './ui/UiPicker.vue'
 
 type Props = {
@@ -47,15 +49,37 @@ const rows = defineModel<FormRow[]>({ required: true })
 
 const store = useAdminCatalogStore()
 
-const whoGroups: OptionGroup[] = [
-	{
-		options: [
-			{ value: 'self', label: 'Владелец' },
-			{ value: 'chosen', label: 'Выбранный игрок' },
-		],
-	},
+const basic = [
+	{ value: 'self', label: 'Владелец' },
+	{ value: 'chosen', label: 'Выбрать вручную' },
 ]
-
+const conditions = useConditionsStore()
+const sorted = computed(() =>
+	conditions.sorted.map((c) => ({ value: String(c.id), label: c.name })),
+)
+function whoGroups(row: FormRow): OptionGroup[] {
+	const main = { options: isTransfer(row) ? basic.slice(1) : basic }
+	return sorted.value.length
+		? [main, { title: 'Условия', options: sorted.value }]
+		: [main]
+}
+const selected = (row: FormRow) =>
+	row.recipients
+		? String(row.recipients.conditionId)
+		: isTransfer(row)
+			? 'chosen'
+			: row.target
+function setWho(row: FormRow, value?: string) {
+	row.target = value === 'self' ? 'self' : 'chosen'
+	if (!value || value === 'self' || value === 'chosen') {
+		delete row.recipients
+		return
+	}
+	row.recipients = {
+		conditionId: Number(value),
+		includeSelf: !isTransfer(row) && (row.recipients?.includeSelf ?? true),
+	}
+}
 function typeOf(row: FormRow): ResourceType {
 	if (
 		row.kind === 'points' &&
@@ -133,7 +157,8 @@ async function addRow() {
 function reconcile(row: FormRow) {
 	const type = typeOf(row)
 	if (!allowedType(type, row.action)) row.kind = ''
-	if (type === 'shared-points') row.target = 'self'
+	if (type === 'shared-points') setWho(row, 'self')
+	else if (isTransfer(row)) setWho(row, selected(row))
 	const options = optionsFor(row)
 	if (!options.some((o) => o.value === row.targetId))
 		row.targetId =
@@ -207,25 +232,72 @@ function setAction(row: FormRow, action: ResourceAction) {
 				>
 					<template v-if="variant === 'action'" #who>
 						<UiPicker
+							class="who"
 							:label="
-								row.action === 'remove' || row.action === 'take'
-									? 'У кого'
-									: 'Кому'
+								['take', 'remove'].includes(row.action) ? 'У кого' : 'Кому'
 							"
 							sub
-							:groups="typeOf(row) === 'shared-points' ? partyGroup : whoGroups"
-							:disabled="isTransfer(row) || typeOf(row) === 'shared-points'"
-							:model-value="isTransfer(row) ? 'chosen' : row.target"
-							@update:model-value="row.target = $event as FormRow['target']"
-						/>
+							:panel-width="300"
+							:groups="
+								typeOf(row) === 'shared-points' ? partyGroup : whoGroups(row)
+							"
+							:disabled="typeOf(row) === 'shared-points'"
+							:model-value="selected(row)"
+							:invalid="isWrong(i, 'who')"
+							:title="sorted.find((o) => o.value === selected(row))?.label"
+							placeholder="Выбери условие"
+							@update:model-value="setWho(row, $event)"
+						>
+							<template #counter>
+								<UiCheckbox
+									v-if="row.recipients && !isTransfer(row)"
+									v-model="row.recipients.includeSelf"
+									class="include"
+									title="Применить к себе"
+								>
+									<span class="full">Применить к себе</span
+									><span class="short">И себя</span>
+								</UiCheckbox>
+							</template>
+						</UiPicker>
 					</template>
 				</ResourceChangeRow>
 			</div>
 		</div>
 	</UiFormSection>
 </template>
-
 <style scoped>
+.collection :deep(.ui-picker-field:has(.who)) {
+	container-type: inline-size;
+}
+.collection :deep(.ui-picker-field:has(.who) .ui-field__heading) {
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: nowrap;
+}
+.include {
+	font: var(--type-caption);
+	gap: 6px;
+	white-space: nowrap;
+	margin-block: -4px;
+	min-height: 21px;
+}
+.include :deep(.ui-checkbox__box) {
+	width: 16px;
+	height: 16px;
+}
+
+.short {
+	display: none;
+}
+@container (width < 195px) {
+	.short {
+		display: inline;
+	}
+	.full {
+		display: none;
+	}
+}
 .collection {
 	container-type: inline-size;
 }

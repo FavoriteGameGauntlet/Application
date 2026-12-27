@@ -22,7 +22,7 @@ const { sides, selected, selectionProblem } = useExchangeSides({
 const subject: UseSubject = {
 	title: 'Предпросмотр',
 	text: input.name,
-	conditions: [],
+
 	applyMode: 'all',
 	get entries() {
 		return selected.value

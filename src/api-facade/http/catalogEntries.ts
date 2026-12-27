@@ -18,7 +18,6 @@ export type ItemDto = ActionList & {
 	name: string
 	description: string
 	usesMax: number
-	conditions: NonNullable<CatalogEntry['conditions']>
 }
 
 export type EffectDto = {
@@ -98,7 +97,7 @@ export const toCatalogEntry = <K extends ResourceKind>(
 			return {
 				...base,
 				...toActionList(item, pointTypes),
-				conditions: item.conditions,
+
 				usesMax: item.usesMax,
 			}
 		}

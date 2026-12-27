@@ -60,7 +60,6 @@ const toUserItem = (dto: UserItemDto, pointTypes: PointType[]): UserItem => {
 		usesLeft: dto.usesLeft,
 		usesMax: dto.usesMax,
 		...toActionList(dto, pointTypes),
-		conditions: dto.conditions,
 	}
 }
 

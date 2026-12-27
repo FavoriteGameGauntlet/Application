@@ -26,7 +26,11 @@ import {
 	perkSummary,
 } from '../../components/catalogDetails'
 import { catalogEditors, catalogInterface } from '../../interface/application'
-import { changeText, normalizeChangeSearch } from '../../utils/formatResource'
+import {
+	changeText,
+	normalizeChangeSearch,
+	recipientLabel,
+} from '../../utils/formatResource'
 import { formatSpanExact } from '../../utils/format'
 import { quantity } from '../../utils/quantity'
 import { skipHint, triggerEventText } from '../../utils/perkTrigger'
@@ -133,14 +137,13 @@ export function indexCatalog(
 				changes: [
 					{
 						amount: actionDelta(row),
-						who: isTransfer(row)
-							? row.action === 'take'
-								? 'От выбранного игрока'
-								: 'Выбранному игроку'
-							: row.target === 'chosen'
-								? row.action === 'remove'
-									? 'У выбранного игрока'
-									: 'Выбранному игроку'
+						who:
+							isTransfer(row) || row.target === 'chosen'
+								? row.action === 'take'
+									? 'От ' + recipientLabel(row, true)
+									: row.action === 'remove'
+										? 'У ' + recipientLabel(row, true)
+										: recipientLabel(row)
 								: undefined,
 					},
 				],

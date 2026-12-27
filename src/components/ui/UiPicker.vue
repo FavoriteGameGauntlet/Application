@@ -51,6 +51,7 @@ function onSelect(value: string) {
 
 <template>
 	<UiField class="ui-picker-field" group :label :hint :sub>
+		<template #counter><slot name="counter" /></template>
 		<button
 			ref="trigger"
 			class="ui-picker"

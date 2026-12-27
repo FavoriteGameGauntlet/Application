@@ -225,8 +225,6 @@ export type UserItem = ActionList & {
 	description: string
 	usesLeft: number
 	usesMax: number
-	/** what has to hold for the item to be used */
-	conditions?: ItemCondition[]
 }
 
 export type Perk = Pick<
@@ -471,6 +469,7 @@ export type ActionChoice = {
 
 /** One shared template action. Transfers define both participants by direction. */
 export type ResourceActionRow = {
+	recipients?: Recipients
 	choice?: ActionChoice
 	readonly entryId?: number
 	readonly resourceName?: string
@@ -482,11 +481,10 @@ export type ResourceActionRow = {
 	amount: number
 }
 
-export type ItemCondition =
-	| 'target_not_self'
-	| 'target_online'
-	| 'target_offline'
-	| 'holder_not_playing'
+export type Recipients = {
+	conditionId: number
+	includeSelf: boolean
+}
 
 /** A point change an effect or a perk applies passively while it is active. */
 export type PointModifierRow = {
@@ -522,7 +520,7 @@ export type PerkTriggerAction = 'add_charge' | 'reset_charges'
 export type TriggerRole = 'affected' | 'actor' | 'receiver'
 
 export type TriggerComparison = {
-	operator: Condition['comparison']
+	operator: PointComparison
 	value: number
 }
 
@@ -615,8 +613,6 @@ export type CatalogEntry = Partial<ActionList> & {
 	usesMax?: number | null
 	/** perks: `active` when the perk has an ability */
 	perkKind?: 'active' | 'passive'
-	/** items */
-	conditions?: ItemCondition[]
 	/** effects, perks: point changes applied while it is active or held */
 	modifiers?: PointModifierRow[]
 	/** perks: only an active perk has it */
@@ -634,16 +630,25 @@ export type CatalogEntryInput = Omit<
 	'id' | 'deleted' | 'holdersTotal' | 'ability'
 > & { ability?: PerkAbility | null }
 
-/** An independent point condition; it does not grant resources by itself. */
-export type Condition = {
+export type PointComparison = 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne'
+export type ConditionInput = { name: string } & (
+	| {
+			kind: 'points'
+			pointTypeId: number
+			comparison: PointComparison
+			threshold: number
+	  }
+	| {
+			kind: 'any' | 'online' | 'offline'
+			pointTypeId?: never
+			comparison?: never
+			threshold?: never
+	  }
+)
+export type Condition = ConditionInput & {
 	id: number
-	name: string
-	pointTypeId: number
-	comparison: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne'
-	threshold: number
+	matchingLogins?: Login[]
 }
-
-export type ConditionInput = Omit<Condition, 'id'>
 
 /** A perk has at most one rule; a condition may be used by several rules. */
 export type ConditionalGrant = {

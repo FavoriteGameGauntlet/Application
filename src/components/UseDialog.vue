@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConditionsStore } from '../stores/conditionsStore'
 import { resourceNoun, isTransfer } from '../utils/actionKind'
 import { useToastStore } from '../stores/toastStore'
 import type { PickOption } from './ui/UiPickList.vue'
@@ -10,7 +11,6 @@ import { computed, ref, watch } from 'vue'
 import type {
 	ApplyMode,
 	CostRef,
-	ItemCondition,
 	ResourceActionRow,
 	ItemUse,
 	Login,
@@ -34,6 +34,7 @@ import { costChange, usesCounter } from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
+	actionRecipients,
 	actsOnChosen,
 	type UseSlot,
 	needsTargets,
@@ -51,7 +52,7 @@ export type UseSubject = {
 	applyMode: ApplyMode
 	allowActionSkips?: boolean
 	wheelCost?: CostRef[]
-	conditions: ItemCondition[]
+
 	/** whom `self` entries act on; the current user by default */
 	holder?: Login
 	/** the copy that is being used can be neither taken away nor copied by its own use */
@@ -81,6 +82,37 @@ const emit = defineEmits<{
 }>()
 
 const membersStore = useMembersStore()
+const conditions = useConditionsStore()
+const conditionStatus = ref('')
+watch(
+	() => subject,
+	async (value, _, cleanup) => {
+		conditionStatus.value = ''
+		const automatic = value?.entries.filter((e) => e.recipients)
+		if (!automatic?.length) return
+		let active = true
+		cleanup(() => {
+			active = false
+		})
+		conditionStatus.value = 'Проверяем условия…'
+		try {
+			await conditions.load()
+			if (!active) return
+			const unavailable = automatic.some((e) => {
+				const c = conditions.byId.get(e.recipients!.conditionId)
+				return !c || (c.kind === 'points' && !c.matchingLogins)
+			})
+			conditionStatus.value = unavailable
+				? 'Не удалось определить получателей по условию'
+				: ''
+		} catch (e) {
+			if (!active) return
+			conditionStatus.value = 'Не удалось загрузить условия'
+			useToastStore().error(e)
+		}
+	},
+	{ immediate: true },
+)
 const resourcesStore = useResourcesStore()
 const sessionStore = useSessionStore()
 
@@ -112,6 +144,7 @@ function project(rows: ResourceActionRow[]) {
 		rows,
 		holder.value,
 		targets.value,
+		membersStore.list,
 		subject?.wheelCost,
 		!!subject?.allowActionSkips && !hasGroups(subject.entries),
 		subject?.excludeCopyId,
@@ -165,12 +198,7 @@ const transferProblem = () => {
 const withTargets = computed(() => needsTargets(entries.value))
 
 const candidates = computed(() =>
-	allowedTargets(
-		membersStore.list,
-		holder.value,
-		subject?.conditions,
-		entries.value.some(isTransfer),
-	),
+	allowedTargets(membersStore.list, holder.value, entries.value),
 )
 
 /** the targets only receive copies, nothing is taken from them or done to them */
@@ -179,7 +207,7 @@ const onlyReceive = computed(() =>
 )
 
 const slots = computed(() =>
-	useSlots(entries.value, holder.value, targets.value),
+	useSlots(entries.value, holder.value, targets.value, membersStore.list),
 )
 
 /** the copies of `login` an entry can take or copy; the copy that is being used is never one of them */
@@ -249,17 +277,19 @@ const slotKey = (index: number, slot: UseSlot, owner?: Login) =>
 const fromKey = (index: number) => `from-${index}-${slots.value[index].entryId}`
 
 const takesFromTargets = computed(() =>
-	entries.value.filter(
-		(e) =>
-			(e.action === 'take' && e.resourceType !== 'points') ||
-			(e.action === 'remove' &&
-				e.target === 'chosen' &&
-				(e.selection === 'pick' || e.resourceType === 'item')),
-	),
+	entries.value
+		.filter(actsOnChosen)
+		.filter(
+			(e) =>
+				(e.action === 'take' && e.resourceType !== 'points') ||
+				(e.action === 'remove' &&
+					e.target === 'chosen' &&
+					(e.selection === 'pick' || e.resourceType === 'item')),
+		),
 )
 const lacksCopies = (login: Login, entries: ResourceActionRow[]) =>
 	!!resourcesStore.byUser[login] &&
-	useSlots(entries, holder.value, [login]).some(
+	useSlots(entries, holder.value, [login], membersStore.list).some(
 		(slot) => copiesOf(login, slot).length < slot.count,
 	)
 
@@ -496,7 +526,14 @@ watch(
 /** whose inventory the form reads: the owners of the slots, everyone to copy from, the players to take from */
 const inventoriesNeeded = computed(() => [
 	...new Set([
-		...(subject && showSummary.value ? [holder.value, ...targets.value] : []),
+		...(subject && showSummary.value
+			? [
+					holder.value,
+					...entries.value.flatMap((e) =>
+						actionRecipients(e, holder.value, targets.value, membersStore.list),
+					),
+				]
+			: []),
 		...slots.value.flatMap((s) => (s.receiver ? [s.receiver] : [])),
 		...slots.value.flatMap((s) =>
 			!s.owner ? membersStore.list.map((m) => m.user.login) : [s.owner],
@@ -539,12 +576,15 @@ watch(
 		@close="emit('close')"
 		@save="onSave"
 		:submit-disabled="
-			submitDisabled || !!(showSummary && (selection.problem || totals.problem))
+			submitDisabled ||
+			!!conditionStatus ||
+			!!(showSummary && (selection.problem || totals.problem))
 		"
 		:status="
-			showSummary
+			conditionStatus ||
+			(showSummary
 				? totals.problem || selection.problem || previewStatus
-				: undefined
+				: undefined)
 		"
 		:invalid-status="showSummary && !!totals.problem"
 		@change="onChange"
@@ -580,8 +620,8 @@ watch(
 					<div v-for="b in totals.balances" :key="b.key" class="balance">
 						<span
 							>{{ b.name
-							}}<span v-if="b.owner && b.owner !== holder">
-								{{ membersStore.nameOf(b.owner) }}</span
+							}}<span v-if="b.owner">
+								· {{ membersStore.nameOf(b.owner) }}</span
 							></span
 						>
 						<b

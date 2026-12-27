@@ -1,3 +1,4 @@
+import { useConditionsStore } from '../stores/conditionsStore'
 import { isTransfer } from './actionKind'
 import type {
 	ChangeRow,
@@ -30,12 +31,21 @@ export const changeRowsToForm = (
 
 export const actionsToForm = (rows: ResourceActionRow[]): FormRow[] =>
 	rows.map(
-		({ action, resourceType, resourceId, selection, amount, target }) => ({
+		({
+			action,
+			resourceType,
+			resourceId,
+			selection,
+			amount,
+			target,
+			recipients,
+		}) => ({
 			action,
 			kind: resourceType,
 			targetId: selection === 'pick' ? 'pick' : String(resourceId ?? ''),
 			amount: String(amount),
 			target: target ?? 'self',
+			recipients: recipients ? { ...recipients } : undefined,
 		}),
 	)
 
@@ -74,6 +84,11 @@ function parseRow(
 	variant: Variant,
 	index?: number,
 ): ResourceActionRow | FormProblem {
+	if (
+		row.recipients &&
+		!useConditionsStore().byId.has(row.recipients.conditionId)
+	)
+		return { text: 'Условие удалено. Выбери получателей заново', cell: 'who' }
 	const pick = row.targetId === 'pick'
 	const id = Number(row.targetId)
 	if (!row.kind || (!pick && (!Number.isInteger(id) || id <= 0)))
@@ -104,6 +119,13 @@ function parseRow(
 		selection: pick ? 'pick' : 'catalog',
 		...(!pick && { resourceId: id }),
 		...(!isTransfer(row) && { target: row.target }),
+		...(row.recipients &&
+			(row.target === 'chosen' || isTransfer(row)) && {
+				recipients: {
+					...row.recipients,
+					includeSelf: !isTransfer(row) && row.recipients.includeSelf,
+				},
+			}),
 		amount: Number(row.amount),
 	}
 }

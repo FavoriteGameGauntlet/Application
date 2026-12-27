@@ -69,6 +69,15 @@ export function providePageTab(tab: () => string) {
 	provide(tabKey, tab)
 }
 
+export function useTabSelection() {
+	const fields = inject(pageKey, null)?.()
+	return (tab: string, values: Record<string, unknown>) => {
+		if (!fields) return
+		for (const [key, value] of Object.entries(values))
+			field<unknown>(fields, tab + ':' + key, undefined).value = value
+	}
+}
+
 export function usePageState<T>(key: string, initial: T): Ref<T>
 export function usePageState<T>(key: string): Ref<T | undefined>
 export function usePageState<T>(key: string, initial?: T) {

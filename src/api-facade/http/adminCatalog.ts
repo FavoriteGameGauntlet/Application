@@ -110,7 +110,6 @@ const resourceBody = (
 				description,
 				usesMax: input.usesMax ?? 1,
 				...fromActionList(input),
-				conditions: input.conditions ?? [],
 			}
 		case 'effects':
 			return {

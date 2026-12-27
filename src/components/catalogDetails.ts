@@ -1,3 +1,5 @@
+import { useConditionsStore } from '../stores/conditionsStore'
+import { recipientLabel } from '../utils/formatResource'
 import {
 	choiceRule,
 	groupActions,
@@ -17,7 +19,7 @@ import type {
 } from '../api-facade/contracts'
 import type { useTriggerNames } from '../composables/useTriggerNames'
 import { formatSpanExact } from '../utils/format'
-import { itemConditionLabels } from '../utils/itemCondition'
+
 import { triggerIcon } from '../utils/eventTrigger'
 import { triggerEventText } from '../utils/perkTrigger'
 import { costChange, entryChange } from '../utils/formatResource'
@@ -28,6 +30,19 @@ import {
 	modifierTags,
 } from './catalogTable'
 
+export function recipientOf(row: ResourceActionRow) {
+	const r = row.recipients
+	if (r)
+		return (
+			useConditionsStore().byId.get(r.conditionId)?.name ?? 'Условие удалено'
+		)
+	return row.target === 'chosen' || isTransfer(row)
+		? 'Выбранные игроки'
+		: 'Владелец'
+}
+export function excludesOwner(row: ResourceActionRow) {
+	return !!row.recipients && !row.recipients.includeSelf && !isTransfer(row)
+}
 export type CatalogLink = {
 	view: ResourceKind | 'wheel'
 	iconLabel: string
@@ -40,6 +55,7 @@ export type CatalogLink = {
 }
 
 export type Line = {
+	excludesOwner?: boolean
 	icon?: string
 	row?: ResourceActionRow
 	resource?: CardSource
@@ -52,7 +68,7 @@ export type TriggerName = ReturnType<typeof useTriggerNames>
 type Section = {
 	selection?: ActionGroups
 	plan?: EffectEndPlan
-	kind?: 'actions' | 'recovery' | 'modifiers' | 'conditions'
+	kind?: 'actions' | 'recovery' | 'modifiers'
 	title: string
 	note?: string
 	lines: Line[]
@@ -71,12 +87,12 @@ function actions(title: string, source: Actions): Section {
 			lines: source.isManualChange ? [{ text: 'Ручное изменение' }] : [],
 		}
 	const lines: Line[] = (source.entries ?? []).map((row) => {
-		const change = entryChange(row, false)
-		if (change.amount == null) return change
+		const change = entryChange(row)
+		if (change.amount == null) return { ...change, row }
 		return {
 			...change,
 			row,
-			label: row.target === 'chosen' ? 'Выбранному игроку' : 'Владельцу',
+			label: row.target === 'chosen' ? recipientLabel(row) : 'Владельцу',
 		}
 	})
 	if (source.isManualChange) lines.push({ text: 'Ручное изменение' })
@@ -119,15 +135,10 @@ function wheelSections(entry: CatalogEntry): Section[] {
 	const sections: Section[] = []
 	if (entry.entries?.length) {
 		const result = actions('Результат', { ...entry, isManualChange: false })
-		const hasChosen = entry.entries.some((row) => row.target === 'chosen')
 		for (const line of result.lines) {
 			if (!line.row) continue
-			line.label =
-				line.row.target === 'chosen'
-					? 'Выбранные игроки'
-					: hasChosen
-						? 'Ты'
-						: undefined
+			line.label = recipientOf(line.row)
+			line.excludesOwner = excludesOwner(line.row)
 		}
 		if (
 			!result.selection &&
@@ -251,17 +262,7 @@ export function catalogSections(
 		case 'shared':
 			return []
 		case 'items':
-			return [
-				actions('При использовании', entry),
-				{
-					kind: 'conditions',
-					title: 'Условия',
-					lines: (entry.conditions ?? []).map((c) => ({
-						text: itemConditionLabels[c].label,
-						hint: itemConditionLabels[c].hint,
-					})),
-				},
-			]
+			return [actions('При использовании', entry)]
 		case 'perks': {
 			const sections: Section[] = [modifiers('Постоянные модификаторы', entry)]
 			if (entry.ability)

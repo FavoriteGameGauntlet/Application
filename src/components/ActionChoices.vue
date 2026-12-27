@@ -49,8 +49,9 @@ function select(i: number, values: string[]) {
 <template>
 	<div class="choices" :class="{ reading: !picks }">
 		<UiFormSection v-if="list.always.length" title="Всегда">
-			<ChangeList :changes="actionTags(list.always)"
-		/></UiFormSection>
+			<slot name="rows" :rows="list.always"
+				><ChangeList :changes="actionTags(list.always)" /></slot
+		></UiFormSection>
 		<UiFormSection
 			v-for="(g, i) in list.groups"
 			:key="i"
@@ -88,6 +89,12 @@ function select(i: number, values: string[]) {
 						</span>
 					</template>
 				</UiPickList>
+			</template>
+			<template v-else-if="$slots.rows">
+				<div v-for="(o, k) in g.options" :key="k" class="bundle">
+					<strong>{{ o.name || 'Вариант ' + (k + 1) }}</strong>
+					<slot name="rows" :rows="o.rows" />
+				</div>
 			</template>
 			<template v-else>
 				<ActionOptionLine

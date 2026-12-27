@@ -1,3 +1,4 @@
+import { useConditionsStore } from '../stores/conditionsStore'
 import {
 	isPickedResource,
 	actionDelta,
@@ -24,7 +25,6 @@ export const usesCounter = (item: { usesLeft: number; usesMax: number }) => ({
 export type Change = {
 	resource?: Pick<ResourceRef, 'kind' | 'id'>
 	amount?: number
-	chosen?: boolean
 	text: string
 }
 
@@ -39,12 +39,19 @@ export const normalizeChangeSearch = (text: string) =>
 		.replaceAll('−', '-')
 		.replace(/(\d)[ \u00a0\u202f](?=\d)/g, '$1')
 
-export const changeRecipient = '(выбранным игрокам)'
-
-export const changeText = ({ amount, text, chosen }: Change) => {
-	const label = chosen ? `${text} ${changeRecipient}` : text
-	return amount == null ? label : `${signedAmount(amount)} ${label}`
+export function recipientLabel(entry: ResourceActionRow, genitive = false) {
+	const r = entry.recipients
+	if (!r) return genitive ? 'выбранных игроков' : 'выбранным игрокам'
+	const name = useConditionsStore().byId.get(r.conditionId)?.name
+	return (
+		(genitive ? 'игроков' : 'игрокам') +
+		(name ? ' по условию «' + name + '»' : '') +
+		(!r.includeSelf && !isTransfer(entry) ? ', кроме владельца' : '')
+	)
 }
+
+export const changeText = ({ amount, text }: Change) =>
+	amount == null ? text : `${signedAmount(amount)} ${text}`
 
 export function pointUnit(
 	id: number,
@@ -107,7 +114,7 @@ export function exchangeChange(
 	types: PointType[],
 	targets?: string,
 ) {
-	return entryChange(withPointUnit(entry, types), true, targets)
+	return entryChange(withPointUnit(entry, types), targets)
 }
 
 function transferText(
@@ -115,9 +122,19 @@ function transferText(
 	what: string,
 	targets?: string,
 ) {
-	return entry.action === 'take'
-		? `забрать у ${targets ?? 'выбранных игроков'} ${what}`
-		: `передать ${targets ?? 'выбранным игрокам'} ${what}`
+	if (entry.action === 'take')
+		return (
+			'забрать у ' +
+			(entry.recipients ? 'игроков' : (targets ?? 'выбранных игроков')) +
+			' ' +
+			what
+		)
+	return (
+		'передать ' +
+		(entry.recipients ? 'игрокам' : (targets ?? 'выбранным игрокам')) +
+		' ' +
+		what
+	)
 }
 
 export const rewardChange = (
@@ -127,7 +144,6 @@ export const rewardChange = (
 
 export function entryChange(
 	entry: ResourceActionRow,
-	withRecipient = true,
 	targets?: string,
 ): Change {
 	if (entry.resourceType === 'points' && isTransfer(entry)) {
@@ -149,18 +165,15 @@ export function entryChange(
 		if (entry.action === 'remove')
 			return {
 				text: chosen
-					? `удалить у выбранных игроков ${what}`
+					? `удалить у ${entry.recipients ? 'игроков' : 'выбранных игроков'} ${what}`
 					: `удалить ${what}`,
 			}
 		return {
 			text: chosen
-				? `скопировать выбранным игрокам ${what}`
+				? `скопировать ${entry.recipients ? 'игрокам' : 'выбранным игрокам'} ${what}`
 				: `скопировать ${what}`,
 		}
 	}
 	const { resourceName, resourceType, resourceId } = entry
-	return {
-		...namedChange(resourceType, resourceId, actionDelta(entry), resourceName),
-		chosen: withRecipient && entry.target === 'chosen',
-	}
+	return namedChange(resourceType, resourceId, actionDelta(entry), resourceName)
 }

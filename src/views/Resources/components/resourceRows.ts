@@ -113,7 +113,7 @@ export function resourceRows(
 			return pending.map((change) => {
 				const entry = catalog.get(change.effectId)
 				const lines = change.entries.map((e) => ({
-					...entryChange(e, false),
+					...entryChange(e),
 					recipient: entryRecipient(e),
 				}))
 				// Completion freezes the changes. Later edits to the catalogue must not replace them.

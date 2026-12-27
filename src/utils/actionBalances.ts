@@ -1,3 +1,5 @@
+import { actionRecipients } from './itemUse'
+import type { Member } from '../api-facade/contracts'
 import type {
 	CostRef,
 	Login,
@@ -30,6 +32,7 @@ export function actionBalances(
 	entries: ResourceActionRow[],
 	holder: Login,
 	targets: Login[],
+	members: Member[],
 	wheelCost?: CostRef[],
 	skipMissing = false,
 	excludeCopyId?: number,
@@ -143,7 +146,7 @@ export function actionBalances(
 			(action !== 'give' && action !== 'take')
 		)
 			continue
-		for (const target of targets) {
+		for (const target of actionRecipients(row, holder, targets, members)) {
 			const delta = action === 'give' ? -amount : amount
 			points(id, holder, delta, !wheelCost)
 			points(id, target, -delta, !wheelCost)
@@ -153,7 +156,7 @@ export function actionBalances(
 		const { resourceId: id, action, amount, resourceType: kind } = row
 		if (id == null || (action !== 'add' && action !== 'remove')) continue
 		const delta = action === 'remove' ? -amount : amount
-		for (const user of row.target === 'chosen' ? targets : [holder]) {
+		for (const user of actionRecipients(row, holder, targets, members)) {
 			if (kind === 'points') points(id, user, delta, !wheelCost)
 			else
 				holding(

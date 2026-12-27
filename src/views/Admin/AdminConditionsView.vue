@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import CatalogRelations from '../../components/CatalogRelations.vue'
 import { useEditorTarget } from '../../composables/useEditorDraft'
-import { usePageState } from '../../composables/usePageState'
+import { type ConditionUse } from './components/conditionUses'
+import { useRouter } from 'vue-router'
+import { RouteName } from '../../router/routeNames'
+import { useTabSelection, usePageState } from '../../composables/usePageState'
 import { useConditionList } from './components/useConditionList'
 import { choices } from '../../components/filterOptions'
 import { column } from './components/sort'
@@ -32,8 +36,17 @@ const store = useConditionsStore()
 const grants = useConditionalGrantsStore()
 const resources = useResourcesStore()
 const toast = useToastStore()
-const { loading, query, scope, perks, pointName, perkName, load, readOptions } =
-	useConditionList('conditions')
+const {
+	loading,
+	query,
+	scope,
+	uses,
+	perks,
+	pointName,
+	perkName,
+	load,
+	readOptions,
+} = useConditionList('conditions')
 const opening = ref(false)
 const editing = useEditorTarget<{ condition?: Condition }>()
 const removing = ref<Condition>()
@@ -55,15 +68,28 @@ const pointOptions = computed(() => {
 	})
 })
 
+const kinds = [
+	{ value: 'any', label: 'Все участники' },
+	{ value: 'online', label: 'Игрок онлайн' },
+	{ value: 'offline', label: 'Игрок офлайн' },
+	{ value: 'points', label: 'Баланс очков' },
+]
 const sections = computed<FormSection[]>(() => [
 	{
 		fields: [nameField],
 	},
 	{
-		title: 'Проверка баланса',
 		fields: [
 			{
+				key: 'kind',
+				label: 'Проверка',
+				type: 'select',
+				required: 'проверку',
+				options: kinds,
+			},
+			{
 				key: 'pointTypeId',
+				when: { key: 'kind', is: 'points' },
 				label: 'Очки',
 				type: 'select',
 				required: 'очки',
@@ -83,6 +109,7 @@ const sections = computed<FormSection[]>(() => [
 		fields: [
 			{
 				key: 'comparison',
+				when: { key: 'kind', is: 'points' },
 				label: 'Сравнение',
 				type: 'select',
 				required: 'сравнение',
@@ -95,6 +122,7 @@ const sections = computed<FormSection[]>(() => [
 			},
 			{
 				key: 'threshold',
+				when: { key: 'kind', is: 'points' },
 				label: 'Порог',
 				numeric: true,
 				required: 'порог',
@@ -117,8 +145,20 @@ const sections = computed<FormSection[]>(() => [
 
 const checks: FormCheck[] = [
 	{
+		fields: ['name'],
+		check: (v) =>
+			store.list.some(
+				(c) =>
+					c.id !== editing.value?.condition?.id &&
+					c.name.toLowerCase() === String(v.name).trim().toLowerCase(),
+			)
+				? 'Условие с таким названием уже есть'
+				: undefined,
+	},
+	{
 		fields: ['pointTypeId'],
-		check: () => {
+		check: (values) => {
+			if (values.kind !== 'points') return
 			if (!resources.pointTypes.length) return 'Сначала создайте тип очков'
 			if (!pointOptions.value.some((p) => !p.disabled))
 				return 'Нет доступных типов очков для условия'
@@ -127,6 +167,7 @@ const checks: FormCheck[] = [
 ]
 
 const initial = computed<FormValues>(() => ({
+	kind: editing.value?.condition?.kind ?? 'points',
 	name: editing.value?.condition?.name ?? '',
 	pointTypeId: String(editing.value?.condition?.pointTypeId ?? ''),
 	comparison: editing.value?.condition?.comparison ?? 'gte',
@@ -151,15 +192,65 @@ const openEditor = async (condition?: Condition) => {
 	}
 }
 
-const col = column<Condition>
+const router = useRouter()
+const selectTab = useTabSelection()
+function relation(use: ConditionUse) {
+	const view: 'wheel' | 'exchange' | 'items' | 'perks' | 'effects' =
+		use.route === RouteName.AdminWheel
+			? 'wheel'
+			: use.route === RouteName.AdminExchanges
+				? 'exchange'
+				: use.route === RouteName.AdminCatalogItems
+					? 'items'
+					: use.route === RouteName.AdminCatalogEffects
+						? 'effects'
+						: 'perks'
+	return {
+		view,
+		iconLabel: use.section,
+		name: use.name,
+		context: use.section,
+		note: use.deleted ? 'Удалено' : undefined,
+		changes: [],
+	}
+}
+function openUse(use: ConditionUse) {
+	const tab = use.group ? 'changes' : use.route
+	selectTab(tab, {
+		query: '',
+		selection: '',
+		kind: '',
+		scope: '',
+		filters: use.group ? [String(use.group)] : [],
+		status: use.deleted ? 'deleted' : 'active',
+		...(use.group ? { selected: use.group + '-' + use.id } : { saved: use.id }),
+	})
+	void router.push({
+		name: use.route,
+		query: use.group ? { tab: 'changes' } : {},
+	})
+}
+type Row = Condition
+const summary = (c: Row) => pointName(c)
+const links = (c: Row): ConditionUse[] => [
+	...(uses.value[c.id] ?? []),
+	...linkedGrants(c.id).map((g) => ({
+		id: g.id,
+		name: perkName(g.perkId),
+		section: 'Автоматические выдачи',
+		route: RouteName.AdminConditionalGrants,
+	})),
+]
+const col = column<Row>
 const columns = [
 	col('Условие', (c) => c.name),
-	col('Тип очков', pointName),
+	col('Проверка', summary),
 	col('Порог', (c) => c.threshold, true),
-	col('Выдачи', (c) => linkedGrants(c.id).length),
+	col('Использований', (c) => links(c).length),
 ]
 const filterOptions = computed(() => [
 	...choices(),
+	...kinds.slice(0, 3),
 	...resources.pointTypes.map((p) => ({
 		value: String(p.id),
 		label: p.name,
@@ -168,15 +259,15 @@ const filterOptions = computed(() => [
 ])
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
-	return store.list.filter(
+	return store.sorted.filter(
 		(c) =>
-			(!scope.value || String(c.pointTypeId) === scope.value) &&
+			(!scope.value ||
+				c.kind === scope.value ||
+				String(c.pointTypeId) === scope.value) &&
 			(!q ||
 				c.name.toLowerCase().includes(q) ||
-				linkedGrants(c.id).some((g) =>
-					perkName(g.perkId).toLowerCase().includes(q),
-				) ||
-				pointName(c).toLowerCase().includes(q)),
+				summary(c).toLowerCase().includes(q) ||
+				links(c).some((l) => l.name.toLowerCase().includes(q))),
 	)
 })
 
@@ -189,6 +280,9 @@ const menuOf = (condition: Condition): RowMenuItems => [
 		label: 'Удалить',
 		icon: 'trash-2',
 		danger: true,
+		disabledReason: uses.value[condition.id]?.length
+			? 'Сначала выбери других получателей в связанных действиях'
+			: undefined,
 		select: () => {
 			removing.value = condition
 		},
@@ -198,9 +292,15 @@ const menuOf = (condition: Condition): RowMenuItems => [
 const onSave = async (values: FormValues) => {
 	const saved = await store.save(editing.value?.condition?.id, {
 		name: String(values.name).trim(),
-		pointTypeId: Number(values.pointTypeId),
-		comparison: values.comparison as Condition['comparison'],
-		threshold: Number(String(values.threshold).trim().replace('−', '-')),
+
+		...(values.kind === 'points'
+			? {
+					kind: 'points' as const,
+					pointTypeId: Number(values.pointTypeId),
+					comparison: values.comparison as NonNullable<Condition['comparison']>,
+					threshold: Number(String(values.threshold).trim().replace('−', '-')),
+				}
+			: { kind: values.kind as 'any' | 'online' | 'offline' }),
 	})
 	if (saved) {
 		savedId.value = saved.id
@@ -233,7 +333,7 @@ const savedId = usePageState<number | string>('saved')
 			(store.busy || opening ? 'Выполняется запрос' : undefined)
 		"
 		:name="(r) => r.name"
-		:summary="pointName"
+		:summary="summary"
 		@clear="scope = ''"
 		motif="conditions"
 		:rows="rows"
@@ -253,17 +353,24 @@ const savedId = usePageState<number | string>('saved')
 			<UiPicker
 				v-model="scope"
 				:active="!!scope"
-				label="Тип очков"
+				label="Проверка"
 				:options="filterOptions"
 			/>
 		</template>
 		<template #default="{ row: condition }">
 			<ConditionCheck :condition />
-			<h3>Выдачи</h3>
-			<div v-for="grant in linkedGrants(condition.id)" :key="grant.id">
-				{{ perkName(grant.perkId) }}
+			<div class="usages">
+				<CatalogRelations
+					v-if="links(condition).length"
+					title="Где используется"
+					:rows="links(condition).map(relation)"
+					@open="openUse(links(condition)[$event])"
+				/>
+				<template v-else
+					><h3>Где используется</h3>
+					<span>Не используется</span></template
+				>
 			</div>
-			<span v-if="!linkedGrants(condition.id).length">Не используется</span>
 		</template>
 		<template #editor v-if="editing">
 			<FormDialog
@@ -290,3 +397,10 @@ const savedId = usePageState<number | string>('saved')
 		@confirm="onRemove"
 	/>
 </template>
+
+<style scoped>
+.usages {
+	container-type: inline-size;
+	margin-top: var(--space-4);
+}
+</style>
