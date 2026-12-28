@@ -12,6 +12,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useParametersStore } from '../../../stores/parametersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { formatDuration, formatPeriod } from '../../../utils/format'
+import { commentMaxLength } from '../../../utils/textInput'
 import { interfacePages as pages } from '../../../interface/application'
 
 type Props = {
@@ -76,6 +77,7 @@ const sections: FormSection[] = [
 				key: 'comment',
 				label: 'Отзыв',
 				type: 'area',
+				maxLength: commentMaxLength,
 			},
 		],
 	},
