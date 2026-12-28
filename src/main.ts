@@ -1,18 +1,24 @@
-import { createPinia } from 'pinia'
-import { createApp } from 'vue'
-import App from './App.vue'
-import { router } from './router/router'
-import { persistentStorage } from './services/persistentStorage'
 import { checkForUpdates } from './services/autoUpdate'
-import { initStores } from './stores/initStores'
 import './style.css'
 
-const pinia = createPinia()
+async function start() {
+	const status = document.createElement('div')
+	status.className = 'startup-status'
+	status.role = 'status'
+	status.textContent = 'Проверка обновлений…'
+	document.querySelector('#app')?.append(status)
 
-createApp(App).use(router).use(pinia).mount('#app')
-initStores()
-checkForUpdates().catch(console.error)
+	try {
+		const restarting = await checkForUpdates(() => {
+			status.textContent = 'Установка обновления…'
+		})
+		if (restarting) return
+	} catch (error) {
+		console.error(error)
+	}
 
-Object.defineProperty(window, 'persistentStorage', {
-	get: () => persistentStorage,
-})
+	// Loading the router and stores can start requests to the game server.
+	await import('./bootstrap')
+}
+
+void start()

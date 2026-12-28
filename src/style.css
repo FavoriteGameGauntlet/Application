@@ -64,3 +64,11 @@ body,
 .table-cell-list > * {
 	max-width: 100%;
 }
+
+.startup-status {
+	display: grid;
+	place-items: center;
+	block-size: 100%;
+	font: var(--type-body-sm);
+	color: var(--text-muted);
+}
