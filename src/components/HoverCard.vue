@@ -114,7 +114,8 @@ const limits = computed(() => {
 		:anchor
 		:beside="labelRect"
 		:pointer-x
-		:min-width="380"
+		:min-width="'member' in content ? 310 : 380"
+		:surface="'member' in content ? 'profile' : 'card'"
 		@close="emit('close')"
 	>
 		<UiScrollArea
@@ -133,17 +134,15 @@ const limits = computed(() => {
 			@blur="emit('leave')"
 			@keydown="onKeydown"
 		>
-			<article class="detail">
+			<article class="detail" :class="{ profile: 'member' in content }">
 				<template v-if="'member' in content">
-					<MemberIdentity :member="content.member" preview
-						><template #aside>
-							<UiBadge :tone="userStatusView[content.member.status].tone" dot>{{
-								userStatusView[content.member.status].label
-							}}</UiBadge>
-						</template></MemberIdentity
-					>
+					<MemberIdentity :member="content.member" preview>
+						<UiBadge :tone="userStatusView[content.member.status].tone" dot>{{
+							userStatusView[content.member.status].label
+						}}</UiBadge>
+					</MemberIdentity>
 					<p>
-						Текущая игра:
+						Текущая игра
 						<strong>{{ content.member.currentGame ?? 'нет игры' }}</strong>
 					</p>
 				</template>
@@ -325,5 +324,40 @@ strong {
 }
 .line--labelled .amount {
 	justify-self: end;
+}
+
+.profile {
+	padding: 20px 16px 16px;
+	text-align: center;
+	color: var(--text-muted);
+	font: var(--type-caption);
+}
+.profile p {
+	font-size: 13px;
+	white-space: normal;
+}
+.profile p strong {
+	font-weight: var(--fw-bold);
+	display: block;
+	text-wrap: balance;
+	font-size: 14px;
+	margin-top: 4px;
+}
+.profile .limits {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0;
+	margin-top: 3px;
+	padding-top: 14px;
+}
+.profile .limits div {
+	gap: 3px;
+}
+.profile .limits div + div {
+	border-left: 1px solid var(--border-subtle);
+}
+.profile .limits strong {
+	grid-row: 1;
+	font: var(--type-h4);
 }
 </style>
