@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { compareText } from '../../../utils/alphabetical'
+import { computed, onMounted, ref } from 'vue'
 import { errorMessage } from '../../../api-facade/errors'
 import MemberIdentity from '../../../components/MemberIdentity.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -11,6 +12,11 @@ import { partyInterface } from '../../../interface/application'
 import { useMembersStore } from '../../../stores/membersStore'
 
 const members = useMembersStore()
+const roster = computed(() =>
+	[...members.list].sort((a, b) =>
+		compareText(a.displayName ?? a.user.login, b.displayName ?? b.user.login),
+	),
+)
 const label = partyInterface.children.startBanner.children.roster.label
 const expanded = ref(false)
 const failure = ref('')
@@ -55,7 +61,7 @@ onMounted(load)
 				tabindex="0"
 			>
 				<UiRowMenu
-					v-for="member in members.list"
+					v-for="member in roster"
 					:key="member.user.login"
 					class="roster__row"
 					role="row"

@@ -130,6 +130,7 @@ function onKeydown(event: KeyboardEvent) {
 			</span>
 			<UiUserAvatar
 				v-if="o.color"
+				title=""
 				:name="o.label"
 				:color="o.color"
 				:src="o.avatarUrl"

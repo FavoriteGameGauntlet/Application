@@ -4,7 +4,7 @@ import type { RowMenuItems } from '../../../components/ui/UiRowMenu.vue'
 const statuses = [
 	{ value: 'active', label: 'Действующие' },
 	{ value: 'deleted', label: 'Удалённые' },
-	{ value: 'all', label: 'Все' },
+	{ value: 'all', label: 'Все', pinned: true },
 ]
 export function useEntryStatus<Row extends { deleted: boolean }>(
 	source: Ref<Row[]>,

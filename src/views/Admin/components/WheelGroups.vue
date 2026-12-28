@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../../utils/alphabetical'
 import { useEditorTarget } from '../../../composables/useEditorDraft'
 import { usePageState } from '../../../composables/usePageState'
 import { changeText } from '../../../utils/formatResource'
@@ -186,7 +187,10 @@ const savedId = usePageState<number | string>('saved')
 			<h3>{{ changes ? 'Пункты' : 'Игры' }}</h3>
 			<span v-if="group.system">Список желаемого у каждого игрока свой</span>
 			<span v-else-if="!group.entries.length">Группа пуста</span>
-			<div v-for="entry in group.entries" :key="entry.id">
+			<div
+				v-for="entry in [...group.entries].sort(compareNames)"
+				:key="entry.id"
+			>
 				{{ entry.name }}
 			</div>
 		</template>

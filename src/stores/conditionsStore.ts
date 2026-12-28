@@ -8,11 +8,6 @@ import { useToastStore } from './toastStore'
 
 export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 	const list = ref<Condition[]>([])
-	const sorted = computed(() =>
-		[...list.value].sort((a, b) =>
-			a.name.localeCompare(b.name, 'ru', { numeric: true }),
-		),
-	)
 	const byId = computed(() => new Map(list.value.map((c) => [c.id, c])))
 	const busy = ref(false)
 
@@ -61,5 +56,5 @@ export const useConditionsStore = defineStore(StoreName.Conditions, () => {
 		}
 	}
 
-	return { list, sorted, byId, busy, load, save, remove }
+	return { list, byId, busy, load, save, remove }
 })

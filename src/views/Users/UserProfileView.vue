@@ -6,6 +6,7 @@ import {
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
 import type { Member } from '../../api-facade/contracts'
+import AvatarPreview from '../../components/AvatarPreview.vue'
 import PlayerEvents from '../../components/PlayerEvents.vue'
 import ResourceTiles from '../../components/ResourceTiles.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
@@ -16,8 +17,7 @@ import { useMembersStore } from '../../stores/membersStore'
 import { useResourcesStore } from '../../stores/resourcesStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useToastStore } from '../../stores/toastStore'
-import { formatHours } from '../../utils/format'
-import { userStatusView } from '../../utils/userStatus'
+import { userStatusView, profileStats } from '../../utils/userStatus'
 
 const route = useRoute()
 const membersStore = useMembersStore()
@@ -118,11 +118,6 @@ watch(
 				.catch((e) => useToastStore().error(e))
 	},
 )
-const stats = computed(() => [
-	{ label: 'Сыграно', value: formatHours(member.value?.playedSeconds ?? 0) },
-	{ label: 'Пройдено', value: member.value?.completedCount ?? 0 },
-	{ label: 'Прокруты', value: member.value?.spinsCount ?? 0 },
-])
 </script>
 
 <template>
@@ -180,10 +175,10 @@ const stats = computed(() => [
 					@mouseenter="enterAvatarPreview"
 					@mouseleave="leaveAvatarPreview"
 				>
-					<img
-						class="avatar-preview"
-						:src="avatarSrc ?? undefined"
-						:alt="`Аватар ${name}`"
+					<AvatarPreview
+						v-if="avatarSrc"
+						:src="avatarSrc"
+						:name
 						@error="loadedAvatar = undefined"
 					/>
 				</div>
@@ -205,7 +200,11 @@ const stats = computed(() => [
 			</div>
 
 			<div class="stats">
-				<div v-for="stat in stats" :key="stat.label" class="stat">
+				<div
+					v-for="stat in profileStats(member)"
+					:key="stat.label"
+					class="stat"
+				>
 					<span class="stat__label">{{ stat.label }}</span>
 					<span class="stat__value">{{ stat.value }}</span>
 				</div>
@@ -275,14 +274,6 @@ const stats = computed(() => [
 
 .header__avatar:focus-visible {
 	box-shadow: var(--shadow-focus);
-}
-
-.avatar-preview {
-	display: block;
-	width: 100%;
-	max-height: 224px;
-	border-radius: var(--radius-sm);
-	object-fit: contain;
 }
 
 .header__info {

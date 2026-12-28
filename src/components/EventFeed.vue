@@ -109,9 +109,11 @@ const showsEmpty = computed(() => ended && !loading && !entries.length)
 				></span>
 				<div class="event__body">
 					<div class="event__head">
-						<span class="event__who">{{
-							membersStore.nameOf(entry.actorLogin)
-						}}</span>
+						<span
+							class="event__who"
+							v-bind="trigger({ kind: 'player', login: entry.actorLogin })"
+							>{{ membersStore.nameOf(entry.actorLogin) }}</span
+						>
 						<span class="event__time">{{
 							formatMoment(entry.createdDate).replace('сегодня ', '')
 						}}</span>

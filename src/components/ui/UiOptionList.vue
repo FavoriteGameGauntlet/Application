@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareLabels } from '../../utils/alphabetical'
 import {
 	useResourceCard,
 	type CardSource,
@@ -12,6 +13,7 @@ const { preview } = useResourceCard()
 
 export type OptionGroup = {
 	title?: string
+	preserveOrder?: boolean
 	options: {
 		value: string
 		resource?: CardSource
@@ -21,6 +23,7 @@ export type OptionGroup = {
 		meta?: string
 		counter?: CounterProps
 		disabled?: boolean
+		pinned?: boolean
 	}[]
 }
 
@@ -42,10 +45,24 @@ watch(showSearch, (visible) => {
 })
 const list = useTemplateRef<HTMLElement>('list')
 
+function isPinned(option: OptionGroup['options'][number]) {
+	return option.pinned || option.value === ''
+}
+
+const ordered = computed(() =>
+	groups.map((group) => {
+		if (group.preserveOrder) return group
+		const pinned = group.options.filter(isPinned)
+		const rest = group.options
+			.filter((option) => !isPinned(option))
+			.sort(compareLabels)
+		return { ...group, options: [...pinned, ...rest] }
+	}),
+)
 const found = computed(() => {
 	const q = query.value.trim().toLowerCase()
 
-	return groups
+	return ordered.value
 		.map((g) => ({
 			...g,
 			options: g.options.filter(

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
+import { compareText } from '../../../utils/alphabetical'
 import { computed, watch, useTemplateRef } from 'vue'
 import { type LocationQuery, useRouter } from 'vue-router'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
@@ -8,10 +10,7 @@ import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 
 import type { PointType, Login } from '../../../api-facade/contracts'
-import {
-	useTableSort,
-	compareTableText,
-} from '../../../composables/useTableSort'
+import { useTableSort } from '../../../composables/useTableSort'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
@@ -22,6 +21,7 @@ import { plural } from '../../../utils/plural'
 import CatalogIdentity from '../../../components/CatalogIdentity.vue'
 import { resourceInterface } from '../../../interface/application'
 
+const { previewPlayer } = useResourceCard()
 const { point, user, balance, initial } = defineProps<{
 	point: PointType
 	user: Login
@@ -99,7 +99,7 @@ const rows = computed(() => {
 		(a, b) =>
 			order *
 			(key === 'name'
-				? compareTableText(a.name, b.name)
+				? compareText(a.name, b.name)
 				: (a[key] ?? 0) - (b[key] ?? 0)),
 	)
 })
@@ -179,16 +179,17 @@ watch([selected, direction], () => {
 						<RouterLink
 							:to="profileLink(row.login)"
 							class="profile"
-							:title="'Открыть профиль игрока «' + row.name + '»'"
+							v-bind="previewPlayer(row.login)"
 						>
 							<UiUserAvatar
+								title=""
 								aria-hidden="true"
 								:name="row.name"
 								:color="row.color"
 								:src="members.avatarOf(row.login)"
 								:size="28"
 							/>
-							<span>{{ row.name }}</span>
+							<span data-card-label>{{ row.name }}</span>
 						</RouterLink>
 					</div>
 					<div role="cell">

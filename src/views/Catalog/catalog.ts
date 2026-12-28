@@ -1,3 +1,4 @@
+import { compareNames } from '../../utils/alphabetical'
 import { hasGroups } from '../../utils/applyMode'
 import { actionDelta, isTransfer } from '../../utils/actionKind'
 import { withAll } from '../../components/filterOptions'
@@ -265,7 +266,9 @@ export function related(
 		.filter((s) => s.rows.length)
 		.map((s) => ({
 			...s,
-			rows: groupWheelLinks(s.rows).sort((a, b) => rank(b) - rank(a)),
+			rows: groupWheelLinks(s.rows).sort(
+				(a, b) => rank(b) - rank(a) || compareNames(a, b),
+			),
 		}))
 		.sort((a, b) => rank(b.rows[0]) - rank(a.rows[0]))
 }

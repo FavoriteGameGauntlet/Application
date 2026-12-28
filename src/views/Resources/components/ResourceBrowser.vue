@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="Row extends { id: number; name: string }">
+import { compareNames } from '../../../utils/alphabetical'
 import { computed, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
@@ -92,7 +93,7 @@ const visible = computed(() => {
 				column.value,
 				descending.value ? 'descending' : 'ascending',
 			)
-		: found
+		: found.sort(compareNames)
 })
 const currentId = computed(() =>
 	visible.value.some((row) => row.id === selectedId.value)
@@ -141,7 +142,6 @@ watch(
 			label="Игрок"
 			:active="otherPlayer"
 			:options="members.userOptions"
-			:title="members.nameOf(user)"
 		/>
 		<slot name="state" />
 	</FilterPanel>

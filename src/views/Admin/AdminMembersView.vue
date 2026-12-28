@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { useEditorTarget } from '../../composables/useEditorDraft'
 import { usePageState } from '../../composables/usePageState'
 import { useAdminRows } from './components/useAdminRows'
@@ -37,6 +38,7 @@ import {
 	partyRoleLabel,
 } from '../../utils/partyRole'
 
+const { previewPlayer, trigger } = useResourceCard()
 const store = useAdminSettingsStore()
 const partiesStore = usePartiesStore()
 const sessionStore = useSessionStore()
@@ -101,19 +103,17 @@ const columns = [
 ]
 const current = computed(() => store.members.filter((m) => !m.leftDate))
 
-/** those who left stay in the list so that an admin can bring them back, they go last */
+/** those who left stay in the list so that an admin can bring them back */
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 
-	return store.members
-		.filter(
-			(m) =>
-				inFilter(m) &&
-				(!q ||
-					m.login.toLowerCase().includes(q) ||
-					m.displayName?.toLowerCase().includes(q)),
-		)
-		.sort((a, b) => Number(!!a.leftDate) - Number(!!b.leftDate))
+	return store.members.filter(
+		(m) =>
+			inFilter(m) &&
+			(!q ||
+				m.login.toLowerCase().includes(q) ||
+				m.displayName?.toLowerCase().includes(q)),
+	)
 })
 
 function removeReason(member: PartyMember) {
@@ -362,6 +362,7 @@ const savedId = usePageState<number | string>('saved')
 		:editor-id="editingLogin"
 		:identify="(m) => m.login"
 		:name="(m) => m.displayName || m.login"
+		:preview-source="(m) => ({ kind: 'player', login: m.login })"
 		:summary="(m) => (m.leftDate ? 'Вышел' : partyRoleLabel[m.role])"
 		:menu="menuOf"
 		:disabled-reason="partiesStore.busy ? 'Выполняется запрос' : undefined"
@@ -391,6 +392,7 @@ const savedId = usePageState<number | string>('saved')
 		</template>
 		<template #heading="{ row: member }">
 			<MemberIdentity
+				v-bind="trigger({ kind: 'player', login: member.login })"
 				:member="{ user: member, displayName: member.displayName }"
 			/>
 		</template>
@@ -429,7 +431,8 @@ const savedId = usePageState<number | string>('saved')
 				:location="pages['admin-members'].children.edit"
 				v-if="editing"
 				:open="!!editing"
-				:title="editing?.login ?? ''"
+				:title="editing.login"
+				:title-resource="{ kind: 'player', login: editing.login }"
 				plain-title
 				:sections="[{ fields }]"
 				:initial
@@ -440,6 +443,7 @@ const savedId = usePageState<number | string>('saved')
 					<button
 						type="button"
 						class="avatar-upload"
+						v-bind="previewPlayer(editing.login)"
 						:disabled="!!avatarUpload || saving"
 						:aria-busy="!!avatarUpload"
 						:aria-label="
@@ -449,6 +453,7 @@ const savedId = usePageState<number | string>('saved')
 						@click="avatarInput?.click()"
 					>
 						<UiUserAvatar
+							title=""
 							:name="membersStore.nameOf(editing.login)"
 							:color="editing.color"
 							:src="editing.avatarUrl"
@@ -486,6 +491,11 @@ const savedId = usePageState<number | string>('saved')
 				: pages['admin-members'].children.remove
 		"
 		:open="!!removing"
+		:title-resource="
+			removing && !leaving
+				? { kind: 'player', login: removing.login }
+				: undefined
+		"
 		:title="
 			removing && !leaving
 				? `Удалить ${membersStore.nameOf(removing.login)} из партии?`

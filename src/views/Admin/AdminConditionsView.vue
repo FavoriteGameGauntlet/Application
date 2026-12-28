@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../utils/alphabetical'
 import CatalogRelations from '../../components/CatalogRelations.vue'
 import { useEditorTarget } from '../../composables/useEditorDraft'
 import { type ConditionUse } from './components/conditionUses'
@@ -69,7 +70,7 @@ const pointOptions = computed(() => {
 })
 
 const kinds = [
-	{ value: 'any', label: 'Все участники' },
+	{ value: 'any', label: 'Все участники', pinned: true },
 	{ value: 'online', label: 'Игрок онлайн' },
 	{ value: 'offline', label: 'Игрок офлайн' },
 	{ value: 'points', label: 'Баланс очков' },
@@ -232,15 +233,16 @@ function openUse(use: ConditionUse) {
 }
 type Row = Condition
 const summary = (c: Row) => pointName(c)
-const links = (c: Row): ConditionUse[] => [
-	...(uses.value[c.id] ?? []),
-	...linkedGrants(c.id).map((g) => ({
-		id: g.id,
-		name: perkName(g.perkId),
-		section: 'Автоматические выдачи',
-		route: RouteName.AdminConditionalGrants,
-	})),
-]
+const links = (c: Row): ConditionUse[] =>
+	[
+		...(uses.value[c.id] ?? []),
+		...linkedGrants(c.id).map((g) => ({
+			id: g.id,
+			name: perkName(g.perkId),
+			section: 'Автоматические выдачи',
+			route: RouteName.AdminConditionalGrants,
+		})),
+	].sort(compareNames)
 const col = column<Row>
 const columns = [
 	col('Условие', (c) => c.name),
@@ -259,7 +261,7 @@ const filterOptions = computed(() => [
 ])
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
-	return store.sorted.filter(
+	return store.list.filter(
 		(c) =>
 			(!scope.value ||
 				c.kind === scope.value ||

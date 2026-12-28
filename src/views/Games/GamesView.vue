@@ -29,6 +29,8 @@ const tab = usePageState('tab', tabs[0])
 const users = computed(() => [
 	{
 		value: sessionStore.login,
+		pinned: true,
+		resource: { kind: 'player' as const, login: sessionStore.login },
 		label: membersStore.nameOf(sessionStore.login),
 	},
 	...membersStore.userOptions.filter((p) => p.value !== sessionStore.login),
@@ -118,12 +120,7 @@ const onAdd = async (values: FormValues) => {
 					@add="openAdd"
 				/>
 			</template>
-			<UiPicker
-				v-model="user"
-				label="Игрок"
-				:options="users"
-				:title="membersStore.nameOf(user)"
-			/>
+			<UiPicker v-model="user" label="Игрок" :options="users" />
 		</component>
 	</div>
 

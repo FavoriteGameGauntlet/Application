@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import CatalogHoverCard from './components/CatalogHoverCard.vue'
+import HoverCard from './components/HoverCard.vue'
 import { providePageState } from './composables/usePageState'
 import { provideResourceCard } from './composables/useResourceCard'
 import { watch } from 'vue'
@@ -16,5 +16,5 @@ watch(() => route.fullPath, reset)
 <template>
 	<RouterView />
 	<UiToastHost />
-	<CatalogHoverCard v-if="card" v-bind="card" />
+	<HoverCard v-if="card" v-bind="card" />
 </template>

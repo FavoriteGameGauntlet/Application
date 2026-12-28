@@ -13,7 +13,7 @@ export type UserRef = {
 }
 
 /**
- * UI: играет / на паузе / не в сети. Offline means the app is not running,
+ * UI: играет / онлайн / оффлайн. Offline means the app is not running,
  * closing the app pauses the timer.
  */
 export type UserStatus = 'playing' | 'paused' | 'offline'

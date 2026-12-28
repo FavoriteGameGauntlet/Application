@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../utils/alphabetical'
 import { usePageState } from '../composables/usePageState'
 import { computed, useTemplateRef, watch, useId } from 'vue'
 import type { ResourceKind, UserResources } from '../api-facade/contracts'
@@ -113,9 +114,9 @@ const rows = computed(() => {
 				}
 			}),
 	}
-	return all[category]().filter(
-		(r) => !q || r.content.name.toLowerCase().includes(q),
-	)
+	return all[category]()
+		.filter((r) => !q || r.content.name.toLowerCase().includes(q))
+		.sort((a, b) => compareNames(a.content, b.content))
 })
 
 watch([owner, () => category, () => query], () => {

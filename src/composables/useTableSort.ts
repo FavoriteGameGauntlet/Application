@@ -5,11 +5,6 @@ export type TableSortDirection = 'ascending' | 'descending'
 
 type SortableColumn = { direction: TableSortDirection }
 
-export const compareTableText = new Intl.Collator('ru', {
-	numeric: true,
-	sensitivity: 'base',
-}).compare
-
 export function compareTableBounds(
 	a: number | null,
 	b: number | null,

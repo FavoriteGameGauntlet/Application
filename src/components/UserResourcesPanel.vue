@@ -88,7 +88,7 @@ const emptyLabels = {
 	perks: 'Нет перков',
 	effects: 'Нет эффектов',
 }
-const { close } = useResourceCard()
+const { close, previewPlayer } = useResourceCard()
 
 const loadFailed = ref(false)
 const selected = computed(() => resourcesStore.byUser[user.value])
@@ -189,17 +189,18 @@ watch([user, category, query, playersOpen, () => journalStore.revision], close)
 				:aria-label="'Выбрать игрока. ' + currentName"
 				aria-haspopup="listbox"
 				:aria-expanded="playersOpen"
-				:title="currentName"
+				v-bind="previewPlayer(playersOpen ? undefined : user)"
 				@click="playersOpen = !playersOpen"
 				@keydown.down.prevent="playersOpen = true"
 			>
 				<UiUserAvatar
+					title=""
 					:name="currentName"
 					:color="membersStore.colorOf(user)"
 					:src="membersStore.avatarOf(user)"
 					:size="24"
 				/>
-				<span>{{ currentName }}</span>
+				<span data-card-label>{{ currentName }}</span>
 				<UiIcon
 					:name="playersOpen ? 'chevron-up' : 'chevron-down'"
 					:size="16"

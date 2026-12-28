@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../../utils/alphabetical'
 import { usePageState } from '../../../composables/usePageState'
 import GameTableSection from './GameTableSection.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
@@ -52,7 +53,7 @@ const stateLabels: Record<StateFilter, string> = {
 }
 
 const stateOptions = (Object.keys(stateLabels) as StateFilter[]).map(
-	(value) => ({ value, label: stateLabels[value] }),
+	(value) => ({ value, label: stateLabels[value], pinned: value === 'all' }),
 )
 
 const query = usePageState('query', '')
@@ -125,17 +126,24 @@ const menuOf = (game: GameHistoryEntry): RowMenuItems => [
 
 const groups = computed(() =>
 	sections
-		.filter((section) => state.value === 'all' || section.state === state.value)
 		.map((section) => ({
 			...section,
 			lines: rows.value
 				.filter((game) => game.endState === section.state)
+				.sort(compareNames)
 				.map((game) => ({
 					game,
 					period: period(game),
 					menu: menuOf(game),
 				})),
-		})),
+		}))
+		.filter((group) => group.lines.length > 0),
+)
+const emptyText = computed(() =>
+	query.value.trim()
+		? 'Ничего не нашлось.'
+		: (sections.find((section) => section.state === state.value)?.empty ??
+			'Игр нет.'),
 )
 const count = computed(() =>
 	groups.value.reduce((sum, group) => sum + group.lines.length, 0),
@@ -181,18 +189,12 @@ const reviewedGame = computed(() =>
 			<span class="right" role="columnheader">Оценка</span>
 		</div>
 
+		<GameTableSection v-if="!groups.length" :columns="4" :empty-text />
 		<GameTableSection
 			v-for="group in groups"
 			:key="group.state"
 			:title="group.title"
 			:columns="4"
-			:empty-text="
-				group.lines.length
-					? undefined
-					: query.trim()
-						? 'Ничего не нашлось.'
-						: group.empty
-			"
 		>
 			<UiRowMenu
 				v-for="{ game, period: days, menu } in group.lines"
