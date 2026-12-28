@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { compareText } from '../../../utils/alphabetical'
 import { computed, watch, useTemplateRef } from 'vue'
 import { type LocationQuery, useRouter } from 'vue-router'
@@ -20,6 +21,7 @@ import { plural } from '../../../utils/plural'
 import CatalogIdentity from '../../../components/CatalogIdentity.vue'
 import { resourceInterface } from '../../../interface/application'
 
+const { previewPlayer } = useResourceCard()
 const { point, user, balance, initial } = defineProps<{
 	point: PointType
 	user: Login
@@ -177,16 +179,17 @@ watch([selected, direction], () => {
 						<RouterLink
 							:to="profileLink(row.login)"
 							class="profile"
-							:title="'Открыть профиль игрока «' + row.name + '»'"
+							v-bind="previewPlayer(row.login)"
 						>
 							<UiUserAvatar
+								title=""
 								aria-hidden="true"
 								:name="row.name"
 								:color="row.color"
 								:src="members.avatarOf(row.login)"
 								:size="28"
 							/>
-							<span>{{ row.name }}</span>
+							<span data-card-label>{{ row.name }}</span>
 						</RouterLink>
 					</div>
 					<div role="cell">

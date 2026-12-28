@@ -1,4 +1,5 @@
-import type { UserStatus } from '../api-facade/contracts'
+import { formatHours } from './format'
+import type { Member, UserStatus } from '../api-facade/contracts'
 
 export const userStatusView: Record<
 	UserStatus,
@@ -8,3 +9,9 @@ export const userStatusView: Record<
 	paused: { label: 'онлайн', tone: 'info' },
 	offline: { label: 'оффлайн', tone: 'neutral' },
 }
+
+export const profileStats = (member: Member) => [
+	{ label: 'Сыграно', value: formatHours(member.playedSeconds) },
+	{ label: 'Пройдено', value: member.completedCount },
+	{ label: 'Прокруты', value: member.spinsCount },
+]

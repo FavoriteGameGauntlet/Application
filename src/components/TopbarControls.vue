@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../composables/useResourceCard'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useClickOutside } from '../composables/useClickOutside'
 import { RouteName } from '../router/routeNames'
@@ -10,6 +11,7 @@ import UiUserAvatar from './ui/UiUserAvatar.vue'
 import UserSettingsDialog from './UserSettingsDialog.vue'
 import { interfacePages as pages } from '../interface/application'
 
+const { previewPlayer } = useResourceCard()
 const { inParty } = defineProps<{ inParty?: boolean }>()
 
 const authStore = useAuthStore()
@@ -51,18 +53,25 @@ const onLogOut = () => {
 	<div ref="userMenu" class="user-menu">
 		<button
 			ref="userTrigger"
+			v-bind="previewPlayer(inParty && !menuOpen ? login : undefined)"
 			type="button"
 			class="user-menu__trigger"
 			:aria-expanded="menuOpen"
 			@click="menuOpen = !menuOpen"
 		>
 			<UiUserAvatar
+				:title="inParty ? '' : name"
 				:name
 				:color="membersStore.colorOf(login)"
 				:src="inParty ? membersStore.avatarOf(login) : undefined"
 				:size="28"
 			/>
-			<span class="user-menu__name" :title="name">{{ name }}</span>
+			<span
+				class="user-menu__name"
+				data-card-label
+				:title="inParty ? undefined : name"
+				>{{ name }}</span
+			>
 			<UiIcon name="chevron-down" :size="16" />
 		</button>
 

@@ -142,7 +142,6 @@ watch(
 			label="Игрок"
 			:active="otherPlayer"
 			:options="members.userOptions"
-			:title="members.nameOf(user)"
 		/>
 		<slot name="state" />
 	</FilterPanel>

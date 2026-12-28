@@ -4,36 +4,34 @@ import UiIcon from './ui/UiIcon.vue'
 import UiChange from './ui/UiChange.vue'
 import EffectConditions from './EffectConditions.vue'
 import { useTriggerNames } from '../composables/useTriggerNames'
-import type { EffectEndProgress, CostRef } from '../api-facade/contracts'
+import type { CardContent } from '../composables/useResourceCard'
+import { profileStats, userStatusView } from '../utils/userStatus'
+import MemberIdentity from './MemberIdentity.vue'
+import UiBadge from './ui/UiBadge.vue'
 import { computed, useTemplateRef, watchPostEffect } from 'vue'
 import { formatPointValue } from '../utils/format'
-import { type CatalogCardView, type CatalogCardEntry } from './catalogTable'
 import { useResourcesStore } from '../stores/resourcesStore'
 import { catalogSections, price, wheelFacts } from './catalogDetails'
 import CatalogIdentity from './CatalogIdentity.vue'
 import UiPopover from './ui/UiPopover.vue'
 import UiScrollArea from './ui/UiScrollArea.vue'
 
-const { anchor, owner, entry, view, focus, groupOnly, wishlist } = defineProps<{
+const { anchor, owner, focus, content } = defineProps<{
 	id: string
 	anchor: HTMLElement
 	owner: HTMLElement
 	pointerX?: number
 	focus: boolean
-	groupOnly?: boolean
-	progress?: EffectEndProgress[]
-	user?: string
-	wishlist?: {
-		count: number
-		cost: CostRef[]
-	}
-	view: CatalogCardView
-	entry: CatalogCardEntry
+	content: CardContent
 }>()
 const emit = defineEmits<{ keep: []; leave: []; close: [] }>()
 // The active cell can stretch across a column, even when its label is just one word.
 function labelRect() {
-	const label = owner.querySelector('[data-card-label]') ?? owner
+	// A history row can contain a separate player preview before its resource.
+	const label =
+		Array.from(owner.querySelectorAll('[data-card-label]')).find(
+			(el) => el.closest('[data-card-source]') === owner,
+		) ?? owner
 	// Keep the signed amount visible when the card opens to the left of a badge.
 	const anchorBox = label.closest('[data-card-anchor]')
 	if (anchorBox) return anchorBox.getBoundingClientRect()
@@ -69,6 +67,8 @@ function onKeydown(event: KeyboardEvent) {
 const resources = useResourcesStore()
 const nameOf = useTriggerNames()
 const sections = computed(() => {
+	if ('member' in content) return []
+	const { view, entry, wishlist } = content
 	const result = catalogSections(view, entry, nameOf)
 	const costSource = wishlist ?? entry.group
 	if (
@@ -84,6 +84,8 @@ const sections = computed(() => {
 	return result
 })
 const facts = computed(() => {
+	if ('member' in content) return profileStats(content.member)
+	const { entry, wishlist, groupOnly } = content
 	if (wishlist) return [{ label: 'Игр', value: String(wishlist.count) }]
 	const group = entry.group
 	if (!group) return []
@@ -94,15 +96,17 @@ const facts = computed(() => {
 	}
 	return group.system ? [] : [count, ...wheelFacts(group).slice(1)]
 })
-const limits = computed(() =>
-	[
+const limits = computed(() => {
+	if ('member' in content) return []
+	const { entry } = content
+	return [
 		{ label: 'Минимум', value: entry.minimum },
 		{ label: 'Старт', value: entry.startValue },
 		{ label: 'Максимум', value: entry.maximum },
 	].flatMap(({ label, value }) =>
 		value == null ? [] : [{ label, value: formatPointValue(value) }],
-	),
-)
+	)
+})
 </script>
 <template>
 	<UiPopover
@@ -118,7 +122,11 @@ const limits = computed(() =>
 			ref="scroll"
 			tabindex="-1"
 			role="region"
-			:aria-label="entry.name"
+			:aria-label="
+				'member' in content
+					? (content.member.displayName ?? content.member.user.login)
+					: content.entry.name
+			"
 			@mouseenter="emit('keep')"
 			@mouseleave="emit('leave')"
 			@focus="emit('keep')"
@@ -126,23 +134,46 @@ const limits = computed(() =>
 			@keydown="onKeydown"
 		>
 			<article class="detail">
-				<CatalogIdentity
-					class="identity"
-					:view
-					:entry
-					compact
-					:kind-label="groupOnly || wishlist ? 'Группа колеса' : undefined"
-				/>
-				<p v-if="entry.description">{{ entry.description }}</p>
-
+				<template v-if="'member' in content">
+					<header class="player">
+						<MemberIdentity :member="content.member" wrap />
+						<UiBadge :tone="userStatusView[content.member.status].tone" dot>{{
+							userStatusView[content.member.status].label
+						}}</UiBadge>
+					</header>
+					<p>
+						Текущая игра:
+						<strong>{{ content.member.currentGame ?? 'нет игры' }}</strong>
+					</p>
+				</template>
+				<template v-else>
+					<CatalogIdentity
+						class="identity"
+						:view="content.view"
+						:entry="content.entry"
+						compact
+						:kind-label="
+							content.groupOnly || content.wishlist
+								? 'Группа колеса'
+								: undefined
+						"
+					/>
+					<p v-if="content.entry.description">
+						{{ content.entry.description }}
+					</p>
+				</template>
 				<div v-if="facts.length" class="limits">
 					<div v-for="fact in facts" :key="fact.label">
 						<span>{{ fact.label }}</span>
 						<strong>{{ fact.value }}</strong>
 					</div>
 				</div>
-				<div v-if="entry.usesMax != null" class="meter">
-					<span>Максимум применений</span><strong>{{ entry.usesMax }}</strong>
+				<div
+					v-if="'entry' in content && content.entry.usesMax != null"
+					class="meter"
+				>
+					<span>Максимум применений</span
+					><strong>{{ content.entry.usesMax }}</strong>
 				</div>
 				<div v-if="limits.length" class="limits">
 					<div v-for="limit in limits" :key="limit.label">
@@ -162,8 +193,8 @@ const limits = computed(() =>
 						<EffectConditions
 							v-if="section.plan"
 							:plan="section.plan"
-							:user
-							:progress
+							:user="'user' in content ? content.user : undefined"
+							:progress="'progress' in content ? content.progress : undefined"
 							passive
 						/>
 						<h4 v-else>{{ section.title }}</h4>
@@ -210,6 +241,12 @@ const limits = computed(() =>
 	color: var(--text-body);
 	font: var(--type-body-sm);
 	overflow-wrap: anywhere;
+}
+.player {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
 }
 .meter {
 	display: flex;

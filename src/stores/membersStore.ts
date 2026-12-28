@@ -8,6 +8,9 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 	const all = ref<Member[]>([])
 	let loadId = 0
 
+	const byLogin = computed(
+		() => new Map(all.value.map((member) => [member.user.login, member])),
+	)
 	const list = computed(() => all.value.filter((member) => !member.leftDate))
 
 	const users = computed(() => list.value.map((m) => m.user))
@@ -16,18 +19,17 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 	const colorOf = (login: Login) =>
 		users.value.find((p) => p.login === login)?.color ?? 'var(--user-1)'
 
-	const avatarOf = (login: Login) =>
-		all.value.find((member) => member.user.login === login)?.user.avatarUrl
+	const avatarOf = (login: Login) => byLogin.value.get(login)?.user.avatarUrl
 
 	/** the party name of a member, the login when the admin gave none; left members keep theirs for the journal */
 	const nameOf = (login: Login) =>
-		all.value.find((member) => member.user.login === login)?.displayName ??
-		login
+		byLogin.value.get(login)?.displayName ?? login
 
 	const userOptions = computed(() =>
 		list.value.map(({ user, displayName }) => ({
 			value: user.login,
 			label: displayName ?? user.login,
+			resource: { kind: 'player' as const, login: user.login },
 		})),
 	)
 	const clear = () => {
@@ -46,6 +48,7 @@ export const useMembersStore = defineStore(StoreName.Members, () => {
 
 	return {
 		list,
+		byLogin,
 		users,
 		userOptions,
 		colorOf,

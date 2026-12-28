@@ -63,13 +63,23 @@ export const historyDetails = (
 	nameOf: (login: string) => string,
 ) =>
 	[
-		{ label: 'Инициатор', value: nameOf(entry.actorLogin) },
+		{
+			label: 'Инициатор',
+			value: nameOf(entry.actorLogin),
+			resource: { kind: 'player' as const, login: entry.actorLogin },
+		},
 		{
 			label: 'Участник',
+			resource: entry.affectedLogin
+				? { kind: 'player' as const, login: entry.affectedLogin }
+				: undefined,
 			value: entry.affectedLogin && nameOf(entry.affectedLogin),
 		},
 		{
 			label: 'Получатель',
+			resource: entry.receiverLogin
+				? { kind: 'player' as const, login: entry.receiverLogin }
+				: undefined,
 			value: entry.receiverLogin && nameOf(entry.receiverLogin),
 		},
 		{

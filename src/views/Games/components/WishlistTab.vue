@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { compareNames } from '../../../utils/alphabetical'
 import { usePageState } from '../../../composables/usePageState'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
@@ -30,6 +31,7 @@ type Props = {
 	mine?: boolean
 }
 
+const { trigger } = useResourceCard()
 const { user } = defineProps<Props>()
 
 const membersStore = useMembersStore()
@@ -247,17 +249,22 @@ const count = computed(() =>
 					<span class="name__text">{{ game.name }}</span>
 				</span>
 				<span class="author" role="cell">
-					<template v-if="game.addedBy">
+					<span
+						v-if="game.addedBy"
+						class="author__identity"
+						v-bind="trigger({ kind: 'player', login: game.addedBy })"
+					>
 						<UiUserAvatar
+							title=""
 							:name="membersStore.nameOf(game.addedBy)"
 							:color="membersStore.colorOf(game.addedBy)"
 							:src="membersStore.avatarOf(game.addedBy)"
 							:size="24"
 						/>
-						<span class="author__name">{{
+						<span data-card-label class="author__name">{{
 							membersStore.nameOf(game.addedBy)
 						}}</span>
-					</template>
+					</span>
 					<span v-else class="none">—</span>
 				</span>
 				<span class="date date-column" role="cell">{{
@@ -331,7 +338,8 @@ const count = computed(() =>
 	color: var(--text-body);
 }
 
-.author {
+.author,
+.author__identity {
 	display: flex;
 	align-items: center;
 	gap: 8px;

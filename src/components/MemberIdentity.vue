@@ -4,14 +4,16 @@ import type { Member } from '../api-facade/contracts'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
 
 const { member } = defineProps<{
+	wrap?: boolean
 	member: Pick<Member, 'displayName' | 'user'>
 }>()
 const name = computed(() => member.displayName ?? member.user.login)
 </script>
 
 <template>
-	<span class="user">
+	<span class="user" :class="{ wrap }">
 		<UiUserAvatar
+			title=""
 			:name
 			:color="member.user.color"
 			:src="member.user.avatarUrl"
@@ -19,7 +21,7 @@ const name = computed(() => member.displayName ?? member.user.login)
 		/>
 		<span class="user__text">
 			<span class="user__line">
-				<span class="user__name">{{ name }}</span>
+				<span class="user__name" data-card-label>{{ name }}</span>
 				<slot />
 			</span>
 			<span v-if="member.displayName" class="user__login">{{
@@ -65,5 +67,10 @@ const name = computed(() => member.displayName ?? member.user.login)
 	color: var(--text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.wrap .user__name,
+.wrap .user__login {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 </style>

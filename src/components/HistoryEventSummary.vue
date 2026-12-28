@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CardTrigger } from '../composables/useResourceCard'
+import {
+	useResourceCard,
+	type CardTrigger,
+} from '../composables/useResourceCard'
 import type { JournalEntry } from '../api-facade/contracts'
 import { useMembersStore } from '../stores/membersStore'
 import { historyEventTitle, otherParticipant } from '../utils/historyEvent'
@@ -12,6 +15,7 @@ const { entry, showAffected = true } = defineProps<{
 	showAffected?: boolean
 }>()
 const participant = computed(() => otherParticipant(entry))
+const { previewPlayer } = useResourceCard()
 const members = useMembersStore()
 </script>
 
@@ -33,10 +37,16 @@ const members = useMembersStore()
 			><span data-card-label v-bind="card">{{ entry.subjectName }}</span></span
 		>
 		<span v-if="entry.receiverLogin" class="summary__fact"
-			>Получатель {{ members.nameOf(entry.receiverLogin) }}</span
+			>Получатель
+			<span v-bind="previewPlayer(entry.receiverLogin)">{{
+				members.nameOf(entry.receiverLogin)
+			}}</span></span
 		>
 		<span v-else-if="showAffected && participant" class="summary__fact"
-			>Участник {{ members.nameOf(participant) }}</span
+			>Участник
+			<span v-bind="previewPlayer(participant)">{{
+				members.nameOf(participant)
+			}}</span></span
 		>
 	</span>
 </template>

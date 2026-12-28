@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../composables/useResourceCard'
 import { compareText } from '../../utils/alphabetical'
 import { usePageState } from '../../composables/usePageState'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
@@ -24,6 +25,7 @@ import { formatDuration } from '../../utils/format'
 import { userStatusView } from '../../utils/userStatus'
 import usersHeaderUrl from './users-header.svg?no-inline'
 
+const { previewPlayer } = useResourceCard()
 const location = interfacePages.users
 const route = useRoute()
 const router = useRouter()
@@ -256,7 +258,7 @@ onMounted(() => {
 						<RouterLink
 							class="profile-link"
 							:to="profileLink(member)"
-							:title="member.displayName ?? member.user.login"
+							v-bind="previewPlayer(member.user.login)"
 							@click.stop
 						>
 							<MemberIdentity :member />
