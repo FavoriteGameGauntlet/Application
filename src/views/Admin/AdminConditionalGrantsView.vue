@@ -80,7 +80,7 @@ const sections = computed<FormSection[]>(() => [
 				label: 'Когда выполняется условие',
 				type: 'select',
 				required: 'условие',
-				options: conditions.sorted.map((c) => ({
+				options: conditions.list.map((c) => ({
 					value: String(c.id),
 					label: c.name,
 				})),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareText } from '../../utils/alphabetical'
 import { usePageState } from '../../composables/usePageState'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -13,7 +14,7 @@ import UiRowMenu, { type RowMenuItems } from '../../components/ui/UiRowMenu.vue'
 import UiScrollTable from '../../components/ui/UiScrollTable.vue'
 import UiSortableHeader from '../../components/ui/UiSortableHeader.vue'
 import UiTableHeader from '../../components/ui/UiTableHeader.vue'
-import { compareTableText, useTableSort } from '../../composables/useTableSort'
+import { useTableSort } from '../../composables/useTableSort'
 import { interfacePages } from '../../interface/application'
 import { RouteName } from '../../router/routeNames'
 import { useMembersStore } from '../../stores/membersStore'
@@ -39,6 +40,7 @@ const statusLabels: Record<UserStatus | 'all', string> = {
 	offline: 'Оффлайн',
 }
 const statusOptions = Object.entries(statusLabels).map(([value, label]) => ({
+	pinned: value === 'all',
 	value,
 	label,
 }))
@@ -54,25 +56,16 @@ const statusOrder: Record<UserStatus, number> = {
 	paused: 1,
 	offline: 2,
 }
-const playedColumn = {
-	key: 'playedSeconds',
-	label: 'Сыграно',
-	direction: 'descending',
-	right: true,
-	compare: (a: Member, b: Member) => a.playedSeconds - b.playedSeconds,
+const nameColumn = {
+	key: 'name',
+	label: 'Игрок',
+	direction: 'ascending',
+	right: false,
+	compare: (a: Member, b: Member) =>
+		compareText(a.displayName ?? a.user.login, b.displayName ?? b.user.login),
 } as const
 const columns = [
-	{
-		key: 'name',
-		label: 'Игрок',
-		direction: 'ascending',
-		right: false,
-		compare: (a: Member, b: Member) =>
-			compareTableText(
-				a.displayName ?? a.user.login,
-				b.displayName ?? b.user.login,
-			),
-	},
+	nameColumn,
 	{
 		key: 'status',
 		label: 'Статус',
@@ -87,9 +80,15 @@ const columns = [
 		direction: 'ascending',
 		right: false,
 		compare: (a: Member, b: Member) =>
-			compareTableText(a.currentGame ?? '', b.currentGame ?? ''),
+			compareText(a.currentGame ?? '', b.currentGame ?? ''),
 	},
-	playedColumn,
+	{
+		key: 'playedSeconds',
+		label: 'Сыграно',
+		direction: 'descending',
+		right: true,
+		compare: (a: Member, b: Member) => a.playedSeconds - b.playedSeconds,
+	},
 	{
 		key: 'completedCount',
 		label: 'Пройдено',
@@ -110,7 +109,7 @@ type Column = (typeof columns)[number]
 const initialColumn = columns.find(({ key }) => key === route.query.sort)
 const { sortColumn, sortDirection, sortBy } = useTableSort<Column>(
 	columns,
-	initialColumn ?? playedColumn,
+	initialColumn ?? nameColumn,
 	initialColumn ? route.query.direction : undefined,
 )
 
@@ -146,8 +145,8 @@ const share = (member: Member) =>
 
 function profileLink(member: Member, fromMenu = false) {
 	const defaultSort =
-		sortColumn.value === playedColumn &&
-		sortDirection.value === playedColumn.direction
+		sortColumn.value === nameColumn &&
+		sortDirection.value === nameColumn.direction
 	return {
 		name: RouteName.UserDetail,
 		params: { login: member.user.login },

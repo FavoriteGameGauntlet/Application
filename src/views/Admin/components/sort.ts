@@ -1,6 +1,6 @@
+import { compareText } from '../../../utils/alphabetical'
 import { computed, type Ref } from 'vue'
 import {
-	compareTableText,
 	useTableSort,
 	type TableSortDirection,
 } from '../../../composables/useTableSort'
@@ -18,13 +18,17 @@ export function column<Row>(
 ): Column<Row> {
 	return { label, get, direction: descending ? 'descending' : 'ascending' }
 }
-export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
+export function useColumns<Row>(
+	source: Ref<Row[]>,
+	columns: Column<Row>[],
+	defaultCompare: (a: Row, b: Row) => number,
+) {
 	const { sortColumn, sortDirection, sortBy } = useTableSort<
 		Column<Row> | undefined
 	>(columns, undefined)
 	const sorted = computed(() => {
 		const key = sortColumn.value?.get
-		if (!key) return source.value
+		if (!key) return [...source.value].sort(defaultCompare)
 		const factor = sortDirection.value === 'descending' ? -1 : 1
 		return [...source.value].sort((a, b) => {
 			const x = key(a),
@@ -34,7 +38,7 @@ export function useColumns<Row>(source: Ref<Row[]>, columns: Column<Row>[]) {
 				factor *
 				(typeof x === 'number' && typeof y === 'number'
 					? x - y
-					: compareTableText(String(x), String(y)))
+					: compareText(String(x), String(y)))
 			)
 		})
 	})

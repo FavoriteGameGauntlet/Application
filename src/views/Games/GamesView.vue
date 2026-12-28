@@ -29,6 +29,7 @@ const tab = usePageState('tab', tabs[0])
 const users = computed(() => [
 	{
 		value: sessionStore.login,
+		pinned: true,
 		label: membersStore.nameOf(sessionStore.login),
 	},
 	...membersStore.userOptions.filter((p) => p.value !== sessionStore.login),

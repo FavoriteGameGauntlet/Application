@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../utils/alphabetical'
 import { usePageState } from '../../composables/usePageState'
 import UiChange from '../../components/ui/UiChange.vue'
 import { useResourceCard } from '../../composables/useResourceCard'
@@ -148,23 +149,23 @@ function rowContent(entry: Entry): ResourceRowContent {
 	}
 }
 const nameOf = useTriggerNames()
-const rows = computed(() =>
-	filtered.value
-		.filter(
-			(e) =>
-				!query.value.trim() ||
-				matches(
-					query.value,
-					searchTerms(view, e, index, pointTypes.value, nameOf),
-				),
-		)
-		.map((entry) => ({
-			entry,
-			id: entryKey(entry),
-			content: rowContent(entry),
-			items: menu?.(entry),
-		})),
-)
+const rows = computed(() => {
+	const matchesQuery = filtered.value.filter(
+		(e) =>
+			!query.value.trim() ||
+			matches(
+				query.value,
+				searchTerms(view, e, index, pointTypes.value, nameOf),
+			),
+	)
+	if (!sort) matchesQuery.sort(compareNames)
+	return matchesQuery.map((entry) => ({
+		entry,
+		id: entryKey(entry),
+		content: rowContent(entry),
+		items: menu?.(entry),
+	}))
+})
 function select(id: string) {
 	selected.value = id
 	close()

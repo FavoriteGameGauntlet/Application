@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="Row">
+import { compareText } from '../../../utils/alphabetical'
 import { computed, toRef, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
 import { useResourceCard } from '../../../composables/useResourceCard'
@@ -49,7 +50,13 @@ const {
 	selected,
 	sort,
 	reset: resetSort,
-} = useColumns(toRef(props, 'rows'), props.columns)
+} = useColumns(
+	toRef(props, 'rows'),
+	props.columns,
+	(a, b) =>
+		(props.group && compareText(props.group(a), props.group(b))) ||
+		compareText(props.name(a), props.name(b)),
+)
 function clear() {
 	if (props.statuses) status.value = 'active'
 	emit('clear')

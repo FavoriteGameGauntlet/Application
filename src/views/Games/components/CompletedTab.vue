@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../../utils/alphabetical'
 import { usePageState } from '../../../composables/usePageState'
 import GameTableSection from './GameTableSection.vue'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
@@ -52,7 +53,7 @@ const stateLabels: Record<StateFilter, string> = {
 }
 
 const stateOptions = (Object.keys(stateLabels) as StateFilter[]).map(
-	(value) => ({ value, label: stateLabels[value] }),
+	(value) => ({ value, label: stateLabels[value], pinned: value === 'all' }),
 )
 
 const query = usePageState('query', '')
@@ -129,6 +130,7 @@ const groups = computed(() =>
 			...section,
 			lines: rows.value
 				.filter((game) => game.endState === section.state)
+				.sort(compareNames)
 				.map((game) => ({
 					game,
 					period: period(game),

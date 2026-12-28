@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareText } from '../../../utils/alphabetical'
 import { computed, watch, useTemplateRef } from 'vue'
 import { type LocationQuery, useRouter } from 'vue-router'
 import UiRowMenu from '../../../components/ui/UiRowMenu.vue'
@@ -8,10 +9,7 @@ import UiTableHeader from '../../../components/ui/UiTableHeader.vue'
 import UiUserAvatar from '../../../components/ui/UiUserAvatar.vue'
 
 import type { PointType, Login } from '../../../api-facade/contracts'
-import {
-	useTableSort,
-	compareTableText,
-} from '../../../composables/useTableSort'
+import { useTableSort } from '../../../composables/useTableSort'
 import { useResourcesStore } from '../../../stores/resourcesStore'
 import { useMembersStore } from '../../../stores/membersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
@@ -99,7 +97,7 @@ const rows = computed(() => {
 		(a, b) =>
 			order *
 			(key === 'name'
-				? compareTableText(a.name, b.name)
+				? compareText(a.name, b.name)
 				: (a[key] ?? 0) - (b[key] ?? 0)),
 	)
 })

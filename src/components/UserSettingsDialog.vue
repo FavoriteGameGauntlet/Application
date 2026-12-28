@@ -122,7 +122,11 @@ const onClose = () => {
 				</div>
 				<div class="settings__picker">
 					<label :for="`${dialogId}-section`">Раздел</label>
-					<UiPicker :id="`${dialogId}-section`" v-model="tab" :options="tabs" />
+					<UiPicker
+						:id="`${dialogId}-section`"
+						v-model="tab"
+						:groups="[{ options: tabs, preserveOrder: true }]"
+					/>
 				</div>
 
 				<section

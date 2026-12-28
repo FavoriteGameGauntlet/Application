@@ -101,19 +101,17 @@ const columns = [
 ]
 const current = computed(() => store.members.filter((m) => !m.leftDate))
 
-/** those who left stay in the list so that an admin can bring them back, they go last */
+/** those who left stay in the list so that an admin can bring them back */
 const rows = computed(() => {
 	const q = query.value.trim().toLowerCase()
 
-	return store.members
-		.filter(
-			(m) =>
-				inFilter(m) &&
-				(!q ||
-					m.login.toLowerCase().includes(q) ||
-					m.displayName?.toLowerCase().includes(q)),
-		)
-		.sort((a, b) => Number(!!a.leftDate) - Number(!!b.leftDate))
+	return store.members.filter(
+		(m) =>
+			inFilter(m) &&
+			(!q ||
+				m.login.toLowerCase().includes(q) ||
+				m.displayName?.toLowerCase().includes(q)),
+	)
 })
 
 function removeReason(member: PartyMember) {

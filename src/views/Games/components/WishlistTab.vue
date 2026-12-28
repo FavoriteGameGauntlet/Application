@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../../utils/alphabetical'
 import { usePageState } from '../../../composables/usePageState'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { nameMaxLength } from '../../../constants/nameLimits'
@@ -45,7 +46,7 @@ const sections = [
 	{ value: 'started', label: 'Начатые', empty: 'Начатых игр нет.' },
 	{ value: 'removed', label: 'Удалённые', empty: 'Удалённых игр нет.' },
 ] as const
-const stateOptions = [{ value: 'all', label: 'Все' }, ...sections]
+const stateOptions = [{ value: 'all', label: 'Все', pinned: true }, ...sections]
 const state = usePageState('state', 'all')
 const query = usePageState('query', '')
 
@@ -167,6 +168,7 @@ const groups = computed(() => {
 				title: label,
 				rows: entries
 					.filter((game) => game.name.toLowerCase().includes(search))
+					.sort(compareNames)
 					.map((game) => ({
 						game,
 						menu: menuOf(game, kind),
