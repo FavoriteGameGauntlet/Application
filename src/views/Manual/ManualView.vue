@@ -14,6 +14,7 @@ import HistoryFeed from '../../components/HistoryFeed.vue'
 import { useHistoryChain } from '../../composables/useHistoryChain'
 import { correctionEvents } from '../../utils/correctionEvents'
 import UiTextarea from '../../components/ui/UiTextarea.vue'
+import { commentMaxLength } from '../../utils/textInput'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import ResourceChangeRow, {
@@ -659,6 +660,7 @@ watch(
 				<div class="card__comment">
 					<UiTextarea
 						v-model="draft.comment"
+						:max-length="commentMaxLength"
 						label="Комментарий"
 						placeholder="Необязательно"
 						:disabled="manualStore.applying"
