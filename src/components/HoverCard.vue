@@ -135,12 +135,13 @@ const limits = computed(() => {
 		>
 			<article class="detail">
 				<template v-if="'member' in content">
-					<header class="player">
-						<MemberIdentity :member="content.member" wrap />
-						<UiBadge :tone="userStatusView[content.member.status].tone" dot>{{
-							userStatusView[content.member.status].label
-						}}</UiBadge>
-					</header>
+					<MemberIdentity :member="content.member" preview
+						><template #aside>
+							<UiBadge :tone="userStatusView[content.member.status].tone" dot>{{
+								userStatusView[content.member.status].label
+							}}</UiBadge>
+						</template></MemberIdentity
+					>
 					<p>
 						Текущая игра:
 						<strong>{{ content.member.currentGame ?? 'нет игры' }}</strong>
@@ -241,12 +242,6 @@ const limits = computed(() => {
 	color: var(--text-body);
 	font: var(--type-body-sm);
 	overflow-wrap: anywhere;
-}
-.player {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
 }
 .meter {
 	display: flex;

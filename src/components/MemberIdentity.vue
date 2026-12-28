@@ -1,22 +1,37 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import AvatarPreview from './AvatarPreview.vue'
+import { computed, ref } from 'vue'
 import type { Member } from '../api-facade/contracts'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
 
-const { member } = defineProps<{
-	wrap?: boolean
+const { member, preview } = defineProps<{
+	preview?: boolean
 	member: Pick<Member, 'displayName' | 'user'>
 }>()
+const failedSrc = ref<string>()
+const previewSrc = computed(() =>
+	preview && member.user.avatarUrl !== failedSrc.value
+		? member.user.avatarUrl
+		: undefined,
+)
 const name = computed(() => member.displayName ?? member.user.login)
 </script>
 
 <template>
-	<span class="user" :class="{ wrap }">
+	<span class="user" :class="{ preview }">
+		<span v-if="previewSrc" class="user__preview">
+			<AvatarPreview
+				:src="previewSrc"
+				:name
+				@error="failedSrc = previewSrc ?? undefined"
+			/>
+		</span>
 		<UiUserAvatar
+			v-else
 			title=""
 			:name
 			:color="member.user.color"
-			:src="member.user.avatarUrl"
+			:src="preview ? null : member.user.avatarUrl"
 			:size="28"
 		/>
 		<span class="user__text">
@@ -28,6 +43,7 @@ const name = computed(() => member.displayName ?? member.user.login)
 				member.user.login
 			}}</span>
 		</span>
+		<slot name="aside" />
 	</span>
 </template>
 
@@ -68,8 +84,19 @@ const name = computed(() => member.displayName ?? member.user.login)
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.wrap .user__name,
-.wrap .user__login {
+.preview {
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+.user__preview {
+	flex-basis: 100%;
+	min-width: 0;
+}
+.preview .user__text {
+	flex: 1;
+}
+.preview .user__name,
+.preview .user__login {
 	white-space: normal;
 	overflow-wrap: anywhere;
 }

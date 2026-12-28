@@ -6,6 +6,7 @@ import {
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
 import type { Member } from '../../api-facade/contracts'
+import AvatarPreview from '../../components/AvatarPreview.vue'
 import PlayerEvents from '../../components/PlayerEvents.vue'
 import ResourceTiles from '../../components/ResourceTiles.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
@@ -174,10 +175,10 @@ watch(
 					@mouseenter="enterAvatarPreview"
 					@mouseleave="leaveAvatarPreview"
 				>
-					<img
-						class="avatar-preview"
-						:src="avatarSrc ?? undefined"
-						:alt="`Аватар ${name}`"
+					<AvatarPreview
+						v-if="avatarSrc"
+						:src="avatarSrc"
+						:name
 						@error="loadedAvatar = undefined"
 					/>
 				</div>
@@ -273,14 +274,6 @@ watch(
 
 .header__avatar:focus-visible {
 	box-shadow: var(--shadow-focus);
-}
-
-.avatar-preview {
-	display: block;
-	width: 100%;
-	max-height: 224px;
-	border-radius: var(--radius-sm);
-	object-fit: contain;
 }
 
 .header__info {
