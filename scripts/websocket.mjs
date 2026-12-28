@@ -54,6 +54,40 @@ if (contract.asyncapi !== '3.0.0' || !version)
 	throw new Error('Expected the FGG AsyncAPI 3.0.0 bundle')
 
 const { schemas } = contract.components
+// A required discriminator makes a second field either mandatory or forbidden.
+function conditionalObject(schema) {
+	const { if: condition, then, else: otherwise, ...base } = schema
+	const keys = Object.keys(condition.properties)
+	const [key] = keys
+	const selected = condition.properties[key]?.enum
+	const all = base.properties[key]?.enum
+	const field = then?.required?.[0]
+	if (
+		keys.length !== 1 ||
+		!base.required?.includes(key) ||
+		!selected ||
+		!all ||
+		!base.properties[field] ||
+		then.required.length !== 1 ||
+		otherwise?.not?.required?.length !== 1 ||
+		otherwise.not.required[0] !== field
+	)
+		throw new Error('Unsupported conditional object ' + JSON.stringify(schema))
+
+	const rest = all.filter((value) => !selected.includes(value))
+	const matching = typeOf({
+		...base,
+		properties: { ...base.properties, [key]: condition.properties[key] },
+		required: [...base.required, field],
+	})
+	const properties = { ...base.properties, [key]: { enum: rest } }
+	delete properties[field]
+	const other = typeOf({ ...base, properties })
+	return (
+		matching + ' | (' + other + ' & { ' + JSON.stringify(field) + '?: never })'
+	)
+}
+
 function typeOf(schema) {
 	if (schema.$ref) {
 		const name = schema.$ref.split('/').pop()
@@ -76,6 +110,7 @@ function typeOf(schema) {
 		case 'array':
 			return 'Array<' + typeOf(schema.items) + '>'
 		case 'object': {
+			if (schema.if) return conditionalObject(schema)
 			if (schema.additionalProperties)
 				return 'Record<string, ' + typeOf(schema.additionalProperties) + '>'
 			const fields = Object.entries(schema.properties).map(([field, value]) => {
