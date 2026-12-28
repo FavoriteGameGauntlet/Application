@@ -45,14 +45,14 @@ const toEntry = (change: ManualChange): ManualEntryDto => {
 }
 
 export const manual: Api['manual'] = {
-	apply: async (changes) => {
+	apply: async (changes, comment) => {
 		await http.post(`${await partyPath()}/grants`, {
-			body: { entries: changes.map(toEntry) },
+			body: { entries: changes.map(toEntry), comment },
 		})
 	},
-	correct: async (eventId, changes) => {
+	correct: async (eventId, changes, comment) => {
 		await http.post(`${await partyPath()}/history/${eventId}/corrections`, {
-			body: { entries: changes.map(toEntry) },
+			body: { entries: changes.map(toEntry), comment },
 		})
 	},
 }

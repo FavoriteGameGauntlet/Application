@@ -66,6 +66,7 @@ type ManualSource = FixDraft | WheelDraft | UseDraft | FreeDraft
 /** Keep incomplete input as text so navigation preserves exactly what was entered. */
 export type ManualDraft = ManualSource & {
 	rows: ManualRow[]
+	comment: string
 }
 
 export const useManualStore = defineStore(StoreName.Manual, () => {
@@ -97,7 +98,12 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 
 	const hasChanges = computed(() => {
 		const current = draft.value
-		return !!current && (current.kind !== 'free' || current.rows.length > 0)
+		return (
+			!!current &&
+			(current.kind !== 'free' ||
+				current.rows.length > 0 ||
+				current.comment.trim() !== '')
+		)
 	})
 
 	const confirmReplacement = () => {
@@ -123,7 +129,7 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 	})
 
 	const setDraft = (source: ManualSource) => {
-		draft.value = { ...source, rows: [] }
+		draft.value = { ...source, rows: [], comment: '' }
 	}
 
 	const canClear = computed(
@@ -232,9 +238,10 @@ export const useManualStore = defineStore(StoreName.Manual, () => {
 
 		applying.value = true
 		try {
+			const comment = current.comment.trim() || undefined
 			if (current.kind === 'fix')
-				await api.manual.correct(current.entry.id, changes)
-			else await api.manual.apply(changes)
+				await api.manual.correct(current.entry.id, changes, comment)
+			else await api.manual.apply(changes, comment)
 		} catch (e) {
 			toast.error(e)
 			return

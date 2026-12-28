@@ -305,6 +305,7 @@ export type JournalSource = {
 }
 
 export type JournalEntry = {
+	comment?: string
 	id: number
 	createdDate: ISODate
 	eventKind: HistoryEventKind
@@ -1001,8 +1002,12 @@ export type Api = {
 		 * Backend: POST {party}/grants. A manual change is applied in one
 		 * transaction and has one `manual_granted` journal entry.
 		 */
-		apply: (changes: ManualChange[]) => Promise<void>
-		correct: (eventId: number, changes: ManualChange[]) => Promise<void>
+		apply: (changes: ManualChange[], comment?: string) => Promise<void>
+		correct: (
+			eventId: number,
+			changes: ManualChange[],
+			comment?: string,
+		) => Promise<void>
 	}
 	presence: {
 		/**
