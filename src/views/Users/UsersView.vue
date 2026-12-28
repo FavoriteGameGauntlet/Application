@@ -35,8 +35,8 @@ const table = useTemplateRef<InstanceType<typeof UiScrollTable>>('table')
 const statusLabels: Record<UserStatus | 'all', string> = {
 	all: 'Все',
 	playing: 'Играют',
-	paused: 'На паузе',
-	offline: 'Не в сети',
+	paused: 'Онлайн',
+	offline: 'Оффлайн',
 }
 const statusOptions = Object.entries(statusLabels).map(([value, label]) => ({
 	value,

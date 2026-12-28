@@ -158,14 +158,13 @@ const groups = computed(() => {
 	const removed = wishlistStore.removed[user] ?? []
 	return sections
 		.filter((section) => state.value === 'all' || section.value === state.value)
-		.map(({ value, label, empty }) => {
+		.map(({ value, label }) => {
 			const kind = value === 'waiting' ? undefined : value
 			const entries = kind
 				? removed.filter((game) => game.removalKind === kind)
 				: games.value
 			return {
 				title: label,
-				empty: search ? 'Ничего не нашлось.' : empty,
 				rows: entries
 					.filter((game) => game.name.toLowerCase().includes(search))
 					.map((game) => ({
@@ -175,7 +174,14 @@ const groups = computed(() => {
 				inactive: !!kind,
 			}
 		})
+		.filter((group) => group.rows.length > 0)
 })
+const emptyText = computed(() =>
+	query.value.trim()
+		? 'Ничего не нашлось.'
+		: (sections.find((section) => section.value === state.value)?.empty ??
+			'Список желаемого пуст.'),
+)
 const count = computed(() =>
 	groups.value.reduce((sum, group) => sum + group.rows.length, 0),
 )
@@ -200,12 +206,12 @@ const count = computed(() =>
 			<span class="date-column" role="columnheader">Добавлена</span>
 		</div>
 
+		<GameTableSection v-if="!groups.length" :columns="3" :empty-text />
 		<GameTableSection
 			v-for="group in groups"
 			:key="group.title"
 			:title="group.title"
 			:columns="3"
-			:empty-text="group.rows.length ? undefined : group.empty"
 		>
 			<UiRowMenu
 				v-for="{ game, menu } in group.rows"
