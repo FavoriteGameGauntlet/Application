@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../../utils/alphabetical'
 import {
 	minimumEventCount,
 	shortestDuration,
@@ -150,7 +151,7 @@ const heads = (() => {
 		col('Кратчайший срок', (e) => shortestDuration(e.endPlan), true),
 	]
 })()
-const { sorted, sort, reset } = useColumns(rows, heads)
+const { sorted, sort, reset } = useColumns(rows, heads, compareNames)
 function clearFilters() {
 	status.value = 'active'
 	selection.value = ''

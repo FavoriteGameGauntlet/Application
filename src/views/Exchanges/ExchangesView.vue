@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../utils/alphabetical'
 import { usePageState } from '../../composables/usePageState'
 import { computed, watch } from 'vue'
 import FilterPanel from '../../components/FilterPanel.vue'
@@ -26,33 +27,35 @@ const availability = usePageState('availability', 'all')
 const query = usePageState('query', '')
 const selectedId = usePageState<number>('selectedId')
 const filters = [
-	{ value: 'all', label: 'Все' },
+	{ value: 'all', label: 'Все', pinned: true },
 	{ value: 'available', label: 'Доступные' },
 	{ value: 'unavailable', label: 'Недоступные' },
 ]
 const offers = computed(() => {
 	const text = normalizeChangeSearch(query.value)
-	return exchanges.list.filter((offer) => {
-		if (
-			availability.value !== 'all' &&
-			offer.available !== (availability.value === 'available')
-		)
-			return false
-		if (!text) return true
-		return [
-			offer.name,
-			offer.description,
-			...[...offer.sourceEntries, ...offer.targetEntries].flatMap((r) =>
-				r.choice ? [r.choice.groupName, r.choice.optionName] : [],
-			),
-			...offer.sourceEntries.map((e) =>
-				changeText(exchangeChange(e, resources.pointTypes)),
-			),
-			...offer.targetEntries.map((e) =>
-				changeText(exchangeChange(e, resources.pointTypes)),
-			),
-		].some((value) => normalizeChangeSearch(value).includes(text))
-	})
+	return exchanges.list
+		.filter((offer) => {
+			if (
+				availability.value !== 'all' &&
+				offer.available !== (availability.value === 'available')
+			)
+				return false
+			if (!text) return true
+			return [
+				offer.name,
+				offer.description,
+				...[...offer.sourceEntries, ...offer.targetEntries].flatMap((r) =>
+					r.choice ? [r.choice.groupName, r.choice.optionName] : [],
+				),
+				...offer.sourceEntries.map((e) =>
+					changeText(exchangeChange(e, resources.pointTypes)),
+				),
+				...offer.targetEntries.map((e) =>
+					changeText(exchangeChange(e, resources.pointTypes)),
+				),
+			].some((value) => normalizeChangeSearch(value).includes(text))
+		})
+		.sort(compareNames)
 })
 const current = computed(() => {
 	if (exchanges.loading || exchanges.failed) return

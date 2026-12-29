@@ -1,3 +1,5 @@
+export const commentMaxLength = 2000
+
 export const characterCount = (value: string) => [...value].length
 
 /** DOM caret offsets use UTF-16. The API counts Unicode code points. */

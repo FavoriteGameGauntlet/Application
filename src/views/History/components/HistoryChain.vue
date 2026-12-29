@@ -21,7 +21,7 @@ import { historyDetails, historyEventTitle } from '../../../utils/historyEvent'
 
 const { previewLabel, trigger } = useResourceCard()
 
-const { entry } = defineProps<{ entry: JournalEntry & { comment?: string } }>()
+const { entry } = defineProps<{ entry: JournalEntry }>()
 const emit = defineEmits<{ close: []; select: [entry: JournalEntry] }>()
 const location = interfacePages.history.children.chain
 const journal = useJournalStore()

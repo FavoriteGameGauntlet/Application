@@ -1,7 +1,11 @@
 <script setup lang="ts" generic="Row">
+import { compareText } from '../../../utils/alphabetical'
 import { computed, toRef, watch } from 'vue'
 import { usePageState } from '../../../composables/usePageState'
-import { useResourceCard } from '../../../composables/useResourceCard'
+import {
+	useResourceCard,
+	type CardSource,
+} from '../../../composables/useResourceCard'
 import type { InterfaceLocation } from '../../../interface/locations'
 import UiIcon from '../../../components/ui/UiIcon.vue'
 import UiPicker from '../../../components/ui/UiPicker.vue'
@@ -24,6 +28,7 @@ const props = defineProps<{
 	editorId?: number | string
 	inlineEditId?: number | string
 	name: (row: Row) => string
+	previewSource?: (row: Row) => CardSource
 	icon?: (row: Row) => string
 	summary?: (row: Row) => string | undefined
 	summaryBelow?: boolean
@@ -43,13 +48,19 @@ const props = defineProps<{
 const emit = defineEmits<{ clear: []; add: []; retry: [] }>()
 const status = defineModel<string>('status')
 const query = defineModel<string>('query', { required: true })
-const { close } = useResourceCard()
+const { close, preview } = useResourceCard()
 const {
 	sorted,
 	selected,
 	sort,
 	reset: resetSort,
-} = useColumns(toRef(props, 'rows'), props.columns)
+} = useColumns(
+	toRef(props, 'rows'),
+	props.columns,
+	(a, b) =>
+		(props.group && compareText(props.group(a), props.group(b))) ||
+		compareText(props.name(a), props.name(b)),
+)
 function clear() {
 	if (props.statuses) status.value = 'active'
 	emit('clear')
@@ -179,12 +190,13 @@ const empty = computed(
 				>
 					<button
 						class="choice"
+						v-bind="preview(previewSource?.(choice.row))"
 						:class="{ 'choice--stacked': summaryBelow }"
 						type="button"
 						:aria-pressed="active"
 						@click="chosen = choice.id"
 					>
-						<span :class="{ 'with-icon': icon }"
+						<span data-card-label :class="{ 'with-icon': icon }"
 							><UiIcon
 								v-if="icon"
 								:name="icon(choice.row)"

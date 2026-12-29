@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
 import { computed, ref, watch } from 'vue'
 import type { GameHistoryEntry } from '../../../api-facade/contracts'
 import FormDialog from '../../../components/FormDialog.vue'
@@ -12,6 +13,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { useParametersStore } from '../../../stores/parametersStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { formatDuration, formatPeriod } from '../../../utils/format'
+import { commentMaxLength } from '../../../utils/textInput'
 import { interfacePages as pages } from '../../../interface/application'
 
 type Props = {
@@ -23,6 +25,7 @@ type Props = {
 	startEditing?: boolean
 }
 
+const { previewPlayer, trigger } = useResourceCard()
 const { game, login, own, startEditing } = defineProps<Props>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -60,10 +63,13 @@ const title = computed(() =>
 const subtitle = computed(() =>
 	game
 		? [
-				game.name,
-				own ? 'Твоя игра' : membersStore.nameOf(login),
-				formatDuration(game.timeSpent),
-				formatPeriod(game.startedDate, game.endedDate),
+				{ text: game.name },
+				{
+					text: own ? 'Твоя игра' : membersStore.nameOf(login),
+					player: own ? undefined : login,
+				},
+				{ text: formatDuration(game.timeSpent) },
+				{ text: formatPeriod(game.startedDate, game.endedDate) },
 			]
 		: [],
 )
@@ -76,6 +82,7 @@ const sections: FormSection[] = [
 				key: 'comment',
 				label: 'Отзыв',
 				type: 'area',
+				maxLength: commentMaxLength,
 			},
 		],
 	},
@@ -113,7 +120,7 @@ const onSave = async (values: FormValues) => {
 		:location="pages.games.children.completed.children.review"
 		:open="!!game && editing"
 		:title
-		:subtitle
+		:subtitle="subtitle.map((line) => line.text)"
 		:sections
 		:initial
 		:width="480"
@@ -125,12 +132,23 @@ const onSave = async (values: FormValues) => {
 		:location="pages.games.children.completed.children.review"
 		:open="!!game && !editing"
 		:title
-		:subtitle
 		:width="480"
 		@close="emit('close')"
 	>
+		<template v-if="game" #subtitle>
+			<div v-for="(line, i) in subtitle" :key="i">
+				<span
+					v-if="line.player"
+					v-bind="trigger({ kind: 'player', login: line.player })"
+					>{{ line.text }}</span
+				>
+				<template v-else>{{ line.text }}</template>
+			</div>
+		</template>
 		<template #lead>
 			<UiUserAvatar
+				title=""
+				v-bind="previewPlayer(login)"
 				:name="membersStore.nameOf(login)"
 				:color="membersStore.colorOf(login)"
 				:src="membersStore.avatarOf(login)"

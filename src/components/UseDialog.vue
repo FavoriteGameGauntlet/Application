@@ -5,7 +5,10 @@ import { useToastStore } from '../stores/toastStore'
 import type { PickOption } from './ui/UiPickList.vue'
 import ChangeList from './ChangeList.vue'
 import { actionTags } from './catalogTable'
-import { type CardSource } from '../composables/useResourceCard'
+import {
+	useResourceCard,
+	type CardSource,
+} from '../composables/useResourceCard'
 import { useParametersStore } from '../stores/parametersStore'
 import { computed, ref, watch } from 'vue'
 import type {
@@ -82,6 +85,7 @@ const emit = defineEmits<{
 }>()
 
 const membersStore = useMembersStore()
+const { trigger } = useResourceCard()
 const conditions = useConditionsStore()
 const conditionStatus = ref('')
 watch(
@@ -385,6 +389,7 @@ const sections = computed<FormSection[]>(() => {
 					required: 'цель',
 					options: candidates.value.map((m) => ({
 						value: m.user.login,
+						resource: { kind: 'player', login: m.user.login },
 						label: membersStore.nameOf(m.user.login),
 						color: m.user.color,
 						avatarUrl: m.user.avatarUrl,
@@ -426,6 +431,7 @@ const sections = computed<FormSection[]>(() => {
 
 							return {
 								value: login,
+								resource: { kind: 'player' as const, login },
 								label: membersStore.nameOf(login),
 								color: m.user.color,
 								avatarUrl: m.user.avatarUrl,
@@ -621,7 +627,10 @@ watch(
 						<span
 							>{{ b.name
 							}}<span v-if="b.owner">
-								· {{ membersStore.nameOf(b.owner) }}</span
+								·
+								<span v-bind="trigger({ kind: 'player', login: b.owner })">{{
+									membersStore.nameOf(b.owner)
+								}}</span></span
 							></span
 						>
 						<b

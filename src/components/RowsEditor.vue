@@ -54,13 +54,13 @@ const basic = [
 	{ value: 'chosen', label: 'Выбрать вручную' },
 ]
 const conditions = useConditionsStore()
-const sorted = computed(() =>
-	conditions.sorted.map((c) => ({ value: String(c.id), label: c.name })),
+const conditionOptions = computed(() =>
+	conditions.list.map((c) => ({ value: String(c.id), label: c.name })),
 )
 function whoGroups(row: FormRow): OptionGroup[] {
 	const main = { options: isTransfer(row) ? basic.slice(1) : basic }
-	return sorted.value.length
-		? [main, { title: 'Условия', options: sorted.value }]
+	return conditionOptions.value.length
+		? [main, { title: 'Условия', options: conditionOptions.value }]
 		: [main]
 }
 const selected = (row: FormRow) =>
@@ -127,7 +127,10 @@ function optionsFor(row: FormRow): OptionGroup['options'] {
 		type !== 'shared-points' &&
 		row.action === 'remove'
 	)
-		return [{ value: 'pick', label: 'Любой на выбор' }, ...options.value[type]]
+		return [
+			{ value: 'pick', label: 'Любой на выбор', pinned: true },
+			...options.value[type],
+		]
 	return options.value[type]
 }
 
@@ -244,7 +247,9 @@ function setAction(row: FormRow, action: ResourceAction) {
 							:disabled="typeOf(row) === 'shared-points'"
 							:model-value="selected(row)"
 							:invalid="isWrong(i, 'who')"
-							:title="sorted.find((o) => o.value === selected(row))?.label"
+							:title="
+								conditionOptions.find((o) => o.value === selected(row))?.label
+							"
 							placeholder="Выбери условие"
 							@update:model-value="setWho(row, $event)"
 						>

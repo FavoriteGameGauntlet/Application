@@ -1,3 +1,4 @@
+import { compareText } from '../../../utils/alphabetical'
 import {
 	type Change,
 	entryChange,
@@ -21,7 +22,6 @@ import {
 } from '../../../components/catalogTable'
 import {
 	compareTableBounds,
-	compareTableText,
 	type TableSortDirection,
 } from '../../../composables/useTableSort'
 import { journalSourceParts } from '../../../utils/journalSource'
@@ -265,7 +265,7 @@ export function sortedRows<Row>(
 		.map((row) => ({ row, value: column.value(row) }))
 		.sort(({ value: a }, { value: b }) => {
 			if (typeof a === 'string' && typeof b === 'string')
-				return sign * compareTableText(a, b)
+				return sign * compareText(a, b)
 			return compareTableBounds(
 				typeof a === 'number' ? a : null,
 				typeof b === 'number' ? b : null,

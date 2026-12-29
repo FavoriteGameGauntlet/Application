@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../../utils/alphabetical'
 import { interfacePages as pages } from '../../interface/application'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -82,7 +83,7 @@ const stateOf = (party: Party) => {
 }
 
 const items = computed(() =>
-	partiesStore.list.map((party) => ({
+	[...partiesStore.list].sort(compareNames).map((party) => ({
 		party,
 		state: stateOf(party),
 		start: shortDate(dayOf(party.startsAt)),

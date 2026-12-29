@@ -13,6 +13,8 @@ import { actionTags } from '../../components/catalogTable'
 import HistoryFeed from '../../components/HistoryFeed.vue'
 import { useHistoryChain } from '../../composables/useHistoryChain'
 import { correctionEvents } from '../../utils/correctionEvents'
+import UiTextarea from '../../components/ui/UiTextarea.vue'
+import { commentMaxLength } from '../../utils/textInput'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import ResourceChangeRow, {
@@ -348,8 +350,8 @@ async function addRow() {
 	if (!draft.value) return
 	draft.value.rows.push(manualStore.newRow(draft.value))
 	await nextTick()
-	const list = editor.value?.el
-	list?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+	const elements = editor.value?.el?.querySelectorAll(':scope > .row')
+	elements?.[elements.length - 1]?.scrollIntoView({ block: 'nearest' })
 }
 
 const toChange = (row: Row): ManualChange => {
@@ -655,8 +657,16 @@ watch(
 				</ResourceChangeRow>
 
 				<div v-if="!rows.length" class="card__empty">Изменений пока нет</div>
+				<div class="card__comment">
+					<UiTextarea
+						v-model="draft.comment"
+						:max-length="commentMaxLength"
+						label="Комментарий"
+						placeholder="Необязательно"
+						:disabled="manualStore.applying"
+					/>
+				</div>
 			</UiScrollArea>
-
 			<div class="card__actions">
 				<UiButton
 					page-action
@@ -728,10 +738,16 @@ watch(
 }
 
 .card__rows {
+	display: flex;
+	flex-direction: column;
 	flex: 1;
 	scrollbar-gutter: stable;
 	/* The scrollbar takes space out of the end inset, not the field grid. */
 	--end-inset: max(0px, var(--space-4) - (100cqi - 100%));
+}
+
+.card__rows > * {
+	flex-shrink: 0;
 }
 
 .card__rows .hero {
@@ -805,6 +821,17 @@ watch(
 	font: var(--type-body-sm);
 	color: var(--text-muted);
 	border-top: 1px solid var(--border-subtle);
+}
+
+.card__comment {
+	margin-top: auto;
+	padding: var(--space-3) var(--space-4);
+	padding-inline-end: var(--end-inset);
+	border-top: 1px solid var(--border-subtle);
+}
+.card__comment :deep(textarea) {
+	height: clamp(42px, 8dvh, 76px);
+	resize: none;
 }
 
 .card__actions {

@@ -10,7 +10,7 @@ import { useMembersStore } from '../../../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../../../utils/calendar'
 import { otherParticipant } from '../../../utils/historyEvent'
 
-const { previewLabel } = useResourceCard()
+const { previewLabel, previewPlayer } = useResourceCard()
 
 const { events, selected } = defineProps<{
 	events: JournalEntry[]
@@ -135,11 +135,15 @@ const drawing = computed(() => {
 						}}</time>
 						<span class="badge"
 							><span>Инициатор</span
-							><strong>{{ members.nameOf(event.actorLogin) }}</strong></span
+							><strong v-bind="previewPlayer(event.actorLogin)">{{
+								members.nameOf(event.actorLogin)
+							}}</strong></span
 						>
 						<span v-if="participant" class="badge"
 							><span>Участник</span
-							><strong>{{ members.nameOf(participant) }}</strong></span
+							><strong v-bind="previewPlayer(participant)">{{
+								members.nameOf(participant)
+							}}</strong></span
 						>
 					</span>
 					<HistoryEventSummary :entry="event" :show-affected="false" />

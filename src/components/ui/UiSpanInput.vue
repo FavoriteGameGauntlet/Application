@@ -18,6 +18,7 @@ const model = defineModel<string>({ default: '' })
 
 const groups = [
 	{
+		preserveOrder: true,
 		options: SPAN_STEPS.map((s) => ({
 			value: String(s.seconds),
 			label: s.label,

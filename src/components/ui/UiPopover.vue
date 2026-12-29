@@ -24,7 +24,7 @@ type Props = {
 	/** the panel is at least as wide as the anchor and at least this wide */
 	minWidth?: number
 	/** `floating` is the dark surface of menus */
-	surface?: 'card' | 'floating'
+	surface?: 'card' | 'floating' | 'profile'
 	/** Place a fixed-width preview beside this visible part of the anchor. */
 	beside?: () => DOMRect
 	/** Avoid opening a preview under the pointer in a wide control. */
@@ -218,7 +218,7 @@ function unlisten() {
 }
 
 watch(
-	[() => open, () => (beside ? anchor : null)],
+	[() => open, () => (beside ? anchor : null), () => minWidth],
 	async ([isOpen]) => {
 		unlisten()
 		if (!isOpen) return
@@ -281,6 +281,14 @@ onBeforeUnmount(unlisten)
 	border-width: 1px;
 	border-radius: var(--radius-lg);
 	overflow: hidden;
+}
+
+.ui-popover--profile {
+	border-radius: 16px;
+	border-color: var(--navy-200);
+	box-shadow:
+		0 8px 24px #1b174012,
+		0 2px 6px #1b174008;
 }
 
 .ui-popover--floating {

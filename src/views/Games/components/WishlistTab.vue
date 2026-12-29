@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useResourceCard } from '../../../composables/useResourceCard'
+import { compareNames } from '../../../utils/alphabetical'
 import { usePageState } from '../../../composables/usePageState'
 import UiScrollTable from '../../../components/ui/UiScrollTable.vue'
 import { nameMaxLength } from '../../../constants/nameLimits'
@@ -29,6 +31,7 @@ type Props = {
 	mine?: boolean
 }
 
+const { trigger } = useResourceCard()
 const { user } = defineProps<Props>()
 
 const membersStore = useMembersStore()
@@ -45,7 +48,7 @@ const sections = [
 	{ value: 'started', label: 'Начатые', empty: 'Начатых игр нет.' },
 	{ value: 'removed', label: 'Удалённые', empty: 'Удалённых игр нет.' },
 ] as const
-const stateOptions = [{ value: 'all', label: 'Все' }, ...sections]
+const stateOptions = [{ value: 'all', label: 'Все', pinned: true }, ...sections]
 const state = usePageState('state', 'all')
 const query = usePageState('query', '')
 
@@ -158,16 +161,16 @@ const groups = computed(() => {
 	const removed = wishlistStore.removed[user] ?? []
 	return sections
 		.filter((section) => state.value === 'all' || section.value === state.value)
-		.map(({ value, label, empty }) => {
+		.map(({ value, label }) => {
 			const kind = value === 'waiting' ? undefined : value
 			const entries = kind
 				? removed.filter((game) => game.removalKind === kind)
 				: games.value
 			return {
 				title: label,
-				empty: search ? 'Ничего не нашлось.' : empty,
 				rows: entries
 					.filter((game) => game.name.toLowerCase().includes(search))
+					.sort(compareNames)
 					.map((game) => ({
 						game,
 						menu: menuOf(game, kind),
@@ -175,7 +178,14 @@ const groups = computed(() => {
 				inactive: !!kind,
 			}
 		})
+		.filter((group) => group.rows.length > 0)
 })
+const emptyText = computed(() =>
+	query.value.trim()
+		? 'Ничего не нашлось.'
+		: (sections.find((section) => section.value === state.value)?.empty ??
+			'Список желаемого пуст.'),
+)
 const count = computed(() =>
 	groups.value.reduce((sum, group) => sum + group.rows.length, 0),
 )
@@ -200,12 +210,12 @@ const count = computed(() =>
 			<span class="date-column" role="columnheader">Добавлена</span>
 		</div>
 
+		<GameTableSection v-if="!groups.length" :columns="3" :empty-text />
 		<GameTableSection
 			v-for="group in groups"
 			:key="group.title"
 			:title="group.title"
 			:columns="3"
-			:empty-text="group.rows.length ? undefined : group.empty"
 		>
 			<UiRowMenu
 				v-for="{ game, menu } in group.rows"
@@ -239,17 +249,22 @@ const count = computed(() =>
 					<span class="name__text">{{ game.name }}</span>
 				</span>
 				<span class="author" role="cell">
-					<template v-if="game.addedBy">
+					<span
+						v-if="game.addedBy"
+						class="author__identity"
+						v-bind="trigger({ kind: 'player', login: game.addedBy })"
+					>
 						<UiUserAvatar
+							title=""
 							:name="membersStore.nameOf(game.addedBy)"
 							:color="membersStore.colorOf(game.addedBy)"
 							:src="membersStore.avatarOf(game.addedBy)"
 							:size="24"
 						/>
-						<span class="author__name">{{
+						<span data-card-label class="author__name">{{
 							membersStore.nameOf(game.addedBy)
 						}}</span>
-					</template>
+					</span>
 					<span v-else class="none">—</span>
 				</span>
 				<span class="date date-column" role="cell">{{
@@ -323,7 +338,8 @@ const count = computed(() =>
 	color: var(--text-body);
 }
 
-.author {
+.author,
+.author__identity {
 	display: flex;
 	align-items: center;
 	gap: 8px;

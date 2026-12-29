@@ -8,7 +8,7 @@ import UiScrollArea from './ui/UiScrollArea.vue'
 import UiUserAvatar from './ui/UiUserAvatar.vue'
 import { useMembersStore } from '../stores/membersStore'
 import { dayOf, formatHistoryDay, timeOf } from '../utils/calendar'
-const { previewLabel } = useResourceCard()
+const { previewLabel, previewPlayer } = useResourceCard()
 const members = useMembersStore()
 const { entries } = defineProps<{
 	entries: JournalEntry[]
@@ -60,13 +60,19 @@ const days = computed(() => {
 				<time :datetime="event.createdDate">{{
 					timeOf(event.createdDate)
 				}}</time>
-				<span class="feed__player"
+				<span class="feed__player" v-bind="previewPlayer(event.actorLogin)"
 					><UiUserAvatar
+						title=""
 						:name="members.nameOf(event.actorLogin)"
 						:color="members.colorOf(event.actorLogin)"
 						:src="members.avatarOf(event.actorLogin)"
 						:size="24"
-					/><span>{{ members.nameOf(event.actorLogin) }}</span></span
+					/><span
+						:data-card-label="
+							members.byLogin.has(event.actorLogin) || undefined
+						"
+						>{{ members.nameOf(event.actorLogin) }}</span
+					></span
 				>
 				<HistoryEventSummary :entry="event" />
 			</button>

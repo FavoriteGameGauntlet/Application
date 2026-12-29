@@ -13,7 +13,7 @@ export type UserRef = {
 }
 
 /**
- * UI: играет / на паузе / не в сети. Offline means the app is not running,
+ * UI: играет / онлайн / оффлайн. Offline means the app is not running,
  * closing the app pauses the timer.
  */
 export type UserStatus = 'playing' | 'paused' | 'offline'
@@ -305,6 +305,7 @@ export type JournalSource = {
 }
 
 export type JournalEntry = {
+	comment?: string
 	id: number
 	createdDate: ISODate
 	eventKind: HistoryEventKind
@@ -1001,8 +1002,12 @@ export type Api = {
 		 * Backend: POST {party}/grants. A manual change is applied in one
 		 * transaction and has one `manual_granted` journal entry.
 		 */
-		apply: (changes: ManualChange[]) => Promise<void>
-		correct: (eventId: number, changes: ManualChange[]) => Promise<void>
+		apply: (changes: ManualChange[], comment?: string) => Promise<void>
+		correct: (
+			eventId: number,
+			changes: ManualChange[],
+			comment?: string,
+		) => Promise<void>
 	}
 	presence: {
 		/**

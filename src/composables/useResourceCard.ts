@@ -1,3 +1,4 @@
+import { useMembersStore } from '../stores/membersStore'
 import {
 	computed,
 	inject,
@@ -12,6 +13,8 @@ import {
 } from 'vue'
 import { api } from '../api-facade/api'
 import type {
+	Member,
+	EffectEndProgress,
 	JournalEntry,
 	JournalSource,
 	ResourceRef,
@@ -39,6 +42,7 @@ type WheelRef = {
 }
 export type CardSource =
 	| Resource
+	| { kind: 'player'; login: string }
 	| { kind: 'held-effect'; login: string; copyId: number }
 	| { kind: 'catalog'; view: CatalogCardView; entry: CatalogCardEntry }
 	| { kind: 'group'; group: WheelCatalogGroup }
@@ -49,6 +53,17 @@ export type CardSource =
 			cost: WheelCatalogGroup['cost']
 	  }
 	| WheelRef
+
+export type CardContent =
+	| { member: Member }
+	| {
+			view: CatalogCardView
+			entry: CatalogCardEntry
+			groupOnly?: boolean
+			wishlist?: Extract<CardSource, { kind: 'wishlist' }>
+			user?: string
+			progress?: EffectEndProgress[]
+	  }
 
 type Disclosure = { expanded: boolean; toggle: () => void }
 type Target = {
@@ -85,6 +100,8 @@ export function historyCard(
 
 function sourceKey(source: CardSource) {
 	switch (source.kind) {
+		case 'player':
+			return 'player-' + source.login
 		case 'held-effect':
 			return 'held-' + source.login + '-' + source.copyId
 		case 'wishlist':
@@ -154,6 +171,9 @@ export function provideResourceCard(admin: () => boolean) {
 function createController(admin: () => boolean) {
 	const resourcesStore = useResourcesStore()
 	const session = useSessionStore()
+	const members = useMembersStore()
+	const player = (login: string) =>
+		session.season?.access.canRead ? members.byLogin.get(login) : undefined
 	const id = useId()
 	const target = shallowRef<Target>()
 	let pointed: Target | undefined
@@ -207,8 +227,13 @@ function createController(admin: () => boolean) {
 			resourcesStore.ensureCatalogEntry(resourceViews[source.kind], source.id)
 	})
 
-	function details(source: CardSource) {
+	function details(source: CardSource): CardContent | undefined {
 		switch (source.kind) {
+			case 'player': {
+				const member = player(source.login)
+				if (member) return { member }
+				return
+			}
 			case 'wishlist':
 				return {
 					view: 'wheel' as const,
@@ -259,7 +284,7 @@ function createController(admin: () => boolean) {
 		return {
 			id,
 			...source,
-			...content,
+			content,
 			onKeep: keep,
 			onLeave: leave,
 			onClose: hide,
@@ -307,6 +332,7 @@ function createController(admin: () => boolean) {
 
 	// A referenced catalogue stays lazy until the first preview.
 	function hasPreview(source: CardSource) {
+		if (source.kind === 'player') return !!player(source.login)
 		if (source.kind === 'wheel-ref') {
 			const index = wheels.value[source.category]
 			return !index || index.has(sourceKey(source))
@@ -397,7 +423,8 @@ function createController(admin: () => boolean) {
 
 	/** Existing controls retain their clicks, roles and tab order. */
 	function preview(resource?: CardSource) {
-		if (!resource) return { onVnodeUpdated: detach }
+		if (!resource || (resource.kind === 'player' && !hasPreview(resource)))
+			return { onVnodeUpdated: detach }
 		return bindings(resource, sourceKey(resource), true)
 	}
 
@@ -408,7 +435,8 @@ function createController(admin: () => boolean) {
 		const { onMouseenter, onMouseleave, ...control } = handlers
 		const overLabel = (event: MouseEvent) =>
 			event.target instanceof Element &&
-			event.target.matches('[data-card-label]')
+			event.target.matches('[data-card-label]') &&
+			event.target.closest('[data-card-source]') === event.currentTarget
 		return {
 			...control,
 			onMouseover(event: MouseEvent) {
@@ -420,11 +448,15 @@ function createController(admin: () => boolean) {
 		}
 	}
 
+	function previewPlayer(login?: string | null) {
+		return preview(login ? { kind: 'player', login } : undefined)
+	}
 	function trigger(
 		row?: CardSource & { disclosure?: Disclosure },
 		rowId?: string,
 	) {
-		if (!row) return { onVnodeUpdated: detach }
+		if (!row || (row.kind === 'player' && !hasPreview(row)))
+			return { onVnodeUpdated: detach }
 		const { disclosure } = row
 		const key = sourceKey(row) + (rowId === undefined ? '' : '-' + rowId)
 		const cardOpen = rowId !== undefined && card.value?.key === key
@@ -444,6 +476,7 @@ function createController(admin: () => boolean) {
 		trigger,
 		preview,
 		previewLabel,
+		previewPlayer,
 		hasPreview,
 		close,
 		reset,

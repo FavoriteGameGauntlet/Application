@@ -1,3 +1,4 @@
+import { compareNames } from '../utils/alphabetical'
 import { wheelMinimumCode, wheelMinimumReason } from '../utils/wheelMinimum'
 import { useParametersStore } from './parametersStore'
 import { defineStore } from 'pinia'
@@ -116,7 +117,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 	const pickedUse = ref<ItemUse>()
 
 	const changeGroups = computed(() =>
-		groups.value.filter((g) => g.kind === 'changes'),
+		groups.value.filter((g) => g.kind === 'changes').sort(compareNames),
 	)
 
 	/** the wishlist goes first, then the groups of games of the party */
@@ -124,7 +125,9 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 		groups.value
 			.filter((g) => g.kind !== 'changes')
 			.sort(
-				(a, b) => Number(b.kind === 'wishlist') - Number(a.kind === 'wishlist'),
+				(a, b) =>
+					Number(b.kind === 'wishlist') - Number(a.kind === 'wishlist') ||
+					compareNames(a, b),
 			),
 	)
 

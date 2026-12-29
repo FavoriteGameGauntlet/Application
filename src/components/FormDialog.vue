@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareLabels } from '../utils/alphabetical'
 import { useEditorFields } from '../composables/useEditorDraft'
 import type { CardSource } from '../composables/useResourceCard'
 import {
@@ -1272,7 +1273,7 @@ const ratingOf = (key: string) => Number(texts[key]) || 0
 								<div v-else-if="field.type === 'pick'" class="form__tags">
 									<UiPickList
 										v-model="lists[field.key]"
-										:options="field.options ?? []"
+										:options="[...(field.options ?? [])].sort(compareLabels)"
 										:limit="field.limit"
 										:label="field.label"
 									/>
