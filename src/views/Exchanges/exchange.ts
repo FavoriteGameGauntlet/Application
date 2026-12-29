@@ -1,7 +1,6 @@
 import { actionDelta, isTransfer } from '../../utils/actionKind'
 import { computed, ref } from 'vue'
 import type {
-	ApplyMode,
 	PointType,
 	CostRef,
 	ResourceActionRow,
@@ -44,69 +43,14 @@ export function paymentCosts(entries: ResourceActionRow[]) {
 	return costs
 }
 
-export function useExchangeSides(offer: Omit<ExchangeOffer, 'id'>) {
-	const source = selection(
-		offer.sourceEntries,
-		offer.sourceApplyMode,
-		offer.sourceAllowActionSkips,
-	)
-	const target = selection(
-		offer.targetEntries,
-		offer.targetApplyMode,
-		offer.targetAllowActionSkips,
-	)
-	const selected = computed(() => [
-		...source.selected.value,
-		...target.selected.value,
-	])
-	const sides = [source, target].map((side, i) =>
-		useExchangeSide(
-			side,
-			i === 0 ? 'Стоимость' : 'Результат',
-			offer.available,
-			() => selected.value,
-		),
-	)
-	const selectionProblem = computed(() => {
-		for (const side of sides) {
-			const issue = side.applied.value.find((row) => row.unavailable)
-			if (issue) return side.message(issue)
-			const text = side.result.value.problem
-			if (text)
-				return side.label + ' — ' + text.charAt(0).toLowerCase() + text.slice(1)
-		}
-		return ''
-	})
-	return { sides, source, target, selected, selectionProblem }
-}
-
-function selection(
-	entries: ResourceActionRow[],
-	mode: ApplyMode,
-	optional: boolean,
-) {
+export function useExchangeActions(offer: Omit<ExchangeOffer, 'id'>) {
+	const { entries, applyMode, allowActionSkips, available } = offer
 	const picked = ref<Picks>({})
-	const list = groupActions(entries, mode, optional)
+	const list = groupActions(entries, applyMode, allowActionSkips)
 	const chooses = list.groups.length > 0
 	const result = computed(() => resolveActions(list, picked.value))
 	const selected = computed(() => result.value.selected)
 	const ids = computed(() => result.value.ids)
-	return { entries, list, picked, chooses, selected, ids, result }
-}
-
-function useExchangeSide(
-	{
-		entries,
-		list,
-		picked,
-		chooses,
-		selected,
-		result,
-	}: ReturnType<typeof selection>,
-	label: string,
-	available: boolean,
-	allSelected: () => ResourceActionRow[],
-) {
 	const resources = useResourcesStore()
 	const session = useSessionStore()
 	const have = (entry: ResourceActionRow, type?: PointType) => {
@@ -182,7 +126,7 @@ function useExchangeSide(
 				g.options.some((o) => o.rows.includes(entry)),
 			)
 			const bundle = group?.options.find((o) => o.rows.includes(entry))
-			const other = allSelected().filter(
+			const other = selected.value.filter(
 				(r) =>
 					r !== entry &&
 					!bundle?.rows.includes(r) &&
@@ -271,11 +215,14 @@ function useExchangeSide(
 		return row ? message(row) : ''
 	}
 	const blocked = () => !available
+	const selectionProblem = computed(() => {
+		const row = applied.value.find((row) => row.unavailable)
+		return row ? message(row) : result.value.problem
+	})
 	return {
-		label,
-		message,
+		ids,
+		selectionProblem,
 		issue,
-		result,
 		chooses,
 		list,
 		options,
@@ -287,15 +234,14 @@ function useExchangeSide(
 	}
 }
 
-export type ExchangeSide = ReturnType<typeof useExchangeSide>
-export type ExchangeRow = ExchangeSide['options']['value'][number]
+export type ExchangeActions = ReturnType<typeof useExchangeActions>
+export type ExchangeRow = ExchangeActions['options']['value'][number]
 
 // A later row starts from the balance left by the preceding rows of the same resource.
-export function confirmationRows(sides: ExchangeSide[]) {
+export function confirmationRows(actions: ExchangeActions) {
 	const balances = new Map<string, number>()
-	// Payments run before grants, regardless of which list contains them.
-	return sides
-		.flatMap((side) => side.applied.value)
+	return actions.applied.value
+		.slice()
 		.sort((a, b) => Number(b.giving) - Number(a.giving))
 		.map((row) => {
 			const {

@@ -8,8 +8,7 @@ type ExchangeDto = AdminExchangeInput & { id: number }
 
 const toBody = (input: AdminExchangeInput) => ({
 	...input,
-	sourceEntries: input.sourceEntries.map(fromActionRow),
-	targetEntries: input.targetEntries.map(fromActionRow),
+	entries: input.entries.map(fromActionRow),
 })
 
 export const exchanges: Api['exchanges'] = {

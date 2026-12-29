@@ -6,19 +6,19 @@ import type {
 import { useActionLabels } from '../../../composables/useActionLabels'
 import { actionWindows } from '../../../interface/application'
 import UseDialog, { type UseSubject } from '../../../components/UseDialog.vue'
-import { isPayment, useExchangeSides } from '../exchange'
+import { isPayment, useExchangeActions } from '../exchange'
 import ExchangeChoices from './ExchangeChoices.vue'
 const { input } = defineProps<{ input: AdminExchangeInput }>()
 defineEmits<{ close: [] }>()
 const named = useActionLabels()
 let id = 0
 const nameEntry = (row: ResourceActionRow) => ({ ...named(row), entryId: ++id })
-const { sides, selected, selectionProblem } = useExchangeSides({
+const selection = useExchangeActions({
 	...input,
 	available: true,
-	sourceEntries: input.sourceEntries.map(nameEntry),
-	targetEntries: input.targetEntries.map(nameEntry),
+	entries: input.entries.map(nameEntry),
 })
+const { selected, selectionProblem } = selection
 const subject: UseSubject = {
 	title: 'Предпросмотр',
 	text: input.name,
@@ -41,7 +41,7 @@ const subject: UseSubject = {
 		@close="$emit('close')"
 	>
 		<template #choices
-			><ExchangeChoices :sides :manual="input.isManualChange"
+			><ExchangeChoices :selection :manual="input.isManualChange"
 		/></template>
 		<template #summary></template>
 	</UseDialog>

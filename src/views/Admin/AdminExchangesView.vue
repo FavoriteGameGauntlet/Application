@@ -44,11 +44,10 @@ const editing = useEditorTarget<{ exchange?: AdminExchange }>()
 
 const checks: FormCheck[] = [
 	{
-		fields: ['sourceEntries', 'targetEntries', 'isManualChange'],
+		fields: ['entries', 'isManualChange'],
 		check: (values) =>
 			!String(values.name ?? '').trim() ||
-			formActions(values, 'sourceEntries').entries.length ||
-			formActions(values, 'targetEntries').entries.length ||
+			formActions(values, 'entries').entries.length ||
 			values.isManualChange
 				? undefined
 				: 'В обмене должно быть хотя бы одно действие или ручное изменение',
@@ -58,39 +57,25 @@ const checks: FormCheck[] = [
 const editor = pages['admin-exchanges'].children.entry
 const tabs = [
 	{ key: 'exchange', label: editor.children.basic.label },
-	{ key: 'source', label: editor.children.source.label },
-	{ key: 'target', label: editor.children.target.label },
+	{ key: 'actions', label: editor.children.actions.label },
 ]
 const sections: FormSection[] = [
 	{ fields: [{ ...nameField, label: 'Название обмена' }, descriptionField] },
 	{
-		tab: 'source',
-		fields: [actionsField('sourceEntries', 'remove')],
-	},
-	{
-		tab: 'target',
-		fields: [actionsField('targetEntries'), manualChangeField()],
+		tab: 'actions',
+		fields: [actionsField('entries'), manualChangeField()],
 	},
 ]
 
 const initial = computed<FormValues>(() => ({
 	name: editing.value?.exchange?.name ?? '',
 	description: editing.value?.exchange?.description ?? '',
-	sourceEntries: actionDraft({
-		entries: editing.value?.exchange?.sourceEntries,
-		applyMode: editing.value?.exchange?.sourceApplyMode,
-		allowActionSkips: editing.value?.exchange?.sourceAllowActionSkips,
-	}),
-	targetEntries: actionDraft({
-		entries: editing.value?.exchange?.targetEntries,
-		applyMode: editing.value?.exchange?.targetApplyMode,
-		allowActionSkips: editing.value?.exchange?.targetAllowActionSkips,
-	}),
+	entries: actionDraft(editing.value?.exchange),
 	isManualChange: editing.value?.exchange?.isManualChange ?? false,
 }))
 
-const side = (
-	refs: AdminExchange['sourceEntries'],
+const actionSummary = (
+	refs: AdminExchange['entries'],
 	mode: ApplyMode,
 	optional: boolean,
 ) => {
@@ -125,24 +110,16 @@ const matching = computed(() =>
 		.map((exchange) => ({
 			exchange,
 			deleted: exchange.deleted,
-			first: side(
-				exchange.sourceEntries,
-				exchange.sourceApplyMode,
-				exchange.sourceAllowActionSkips,
-			),
-			second: side(
-				exchange.targetEntries,
-				exchange.targetApplyMode,
-				exchange.targetAllowActionSkips,
+			actions: actionSummary(
+				exchange.entries,
+				exchange.applyMode,
+				exchange.allowActionSkips,
 			),
 		}))
 		.filter(
-			({ exchange: x, first, second }) =>
-				(!kind.value ||
-					[...x.sourceEntries, ...x.targetEntries].some(
-						(e) => e.resourceType === kind.value,
-					)) &&
-				[x.name, x.description, ...first.labels, ...second.labels].some((t) =>
+			({ exchange: x, actions }) =>
+				(!kind.value || x.entries.some((e) => e.resourceType === kind.value)) &&
+				[x.name, x.description, ...actions.labels].some((t) =>
 					normalizeChangeSearch(t).includes(normalizeChangeSearch(query.value)),
 				),
 		),
@@ -151,8 +128,7 @@ const { rows, status, statuses } = useEntryStatus(matching)
 const col = column<(typeof matching.value)[number]>
 const columns = [
 	col('Обмен', (r) => r.exchange.name),
-	col('Стоимость', (r) => r.first.labels[0] ?? '—'),
-	col('Результат', (r) => r.second.labels[0] ?? '—'),
+	col('Действия', (r) => r.actions.labels[0] ?? '—'),
 ]
 const menuOf = (exchange: AdminExchange) =>
 	entryMenu(
@@ -167,17 +143,10 @@ const saving = usePageState('saving', false)
 const exchangeInput = (values: FormValues) => {
 	const name = String(values.name).trim()
 
-	const source = formActions(values, 'sourceEntries')
-	const target = formActions(values, 'targetEntries')
 	return {
 		name,
 		description: String(values.description).trim(),
-		sourceEntries: source.entries,
-		sourceApplyMode: source.applyMode,
-		sourceAllowActionSkips: source.allowActionSkips,
-		targetEntries: target.entries,
-		targetApplyMode: target.applyMode,
-		targetAllowActionSkips: target.allowActionSkips,
+		...formActions(values, 'entries'),
 		isManualChange: values.isManualChange === true,
 	}
 }
@@ -243,21 +212,17 @@ const savedId = usePageState<number | string>('saved')
 			<UiBadge v-if="row.deleted" tone="danger">Удалено</UiBadge>
 			<UiBadge v-if="row.exchange.isManualChange">Ручное изменение</UiBadge>
 			<p v-if="row.exchange.description">{{ row.exchange.description }}</p>
-			<template v-for="key in ['first', 'second'] as const" :key="key">
-				<h3>{{ key === 'first' ? 'Стоимость' : 'Результат' }}</h3>
-				<ActionChoices
-					v-if="row[key].selection"
-					:list="row[key].selection"
-				/><template v-else>
-					<UiBadge v-if="row[key].optional">Можно пропускать</UiBadge>
-					<div v-for="(change, i) in row[key].changes" :key="i">
-						<UiChange :change />
-					</div>
-					<span v-if="!row[key].changes.length">{{
-						key === 'first' ? 'Бесплатно' : 'Нет действий'
-					}}</span></template
-				>
-			</template>
+			<h3>Действия</h3>
+			<ActionChoices
+				v-if="row.actions.selection"
+				:list="row.actions.selection"
+			/><template v-else>
+				<UiBadge v-if="row.actions.optional">Можно пропускать</UiBadge>
+				<div v-for="(change, i) in row.actions.changes" :key="i">
+					<UiChange :change />
+				</div>
+				<span v-if="!row.actions.changes.length">Нет действий</span></template
+			>
 		</template>
 		<template #editor v-if="editing">
 			<FormDialog

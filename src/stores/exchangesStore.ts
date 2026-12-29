@@ -30,7 +30,7 @@ export const useExchangesStore = defineStore(StoreName.Exchanges, () => {
 			const shared = new Set(resources.sharedTypes.map((type) => type.id))
 			if (
 				offers.some((offer) =>
-					[...offer.sourceEntries, ...offer.targetEntries].some(
+					offer.entries.some(
 						(entry) =>
 							entry.resourceType === 'points' &&
 							entry.resourceId != null &&
