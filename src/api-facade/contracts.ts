@@ -393,11 +393,9 @@ export type ItemUse = {
 /**
  * Action targets and selected holdings are separate from the catalogue payment.
  */
-export type ExchangeUse = Omit<ItemUse, 'entryIds'> & {
+export type ExchangeUse = ItemUse & {
 	/** the users who pay instead of the one making the exchange */
 	payerLogins?: Login[]
-	sourceEntryIds?: number[]
-	targetEntryIds?: number[]
 	payment?: Payment
 }
 
@@ -666,16 +664,9 @@ export type AdminExchange = AdminExchangeInput & {
 	deleted: boolean
 }
 
-export type AdminExchangeInput = {
+export type AdminExchangeInput = ActionList & {
 	name: string
 	description: string
-	sourceEntries: ResourceActionRow[]
-	sourceApplyMode: ApplyMode
-	targetEntries: ResourceActionRow[]
-	targetApplyMode: ApplyMode
-	sourceAllowActionSkips: boolean
-	targetAllowActionSkips: boolean
-	isManualChange: boolean
 }
 
 export type WheelCatalogEntry = ActionList & {
@@ -992,7 +983,7 @@ export type Api = {
 		/** Backend: GET {party}/exchanges/catalog */
 		list: () => Promise<ExchangeOffer[]>
 		/**
-		 * Backend: POST {party}/exchanges/catalog/{id}/use. Both lists contain signed actions.
+		 * Backend: POST {party}/exchanges/catalog/{id}/use.
 		 * targetLogins names action targets. payerLogins overrides the payers for catalogue costs.
 		 */
 		execute: (id: number, use?: ExchangeUse) => Promise<void>

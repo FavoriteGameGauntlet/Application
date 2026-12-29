@@ -66,8 +66,7 @@ export async function conditionUses(perks: CatalogEntry[]) {
 			name: exchange.name,
 			deleted: exchange.deleted,
 		}
-		collect({ ...source, section: 'Стоимость обмена' }, exchange.sourceEntries)
-		collect({ ...source, section: 'Результат обмена' }, exchange.targetEntries)
+		collect({ ...source, section: 'Действия обмена' }, exchange.entries)
 	}
 	for (const group of groups)
 		for (const e of group.entries)

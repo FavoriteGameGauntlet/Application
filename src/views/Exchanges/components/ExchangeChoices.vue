@@ -6,18 +6,18 @@ import ActionChoices from '../../../components/ActionChoices.vue'
 import UiChange from '../../../components/ui/UiChange.vue'
 import UiFormSection from '../../../components/ui/UiFormSection.vue'
 import ExchangeBalance from './ExchangeBalance.vue'
-import { confirmationRows, type ExchangeSide } from '../exchange'
+import { confirmationRows, type ExchangeActions } from '../exchange'
 
-const { sides, manual } = defineProps<{
-	sides: ExchangeSide[]
+const { selection, manual } = defineProps<{
+	selection: ExchangeActions
 	manual: boolean
 }>()
+const picked = selection.picked
 const { preview } = useResourceCard()
 const resources = useResourcesStore()
 const totals = computed(() => {
-	if (sides.some((side) => side.applied.value.some((row) => row.unavailable)))
-		return []
-	const rows = confirmationRows(sides)
+	if (selection.applied.value.some((row) => row.unavailable)) return []
+	const rows = confirmationRows(selection)
 	const lines = new Map<string, (typeof rows)[number]>()
 	for (const row of rows) {
 		if (row.was == null) continue
@@ -34,38 +34,36 @@ const totals = computed(() => {
 </script>
 <template>
 	<div class="exchange-choices">
-		<div class="sides">
-			<section v-for="(side, i) in sides" :key="side.label">
-				<h3>{{ side.label }}</h3>
-				<span v-if="!side.options.value.length" class="empty">{{
-					!i ? 'Без оплаты' : manual ? 'Ручное изменение' : 'Без действий'
-				}}</span>
-				<ActionChoices
-					v-else-if="side.chooses"
-					:list="side.list"
-					v-model="side.picked.value"
-					:blocked="side.blocked"
-					:reason="side.issue"
-				/>
-				<template v-else>
-					<div
-						v-for="(row, index) in side.options.value"
-						:key="index"
-						class="item"
-						v-bind="preview(row.resource)"
-						:tabindex="row.resource ? 0 : undefined"
-					>
-						<UiChange
-							:preview="row.resource ? 'passive' : 'standalone'"
-							:change="row.change"
-						/>
-						<ExchangeBalance :row />
-					</div>
-				</template>
-			</section>
-		</div>
+		<section>
+			<h3>Действия</h3>
+			<span v-if="!selection.options.value.length" class="empty">{{
+				manual ? 'Ручное изменение' : 'Без действий'
+			}}</span>
+			<ActionChoices
+				v-else-if="selection.chooses"
+				:list="selection.list"
+				v-model="picked"
+				:blocked="selection.blocked"
+				:reason="selection.issue"
+			/>
+			<template v-else>
+				<div
+					v-for="(row, index) in selection.options.value"
+					:key="index"
+					class="item"
+					v-bind="preview(row.resource)"
+					:tabindex="row.resource ? 0 : undefined"
+				>
+					<UiChange
+						:preview="row.resource ? 'passive' : 'standalone'"
+						:change="row.change"
+					/>
+					<ExchangeBalance :row />
+				</div>
+			</template>
+		</section>
 		<UiFormSection
-			v-if="sides.some((s) => s.chooses) && totals.length"
+			v-if="selection.chooses && totals.length"
 			title="Итог"
 			class="total"
 			aria-live="polite"
@@ -79,16 +77,7 @@ const totals = computed(() => {
 </template>
 <style scoped>
 .exchange-choices {
-	container-type: inline-size;
 	overflow-wrap: anywhere;
-}
-.sides {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--space-8);
-}
-.sides section {
-	min-width: 0;
 }
 h3 {
 	font: var(--type-h4);
@@ -120,11 +109,5 @@ h3 {
 .line b {
 	font: var(--type-mono);
 	color: var(--text-strong);
-}
-@container (width < 550px) {
-	.sides {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-6);
-	}
 }
 </style>

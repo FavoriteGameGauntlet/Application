@@ -332,12 +332,8 @@ export const interfacePages = {
 			title: 'Новый обмен',
 			children: {
 				basic,
-				source: {
-					label: 'Стоимость',
-					children: actionPages,
-				},
-				target: {
-					label: 'Результат',
+				actions: {
+					label: 'Действия',
 					children: actionPages,
 				},
 				preview: actionWindows.preview,

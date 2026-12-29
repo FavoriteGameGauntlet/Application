@@ -38,7 +38,7 @@ import {
 import {
 	paymentCosts,
 	isPayment,
-	useExchangeSides,
+	useExchangeActions,
 	confirmationRows,
 } from '../exchange'
 import UiChange from '../../../components/ui/UiChange.vue'
@@ -53,15 +53,15 @@ const resources = useResourcesStore()
 const exchanges = useExchangesStore()
 const toast = useToastStore()
 const members = useMembersStore()
-const { source, target, sides, selected, selectionProblem } =
-	useExchangeSides(offer)
+const selection = useExchangeActions(offer)
+const { selected, selectionProblem } = selection
 const subject = ref<UseSubject>()
 const actions = ref<ItemUse>({})
 const summaries = ref<SelectionSummary[]>([])
 function begin() {
 	actions.value = {}
 	summaries.value = []
-	// Both sides were selected above. The next dialog collects only targets and copies.
+	// The next dialog collects only targets and copies.
 	const entries = selected.value
 		.filter((e) => !isPayment(e))
 		.map((e) => ({ ...e, choice: undefined }))
@@ -123,21 +123,21 @@ const canExchange = computed(
 		offer.available &&
 		!session.isReadOnly &&
 		(selected.value.length > 0 || offer.isManualChange) &&
-		sides.every((side) => side.ready.value),
+		selection.ready.value,
 )
 const problem = computed(() => {
 	if (
 		offer.available &&
 		!selected.value.length &&
 		!offer.isManualChange &&
-		sides.every((side) => side.ready.value)
+		selection.ready.value
 	)
 		return 'Выбери хотя бы одно действие.'
 	if (offer.unavailableReason === 'nothing_to_pick')
 		return 'В обмене не из чего выбрать.'
 	if (
 		offer.unavailableReason === 'insufficient' &&
-		!sides.some((side) => side.options.value.some((o) => o.missing))
+		!selection.options.value.some((o) => o.missing)
 	)
 		return 'Недостаточно ресурсов'
 	if (offer.unavailableReason === 'perk_owned') return 'Перк уже есть'
@@ -147,7 +147,7 @@ const costs = computed(() => paymentCosts(selected.value))
 const needsPayment = computed(() =>
 	costs.value.some((cost) => cost.kind !== 'points'),
 )
-const rows = computed(() => confirmationRows(sides))
+const rows = computed(() => confirmationRows(selection))
 
 async function execute(payment?: ExchangeUse['payment']) {
 	if (!canExchange.value || busy.value) return
@@ -160,12 +160,7 @@ async function execute(payment?: ExchangeUse['payment']) {
 			userItemIds,
 			userPerkIds,
 			userEffectIds,
-			...(source.chooses && {
-				sourceEntryIds: source.ids.value,
-			}),
-			...(target.chooses && {
-				targetEntryIds: target.ids.value,
-			}),
+			...(selection.chooses && { entryIds: selection.ids.value }),
 			payment,
 		})
 	} finally {
@@ -220,7 +215,7 @@ async function pay(picked: Record<number, number[]>) {
 			<p v-if="offer.description" class="description">
 				{{ offer.description }}
 			</p>
-			<ExchangeChoices :sides :manual="offer.isManualChange" />
+			<ExchangeChoices :selection :manual="offer.isManualChange" />
 		</UiScrollArea>
 		<div class="action" :inert="!!subject || confirming || !!choices">
 			<span
