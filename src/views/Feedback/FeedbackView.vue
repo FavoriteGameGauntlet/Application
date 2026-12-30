@@ -5,6 +5,7 @@ import AppTopbar from '../../components/AppTopbar.vue'
 import UiBadge from '../../components/ui/UiBadge.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiCountBadge from '../../components/ui/UiCountBadge.vue'
+import UiIcon from '../../components/ui/UiIcon.vue'
 import UiPageTitle from '../../components/ui/UiPageTitle.vue'
 import { useFeedbackStore } from '../../stores/feedbackStore'
 import { useToastStore } from '../../stores/toastStore'
@@ -72,6 +73,9 @@ onMounted(load)
 								<UiBadge>{{
 									entry.type === 'bug' ? 'Ошибка' : 'Пожелание'
 								}}</UiBadge>
+								<UiBadge v-if="entry.isResolved" tone="success"
+									><UiIcon name="check" :size="14" />Решено</UiBadge
+								>
 								<UiBadge v-if="entry.context.version"
 									>Версия приложения: {{ entry.context.version }}</UiBadge
 								>
