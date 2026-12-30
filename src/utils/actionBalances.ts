@@ -34,7 +34,7 @@ export function actionBalances(
 	targets: Login[],
 	members: Member[],
 	wheelCost?: CostRef[],
-	skipMissing = false,
+	skipMissing: (row: ResourceActionRow) => boolean = () => false,
 	excludeCopyId?: number,
 ) {
 	const balances = new Map<string, Balance>()
@@ -106,7 +106,7 @@ export function actionBalances(
 				: kind === 'perk'
 					? 'Перк №' + id
 					: 'Эффект №' + id
-		const after = before + delta
+		let after = before + delta
 		const reserved =
 			kind === 'item' &&
 			user === holder &&
@@ -116,7 +116,8 @@ export function actionBalances(
 			)
 				? 1
 				: 0
-		if (!problem && after < reserved && !optional)
+		if (after < reserved && optional) after = before
+		if (!problem && after < reserved)
 			problem = 'Не хватает ресурса «' + name + '»'
 		if (!problem && kind === 'perk' && after > 1)
 			problem = 'Перк «' + name + '» уже есть'
@@ -158,15 +159,7 @@ export function actionBalances(
 		const delta = action === 'remove' ? -amount : amount
 		for (const user of actionRecipients(row, holder, targets, members)) {
 			if (kind === 'points') points(id, user, delta, !wheelCost)
-			else
-				holding(
-					user,
-					kind,
-					id,
-					row.resourceName,
-					delta,
-					skipMissing && kind !== 'item',
-				)
+			else holding(user, kind, id, row.resourceName, delta, skipMissing(row))
 		}
 	}
 	return { balances: [...balances.values()], problem }

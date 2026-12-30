@@ -139,6 +139,7 @@ test('Perk consequences cancel the charge operation, including the last charge',
 		ability: {
 			applyMode: 'all',
 			allowActionSkips: false,
+			skipMissingRemovals: false,
 			isManualChange: false,
 			entries: [],
 			uses: { max: 1, start: 0 },

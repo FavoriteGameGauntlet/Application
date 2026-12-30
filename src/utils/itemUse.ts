@@ -12,6 +12,7 @@ import type {
 /** the copies the user picks for one entry, for one user it acts on */
 export type UseSlot = {
 	kind: HeldResource
+	optional?: boolean
 
 	/** whose inventory the copies are taken from, or the whole party */
 	owner?: Login
@@ -40,6 +41,7 @@ export const useSlots = (
 	holder: Login,
 	targets: Login[],
 	members: Member[],
+	skipsRemoval?: (row: ResourceActionRow) => boolean,
 ): UseSlot[] =>
 	entries.flatMap<UseSlot>((entry) => {
 		const recipients = actionRecipients(entry, holder, targets, members)
@@ -48,6 +50,7 @@ export const useSlots = (
 		if (entry.resourceType === 'item' && entry.action === 'remove') {
 			return recipients.map((owner) => ({
 				kind: 'item' as const,
+				optional: skipsRemoval?.(entry),
 				entryId,
 				owner,
 				count,

@@ -134,7 +134,12 @@ async function save(v: FormValues) {
 		description: String(v.description ?? '').trim(),
 		...(changes.value
 			? formActions(v, 'entries')
-			: { entries: [], applyMode: 'all' as const, allowActionSkips: false }),
+			: {
+					entries: [],
+					applyMode: 'all' as const,
+					allowActionSkips: false,
+					skipMissingRemovals: false,
+				}),
 		isManualChange: changes.value && !!v.isManualChange,
 	}
 	const old = new Set(group.entries.map((e) => e.id))

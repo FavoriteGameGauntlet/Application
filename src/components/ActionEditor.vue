@@ -23,6 +23,19 @@ const { field, page, problems } = defineProps<{
 	problems: FormProblem[]
 }>()
 defineEmits<{ enter: [ReturnType<typeof step>, boolean?] }>()
+const canSkipRemoval = computed(() => {
+	const eligible = (r: FormRow) =>
+		r.action === 'remove' &&
+		['item', 'perk', 'effect'].includes(r.kind) &&
+		r.targetId !== 'pick' &&
+		(!['sourceEntries', 'targetEntries'].includes(field) ||
+			r.target !== 'self' ||
+			!!r.recipients)
+	return (
+		draft.value.always.some(eligible) ||
+		draft.value.groups.some((g) => g.options.some((o) => o.rows.some(eligible)))
+	)
+})
 const named = useActionLabels()
 const changes = (rows: FormRow[]) =>
 	rows.map((r) => {
@@ -118,19 +131,8 @@ function rule(g: GroupDraft) {
 					>Добавить</UiAddLink
 				>
 			</UiFormSection>
-			<UiSwitch
-				v-if="
-					!draft.groups.length &&
-					(draft.skipMissing ||
-						draft.always.some(
-							(r) =>
-								r.action === 'remove' &&
-								(r.kind === 'effect' || r.kind === 'perk') &&
-								r.targetId !== 'pick',
-						))
-				"
-				v-model="draft.skipMissing"
-				>Пропускать снятие отсутствующего перка или эффекта</UiSwitch
+			<UiSwitch v-if="canSkipRemoval" v-model="draft.skipMissing"
+				>Пропускать снятие, если ресурса не хватает</UiSwitch
 			>
 		</template>
 		<div v-else-if="page.kind === 'add'">

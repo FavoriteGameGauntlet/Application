@@ -500,6 +500,7 @@ export type PointModifierRow = {
 export type ActionList = {
 	applyMode: ApplyMode
 	allowActionSkips: boolean
+	skipMissingRemovals: boolean
 	isManualChange: boolean
 	entries: ResourceActionRow[]
 }
@@ -675,7 +676,9 @@ export type AdminExchangeInput = {
 	targetEntries: ResourceActionRow[]
 	targetApplyMode: ApplyMode
 	sourceAllowActionSkips: boolean
+	sourceSkipMissingRemovals: boolean
 	targetAllowActionSkips: boolean
+	targetSkipMissingRemovals: boolean
 	isManualChange: boolean
 }
 

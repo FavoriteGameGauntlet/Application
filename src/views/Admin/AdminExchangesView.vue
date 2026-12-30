@@ -80,11 +80,13 @@ const initial = computed<FormValues>(() => ({
 		entries: editing.value?.exchange?.sourceEntries,
 		applyMode: editing.value?.exchange?.sourceApplyMode,
 		allowActionSkips: editing.value?.exchange?.sourceAllowActionSkips,
+		skipMissingRemovals: editing.value?.exchange?.sourceSkipMissingRemovals,
 	}),
 	targetEntries: actionDraft({
 		entries: editing.value?.exchange?.targetEntries,
 		applyMode: editing.value?.exchange?.targetApplyMode,
 		allowActionSkips: editing.value?.exchange?.targetAllowActionSkips,
+		skipMissingRemovals: editing.value?.exchange?.targetSkipMissingRemovals,
 	}),
 	isManualChange: editing.value?.exchange?.isManualChange ?? false,
 }))
@@ -175,9 +177,11 @@ const exchangeInput = (values: FormValues) => {
 		sourceEntries: source.entries,
 		sourceApplyMode: source.applyMode,
 		sourceAllowActionSkips: source.allowActionSkips,
+		sourceSkipMissingRemovals: source.skipMissingRemovals,
 		targetEntries: target.entries,
 		targetApplyMode: target.applyMode,
 		targetAllowActionSkips: target.allowActionSkips,
+		targetSkipMissingRemovals: target.skipMissingRemovals,
 		isManualChange: values.isManualChange === true,
 	}
 }

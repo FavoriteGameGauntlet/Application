@@ -28,7 +28,6 @@ import {
 	resolveActions,
 	type Picks,
 	type ActionOption,
-	hasGroups,
 } from '../utils/applyMode'
 import { actionBalances } from '../utils/actionBalances'
 import ActionChoices from './ActionChoices.vue'
@@ -61,6 +60,8 @@ export type UseSubject = {
 	entries: ResourceActionRow[]
 	applyMode: ApplyMode
 	allowActionSkips?: boolean
+	skipMissingRemovals?: boolean
+	optionalRemovalIds?: number[]
 	wheelCost?: CostRef[]
 
 	/** whom `self` entries act on; the current user by default */
@@ -149,6 +150,15 @@ const choosesEntries = computed(() => list.value.groups.length > 0)
 const showSummary = computed(() => choosesEntries.value || !!preview)
 const selection = computed(() => resolveActions(list.value, picks.value))
 const entries = computed(() => selection.value.selected)
+function skipsRemoval(row: ResourceActionRow) {
+	return (
+		row.action === 'remove' &&
+		row.selection === 'catalog' &&
+		(subject?.skipMissingRemovals === true ||
+			(row.entryId != null &&
+				!!subject?.optionalRemovalIds?.includes(row.entryId)))
+	)
+}
 function project(rows: ResourceActionRow[]) {
 	return actionBalances(
 		resourcesStore,
@@ -157,7 +167,7 @@ function project(rows: ResourceActionRow[]) {
 		targets.value,
 		membersStore.list,
 		subject?.wheelCost,
-		!!subject?.allowActionSkips && !hasGroups(subject.entries),
+		skipsRemoval,
 		subject?.excludeCopyId,
 	)
 }
@@ -286,7 +296,13 @@ const onlyReceive = computed(() =>
 )
 
 const slots = computed(() =>
-	useSlots(entries.value, holder.value, targets.value, membersStore.list),
+	useSlots(
+		entries.value,
+		holder.value,
+		targets.value,
+		membersStore.list,
+		skipsRemoval,
+	),
 )
 
 /** the copies of `login` an entry can take or copy; the copy that is being used is never one of them */
@@ -368,9 +384,13 @@ const takesFromTargets = computed(() =>
 )
 const lacksCopies = (login: Login, entries: ResourceActionRow[]) =>
 	!!resourcesStore.byUser[login] &&
-	useSlots(entries, holder.value, [login], membersStore.list).some(
-		(slot) => copiesOf(login, slot).length < slot.count,
-	)
+	useSlots(
+		entries,
+		holder.value,
+		[login],
+		membersStore.list,
+		skipsRemoval,
+	).some((slot) => !slot.optional && copiesOf(login, slot).length < slot.count)
 
 /**
  * The backend refuses a copy named twice, so a copy that another slot takes
@@ -404,6 +424,19 @@ const rows = computed(() => {
 		)
 		/** more copies than the entry takes, so the user picks which ones */
 		const choose = options.length > slot.count
+		if (slot.optional && owner && resourcesStore.byUser[owner]) {
+			const payment =
+				owner === holder.value
+					? (subject?.wheelCost ?? []).reduce(
+							(count, cost) =>
+								cost.kind === 'item' && cost.id === slot.itemId
+									? count + cost.amount
+									: count,
+							0,
+						)
+					: 0
+			if (options.length - payment < slot.count) return undefined
+		}
 
 		if (owner && !choose)
 			options.forEach((o) => takenWhole.add(slot.kind + o.value))
@@ -432,7 +465,10 @@ const rows = computed(() => {
 		}
 	})
 
-	return byIndex.sort((a, b) => a.index - b.index).map(({ row }) => row)
+	return byIndex
+		.filter((r) => r !== undefined)
+		.sort((a, b) => a.index - b.index)
+		.map(({ row }) => row)
 })
 
 function heading(owner: Login, slot: UseSlot) {

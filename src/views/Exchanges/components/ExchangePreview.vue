@@ -13,17 +13,19 @@ defineEmits<{ close: [] }>()
 const named = useActionLabels()
 let id = 0
 const nameEntry = (row: ResourceActionRow) => ({ ...named(row), entryId: ++id })
-const { sides, selected, selectionProblem } = useExchangeSides({
-	...input,
-	available: true,
-	sourceEntries: input.sourceEntries.map(nameEntry),
-	targetEntries: input.targetEntries.map(nameEntry),
-})
+const { sides, selected, selectionProblem, optionalRemovalIds } =
+	useExchangeSides({
+		...input,
+		available: true,
+		sourceEntries: input.sourceEntries.map(nameEntry),
+		targetEntries: input.targetEntries.map(nameEntry),
+	})
 const subject: UseSubject = {
 	title: 'Предпросмотр',
 	text: input.name,
 
 	applyMode: 'all',
+	optionalRemovalIds,
 	get entries() {
 		return selected.value
 			.filter((row) => !isPayment(row))

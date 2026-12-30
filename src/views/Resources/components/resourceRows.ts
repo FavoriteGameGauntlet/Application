@@ -131,6 +131,7 @@ export function resourceRows(
 							entries: change.entries,
 							applyMode: change.applyMode,
 							allowActionSkips: change.allowActionSkips,
+							skipMissingRemovals: change.skipMissingRemovals,
 							isManualChange: change.isManualChange,
 						},
 					},

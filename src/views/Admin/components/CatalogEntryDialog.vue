@@ -547,16 +547,15 @@ const triggersOf = (values: FormValues) =>
 const abilityOf = (values: FormValues): PerkAbility | null => {
 	if (values.abilityOn !== true) return null
 
-	const { applyMode, allowActionSkips, entries } = formActions(
-		values,
-		'abilityEntries',
-	)
+	const { applyMode, allowActionSkips, skipMissingRemovals, entries } =
+		formActions(values, 'abilityEntries')
 	const isManualChange = values.abilityIsManualChange === true
 	// without a limit there are no charges and no renewal
 	if (textOf(values, 'abilityLimit') !== 'limited') {
 		return {
 			applyMode,
 			allowActionSkips,
+			skipMissingRemovals,
 			isManualChange,
 			entries,
 			chargesMax: 0,
@@ -571,6 +570,7 @@ const abilityOf = (values: FormValues): PerkAbility | null => {
 	return {
 		applyMode,
 		allowActionSkips,
+		skipMissingRemovals,
 		isManualChange,
 		entries,
 		uses: {

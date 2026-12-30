@@ -53,6 +53,7 @@ function mapActionList(
 		entries = [],
 		isManualChange = false,
 		allowActionSkips = false,
+		skipMissingRemovals = false,
 		applyMode = 'all',
 	}: Partial<ActionList>,
 	map: (entry: ResourceActionRow) => ResourceActionRow,
@@ -61,6 +62,7 @@ function mapActionList(
 		entries: entries.map(map),
 		isManualChange,
 		allowActionSkips,
+		skipMissingRemovals,
 		applyMode,
 	}
 }

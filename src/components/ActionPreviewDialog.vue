@@ -21,12 +21,14 @@ const settings: ActionPreview | undefined = props.entry
 	: props.field.actionPreview?.(props.values)
 function previewActions() {
 	if (props.entry) {
-		const { name, entries, applyMode, allowActionSkips } = props.entry
+		const { name, entries, applyMode, allowActionSkips, skipMissingRemovals } =
+			props.entry
 		return {
 			text: name,
 			entries: entries ?? [],
 			applyMode: applyMode ?? 'all',
 			allowActionSkips,
+			skipMissingRemovals,
 		}
 	}
 	const input = formActions(props.values, props.field.key)

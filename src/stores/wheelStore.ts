@@ -427,6 +427,7 @@ export const useWheelStore = defineStore(StoreName.Wheel, () => {
 				entries: entry.entries ?? [],
 				applyMode: entry.applyMode ?? 'all',
 				allowActionSkips: entry.allowActionSkips,
+				skipMissingRemovals: entry.skipMissingRemovals,
 			}
 			return
 		}

@@ -34,12 +34,13 @@ export const actionDraft = ({
 	entries = [],
 	applyMode = 'all',
 	allowActionSkips = false,
+	skipMissingRemovals = false,
 }: Partial<ActionList> = {}): ActionDraft => {
 	const flat = !hasGroups(entries)
 	const list = groupActions(entries, applyMode, allowActionSkips)
 	return {
 		always: actionsToForm(list.always),
-		skipMissing: flat && allowActionSkips,
+		skipMissing: skipMissingRemovals,
 		flatMode: flat ? applyMode : undefined,
 		groups: list.groups.map((g) => ({
 			name: g.name,
@@ -117,8 +118,12 @@ export function actionInput({
 }: ActionDraft): Omit<ActionList, 'isManualChange'> {
 	const entries: ResourceActionRow[] = parsedRows(parseActions(always))
 	if (!groups.length)
-		return { entries, applyMode: 'all', allowActionSkips: skipMissing }
-	// Preserve the missing-resource policy of existing flat lists while they still fit that format.
+		return {
+			entries,
+			applyMode: 'all',
+			allowActionSkips: false,
+			skipMissingRemovals: skipMissing,
+		}
 	const first = groups[0]
 	if (
 		flatMode &&
@@ -137,6 +142,7 @@ export function actionInput({
 					? 'one'
 					: 'any',
 			allowActionSkips: +first.min === 0,
+			skipMissingRemovals: skipMissing,
 		}
 	}
 	for (const [i, g] of groups.entries()) {
@@ -153,7 +159,12 @@ export function actionInput({
 				entries.push({ ...row, choice })
 		}
 	}
-	return { entries, applyMode: 'any', allowActionSkips: false }
+	return {
+		entries,
+		applyMode: 'any',
+		allowActionSkips: false,
+		skipMissingRemovals: skipMissing,
+	}
 }
 
 export const formActions = (values: FormValues, key: string) =>
