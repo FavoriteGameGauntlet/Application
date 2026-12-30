@@ -23,6 +23,7 @@ import {
 	type CatalogLink as Link,
 	type TriggerName,
 	actionSummary,
+	recipientOf,
 	catalogSections,
 	perkSummary,
 } from '../../components/catalogDetails'
@@ -30,6 +31,7 @@ import { catalogEditors, catalogInterface } from '../../interface/application'
 import {
 	changeText,
 	normalizeChangeSearch,
+	labelledChange,
 	recipientLabel,
 } from '../../utils/formatResource'
 import { formatSpanExact } from '../../utils/format'
@@ -329,6 +331,10 @@ export function searchTerms(
 	if (view === 'wheel')
 		return [
 			...terms,
+			...changes(entry).flatMap((row) => [
+				recipientOf(row),
+				changeText(labelledChange(row)),
+			]),
 			entry.group?.name,
 			entry.isManualChange ? 'Ручное изменение' : undefined,
 			entry.applyMode !== 'all' ? 'На выбор' : undefined,

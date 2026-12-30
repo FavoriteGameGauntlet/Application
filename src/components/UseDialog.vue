@@ -33,7 +33,14 @@ import {
 import { actionBalances } from '../utils/actionBalances'
 import ActionChoices from './ActionChoices.vue'
 import UiFormSection from './ui/UiFormSection.vue'
-import { costChange, usesCounter } from '../utils/formatResource'
+import {
+	costChange,
+	usesCounter,
+	entryChange,
+	labelledChange,
+	wheelChange,
+	type Change,
+} from '../utils/formatResource'
 import type { InterfaceLocation } from '../interface/locations'
 import {
 	allowedTargets,
@@ -172,9 +179,77 @@ const costs = computed(() =>
 		costChange(c, resourcesStore.pointTypes),
 	),
 )
+const wheelPreview = computed(() => !!preview && !!subject?.wheelCost)
+const namesList = new Intl.ListFormat('ru')
+function previewChanges(entry: ResourceActionRow): Change[] {
+	if (!wheelPreview.value) return [entryChange(entry)]
+	const fallback = [wheelChange(entry)]
+	const player = (login: Login) => '«' + membersStore.nameOf(login) + '»'
+	if (entry.resourceType === 'points' && isTransfer(entry)) {
+		const targetsForAction = actionRecipients(
+			entry,
+			holder.value,
+			targets.value,
+			membersStore.list,
+		)
+		if (!targetsForAction.length) return fallback
+		const { resource, text: what } = labelledChange(entry)
+		return targetsForAction.map((login) => ({
+			resource,
+			text:
+				what +
+				(entry.action === 'give' ? ' игроку ' : ' у игрока ') +
+				player(login),
+		}))
+	}
+	if (entry.selection !== 'pick' || entry.entryId == null) return fallback
+	const selected = rows.value.filter(
+		(row) => row.slot.entryId === entry.entryId,
+	)
+	if (!selected.length) return fallback
+	const result: Change[] = []
+	for (const row of selected) {
+		const { owner, slot } = row
+		if (!owner || row.short) return fallback
+		const ids = row.choose
+			? listOf(current.value, row.key)
+			: row.options.map((o) => o.value)
+		if (ids.length !== slot.count) return fallback
+		const names: string[] = []
+		for (const id of ids) {
+			const option = row.options.find((o) => o.value === id)
+			if (!option) return fallback
+			names.push('«' + option.label + '»')
+		}
+		const noun = names.length > 1 ? 'предметы' : resourceNoun[slot.kind]
+		const what = noun + ' ' + namesList.format(names)
+		if (entry.action === 'give' && slot.receiver)
+			result.push({
+				text: 'Передать ' + what + ' игроку ' + player(slot.receiver),
+			})
+		else if (entry.action === 'take')
+			result.push({ text: 'Забрать ' + what + ' у игрока ' + player(owner) })
+		else if (entry.action === 'remove')
+			result.push({
+				text:
+					'Удалить ' +
+					what +
+					(owner === holder.value ? '' : ' у игрока ' + player(owner)),
+			})
+		else if (entry.action === 'copy') {
+			if (!slot.copyTo?.length) return fallback
+			for (const to of slot.copyTo) {
+				const source = owner === to ? '' : ' у игрока ' + player(owner)
+				const target = to === holder.value ? '' : ' для ' + player(to)
+				result.push({ text: 'Скопировать ' + what + source + target })
+			}
+		}
+	}
+	return result.length ? result : fallback
+}
 const summary = computed(() =>
-	actionTags(
-		entries.value.filter(
+	entries.value
+		.filter(
 			(r) =>
 				r.selection === 'pick' ||
 				isTransfer(r) ||
@@ -182,8 +257,8 @@ const summary = computed(() =>
 				!totals.value.balances.some(
 					(b) => b.kind === r.resourceType && b.id === r.resourceId,
 				),
-		),
-	),
+		)
+		.flatMap(previewChanges),
 )
 const transferProblem = () => {
 	const limit = useParametersStore().number('ItemMaximumHeld')
@@ -361,23 +436,39 @@ const rows = computed(() => {
 })
 
 function heading(owner: Login, slot: UseSlot) {
-	const noun = resourceNoun[slot.kind]
-	if (!slot.owner)
-		return `Какой ${noun} скопировать у ${membersStore.nameOf(owner)}`
+	const source = wheelPreview.value
+		? 'игрока «' + membersStore.nameOf(owner) + '»'
+		: membersStore.nameOf(owner)
+	const what =
+		wheelPreview.value && slot.kind === 'item' && slot.count > 1
+			? 'Какие предметы'
+			: 'Какой ' + resourceNoun[slot.kind]
+	if (!slot.owner) return `${what} скопировать у ${source}`
 	if (slot.receiver)
 		return owner === holder.value
-			? `Какой ${noun} передать игроку ${membersStore.nameOf(slot.receiver)}`
-			: `Какой ${noun} забрать у ${membersStore.nameOf(owner)}`
+			? `${what} передать игроку ${wheelPreview.value ? '«' + membersStore.nameOf(slot.receiver) + '»' : membersStore.nameOf(slot.receiver)}`
+			: `${what} забрать у ${source}`
 	return owner === holder.value
-		? `Какой ${noun} удалить`
-		: `Какой ${noun} удалить у ${membersStore.nameOf(owner)}`
+		? `${what} удалить`
+		: `${what} удалить у ${source}`
 }
 
 const sections = computed<FormSection[]>(() => {
 	const result: FormSection[] = []
 
 	if (withTargets.value) {
-		const label = onlyReceive.value ? 'Кому передать' : 'На кого'
+		const chosen = entries.value.filter(actsOnChosen)
+		const label = onlyReceive.value
+			? 'Кому передать'
+			: !wheelPreview.value
+				? 'На кого'
+				: chosen.every((e) => e.action === 'take')
+					? 'У кого забрать'
+					: chosen.every((e) => e.action === 'remove')
+						? 'У кого удалить'
+						: chosen.every((e) => e.action === 'copy')
+							? 'Кому скопировать'
+							: 'На кого'
 
 		result.push({
 			title: label,
@@ -609,7 +700,12 @@ watch(
 			<UiFormSection v-if="costs.length" title="Стоимость прокрута"
 				><ChangeList :changes="costs"
 			/></UiFormSection>
-			<ActionChoices :list v-model="picks" :reason />
+			<ActionChoices
+				:list
+				v-model="picks"
+				:reason
+				:format-change="wheelPreview ? wheelChange : undefined"
+			/>
 		</slot>
 		<template #after>
 			<slot name="summary">
