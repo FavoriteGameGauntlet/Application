@@ -177,3 +177,66 @@ export function entryChange(
 	const { resourceName, resourceType, resourceId } = entry
 	return namedChange(resourceType, resourceId, actionDelta(entry), resourceName)
 }
+
+function actionText(entry: ResourceActionRow, what: string, labelled: boolean) {
+	const from = entry.action === 'take' || entry.action === 'remove'
+	const verb =
+		entry.action === 'give'
+			? 'Передать'
+			: entry.action === 'take'
+				? 'Забрать'
+				: entry.action === 'remove'
+					? 'Удалить'
+					: 'Скопировать'
+	if (labelled || (!isTransfer(entry) && entry.target !== 'chosen'))
+		return verb + ' ' + what
+	if (entry.recipients)
+		return (
+			verb + ' ' + what + (from ? ' у ' : ' ') + recipientLabel(entry, from)
+		)
+	const players = from ? 'указанных игроков' : 'указанным игрокам'
+	return verb + (from ? ' у ' : ' ') + players + ' ' + what
+}
+
+function pickedName(kind: 'item' | 'perk' | 'effect', count: number) {
+	const noun = resourceNoun[kind]
+	if (count === 1) return noun + ' на выбор'
+	return (
+		formatPointValue(count) +
+		' ' +
+		plural(count, [noun, noun + 'а', noun + 'ов']) +
+		' на выбор'
+	)
+}
+
+export function labelledChange(entry: ResourceActionRow): Change {
+	return wheelChange(entry, true)
+}
+
+export function wheelChange(
+	entry: ResourceActionRow,
+	labelled = false,
+): Change {
+	if (entry.resourceType === 'points' && isTransfer(entry)) {
+		const amount =
+			formatPointValue(entry.amount) +
+			' ' +
+			(entry.resourceName || plural(entry.amount, ['очко', 'очка', 'очков']))
+		return {
+			text: actionText(entry, amount, labelled),
+			resource:
+				entry.resourceId == null
+					? undefined
+					: { kind: 'points', id: entry.resourceId },
+		}
+	}
+	if (isPickedResource(entry))
+		return {
+			text: actionText(
+				entry,
+				pickedName(entry.resourceType, entry.amount),
+				labelled,
+			),
+		}
+	return entryChange(entry)
+}

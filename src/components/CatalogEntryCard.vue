@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { labelledChange } from '../utils/formatResource'
+import { groupActions } from '../utils/applyMode'
 import ChangeList from './ChangeList.vue'
 import CatalogRelations from './CatalogRelations.vue'
 import ActionChoices from './ActionChoices.vue'
 import { useTriggerNames } from '../composables/useTriggerNames'
-import type { EffectEndProgress } from '../api-facade/contracts'
+import type {
+	ResourceActionRow,
+	EffectEndProgress,
+} from '../api-facade/contracts'
 import EffectConditions from './EffectConditions.vue'
 import UiChange from './ui/UiChange.vue'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
@@ -19,7 +24,6 @@ import {
 	type CatalogLink,
 } from './catalogDetails'
 import {
-	actionTags,
 	type CatalogCardEntry,
 	type CatalogCardView,
 	entryRecipient,
@@ -113,6 +117,29 @@ const facts = computed<
 	]
 })
 
+function recipients(rows: ResourceActionRow[]) {
+	const groups: {
+		label: string
+		condition?: number
+		excluded: boolean
+		changes: ResourceActionRow[]
+	}[] = []
+	for (const row of rows) {
+		const label = recipientOf(row),
+			condition = row.recipients?.conditionId,
+			excluded = excludesOwner(row)
+		const last = groups.at(-1)
+		if (
+			last &&
+			last.label === label &&
+			last.condition === condition &&
+			last.excluded === excluded
+		)
+			last.changes.push(row)
+		else groups.push({ label, condition, excluded, changes: [row] })
+	}
+	return groups
+}
 type LineGroup = {
 	excludesOwner?: boolean
 	label: string
@@ -122,30 +149,35 @@ const sections = computed(() => {
 	if (view === 'wheel' && !outcome.value) return []
 	const content = catalogSections(view, entry, nameOf, false)
 	return content.flatMap((section) => {
-		const { kind, lines, note } = section
+		const { kind } = section
+		const wheelActions =
+			outcome.value && kind === 'actions' && entry.entries?.length
+		const selection =
+			section.selection ??
+			(wheelActions
+				? groupActions(
+						entry.entries ?? [],
+						entry.applyMode,
+						entry.allowActionSkips,
+					)
+				: undefined)
+		const lines = wheelActions ? [] : section.lines
+		const note = wheelActions ? undefined : section.note
 		const recoveryLines = kind === 'recovery' ? lines : undefined
 		const message =
 			note ??
-			(admin && !section.selection && kind === 'actions' && lines.length
+			(admin && !selection && kind === 'actions' && lines.length
 				? 'Все действия применяются сразу'
 				: undefined)
-		if (!lines.length && !message && !section.selection && !section.plan)
-			return []
+		if (!lines.length && !message && !selection && !section.plan) return []
 		const groups: LineGroup[] = []
 		for (const line of recoveryLines ? [] : lines) {
 			const { row } = line
-			const label = outcome.value
-				? (line.label ?? '')
-				: line.label && row
-					? entryRecipient(row)
-					: ''
+			const label = line.label && row ? entryRecipient(row) : ''
 			let group = groups.at(-1)
 			if (
 				!group ||
 				group.label !== label ||
-				(outcome.value &&
-					group.lines[0]?.row?.recipients?.conditionId !==
-						row?.recipients?.conditionId) ||
 				group.excludesOwner !== line.excludesOwner
 			) {
 				group = { label, excludesOwner: line.excludesOwner, lines: [] }
@@ -160,7 +192,7 @@ const sections = computed(() => {
 						? 'Пока перк у игрока'
 						: section.title,
 				groups,
-				selection: section.selection,
+				selection,
 				recovery: recoveryLines,
 				note: message,
 
@@ -171,7 +203,11 @@ const sections = computed(() => {
 })
 </script>
 <template>
-	<section class="details" :aria-label="catalogInterface.card.label">
+	<section
+		class="details"
+		:class="{ outcome }"
+		:aria-label="catalogInterface.card.label"
+	>
 		<ActionPreviewDialog v-if="preview" :entry @close="preview = false" />
 		<UiScrollArea
 			ref="body"
@@ -252,7 +288,7 @@ const sections = computed(() => {
 				v-for="s of sections"
 				:key="s.title"
 				class="section"
-				:class="{ 'section--wide': s.selection || s.plan }"
+				:class="{ 'section--wide': outcome || s.selection || s.plan }"
 			>
 				<h3 v-if="!s.plan">{{ s.title }}</h3>
 				<EffectConditions v-if="s.plan" :plan="s.plan" :progress :user />
@@ -278,25 +314,34 @@ const sections = computed(() => {
 						</dd>
 					</div>
 				</dl>
-				<div
-					v-else
-					class="groups"
-					:class="{ 'recipient-groups': outcome && s.groups.length }"
-				>
+				<div v-else-if="outcome && !s.selection" class="reward">
+					<template v-for="(group, i) in s.groups" :key="i"
+						><strong v-for="(line, j) in group.lines" :key="j">{{
+							line.text
+						}}</strong></template
+					>
+				</div>
+				<div v-else class="groups">
 					<ActionChoices v-if="s.selection" :list="s.selection">
-						<template v-if="outcome" #rows="{ rows }">
-							<div class="groups recipient-groups">
-								<div v-for="(row, k) in rows" :key="k" class="changes">
-									<span class="quiet"
-										>{{ recipientOf(row)
-										}}<small v-if="excludesOwner(row)"
-											>Кроме владельца</small
-										></span
+						<template v-if="outcome" #rows="{ rows, title }">
+							<div class="reward">
+								<strong v-if="title">{{ title }}</strong>
+								<div class="recipients">
+									<div
+										v-for="(group, k) in recipients(rows)"
+										:key="k"
+										class="recipient"
 									>
-									<ChangeList :changes="actionTags([row])" />
-								</div>
-							</div>
-						</template>
+										<span
+											>{{ group.label
+											}}<small v-if="group.excluded"
+												>Кроме владельца</small
+											></span
+										>
+										<ChangeList :changes="group.changes.map(labelledChange)" />
+									</div>
+								</div></div
+						></template>
 					</ActionChoices>
 					<p v-if="s.note" class="quiet">{{ s.note }}</p>
 					<div v-for="(group, i) in s.groups" :key="i" class="changes">
@@ -322,7 +367,7 @@ const sections = computed(() => {
 					</div>
 				</div>
 			</section>
-			<section v-if="outcome && wheelGroup" class="section">
+			<section v-if="outcome && wheelGroup" class="section price">
 				<h3>Цена прокрута</h3>
 				<div class="values">
 					<strong v-if="!wheelGroup.cost.length">Бесплатно</strong>
@@ -352,40 +397,127 @@ const sections = computed(() => {
 	</section>
 </template>
 <style scoped>
+.recipients {
+	display: grid;
+	grid-column: 1/-1;
+	grid-template-columns: subgrid;
+	row-gap: var(--space-3);
+}
+.recipient {
+	display: grid;
+	grid-column: 1/-1;
+	grid-template-columns: subgrid;
+	align-items: start;
+	color: var(--text-muted);
+	font: var(--type-body-sm);
+}
+.recipient + .recipient {
+	border-top: 1px solid var(--border-default);
+	padding-top: var(--space-3);
+}
+.recipient > span:first-child {
+	padding-top: 2px;
+}
+.recipient small {
+	display: block;
+	font: var(--type-caption);
+}
+@container (max-width: 460px) {
+	.recipient {
+		row-gap: var(--space-1);
+	}
+}
+
 .entry-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
 	flex-wrap: wrap;
 }
-.groups.recipient-groups {
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	row-gap: 0;
+.reward {
+	display: grid;
+	grid-column: 1/-1;
+	min-width: 0;
+	background: var(--surface-page);
+	padding: 10px var(--space-4);
+	border-radius: var(--radius-md);
+	row-gap: 6px;
+	overflow-wrap: anywhere;
 }
-.recipient-groups .changes {
-	align-items: center;
-	padding-block: 10px;
+.rewards .reward {
+	grid-template-columns: subgrid;
 }
-.recipient-groups .changes + .changes {
-	border-top: 1px solid var(--border-subtle);
+.reward strong {
+	grid-column: 1/-1;
+	font: var(--form-control-font);
+	font-weight: var(--fw-semibold);
+	text-wrap: pretty;
 }
-.recipient-groups .changes:first-child {
-	padding-top: 0;
+.outcome :deep(.ui-change) {
+	font: var(--type-body-sm);
+	font-weight: var(--fw-medium);
+	line-height: 20px;
+	padding: 2px var(--space-2);
 }
-.recipient-groups .changes:last-child {
-	padding-bottom: 0;
+.outcome :deep(.ui-change:has(> b)) {
+	display: inline-grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: var(--space-1);
+	align-items: baseline;
 }
-.recipient-groups .changes > .quiet {
-	color: var(--text-body);
+.outcome :deep(.ui-change b) {
+	font-weight: var(--fw-bold);
+	margin-right: 0;
+	white-space: nowrap;
+}
+.outcome .description {
+	font-size: 15px;
+	margin-top: 10px;
+}
+.outcome :deep(.kind) {
 	font-weight: var(--fw-medium);
 }
-.recipient-groups small {
-	display: block;
-	color: var(--text-muted);
-	font: var(--type-caption);
-	margin-top: 2px;
+.outcome .facts {
+	display: flex;
+	gap: var(--space-2) 0;
+	padding: 10px 0;
+	margin-top: var(--space-3);
 }
-
+.outcome .facts > div {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-2);
+	flex: 1 1 175px;
+}
+.outcome .facts dt,
+.outcome .facts dd {
+	font: var(--fw-medium) var(--fs-13)/1.4 var(--font-body);
+}
+.outcome .facts dd {
+	font-weight: var(--fw-semibold);
+}
+.outcome .section > h3 {
+	font: var(--fw-bold) var(--fs-18)/1.3 var(--font-body);
+}
+.outcome .section--wide {
+	row-gap: 10px;
+}
+.outcome .price {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-4);
+}
+.price .values {
+	gap: var(--space-2);
+	min-width: 0;
+}
+@container (max-width:540px) {
+	.reward {
+		padding-inline: var(--space-3);
+	}
+}
 .details {
 	display: flex;
 	flex-direction: column;

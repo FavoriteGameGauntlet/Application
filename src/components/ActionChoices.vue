@@ -6,7 +6,8 @@ import {
 	type Picks,
 	type ActionOption,
 } from '../utils/applyMode'
-import { actionTags } from './catalogTable'
+import type { ResourceActionRow } from '../api-facade/contracts'
+import { entryChange, type Change } from '../utils/formatResource'
 import ChangeList from './ChangeList.vue'
 import UiFormSection from './ui/UiFormSection.vue'
 import ActionOptionLine from './ActionOptionLine.vue'
@@ -14,11 +15,19 @@ import UiCounter from './ui/UiCounter.vue'
 import UiPickList from './ui/UiPickList.vue'
 
 const picks = defineModel<Picks>()
-const { list, blocked, reason } = defineProps<{
+const {
+	list,
+	blocked,
+	reason,
+	formatChange = entryChange,
+} = defineProps<{
 	list: ActionGroups
+	formatChange?: (row: ResourceActionRow) => Change
 	blocked?: (option: ActionOption) => boolean
 	reason?: (option: ActionOption) => string
 }>()
+const actionTags = (rows: ResourceActionRow[]) =>
+	rows.map((row) => formatChange(row))
 const title = (i: number) => groupTitle(list.groups, i)
 function options(i: number) {
 	const group = list.groups[i]
@@ -47,15 +56,22 @@ function select(i: number, values: string[]) {
 }
 </script>
 <template>
-	<div class="choices" :class="{ reading: !picks }">
-		<UiFormSection v-if="list.always.length" title="Всегда">
-			<slot name="rows" :rows="list.always"
+	<div
+		class="choices"
+		:class="{ reading: !picks, rewards: !!$slots.rows && !picks }"
+	>
+		<UiFormSection
+			v-if="list.always.length"
+			:title="$slots.rows && !list.groups.length ? undefined : 'Всегда'"
+		>
+			<slot name="rows" :rows="list.always" title=""
 				><ChangeList :changes="actionTags(list.always)" /></slot
 		></UiFormSection>
 		<UiFormSection
 			v-for="(g, i) in list.groups"
 			:key="i"
 			class="group"
+			:class="{ unnamed: !title(i) }"
 			:title="title(i) || choiceRule(g)"
 		>
 			<template v-if="picks" #aside>
@@ -91,10 +107,13 @@ function select(i: number, values: string[]) {
 				</UiPickList>
 			</template>
 			<template v-else-if="$slots.rows">
-				<div v-for="(o, k) in g.options" :key="k" class="bundle">
-					<strong>{{ o.name || 'Вариант ' + (k + 1) }}</strong>
-					<slot name="rows" :rows="o.rows" />
-				</div>
+				<slot
+					v-for="(o, k) in g.options"
+					:key="k"
+					name="rows"
+					:rows="o.rows"
+					:title="o.name.trim() || 'Вариант ' + (k + 1)"
+				/>
 			</template>
 			<template v-else>
 				<ActionOptionLine
@@ -154,5 +173,38 @@ function select(i: number, values: string[]) {
 }
 .reading {
 	gap: var(--space-3);
+}
+.rewards {
+	gap: var(--space-5);
+}
+.rewards :deep(.ui-form-section) {
+	display: grid;
+	grid-template-columns: fit-content(34%) minmax(0, 1fr);
+	gap: var(--space-2) var(--space-4);
+}
+.rewards :deep(.ui-form-section__head),
+.rewards .rule {
+	grid-column: 1/-1;
+	min-height: 0;
+}
+.rewards :deep(.ui-form-section__title) {
+	font: var(--fw-semibold) var(--fs-16)/1.3 var(--font-body);
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--text-strong);
+}
+.rewards .unnamed :deep(.ui-form-section__title),
+.rewards .rule {
+	font: var(--type-body-sm);
+	font-weight: var(--fw-medium);
+	color: var(--text-muted);
+}
+.rewards .rule {
+	margin-top: calc(-1 * var(--space-1));
+}
+@container (max-width:460px) {
+	.rewards :deep(.ui-form-section) {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 </style>

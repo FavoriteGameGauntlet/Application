@@ -1,5 +1,5 @@
 import { useConditionsStore } from '../stores/conditionsStore'
-import { recipientLabel } from '../utils/formatResource'
+import { useResourcesStore } from '../stores/resourcesStore'
 import {
 	choiceRule,
 	groupActions,
@@ -22,7 +22,12 @@ import { formatSpanExact } from '../utils/format'
 
 import { triggerIcon } from '../utils/eventTrigger'
 import { triggerEventText } from '../utils/perkTrigger'
-import { costChange, entryChange } from '../utils/formatResource'
+import {
+	costChange,
+	recipientLabel,
+	entryChange,
+	labelledChange,
+} from '../utils/formatResource'
 import { quantity } from '../utils/quantity'
 import {
 	type CatalogCardView,
@@ -31,6 +36,11 @@ import {
 } from './catalogTable'
 
 export function recipientOf(row: ResourceActionRow) {
+	if (
+		row.resourceType === 'points' &&
+		useResourcesStore().sharedTypes.some((type) => type.id === row.resourceId)
+	)
+		return 'Вся партия'
 	const r = row.recipients
 	if (r)
 		return (
@@ -137,6 +147,7 @@ function wheelSections(entry: CatalogEntry): Section[] {
 		const result = actions('Результат', { ...entry, isManualChange: false })
 		for (const line of result.lines) {
 			if (!line.row) continue
+			line.text = labelledChange(line.row).text
 			line.label = recipientOf(line.row)
 			line.excludesOwner = excludesOwner(line.row)
 		}
