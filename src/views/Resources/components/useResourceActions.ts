@@ -201,6 +201,7 @@ export function useResourceActions(
 					entries: item?.entries ?? [],
 					applyMode: item?.applyMode ?? 'all',
 					allowActionSkips: item?.allowActionSkips,
+					skipMissingRemovals: item?.skipMissingRemovals,
 
 					excludeCopyId: item?.id,
 				}
@@ -211,6 +212,7 @@ export function useResourceActions(
 					entries: row.perk.ability?.entries ?? [],
 					applyMode: row.perk.ability?.applyMode ?? 'all',
 					allowActionSkips: row.perk.ability?.allowActionSkips,
+					skipMissingRemovals: row.perk.ability?.skipMissingRemovals,
 				}
 			case 'pending':
 				return {
@@ -221,6 +223,7 @@ export function useResourceActions(
 					entries: row.change.entries,
 					applyMode: row.change.applyMode,
 					allowActionSkips: row.change.allowActionSkips,
+					skipMissingRemovals: row.change.skipMissingRemovals,
 				}
 		}
 	})

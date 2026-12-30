@@ -53,8 +53,14 @@ const resources = useResourcesStore()
 const exchanges = useExchangesStore()
 const toast = useToastStore()
 const members = useMembersStore()
-const { source, target, sides, selected, selectionProblem } =
-	useExchangeSides(offer)
+const {
+	source,
+	target,
+	sides,
+	selected,
+	selectionProblem,
+	optionalRemovalIds,
+} = useExchangeSides(offer)
 const subject = ref<UseSubject>()
 const actions = ref<ItemUse>({})
 const summaries = ref<SelectionSummary[]>([])
@@ -72,6 +78,7 @@ function begin() {
 			text: '',
 			action: 'Продолжить',
 			applyMode: 'all',
+			optionalRemovalIds,
 		}
 	} else confirming.value = true
 }

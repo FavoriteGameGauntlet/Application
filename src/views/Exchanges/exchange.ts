@@ -77,7 +77,18 @@ export function useExchangeSides(offer: Omit<ExchangeOffer, 'id'>) {
 		}
 		return ''
 	})
-	return { sides, source, target, selected, selectionProblem }
+	const optionalRemovalIds = [
+		...(offer.sourceSkipMissingRemovals ? offer.sourceEntries : []),
+		...(offer.targetSkipMissingRemovals ? offer.targetEntries : []),
+	].flatMap((e) => (e.entryId == null || isPayment(e) ? [] : [e.entryId]))
+	return {
+		sides,
+		source,
+		target,
+		selected,
+		selectionProblem,
+		optionalRemovalIds,
+	}
 }
 
 function selection(
