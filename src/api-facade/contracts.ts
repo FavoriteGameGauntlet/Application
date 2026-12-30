@@ -64,6 +64,7 @@ export type FeedbackInput = {
 )
 
 export type Feedback = {
+	isResolved: boolean
 	id: number
 	type: 'bug' | 'wish'
 	text: string
